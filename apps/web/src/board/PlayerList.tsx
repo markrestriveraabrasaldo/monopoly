@@ -13,8 +13,9 @@ const KIND_CHIP: Record<string, string> = { transit: "#14378a", utility: "#16a08
 export function PlayerList({ pub }: { pub: PublicView }) {
   const ordered = pub.order.length ? pub.order.map((id) => pub.players.find((p) => p.id === id)!).filter(Boolean) : pub.players;
   const results = pub.phase === "ended" ? pub.results : null;
+  const dense = ordered.length > 4;
   return (
-    <ul className={`player-list placards n${ordered.length}${ordered.length > 4 ? " dense" : ""}`} aria-label="Players">
+    <ul className={`player-list placards n${ordered.length}${dense ? " dense" : ""}`} aria-label="Players">
       {ordered.map((p, i) => {
         const owned = Object.entries(pub.properties)
           .filter(([, prop]) => prop.owner === p.id)
@@ -26,6 +27,18 @@ export function PlayerList({ pub }: { pub: PublicView }) {
         }));
         const result = results?.find((r) => r.id === p.id);
         const t = tokenOf(p.token);
+        // 5 to 8 players: the sign count sits under the name. Many signs: small colour squares, no labels.
+        const compact = dense;
+        const tiny = dense || owned.length > 6;
+        const miniChips = owned.length > 0 && (
+          <span className="chips mini" aria-label={sets.length ? `Owns in ${sets.map((s) => s.name).join(", ")}` : undefined}>
+            {owned.map((k) => {
+              const sq = C.squares[k]!;
+              return <span key={k} className="set-dot" title={sq.name} style={{ background: setColor(k) ?? KIND_CHIP[sq.kind] ?? "#5b5346" }} />;
+            })}
+          </span>
+        );
+        const ownsText = owned.length === 0 ? "No signs" : `${owned.length} ${owned.length === 1 ? "sign" : "signs"}`;
         const style = { "--who": t?.color ?? "#888", "--tilt": `${i % 2 ? 0.5 : -0.5}deg` } as CSSProperties;
         return (
           <li key={p.id} className={`placard${pub.turn?.player === p.id ? " current" : ""}${p.inGame ? "" : " out"}`} data-placard={p.id} style={style}>
@@ -41,7 +54,14 @@ export function PlayerList({ pub }: { pub: PublicView }) {
                   {!p.inGame && p.outReason && <span className="tag">{p.outReason}</span>}
                 </span>
               </span>
-              {pub.phase !== "lobby" && owned.length > 0 && (
+              {pub.phase !== "lobby" && compact && (
+                <span className="dense-line">
+                  <span className="owns">{ownsText}</span>
+                  {miniChips}
+                </span>
+              )}
+              {pub.phase !== "lobby" && !compact && tiny && miniChips}
+              {pub.phase !== "lobby" && !compact && !tiny && owned.length > 0 && (
                 <span className="chips" aria-label={sets.length ? `Owns in ${sets.map((s) => s.name).join(", ")}` : undefined}>
                   {owned.map((k) => {
                     const sq = C.squares[k]!;
@@ -62,11 +82,7 @@ export function PlayerList({ pub }: { pub: PublicView }) {
                 </span>
               )}
             </div>
-            {pub.phase !== "lobby" && (
-              <span className="owns">
-                {owned.length === 0 ? "No signs" : `${owned.length} ${owned.length === 1 ? "sign" : "signs"}`}
-              </span>
-            )}
+            {pub.phase !== "lobby" && !compact && <span className="owns">{ownsText}</span>}
           </li>
         );
       })}

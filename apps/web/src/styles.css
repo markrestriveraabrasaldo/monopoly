@@ -361,7 +361,11 @@ tr.winner { font-weight: 800; color: var(--green); }
 .placards.dense .pname { font-size: clamp(14px, 1.35vw, 36px); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; overflow-wrap: normal; }
 .placards.dense .name-row { flex-wrap: nowrap; }
 .placards.dense .tags .tag { font-size: clamp(10px, 0.8vw, 22px); }
-.placards.dense .owns { grid-column: 2; justify-self: start; font-size: clamp(11px, 0.95vw, 26px); }
+.dense-line { display: flex; align-items: center; gap: 0.6vw; min-width: 0; }
+.dense-line .owns { font-size: clamp(11px, 0.95vw, 26px); }
+.placards:not(.dense) .chips.mini .set-dot { width: clamp(10px, 1vw, 26px); height: clamp(10px, 1vw, 26px); }
+.chips.mini { flex-wrap: wrap; gap: 0.2vw; min-width: 0; max-height: calc(2 * clamp(8px, 0.75vw, 20px) + 0.2vw); overflow: hidden; }
+.chips.mini .set-dot { width: clamp(8px, 0.75vw, 20px); height: clamp(8px, 0.75vw, 20px); border-width: 1.5px; flex: none; }
 /* Many players: a tighter "Who goes first" sign. */
 .opening.many { gap: 0.3cqw; padding: 1cqw 1.3cqw; }
 .opening.many .opening-title { font-size: clamp(14px, 2.3cqw, 48px); }
