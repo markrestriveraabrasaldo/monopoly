@@ -46,6 +46,8 @@ button.refused { animation: no-wiggle 360ms ease-in-out; background: #f4c7c3; }
 @keyframes no-wiggle { 0%, 100% { transform: translateX(0); } 20% { transform: translateX(-7px) rotate(-2deg); } 40% { transform: translateX(6px) rotate(2deg); } 60% { transform: translateX(-4px); } 80% { transform: translateX(3px); } }
 
 input, select { font: inherit; padding: 0.5rem; border-radius: 10px; border: 3px solid var(--ink); background: #fff; width: 100%; min-height: 44px; }
+/* Our own arrow, so every phone draws it in the same place: centred on the right, clear of the text. */
+select { appearance: none; -webkit-appearance: none; padding-right: 2.4rem; text-overflow: ellipsis; background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%231b1b1b' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat right 0.85rem center / 0.85rem auto; cursor: pointer; }
 label { display: block; margin: 0.5rem 0; }
 label.check { display: flex; gap: 0.5rem; align-items: center; }
 label.check input { width: auto; min-height: auto; }
@@ -165,7 +167,8 @@ tr.winner { font-weight: 800; color: var(--green); }
 /* Squares: painted signs, each a little crooked. */
 .square { position: relative; min-width: 0; min-height: 0; }
 .sign-face { position: absolute; inset: 0.22cqw; transform: rotate(var(--tilt, 0deg)); display: flex; flex-direction: column; }
-.sign-bg { position: absolute; inset: 0; background: var(--cream); border: 0.3cqw solid var(--ink); border-radius: 0.5cqw; filter: url(#sign-rough); }
+/* A crisp vector edge at any size; the slightly uneven corners keep the hand-cut look. */
+.sign-bg { position: absolute; inset: 0; background: var(--cream); border: 0.3cqw solid var(--ink); border-radius: 0.6cqw 0.35cqw 0.55cqw 0.4cqw / 0.45cqw 0.6cqw 0.4cqw 0.55cqw; }
 .square.corner .sign-bg { border-width: 0.36cqw; }
 .square.transit .sign-bg { background: var(--blue); }
 .square.tax .sign-bg, .square.goToDetention .sign-bg { background: var(--red); }
@@ -226,6 +229,21 @@ tr.winner { font-weight: 800; color: var(--green); }
 .die circle { fill: var(--red); }
 .die:nth-child(2) circle { fill: var(--blue); }
 .dice-total { font-family: var(--display); font-size: clamp(32px, 10.7cqw, 200px); line-height: 1; color: var(--yellow); text-shadow: 0.6cqw 0.6cqw 0 var(--red); min-width: 7cqw; margin-left: 1cqw; }
+/* Who goes first, shown on the board until the first roll. */
+.opening { flex: 0 0 44%; align-self: center; background: var(--cream); color: var(--ink); border: 0.45cqw solid var(--ink); border-radius: 0.7cqw; box-shadow: 0 0.9cqw 0 rgba(0, 0, 0, 0.3); transform: rotate(-1.5deg); padding: 1.4cqw 1.6cqw; display: flex; flex-direction: column; gap: 0.6cqw; min-width: 0; }
+.opening-title { margin: 0; font-family: var(--display); text-transform: uppercase; color: var(--red); font-size: clamp(16px, 3cqw, 60px); line-height: 1; text-shadow: 0.25cqw 0.25cqw 0 var(--yellow); }
+.opening-sub { margin: 0; font-weight: 800; font-size: clamp(12px, 1.5cqw, 30px); }
+.opening-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.5cqw; }
+.opening-list li { display: grid; grid-template-columns: auto auto minmax(0, 1fr) auto; align-items: center; gap: 0.5cqw; padding: 0.4cqw 0.6cqw; border-radius: 0.5cqw; font-size: clamp(12px, 1.7cqw, 34px); font-weight: 800; }
+.opening-list li.first { background: var(--yellow); outline: 0.25cqw solid var(--ink); }
+.opening-place { font-family: var(--display); text-transform: uppercase; min-width: 2em; }
+.opening-token { width: 2.8cqw; height: auto; }
+.opening-name { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.opening-dice { display: inline-flex; align-items: center; gap: 0.3cqw; }
+.opening-dice .die { width: 2cqw; height: 2cqw; filter: none; }
+.opening-total { font-family: var(--display); min-width: 1.6em; text-align: right; }
+.opening-reroll { grid-column: 3 / -1; justify-self: end; font-size: 0.75em; font-weight: 800; color: var(--muted); margin-top: -0.3em; }
+.opening-line { margin: 0.2rem 0 0.4rem; font-weight: 800; text-align: center; }
 .turn-hint { margin: 0; font-family: var(--sign); text-transform: uppercase; letter-spacing: 0.04em; font-size: clamp(14px, 2.2cqw, 44px); line-height: 1.15; color: var(--yellow); text-align: center; text-wrap: balance; }
 .dice-wait { font-family: var(--sign); font-size: clamp(16px, 3cqw, 60px); letter-spacing: 0.05em; text-transform: uppercase; color: var(--cream); }
 .landed { position: relative; flex: 0 0 36%; align-self: stretch; max-height: 38cqw; display: flex; flex-direction: column; align-items: center; background: var(--cream); color: var(--ink); border: 0.45cqw solid var(--ink); border-radius: 0.7cqw; box-shadow: 0 0.9cqw 0 rgba(0, 0, 0, 0.3); overflow: hidden; transform: rotate(-2.5deg); padding-bottom: 1.2cqw; }
@@ -301,6 +319,7 @@ tr.winner { font-weight: 800; color: var(--green); }
 .board-controls button { font-size: clamp(13px, 0.9vw, 24px); }
 .motion-pick { display: flex; gap: 0.4rem; align-items: center; margin: 0; font-family: var(--sign); letter-spacing: 0.04em; text-transform: uppercase; font-size: clamp(13px, 0.9vw, 24px); }
 .motion-pick select { width: auto; }
+.lobby-fullscreen { position: absolute; top: 1rem; right: 1rem; }
 .fx-layer { position: absolute; inset: 0; pointer-events: none; z-index: 20; }
 .coin { position: absolute; width: 1.6vw; min-width: 18px; height: 1.6vw; min-height: 18px; margin: -0.8vw 0 0 -0.8vw; border-radius: 50%; background: radial-gradient(circle at 35% 35%, #fff3b0, var(--yellow) 55%, #c99a1a); border: 2px solid var(--ink); }
 

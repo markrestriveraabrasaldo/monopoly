@@ -19,6 +19,7 @@ import {
   type Creditor,
   type GameEvent,
   type GameState,
+  type OpeningRoll,
   type Player,
   type Reason,
   type Result,
@@ -824,9 +825,9 @@ const HANDLERS: Handlers = {
     if (s.phase !== "lobby") refuse("wrong_phase");
     if (s.players.length < MIN_PLAYERS) refuse("not_enough_players");
     if (s.players.length > MAX_PLAYERS) refuse("room_full");
-    const order = s.players.map((p) => p.id);
-    shuffle(order, ctx.random);
+    const { order, rolls } = rollForOrder(s.players.map((p) => p.id), ctx.random);
     s.order = order;
+    s.openingRolls = rolls;
     for (const p of s.players) {
       p.cash = C.startingCash;
       p.position = 0;
@@ -836,7 +837,7 @@ const HANDLERS: Handlers = {
     s.phase = "playing";
     s.clocks.gameRemainingMs = s.settings.timeLimitMinutes > 0 ? s.settings.timeLimitMinutes * 60_000 : null;
     s.clocks.lastSeenAt = ctx.now;
-    events.push({ type: "started", order: [...order] });
+    events.push({ type: "started", order: [...order], rolls: rolls.map((r) => ({ ...r, dice: [...r.dice] })) });
     startTurn(s, order[0]!, events);
   },
 
@@ -1063,6 +1064,29 @@ const HANDLERS: Handlers = {
     // Clocks were advanced before dispatch.
   },
 };
+
+/** Rounds of re-rolls for a tie before tied players keep the order they joined in. */
+const MAX_ORDER_ROUNDS = 5;
+
+/**
+ * Everyone rolls two dice; the highest total goes first, then the next highest, and so on.
+ * Players who tie roll again among themselves to settle their places.
+ */
+export function rollForOrder(players: SeatId[], random: () => number): { order: SeatId[]; rolls: OpeningRoll[] } {
+  const rolls: OpeningRoll[] = [];
+  const settle = (group: SeatId[], round: number): SeatId[] => {
+    if (group.length < 2 || round > MAX_ORDER_ROUNDS) return group;
+    const totals = new Map<SeatId, number>();
+    for (const id of group) {
+      const dice = rollDice(random);
+      rolls.push({ player: id, dice, round });
+      totals.set(id, dice[0] + dice[1]);
+    }
+    const byTotal = [...new Set(totals.values())].sort((a, b) => b - a);
+    return byTotal.flatMap((t) => settle(group.filter((id) => totals.get(id) === t), round + 1));
+  };
+  return { order: settle(players, 1), rolls };
+}
 
 function shuffle<T>(arr: T[], random: () => number): void {
   for (let i = arr.length - 1; i > 0; i--) {

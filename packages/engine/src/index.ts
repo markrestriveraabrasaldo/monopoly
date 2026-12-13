@@ -14,6 +14,7 @@ export {
   MAX_DETENTION_ATTEMPTS,
   netWorth,
   rentFor,
+  rollForOrder,
   transferFee,
   validNickname,
   TURN_SECONDS_MAX,

@@ -65,3 +65,38 @@ export function boardHint(pub: PublicView): string | null {
   if (rollsAgain(pub)) return t.doubles >= 2 ? `Doubles! ${name} rolls again. One more sends them to ${squareName(PRESINTO)}` : `Doubles! ${name} rolls again`;
   return null;
 }
+
+const ORDINAL = ["1st", "2nd", "3rd", "4th", "5th", "6th", "7th", "8th"];
+export const ordinal = (n: number): string => ORDINAL[n - 1] ?? `${n}th`;
+
+/**
+ * Each player's opening roll in play order, with their place. `dice` and `total` are the first roll everyone made;
+ * `reRolls` lists the totals of any tie re-rolls that settled the player's place.
+ */
+export function openingOrder(pub: PublicView): { player: SeatId; dice: [number, number]; total: number; place: number; reRolls: number[] }[] {
+  const rolls = pub.openingRolls ?? [];
+  if (!rolls.length) return [];
+  return pub.order.flatMap((id, i) => {
+    const mine = rolls.filter((r) => r.player === id);
+    const first = mine[0];
+    if (!first) return [];
+    return [{ player: id, dice: first.dice, total: first.dice[0] + first.dice[1], place: i + 1, reRolls: mine.slice(1).map((r) => r.dice[0] + r.dice[1]) }];
+  });
+}
+
+/** True from the start of the game until the first player has rolled. */
+export function beforeFirstRoll(pub: PublicView): boolean {
+  const t = pub.turn;
+  return pub.phase === "playing" && !!t && t.player === pub.order[0] && !t.rolled && pub.players.every((p) => p.position === 0);
+}
+
+/** A line for a player's phone saying where their opening roll put them, or null once play is under way. */
+export function openingLine(pub: PublicView, seat: SeatId): string | null {
+  if (!beforeFirstRoll(pub)) return null;
+  const rows = openingOrder(pub);
+  const mine = rows.find((r) => r.player === seat);
+  if (!mine) return null;
+  const how = mine.reRolls.length ? `${mine.total}, tied and re-rolled ${mine.reRolls.join(" then ")}` : String(mine.total);
+  if (mine.place === 1) return `You rolled ${how}, the highest, so you go first.`;
+  return `You rolled ${how}, so you go ${ordinal(mine.place)}. ${nameOf(pub)(rows[0]!.player)} rolled highest and goes first.`;
+}

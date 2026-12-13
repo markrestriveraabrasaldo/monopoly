@@ -95,6 +95,8 @@ export interface GameState {
   players: Player[];
   host: SeatId | null;
   order: SeatId[];
+  /** The roll each player made at the start to decide who goes first (ties rolled again), or null before the start. */
+  openingRolls?: OpeningRoll[] | null;
   properties: Record<number, PropertyState>;
   decks: Record<DeckId, string[]>;
   turn: TurnState | null;
@@ -163,7 +165,7 @@ export type GameEvent =
   | { type: "renamed"; player: SeatId; nickname: string }
   | { type: "kicked"; player: SeatId }
   | { type: "settingsChanged"; settings: Settings }
-  | { type: "started"; order: SeatId[] }
+  | { type: "started"; order: SeatId[]; rolls?: OpeningRoll[] }
   | { type: "turnStarted"; player: SeatId }
   | { type: "rolled"; player: SeatId; dice: [number, number] }
   /** `steps` is how many squares the token travelled; negative when it went backwards. */
@@ -247,3 +249,10 @@ export type Reason =
 export type Result =
   | { ok: true; state: GameState; events: GameEvent[] }
   | { ok: false; reason: Reason };
+
+/** One player's roll for the first turn; `round` counts re-rolls after a tie, from 1. */
+export interface OpeningRoll {
+  player: SeatId;
+  dice: [number, number];
+  round: number;
+}

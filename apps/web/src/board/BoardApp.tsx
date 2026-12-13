@@ -1,4 +1,5 @@
-import { boardHint } from "../lib/explain";
+import { FullscreenButton } from "../components/FullscreenButton";
+import { beforeFirstRoll, boardHint, openingOrder, ordinal } from "../lib/explain";
 import { manilaContent as C, type PublicView } from "@mte/engine";
 import { useMemo, type CSSProperties } from "react";
 import { SquareArt, TokenArt } from "../art";
@@ -87,6 +88,7 @@ export function BoardControls(props: {
       <button type="button" aria-pressed={props.sound} onClick={() => props.onSound(!props.sound)}>
         {props.sound ? "Sound on" : "Sound off"}
       </button>
+      <FullscreenButton />
       <label className="motion-pick">
         Motion
         <select value={props.level} onChange={(e) => props.onLevel(e.target.value as MotionLevel)} aria-label="Motion">
@@ -102,6 +104,7 @@ export function BoardControls(props: {
 export function LobbyBoard({ pub, link }: { pub: PublicView; link: string | null }) {
   return (
     <main className="board-page lobby-board">
+      <FullscreenButton className="lobby-fullscreen" />
       <h1 className="script-title">{C.title}</h1>
       <div className="lobby-cols">
         <div className="panel center">
@@ -194,8 +197,10 @@ export function CenterPanel({ pub, shown, latest = null }: { pub: PublicView; sh
       <div className="stage-row">
         {view.landed !== null ? (
           <LandedSign index={view.landed} pub={stagePub} payment={view.payment} />
+        ) : view.card ? (
+          <CardFace card={view.card} />
         ) : (
-          view.card && <CardFace card={view.card} />
+          beforeFirstRoll(stagePub) && <OpeningRolls pub={stagePub} />
         )}
         <div className="stage-right">
           {current && (
@@ -326,6 +331,38 @@ const PIPS: Record<number, [number, number][]> = {
   5: [[26, 26], [74, 26], [50, 50], [26, 74], [74, 74]],
   6: [[28, 24], [72, 24], [28, 50], [72, 50], [28, 76], [72, 76]],
 };
+
+/** Who goes first: each player's roll at the start, highest first. */
+function OpeningRolls({ pub }: { pub: PublicView }) {
+  const rows = openingOrder(pub);
+  if (!rows.length) return null;
+  const name = nameOf(pub);
+  return (
+    <section className="opening" aria-label="Who goes first">
+      <h2 className="opening-title">Who goes first</h2>
+      <p className="opening-sub">Everyone rolled. Highest goes first.</p>
+      <ol className="opening-list">
+        {rows.map((r) => {
+          const p = pub.players.find((q) => q.id === r.player);
+          const tok = p ? tokenOf(p.token) : undefined;
+          return (
+            <li key={r.player} className={r.place === 1 ? "first" : undefined}>
+              <span className="opening-place">{ordinal(r.place)}</span>
+              {p && <TokenArt id={p.token} color={tok?.color ?? "#888"} className="opening-token" />}
+              <span className="opening-name">{name(r.player)}</span>
+              <span className="opening-dice" aria-label={`rolled ${r.dice[0]} and ${r.dice[1]}`}>
+                <Die n={r.dice[0]} />
+                <Die n={r.dice[1]} />
+                <span className="opening-total">{r.total}</span>
+              </span>
+              {r.reRolls.length > 0 && <span className="opening-reroll">Tied, re-rolled {r.reRolls.join(", then ")}</span>}
+            </li>
+          );
+        })}
+      </ol>
+    </section>
+  );
+}
 
 function Die({ n }: { n: number }) {
   return (

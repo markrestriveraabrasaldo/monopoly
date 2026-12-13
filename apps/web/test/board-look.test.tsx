@@ -43,10 +43,9 @@ describe("signs (board-presentation 2.1)", () => {
     expect(container.querySelector(".sign-face.plain")).toBeTruthy();
   });
 
-  it("the rough edge is on backgrounds only, never on text or moving pieces", () => {
+  it("sign edges stay crisp on a big screen: no pixel filters on the board", () => {
     const css = readFileSync(join(__dirname, "../src/styles.css"), "utf8");
-    const rules = [...css.matchAll(/([^{}]+)\{[^}]*url\(#sign-rough\)[^}]*\}/g)].map((m) => m[1]!.trim());
-    expect(rules).toEqual([".sign-bg"]);
+    expect(css).not.toMatch(/filter:\s*url\(/);
   });
 });
 

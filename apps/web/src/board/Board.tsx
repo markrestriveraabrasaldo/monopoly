@@ -1,6 +1,6 @@
 import { manilaContent as C, type PublicView } from "@mte/engine";
 import type { CSSProperties, ReactNode } from "react";
-import { SignFilters, SquarePicture, TokenArt, signTilt } from "../art";
+import { SquarePicture, TokenArt, signTilt } from "../art";
 import { textOn } from "../art/palette";
 import { money, setColor, tokenOf } from "../lib/format";
 import { cellOf, tokenSpot } from "./geometry";
@@ -14,7 +14,6 @@ const KIND_CLASS: Record<string, string> = { start: "corner", detention: "corner
 export function Board({ pub, children }: { pub: PublicView; children?: ReactNode }) {
   return (
     <div className="board" data-board>
-      <SignFilters />
       <div className="board-grid" role="grid" aria-label="Game board">
         {C.squares.map((sq) => (
           <Square key={sq.index} index={sq.index} pub={pub} />

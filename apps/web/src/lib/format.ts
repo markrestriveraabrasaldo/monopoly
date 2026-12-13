@@ -29,8 +29,15 @@ export function describeEvent(e: GameEvent, name: (id: SeatId | "bank" | null) =
       return `${name(e.player)} joined`;
     case "kicked":
       return `${name(e.player)} was removed by the host`;
-    case "started":
-      return "The game has started";
+    case "started": {
+      const rolls = e.rolls ?? [];
+      if (!rolls.length) return "The game has started";
+      const say = (id: SeatId) => {
+        const t = rolls.filter((r) => r.player === id).map((r) => r.dice[0] + r.dice[1]);
+        return `${name(id)} ${t[0]}${t.length > 1 ? ` (tied, re-rolled ${t.slice(1).join(", then ")})` : ""}`;
+      };
+      return `The game has started. Everyone rolled for the first turn: ${e.order.map(say).join(", ")}. ${name(e.order[0]!)} goes first`;
+    }
     case "turnStarted":
       return `${name(e.player)}'s turn`;
     case "rolled":
