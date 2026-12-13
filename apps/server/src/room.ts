@@ -300,8 +300,8 @@ export class RoomObject extends DurableObject<Env> {
     if (msg.join) {
       if (!sameHash(await sha256(msg.join), this.meta("join_hash") ?? "")) return this.reject(ws, att.client, "room_not_found");
       if (state.phase === "ended") {
-        this.send(ws, { t: "error", reason: "game_in_progress", fatal: true });
-        ws.close(4003, "game_in_progress");
+        this.send(ws, { t: "error", reason: "game_over", fatal: true });
+        ws.close(4003, "game_over");
         return;
       }
       ws.serializeAttachment({ role: "joiner", client: att.client } satisfies Attachment);
@@ -638,8 +638,8 @@ export class RoomObject extends DurableObject<Env> {
     const state = this.snap.state;
     if (att.role === "joiner" && state.phase !== "lobby") {
       if (state.phase === "ended") {
-        this.send(ws, { t: "error", reason: "game_in_progress", fatal: true });
-        ws.close(4003, "game_in_progress");
+        this.send(ws, { t: "error", reason: "game_over", fatal: true });
+        ws.close(4003, "game_over");
         return;
       }
       this.send(ws, { t: "rejoinOptions", players: this.rejoinable() });

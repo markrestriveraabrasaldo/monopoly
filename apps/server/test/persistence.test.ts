@@ -106,6 +106,11 @@ describe("timers, handover and expiry (9.5)", () => {
     expect(st.public).toMatchObject({ phase: "ended", endReason: "newGame", closedBy: "board" });
     players[0]!.client.send({ t: "closeForNewGame" });
     expect((await players[0]!.client.next("error")).reason).toBe("not_allowed");
+
+    // Scanning the old QR code no longer gets anyone in: they're pointed to the new game.
+    const late = await Client.open(room.roomId);
+    late.send({ t: "hello", join: room.joinSecret });
+    expect(await late.next("error")).toMatchObject({ reason: "game_over", fatal: true });
   });
 
   it("does not charge an outage to the clocks", async () => {

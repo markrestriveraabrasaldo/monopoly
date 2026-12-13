@@ -157,7 +157,7 @@ export const REASON_TEXT: Record<string, string> = {
   offer_open: "Another offer is already open.",
   kick_not_allowed: "You can only kick a player after 3 timed-out turns.",
   player_connected: "That player is still connected.",
-  game_over: "The game is over.",
+  game_over: "This game is over. Scan the QR code on the board to join the new one.",
   room_not_found: "This room doesn't exist any more.",
   game_in_progress: "This game has already started.",
   too_many_attempts: "Too many attempts. Wait a few minutes and try again.",
