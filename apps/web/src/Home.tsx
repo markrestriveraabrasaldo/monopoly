@@ -1,7 +1,6 @@
 import { useState } from "react";
-import { manilaContent as C, type CreatedRoom } from "@mte/engine";
-import { boardHash, go } from "./lib/routes";
-import { boardStore } from "./lib/storage";
+import { manilaContent as C } from "@mte/engine";
+import { startNewGame } from "./lib/newGame";
 
 /** Opened on the shared screen: creates a room and turns this browser into its board. */
 export function Home() {
@@ -11,11 +10,7 @@ export function Home() {
     setBusy(true);
     setError(null);
     try {
-      const res = await fetch("/api/rooms", { method: "POST" });
-      if (!res.ok) throw new Error(String(res.status));
-      const room = (await res.json()) as CreatedRoom;
-      boardStore.set(room.roomId, { boardSecret: room.boardSecret, joinSecret: room.joinSecret });
-      go(boardHash(room.roomId, room.boardSecret, room.joinSecret));
+      await startNewGame();
     } catch {
       setError("Couldn't create a room. Check your connection and try again.");
     } finally {

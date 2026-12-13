@@ -1,5 +1,6 @@
 import { Die } from "../components/Die";
 import { FullscreenButton } from "../components/FullscreenButton";
+import { NewGameButton } from "../components/NewGameButton";
 import { beforeFirstRoll, boardHint, openingOrder, ordinal } from "../lib/explain";
 import { manilaContent as C, type PublicView } from "@mte/engine";
 import { useMemo, type CSSProperties } from "react";
@@ -98,6 +99,7 @@ export function BoardControls(props: {
           <option value="off">Off</option>
         </select>
       </label>
+      <NewGameButton confirmFirst />
     </div>
   );
 }
@@ -185,7 +187,13 @@ export function CenterPanel({ pub, shown, latest = null }: { pub: PublicView; sh
   const stagePub = view.pub;
   const name = nameOf(pub);
   const current = stagePub.players.find((p) => p.id === stagePub.turn?.player);
-  if (pub.phase === "ended") return <Results pub={pub} />;
+  if (pub.phase === "ended")
+    return (
+      <div className="results-wrap">
+        <Results pub={pub} />
+        <NewGameButton confirmFirst={false} className="primary big" />
+      </div>
+    );
   const dice = stagePub.turn?.lastDice ?? null;
   const tok = current ? tokenOf(current.token) : undefined;
   const hint = boardHint(stagePub);

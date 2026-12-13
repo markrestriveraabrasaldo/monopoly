@@ -132,7 +132,10 @@ export function PhoneApp({ roomId, joinSecret, moveCode }: { roomId: string; joi
             </p>
           ))}
         {pub.phase === "ended" ? (
-          <Results pub={pub} />
+          <>
+            <Results pub={pub} />
+            <p className="play-again">Want another round? Tap New game on the board, then scan the new QR code.</p>
+          </>
         ) : me && !me.inGame ? (
           <Message text="You're out of the game. You can keep watching the board." />
         ) : pub.opening ? (
