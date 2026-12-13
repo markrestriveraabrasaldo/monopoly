@@ -176,9 +176,9 @@ export type GameEvent =
   | { type: "paidBank"; player: SeatId; amount: number; reason: "card" | "releaseFee" | "tradeFee" | "liftMortgage" }
   | { type: "gotFromBank"; player: SeatId; amount: number }
   | { type: "cardDrawn"; player: SeatId; deck: DeckId; card: string; text: string }
-  | { type: "detained"; player: SeatId }
+  | { type: "detained"; player: SeatId; reason?: "threeDoubles" | "square" | "card" }
   | { type: "released"; player: SeatId; how: "doubles" | "fee" | "card" | "forced" }
-  | { type: "stayedDetained"; player: SeatId }
+  | { type: "stayedDetained"; player: SeatId; tries?: number }
   | { type: "inDebt"; player: SeatId; creditor: Creditor; amount: number }
   | { type: "debtPaid"; player: SeatId; creditor: Creditor; amount: number }
   | { type: "built"; player: SeatId; square: number; level: number }

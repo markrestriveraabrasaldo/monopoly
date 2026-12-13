@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { manilaContent as C } from "../src/content/manila";
 import { applyCardEffect } from "../src/engine";
+import { publicView } from "../src/views";
 import type { Action, GameEvent } from "../src/types";
 import { keepOrder, started, types } from "./helpers";
 
@@ -59,8 +60,10 @@ describe("doubles and the start square", () => {
     g.roll(1, 1); // card square: first tsismis card pays 2000
     g.roll(2, 2); // transit
     g.do("p1", { type: "decline" });
+    expect(publicView(g.state).turn!.doubles).toBe(2);
     const ev = g.roll(3, 3);
     expect(types(ev)).toContain("detained");
+    expect(ev.find((e) => e.type === "detained")).toMatchObject({ reason: "threeDoubles" });
     expect(g.p("p1").position).toBe(9);
     expect(g.p("p1").detention).toBe(0);
     expect(g.p("p1").cash).toBe(START + 2000);
@@ -246,9 +249,12 @@ describe("detention", () => {
 
   it("keeps the player detained after a failed attempt", () => {
     const g = detainedP1();
+    expect(publicView(g.state).players.find((p) => p.id === "p1")!.detentionTries).toBe(0);
     const ev = g.roll(1, 2);
     expect(types(ev)).toContain("stayedDetained");
+    expect(ev.find((e) => e.type === "stayedDetained")).toMatchObject({ tries: 1 });
     expect(g.p("p1").detention).toBe(1);
+    expect(publicView(g.state).players.find((p) => p.id === "p1")!.detentionTries).toBe(1);
     expect(g.turnPlayer).toBe("p2");
   });
 
@@ -381,6 +387,7 @@ describe("movement events carry their steps (add-jeepney-look-and-feel 4.1, 4.2)
     const ev = g.roll(3, 4);
     expect(g.p("p1").position).toBe(9);
     expect(types(ev)).toContain("detained");
+    expect(ev.find((e) => e.type === "detained")).toMatchObject({ reason: "square" });
     expect(types(ev)).not.toContain("passedStart");
     expect(ev.filter((e) => e.type === "moved")).toEqual([{ type: "moved", player: "p1", to: 27, steps: 7 }]);
     expect(g.p("p1").cash).toBe(START);

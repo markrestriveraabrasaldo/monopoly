@@ -27,7 +27,8 @@ import {
 
 const BOARD_SIZE = C.squares.length;
 const DETENTION_SQUARE = C.squares.findIndex((s) => s.kind === "detention");
-const MAX_DETENTION_ATTEMPTS = 3;
+/** Tries for doubles a detained player gets before they must pay and move. */
+export const MAX_DETENTION_ATTEMPTS = 3;
 export const TURN_SECONDS_MIN = 30;
 export const TURN_SECONDS_MAX = 300;
 
@@ -323,7 +324,7 @@ function doRoll(s: GameState, events: GameEvent[], random: () => number): void {
       return;
     }
     p.detention = attempts;
-    events.push({ type: "stayedDetained", player: p.id });
+    events.push({ type: "stayedDetained", player: p.id, tries: attempts });
     finishTurn(s, events);
     return;
   }
@@ -331,7 +332,7 @@ function doRoll(s: GameState, events: GameEvent[], random: () => number): void {
   if (isDoubles) {
     t.doubles += 1;
     if (t.doubles >= 3) {
-      sendToDetention(s, p, events);
+      sendToDetention(s, p, events, "threeDoubles");
       return;
     }
   }
@@ -367,10 +368,10 @@ function payStart(p: Player, events: GameEvent[]): void {
   events.push({ type: "passedStart", player: p.id, amount: C.startPay });
 }
 
-function sendToDetention(s: GameState, p: Player, events: GameEvent[]): void {
+function sendToDetention(s: GameState, p: Player, events: GameEvent[], reason: "threeDoubles" | "square" | "card"): void {
   p.position = DETENTION_SQUARE;
   p.detention = 0;
-  events.push({ type: "detained", player: p.id });
+  events.push({ type: "detained", player: p.id, reason });
   if (s.turn?.player === p.id) {
     s.turn.rollOwed = false;
     s.turn.pendingBuy = null;
@@ -400,7 +401,7 @@ function resolveSquare(s: GameState, p: Player, events: GameEvent[], random: () 
       charge(s, p, "bank", sq.amount, { type: "taxPaid", player: p.id, square: sq.index, amount: sq.amount }, events);
       return;
     case "goToDetention":
-      sendToDetention(s, p, events);
+      sendToDetention(s, p, events, "square");
       return;
     case "card":
       drawCard(s, p, sq.deck, events, random);
@@ -445,7 +446,7 @@ export function applyCardEffect(s: GameState, p: Player, effect: CardEffect, eve
       return;
     }
     case "goToDetention":
-      sendToDetention(s, p, events);
+      sendToDetention(s, p, events, "card");
       return;
     case "releaseCard":
       return;

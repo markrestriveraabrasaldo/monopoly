@@ -87,6 +87,10 @@ tr.winner { font-weight: 800; color: var(--green); }
 .cash.down { color: var(--red); }
 .turn-line { text-align: center; font-family: var(--sign); font-weight: 400; font-size: 1.2rem; letter-spacing: 0.03em; text-transform: uppercase; margin: 0.25rem 0; }
 .turn-line.mine { color: var(--red); }
+/* What the player can do right now, in plain words. */
+.next-step { margin: 0.35rem 0 0.5rem; padding: 0.55rem 0.75rem; border-radius: 10px; background: #fff0c2; border: 2px solid var(--ink); font-size: 0.95rem; line-height: 1.35; text-align: left; }
+.next-step:not(.mine) { background: transparent; border-style: dashed; border-color: #b9ab8f; color: var(--muted); }
+.roll-sub { display: block; font-family: var(--body); font-weight: 800; font-size: 0.8rem; letter-spacing: 0; margin-top: 0.15rem; }
 .actions { display: grid; gap: 0.6rem; margin: 0.75rem 0; }
 .roll-btn.shaking { animation: dice-shake 300ms ease-in-out infinite; }
 @keyframes dice-shake { 0%, 100% { transform: rotate(0); } 25% { transform: rotate(-3deg) translateY(-2px); } 75% { transform: rotate(3deg) translateY(1px); } }
@@ -222,6 +226,7 @@ tr.winner { font-weight: 800; color: var(--green); }
 .die circle { fill: var(--red); }
 .die:nth-child(2) circle { fill: var(--blue); }
 .dice-total { font-family: var(--display); font-size: clamp(32px, 10.7cqw, 200px); line-height: 1; color: var(--yellow); text-shadow: 0.6cqw 0.6cqw 0 var(--red); min-width: 7cqw; margin-left: 1cqw; }
+.turn-hint { margin: 0; font-family: var(--sign); text-transform: uppercase; letter-spacing: 0.04em; font-size: clamp(14px, 2.2cqw, 44px); line-height: 1.15; color: var(--yellow); text-align: center; text-wrap: balance; }
 .dice-wait { font-family: var(--sign); font-size: clamp(16px, 3cqw, 60px); letter-spacing: 0.05em; text-transform: uppercase; color: var(--cream); }
 .landed { position: relative; flex: 0 0 36%; align-self: stretch; max-height: 38cqw; display: flex; flex-direction: column; align-items: center; background: var(--cream); color: var(--ink); border: 0.45cqw solid var(--ink); border-radius: 0.7cqw; box-shadow: 0 0.9cqw 0 rgba(0, 0, 0, 0.3); overflow: hidden; transform: rotate(-2.5deg); padding-bottom: 1.2cqw; }
 .landed-band { width: 100%; flex: 0 0 6.4cqw; background: var(--band); border-bottom: 0.45cqw solid var(--ink); display: flex; align-items: center; justify-content: center; gap: 0.8cqw; }

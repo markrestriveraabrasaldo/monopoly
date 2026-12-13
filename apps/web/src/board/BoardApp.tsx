@@ -1,3 +1,4 @@
+import { boardHint } from "../lib/explain";
 import { manilaContent as C, type PublicView } from "@mte/engine";
 import { useMemo, type CSSProperties } from "react";
 import { SquareArt, TokenArt } from "../art";
@@ -183,6 +184,7 @@ export function CenterPanel({ pub, shown, latest = null }: { pub: PublicView; sh
   if (pub.phase === "ended") return <Results pub={pub} />;
   const dice = stagePub.turn?.lastDice ?? null;
   const tok = current ? tokenOf(current.token) : undefined;
+  const hint = boardHint(stagePub);
   return (
     <div className="center-panel">
       <TitleSign />
@@ -202,6 +204,11 @@ export function CenterPanel({ pub, shown, latest = null }: { pub: PublicView; sh
               <span className="turn-text">
                 <strong>{current.nickname}</strong>'s turn
               </span>
+            </p>
+          )}
+          {hint && (
+            <p className="turn-hint" role="status" aria-label="What is happening">
+              {hint}
             </p>
           )}
           <div className="dice-big" aria-label="Dice" data-dice>

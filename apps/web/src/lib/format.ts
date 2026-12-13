@@ -1,4 +1,4 @@
-import { manilaContent as C, type GameEvent, type PublicView, type SeatId } from "@mte/engine";
+import { manilaContent as C, MAX_DETENTION_ATTEMPTS, type GameEvent, type PublicView, type SeatId } from "@mte/engine";
 
 export const money = (n: number): string => `${C.currency}${n.toLocaleString("en-PH")}`;
 
@@ -34,7 +34,7 @@ export function describeEvent(e: GameEvent, name: (id: SeatId | "bank" | null) =
     case "turnStarted":
       return `${name(e.player)}'s turn`;
     case "rolled":
-      return `${name(e.player)} rolled ${e.dice[0]} and ${e.dice[1]}`;
+      return `${name(e.player)} rolled ${e.dice[0]} and ${e.dice[1]}${e.dice[0] === e.dice[1] ? " (doubles!)" : ""}`;
     case "moved":
       return null;
     case "passedStart":
@@ -48,17 +48,29 @@ export function describeEvent(e: GameEvent, name: (id: SeatId | "bank" | null) =
     case "taxPaid":
       return `${name(e.player)} paid ${money(e.amount)} for ${squareName(e.square)}`;
     case "paidBank":
+      // The release line that follows says why, with the amount.
+      if (e.reason === "releaseFee") return null;
       return `${name(e.player)} paid ${money(e.amount)} to the bank`;
     case "gotFromBank":
       return `${name(e.player)} collected ${money(e.amount)}`;
     case "cardDrawn":
       return `${name(e.player)} drew ${C.decks[e.deck].name}: "${e.text}"`;
     case "detained":
-      return `${name(e.player)} went to ${squareName(9)}`;
+      return e.reason === "threeDoubles"
+        ? `${name(e.player)} rolled doubles three times in a row and went to ${squareName(9)}`
+        : `${name(e.player)} went to ${squareName(9)}`;
     case "released":
-      return `${name(e.player)} got out of ${squareName(9)}`;
+      return e.how === "doubles"
+        ? `${name(e.player)} rolled doubles and got out of ${squareName(9)}`
+        : e.how === "fee"
+          ? `${name(e.player)} paid ${money(C.releaseFee)} to get out of ${squareName(9)}`
+          : e.how === "card"
+            ? `${name(e.player)} used a release card to get out of ${squareName(9)}`
+            : `${name(e.player)} missed a third time, paid ${money(C.releaseFee)} and got out of ${squareName(9)}`;
     case "stayedDetained":
-      return `${name(e.player)} stays in ${squareName(9)}`;
+      return e.tries
+        ? `${name(e.player)} missed doubles (try ${e.tries} of ${MAX_DETENTION_ATTEMPTS}) and stays in ${squareName(9)}`
+        : `${name(e.player)} stays in ${squareName(9)}`;
     case "inDebt":
       return `${name(e.player)} owes ${money(e.amount)} to ${name(e.creditor)} and must raise the money`;
     case "debtPaid":
