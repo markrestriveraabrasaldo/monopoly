@@ -4,6 +4,9 @@ import { sharedMusic, type Music } from "../sound/music";
 /** The parts of YouTube's IFrame API player this screen uses. */
 interface YtPlayer {
   setVolume(v: number): void;
+  pauseVideo(): void;
+  nextVideo(): void;
+  getVideoData?(): { title?: string; author?: string };
   setShuffle(on: boolean): void;
   setLoop(on: boolean): void;
   playVideo(): void;
@@ -17,7 +20,11 @@ interface YtApi {
       width: number;
       height: number;
       playerVars: Record<string, string | number>;
-      events: { onReady?: (e: { target: YtPlayer }) => void; onError?: (e: { data: number }) => void };
+      events: {
+        onReady?: (e: { target: YtPlayer }) => void;
+        onError?: (e: { data: number }) => void;
+        onStateChange?: (e: { data: number; target: YtPlayer }) => void;
+      };
     },
   ) => YtPlayer;
 }
@@ -48,9 +55,13 @@ export function loadYouTube(): Promise<YtApi> {
 /** Playlist volume (0 to 100): background level, under the game's effects. */
 export const PLAYLIST_VOLUME = 35;
 
+/** The name of the game's own tune, shown in the mini player. */
+export const GAME_TUNE = { title: "Jeepney Joyride", artist: "Manila Tycoon's own tune" };
+
 /**
- * The board's music: the game's own tune, or the host's YouTube playlist in a small "Now playing" card.
- * If the playlist can't play here, the card says so and the game's own music comes back.
+ * The board's music as a mini player in the sidebar: song and artist, with pause and next for the host's
+ * YouTube playlist. YouTube asks that its player stays visible at 200 by 200 or more, so the playlist's video
+ * sits small at the left of the mini player. If the playlist can't play here, the game's own tune comes back.
  */
 export function BoardMusic({ on, playlist, music = sharedMusic(), load = loadYouTube }: { on: boolean; playlist: string | null; music?: Music; load?: () => Promise<YtApi> }) {
   const [failedFor, setFailedFor] = useState<string | null>(null);
@@ -61,22 +72,35 @@ export function BoardMusic({ on, playlist, music = sharedMusic(), load = loadYou
     music.set(on && !youtube);
   }, [on, youtube, music]);
 
-  return youtube ? (
-    <YouTubeCard playlist={playlist!} load={load} onFail={() => setFailedFor(playlist)} />
-  ) : on && failed ? (
-    <p className="now-playing-error" role="status">
-      The host's playlist can't play here, so the game's own music is on.
-    </p>
-  ) : null;
+  if (!on) return null;
+  if (youtube) return <YouTubeCard playlist={playlist!} load={load} onFail={() => setFailedFor(playlist)} />;
+  return (
+    <section className="now-playing game-tune" aria-label="Now playing">
+      <span className="np-note" aria-hidden="true">
+        ♪
+      </span>
+      <div className="np-text">
+        <span className="np-title">{GAME_TUNE.title}</span>
+        <span className="np-artist">{failed ? "The host's playlist can't play here, so the game's own music is on." : GAME_TUNE.artist}</span>
+      </div>
+    </section>
+  );
 }
 
 function YouTubeCard({ playlist, load, onFail }: { playlist: string; load: () => Promise<YtApi>; onFail: () => void }) {
   const slot = useRef<HTMLDivElement | null>(null);
   const fail = useRef(onFail);
   fail.current = onFail;
+  const playerRef = useRef<YtPlayer | null>(null);
+  const [song, setSong] = useState<{ title: string; artist: string } | null>(null);
+  const [playing, setPlaying] = useState(false);
   useEffect(() => {
     let player: YtPlayer | null = null;
     let live = true;
+    const readSong = (p: YtPlayer) => {
+      const d = p.getVideoData?.();
+      if (d?.title) setSong({ title: d.title, artist: d.author ?? "" });
+    };
     load().then(
       (YT) => {
         if (!live || !slot.current) return;
@@ -89,10 +113,17 @@ function YouTubeCard({ playlist, load, onFail }: { playlist: string; load: () =>
           playerVars: { listType: "playlist", list: playlist, autoplay: 1, loop: 1, playsinline: 1, rel: 0, modestbranding: 1 },
           events: {
             onReady: (e) => {
+              playerRef.current = e.target;
               e.target.setVolume(PLAYLIST_VOLUME);
               e.target.setShuffle(true);
               e.target.setLoop(true);
               e.target.playVideo();
+            },
+            // 1 playing, 2 paused: keep the song name and the pause button in step.
+            onStateChange: (e) => {
+              if (!live) return;
+              setPlaying(e.data === 1);
+              if (e.data === 1) readSong(e.target);
             },
             // 2 bad id, 5 can't play here, 100 not found or private, 101/150 not allowed outside YouTube.
             onError: () => live && fail.current(),
@@ -103,13 +134,27 @@ function YouTubeCard({ playlist, load, onFail }: { playlist: string; load: () =>
     );
     return () => {
       live = false;
+      playerRef.current = null;
       player?.destroy();
     };
   }, [playlist, load]);
+  const p = playerRef.current;
   return (
     <section className="now-playing" aria-label="Now playing">
-      <p className="now-playing-title">Now playing: the host's playlist</p>
       <div ref={slot} className="now-playing-player" />
+      <div className="np-text">
+        <span className="np-label">Host's playlist</span>
+        <span className="np-title">{song?.title ?? "Loading the playlist…"}</span>
+        {song?.artist && <span className="np-artist">{song.artist}</span>}
+        <span className="np-buttons">
+          <button type="button" disabled={!p} onClick={() => (playing ? p?.pauseVideo() : p?.playVideo())}>
+            {playing ? "Pause" : "Play"}
+          </button>
+          <button type="button" disabled={!p} onClick={() => p?.nextVideo()}>
+            Next song
+          </button>
+        </span>
+      </div>
     </section>
   );
 }

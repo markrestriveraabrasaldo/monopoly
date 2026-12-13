@@ -22,7 +22,7 @@ The board screen SHALL play a short, cheerful sound for dice, token movement, pa
 ## ADDED Requirements
 
 ### Requirement: Music on the board
-The board screen SHALL play cheerful music made for this game on the start page, in the lobby and during the game, quieter than the effects, unless the room's music setting is off. When the host has set a YouTube playlist, the board SHALL play it through YouTube's embedded player instead, in a "Now playing" card that does not cover the board. The game SHALL NOT include or stream any other recorded music.
+The board screen SHALL play cheerful music made for this game on the start page, in the lobby and during the game, quieter than the effects, unless the room's music setting is off. When the host has set a YouTube playlist, the board SHALL play it through YouTube's embedded player instead, in a "Now playing" mini player beside the history that shows the song and artist, with Pause and Next song, and does not cover the board. The game SHALL NOT include or stream any other recorded music.
 
 #### Scenario: Music in the lobby
 - **WHEN** the board shows the lobby and music is on

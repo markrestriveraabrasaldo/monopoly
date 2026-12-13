@@ -15,7 +15,7 @@ test("the host sets a YouTube playlist from the lobby; only the host sees the fi
   await ana.getByLabel("YouTube playlist link").fill("https://www.youtube.com/playlist?list=PLx0sYbCqOb8TBPRdmBHs5Iftvv9TPboYG");
   await ana.getByRole("button", { name: "Play on the board" }).click();
   await expect(ana.getByText("The board is playing your YouTube playlist.")).toBeVisible();
-  await expect(board.getByRole("region", { name: "Now playing" }).or(board.getByText("can't play here"))).toBeVisible();
+  await expect(board.getByRole("region", { name: "Now playing" })).toContainText(/Host's playlist|can't play here/);
 
   await board.getByRole("button", { name: "Music on" }).click();
   await expect(ana.getByRole("button", { name: "Board music off" })).toBeVisible();

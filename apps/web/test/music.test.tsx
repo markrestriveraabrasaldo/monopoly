@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
-import { BoardMusic, PLAYLIST_VOLUME } from "../src/board/BoardMusic";
+import { BoardMusic, GAME_TUNE, PLAYLIST_VOLUME } from "../src/board/BoardMusic";
 import { playlistId } from "../src/lib/playlist";
 import { HostMusic } from "../src/phone/HostMusic";
 import type { Music } from "../src/sound/music";
@@ -61,8 +61,21 @@ describe("host's music controls on the phone (add-cheerful-music)", () => {
 describe("board music (add-cheerful-music)", () => {
   const fakeMusic = () => ({ set: vi.fn() }) as unknown as Music & { set: ReturnType<typeof vi.fn> };
   const fakeYouTube = () => {
-    const player = { setVolume: vi.fn(), setShuffle: vi.fn(), setLoop: vi.fn(), playVideo: vi.fn(), destroy: vi.fn() };
-    let events: { onReady?: (e: { target: typeof player }) => void; onError?: (e: { data: number }) => void } = {};
+    const player = {
+      setVolume: vi.fn(),
+      setShuffle: vi.fn(),
+      setLoop: vi.fn(),
+      playVideo: vi.fn(),
+      pauseVideo: vi.fn(),
+      nextVideo: vi.fn(),
+      destroy: vi.fn(),
+      getVideoData: () => ({ title: "Tadhana", author: "Up Dharma Down" }),
+    };
+    let events: {
+      onReady?: (e: { target: typeof player }) => void;
+      onError?: (e: { data: number }) => void;
+      onStateChange?: (e: { data: number; target: typeof player }) => void;
+    } = {};
     const opts: unknown[] = [];
     const YT = {
       Player: vi.fn(function (_el: HTMLElement, o: { events: typeof events }) {
@@ -71,18 +84,27 @@ describe("board music (add-cheerful-music)", () => {
         return player;
       }),
     };
-    return { player, opts, load: () => Promise.resolve(YT as never), ready: () => events.onReady?.({ target: player }), error: (n: number) => events.onError?.({ data: n }) };
+    return {
+      player,
+      opts,
+      load: () => Promise.resolve(YT as never),
+      ready: () => events.onReady?.({ target: player }),
+      state: (n: number) => events.onStateChange?.({ data: n, target: player }),
+      error: (n: number) => events.onError?.({ data: n }),
+    };
   };
 
-  it("plays the game's own music when no playlist is set, and stops it when music is off", () => {
+  it("plays the game's own music when no playlist is set, named in the mini player, and stops it when music is off", () => {
     const music = fakeMusic();
     const { rerender } = render(<BoardMusic on playlist={null} music={music} />);
     expect(music.set).toHaveBeenLastCalledWith(true);
+    expect(screen.getByRole("region", { name: "Now playing" }).textContent).toContain(GAME_TUNE.title);
     rerender(<BoardMusic on={false} playlist={null} music={music} />);
     expect(music.set).toHaveBeenLastCalledWith(false);
+    expect(screen.queryByRole("region", { name: "Now playing" })).toBeNull();
   });
 
-  it("plays the host's playlist quietly in a Now playing card instead of the game's music", async () => {
+  it("plays the host's playlist quietly in the mini player, with the song, artist, pause and next", async () => {
     const music = fakeMusic();
     const yt = fakeYouTube();
     render(<BoardMusic on playlist={PL} music={music} load={yt.load} />);
@@ -90,9 +112,17 @@ describe("board music (add-cheerful-music)", () => {
     expect(screen.getByRole("region", { name: "Now playing" })).toBeTruthy();
     await act(async () => {});
     expect(yt.opts[0]).toMatchObject({ host: "https://www.youtube-nocookie.com", playerVars: { listType: "playlist", list: PL } });
-    yt.ready();
+    act(() => yt.ready());
     expect(yt.player.setVolume).toHaveBeenCalledWith(PLAYLIST_VOLUME);
     expect(yt.player.playVideo).toHaveBeenCalled();
+    act(() => yt.state(1));
+    const np = screen.getByRole("region", { name: "Now playing" });
+    expect(np.textContent).toContain("Tadhana");
+    expect(np.textContent).toContain("Up Dharma Down");
+    fireEvent.click(screen.getByRole("button", { name: "Pause" }));
+    expect(yt.player.pauseVideo).toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Next song" }));
+    expect(yt.player.nextVideo).toHaveBeenCalled();
   });
 
   it("falls back to the game's music and says so when the playlist can't play here", async () => {
@@ -101,8 +131,9 @@ describe("board music (add-cheerful-music)", () => {
     render(<BoardMusic on playlist={PL} music={music} load={yt.load} />);
     await act(async () => {});
     act(() => void yt.error(150));
-    expect(screen.queryByRole("region", { name: "Now playing" })).toBeNull();
-    expect(screen.getByRole("status").textContent).toContain("can't play here");
+    const np = screen.getByRole("region", { name: "Now playing" });
+    expect(np.textContent).toContain(GAME_TUNE.title);
+    expect(np.textContent).toContain("can't play here");
     expect(music.set).toHaveBeenLastCalledWith(true);
     expect(yt.player.destroy).toHaveBeenCalled();
   });

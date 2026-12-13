@@ -94,7 +94,6 @@ export function BoardApp({ roomId, boardSecret, joinSecret, origin = location.or
       <div className="board-layout">
         <Board pub={pub}>
           <CenterPanel pub={latestPub} shown={shown} latest={lines[0] ?? null} />
-          <div className="center-music">{musicCard}</div>
         </Board>
         <aside className="sidebar">
           <SideHeader turnMs={turnMs} gameMs={gameMs} />
@@ -103,6 +102,7 @@ export function BoardApp({ roomId, boardSecret, joinSecret, origin = location.or
             <History lines={lines} pub={latestPub} />
             {link && pub.phase === "playing" && <RejoinQr link={link} />}
           </div>
+          {musicCard}
           {controls}
         </aside>
       </div>
