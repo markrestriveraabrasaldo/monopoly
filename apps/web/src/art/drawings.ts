@@ -158,18 +158,17 @@ const GREEN = "#2f7d46", WOOD = "#8a5a2b", STONE = "#cfc2a4", SKY = "#5fb3d9";
 
 /** District landmarks: viewBox 0 0 60 50, ground at y 46. Simple drawings made for this game. */
 export const landmarkArt: Record<string, { label: string; art: string }> = {
-  tondo: { label: "Market stall", art: `${ground}<path d="M8 28 V46 M52 28 V46" fill="none" ${O(2.5)}></path>
-<rect x="8" y="34" width="44" height="12" fill="#c9954d" ${O(2)}></rect>
-${[16, 23, 30, 37, 44].map((x, i) => `<circle cx="${x}" cy="31" r="3.2" fill="${[YEL, "#e0662f", GREEN, YEL, RED][i]}" ${O(1.4)}></circle>`).join("")}
-<path d="M6 14 H54 L58 24 H2 Z" fill="${CREAM}" ${O(2.5)}></path><path d="M14 14 L12 24 M22 14 L21 24 M30 14 V24 M38 14 L39 24 M46 14 L48 24" stroke="${RED}" stroke-width="4"></path><path d="M6 14 H54 L58 24 H2 Z" fill="none" ${O(2.5)}></path>` },
+  tondo: { label: "Cargo ship under a harbour crane", art: `<rect x="1" y="36" width="46" height="11" fill="${SKY}" ${O(2)}></rect><path d="M6 41 q3 -2 6 0 M26 44 q3 -2 6 0" fill="none" stroke="${CREAM}" stroke-width="1.6"></path>
+<rect x="46" y="32" width="13" height="15" fill="${STONE}" ${O(2)}></rect><path d="M52 32 V6 M52 8 H24 M52 8 L58 14 M28 8 V18" fill="none" ${O(2.5)}></path><path d="M52 14 L46 8 M52 20 L58 14" fill="none" stroke="${INK}" stroke-width="1.4"></path><rect x="24.5" y="18" width="7" height="4" fill="${YEL}" ${O(1.4)}></rect>
+<rect x="9" y="25" width="9" height="7" fill="${BLUE}" ${O(1.6)}></rect><rect x="18" y="25" width="9" height="7" fill="${YEL}" ${O(1.6)}></rect><rect x="27" y="25" width="9" height="7" fill="${GREEN}" ${O(1.6)}></rect><rect x="13" y="18" width="9" height="7" fill="${RED}" ${O(1.6)}></rect>
+<path d="M4 32 H44 L39 41 H9 Z" fill="${RED}" ${O(2)}></path><path d="M7 36 H41" stroke="${CREAM}" stroke-width="1.6"></path>` },
   paco: { label: "Round walled garden with a chapel", art: `${ground}<path d="M22 30 Q30 12 38 30 Z" fill="${STONE}" ${O(2.5)}></path><path d="M30 13 V6 M27 8.5 H33" fill="none" ${O(2)}></path>
 <circle cx="9" cy="28" r="6" fill="${GREEN}" ${O(2)}></circle><circle cx="51" cy="28" r="6" fill="${GREEN}" ${O(2)}></circle>
 <path d="M3 46 V36 Q30 26 57 36 V46 Z" fill="${STONE}" ${O(2.5)}></path><path d="M24 46 V37 Q30 31 36 37 V46 Z" fill="${INK}"></path>
 <path d="M8 40 H14 M44 40 H52 M10 44 H18 M42 44 H48" stroke="${INK}" stroke-width="1.2"></path>` },
-  pandacan: { label: "Bridge over the river", art: `<rect x="1" y="34" width="58" height="13" fill="${SKY}" ${O(2)}></rect><path d="M6 40 q3 -2 6 0 M30 43 q3 -2 6 0 M44 39 q3 -2 6 0" fill="none" stroke="${CREAM}" stroke-width="1.6"></path>
-<path d="M3 26 H57 V31 H51 Q43 22 35 31 H25 Q17 22 9 31 H3 Z" fill="${STONE}" ${O(2.5)}></path>
-<path d="M4 26 V19 H56 V26 M14 19 V26 M24 19 V26 M34 19 V26 M44 19 V26" fill="none" ${O(2)}></path>
-<path d="M36 40 Q38 44 42 44 H52 Q55 44 57 40 Z" fill="${RED}" ${O(1.6)}></path>` },
+  pandacan: { label: "Quill and open book, for the poet who lived here", art: `<rect x="9" y="27" width="11" height="10" rx="2" fill="${BLUE}" ${O(2)}></rect><rect x="11.5" y="23.5" width="6" height="3.5" fill="${INK}"></rect>
+<path d="M4 40 Q17 34 30 40 Q43 34 56 40 V46 Q43 40 30 46 Q17 40 4 46 Z" fill="${CREAM}" ${O(2)}></path><path d="M30 40 V46 M10 41 Q17 38.5 25 41.5 M35 41.5 Q43 38.5 50 41" fill="none" stroke="${INK}" stroke-width="1.2"></path>
+<path d="M29 37 Q31 19 50 3 Q52 14 43 21 Q38 29 29 37 Z" fill="${CREAM}" ${O(2)}></path><path d="M29 37 Q38 21 50 3 M40 14 L45 15 M36 20 L42 21.5" fill="none" stroke="${INK}" stroke-width="1.2"></path>` },
   sampaloc: { label: "Books and a graduation cap", art: `${ground}<rect x="9" y="38" width="42" height="8" rx="1" fill="${BLUE}" ${O(2)}></rect><rect x="13" y="30" width="36" height="8" rx="1" fill="${RED}" ${O(2)}></rect><rect x="10" y="22" width="38" height="8" rx="1" fill="${YEL}" ${O(2)}></rect>
 <path d="M45 41 H48 M44 33 H46 M44 25 H45" stroke="${CREAM}" stroke-width="1.6"></path>
 <path d="M20 13 V18 Q30 22 40 18 V13" fill="${INK}"></path><path d="M30 3 L51 10 L30 17 L9 10 Z" fill="${INK}"></path><path d="M47 11 V19" stroke="${YEL}" stroke-width="2"></path><circle cx="47" cy="20" r="2" fill="${YEL}"></circle>` },
@@ -204,9 +203,10 @@ ${[[11, 14], [16, 20], [11, 28], [16, 36], [27, 24], [31, 32], [27, 39], [41, 10
 <path d="M34 3 L44 27 M41 2 L49 26" stroke="${INK}" stroke-width="4.5" stroke-linecap="round"></path><path d="M34 3 L44 27 M41 2 L49 26" stroke="#c9954d" stroke-width="2" stroke-linecap="round"></path>
 <path d="M7 27 H53 Q51 44 30 46 Q9 44 7 27 Z" fill="${RED}" ${O(2.5)}></path><path d="M10 27 q4 -4 8 0 q4 -4 8 0 q4 -4 8 0 q4 -4 8 0 q3 -3 6 0" fill="none" stroke="${YEL}" stroke-width="2.5"></path>
 <circle cx="20" cy="35" r="1.6" fill="${CREAM}"></circle><circle cx="30" cy="38" r="1.6" fill="${CREAM}"></circle><circle cx="40" cy="35" r="1.6" fill="${CREAM}"></circle>` },
-  ortigas: { label: "Skyscrapers", art: `${ground}<rect x="7" y="24" width="12" height="22" fill="${CREAM}" ${O(2)}></rect><rect x="41" y="18" width="12" height="28" fill="${CREAM}" ${O(2)}></rect>
-<rect x="21" y="8" width="18" height="38" fill="${SKY}" ${O(2.5)}></rect><path d="M30 8 V2" fill="none" ${O(2)}></path><path d="M21 16 H39 M21 24 H39 M21 32 H39 M21 40 H39 M30 8 V46" stroke="${INK}" stroke-width="1.2"></path>
-<path d="M10 29 H16 M10 35 H16 M10 41 H16 M44 23 H50 M44 30 H50 M44 37 H50" stroke="${INK}" stroke-width="1.5"></path>` },
+  ortigas: { label: "Shrine statue among office towers", art: `<rect x="2" y="12" width="9" height="34" fill="${CREAM}" ${O(2)}></rect><rect x="49" y="7" width="9" height="39" fill="${CREAM}" ${O(2)}></rect><path d="M4.5 18 H8.5 M4.5 24 H8.5 M4.5 30 H8.5 M51.5 14 H55.5 M51.5 20 H55.5 M51.5 26 H55.5" stroke="${INK}" stroke-width="1.4"></path>
+${ground}<path d="M10 46 V40 H15 V34 H20 V29 H40 V34 H45 V40 H50 V46 Z" fill="${STONE}" ${O(2)}></path>
+<path d="M30 3.5 A5.5 5.5 0 0 1 30 14.5" fill="none" stroke="${YEL}" stroke-width="2"></path><path d="M30 3.5 A5.5 5.5 0 0 0 30 14.5" fill="none" stroke="${YEL}" stroke-width="2"></path>
+<path d="M27 14 L19 19 M33 14 L41 19" fill="none" ${O(2.5)}></path><path d="M24 29 L27 13 H33 L36 29 Z" fill="#4f86c6" ${O(2)}></path><circle cx="30" cy="9" r="3.4" fill="${CREAM}" ${O(1.8)}></circle>` },
   rockwell: { label: "Old power plant with chimneys", art: `${ground}<rect x="12" y="7" width="6" height="22" fill="#b5543c" ${O(2)}></rect><rect x="21" y="11" width="6" height="18" fill="#b5543c" ${O(2)}></rect><path d="M12 12 H18 M21 16 H27" stroke="${CREAM}" stroke-width="2"></path>
 <rect x="5" y="28" width="30" height="18" fill="#b5543c" ${O(2.5)}></rect>${[10, 18, 26].map((x) => `<path d="M${x} 46 V37 Q${x + 2.5} 33 ${x + 5} 37 V46 Z" fill="${INK}"></path>`).join("")}
 <rect x="39" y="10" width="15" height="36" fill="${GLASS}" ${O(2)}></rect><path d="M39 18 H54 M39 26 H54 M39 34 H54 M46.5 10 V46" stroke="${INK}" stroke-width="1.2"></path>` },
@@ -215,9 +215,11 @@ ${Array.from({ length: 11 }, (_, i) => { const a = Math.PI * (0.15 + (0.7 * i) /
   alabang: { label: "House behind a gate", art: `${ground}<rect x="14" y="27" width="32" height="19" fill="${CREAM}" ${O(2.5)}></rect><path d="M10 28 L30 11 L50 28 Z" fill="${RED}" ${O(2.5)}></path>
 <rect x="26" y="33" width="8" height="13" fill="${WOOD}" ${O(1.8)}></rect><rect x="17" y="31" width="6" height="6" fill="${GLASS}" ${O(1.5)}></rect><rect x="37" y="31" width="6" height="6" fill="${GLASS}" ${O(1.5)}></rect>
 <path d="M3 39 H57 ${Array.from({ length: 14 }, (_, i) => `M${5 + i * 4} 46 V37`).join(" ")}" fill="none" stroke="${INK}" stroke-width="1.6"></path>` },
-  salcedo: { label: "Park with trees and a market umbrella", art: `${ground}<path d="M12 46 V30 M48 46 V30" fill="none" stroke="${WOOD}" stroke-width="3.5"></path><circle cx="12" cy="24" r="9" fill="${GREEN}" ${O(2)}></circle><circle cx="48" cy="22" r="10" fill="${GREEN}" ${O(2)}></circle>
-<path d="M30 46 V18" fill="none" ${O(2)}></path><path d="M18 22 Q30 7 42 22 Z" fill="${YEL}" ${O(2)}></path><path d="M30 10 L24 22 M30 10 L36 22" stroke="${RED}" stroke-width="2.5"></path><path d="M18 22 Q30 7 42 22 Z" fill="none" ${O(2)}></path>
-<rect x="22" y="34" width="16" height="4" fill="${CREAM}" ${O(1.6)}></rect>` },
+  salcedo: { label: "Weekend market tent under the office towers", art: `<rect x="5" y="6" width="11" height="40" fill="${SKY}" ${O(2)}></rect><rect x="44" y="2" width="11" height="44" fill="${SKY}" ${O(2)}></rect><path d="M8 12 H13 M8 18 H13 M47 8 H52 M47 14 H52" stroke="${INK}" stroke-width="1.4"></path>
+${ground}<path d="M11 27 V46 M49 27 V46" fill="none" ${O(2.5)}></path>
+<path d="M7 27 L17 15 H43 L53 27 Z" fill="${CREAM}" ${O(2)}></path><path d="M22 15 L19 27 M30 15 V27 M38 15 L41 27" stroke="${RED}" stroke-width="3"></path><path d="M7 27 L17 15 H43 L53 27 Z" fill="none" ${O(2)}></path>
+<path d="M7 27 q2.5 4 5 0 q2.5 4 5 0 q2.5 4 5 0 q2.5 4 5 0 q2.5 4 5 0 q2.5 4 5 0 q2.5 4 5 0 q2.5 4 5 0 q2.5 4 5 0" fill="${RED}" ${O(1.6)}></path>
+<rect x="15" y="37" width="30" height="5" fill="#8a5a2b" ${O(1.8)}></rect><circle cx="20" cy="34.5" r="2.6" fill="#f29a30" ${O(1.4)}></circle><circle cx="26" cy="34.5" r="2.6" fill="${GREEN}" ${O(1.4)}></circle><circle cx="32" cy="34.5" r="2.6" fill="${RED}" ${O(1.4)}></circle><circle cx="38" cy="34.5" r="2.6" fill="${YEL}" ${O(1.4)}></circle>` },
   bgc: { label: "Modern towers and a bicycle on the lawn", art: `<rect x="1" y="40" width="58" height="7" fill="${GREEN}" ${O(2)}></rect><rect x="12" y="16" width="12" height="24" fill="${CREAM}" ${O(2)}></rect><path d="M15 22 H21 M15 28 H21 M15 34 H21" stroke="${INK}" stroke-width="1.5"></path>
 <path d="M28 40 V12 L44 5 V40 Z" fill="${GLASS}" ${O(2.5)}></path><path d="M28 20 L44 14 M28 28 L44 23 M28 35 L44 31" stroke="${INK}" stroke-width="1.2"></path>
 <circle cx="42" cy="42" r="4" fill="none" stroke="${INK}" stroke-width="1.8"></circle><circle cx="54" cy="42" r="4" fill="none" stroke="${INK}" stroke-width="1.8"></circle><path d="M42 42 L46 36 H52 L54 42 M46 36 L48 42 H42 M51 33 H54" fill="none" stroke="${RED}" stroke-width="1.8" stroke-linejoin="round"></path>` },
