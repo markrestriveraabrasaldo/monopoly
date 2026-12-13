@@ -197,7 +197,8 @@ tr.winner { font-weight: 800; color: var(--green); }
 .house.tower { width: 2.1cqw; height: 2.2cqw; background: var(--red); clip-path: polygon(50% 0, 100% 30%, 100% 100%, 0 100%, 0 30%); }
 
 .token-layer { position: absolute; inset: 0; pointer-events: none; }
-.token { position: absolute; filter: drop-shadow(0.25cqw 0 0 var(--cream)) drop-shadow(-0.25cqw 0 0 var(--cream)) drop-shadow(0 0.25cqw 0 var(--cream)) drop-shadow(0 -0.25cqw 0 var(--cream)) drop-shadow(0 0.45cqw 0.2cqw rgba(0, 0, 0, 0.5)); }
+/* A white sticker edge, then an ink outline and a drop shadow, so a token stands out on any square colour. */
+.token { position: absolute; filter: drop-shadow(0.22cqw 0 0 #fff) drop-shadow(-0.22cqw 0 0 #fff) drop-shadow(0 0.22cqw 0 #fff) drop-shadow(0 -0.22cqw 0 #fff) drop-shadow(0.16cqw 0 0 var(--ink)) drop-shadow(-0.16cqw 0 0 var(--ink)) drop-shadow(0 0.16cqw 0 var(--ink)) drop-shadow(0 -0.16cqw 0 var(--ink)) drop-shadow(0.2cqw 0.55cqw 0.15cqw rgba(0, 0, 0, 0.55)); }
 .token .token-art { display: block; width: 100%; height: auto; }
 .token.detained .bars { position: absolute; inset: -6% 10%; background: repeating-linear-gradient(90deg, transparent 0 18%, var(--ink) 18% 26%); opacity: 0.85; border-radius: 0.3cqw; }
 .token.current { z-index: 3; }
