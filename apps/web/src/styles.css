@@ -200,7 +200,7 @@ tr.winner { font-weight: 800; color: var(--green); }
 .owner, .owner-chip { display: inline-grid; place-items: center; width: 2.6cqw; height: 2.6cqw; border-radius: 50%; font-family: var(--body); font-weight: 800; font-size: clamp(8px, 1.4cqw, 26px); line-height: 1; border: 0.24cqw solid var(--ink); flex: none; }
 .houses { display: flex; gap: 0.25cqw; align-items: center; justify-content: center; }
 .square.side-left .houses, .square.side-right .houses { flex-direction: column; }
-.house { display: block; max-width: none; width: 3cqw; height: 3cqw; flex: none; margin: -0.8cqw -0.2cqw; position: relative; z-index: 1; filter: drop-shadow(0 0.15cqw 0 rgba(0, 0, 0, 0.4)); }
+.house { display: block; max-width: none; width: 3cqw; height: 3cqw; flex: none; margin: -0.8cqw -0.2cqw; position: relative; z-index: 1; filter: drop-shadow(0 0.12cqw 0.1cqw rgba(0, 0, 0, 0.35)); }
 .square.side-left .house, .square.side-right .house { width: 2.3cqw; height: 2.3cqw; margin: -0.3cqw -0.9cqw; }
 .house.tower { width: 3.6cqw; height: 4.8cqw; margin: -1.8cqw 0 -0.6cqw; }
 .square.side-left .house.tower, .square.side-right .house.tower { width: 3.4cqw; height: 4.5cqw; margin: 0 -1.1cqw; }
