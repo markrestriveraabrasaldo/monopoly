@@ -10,15 +10,21 @@
     "run_worker_first": ["/api/*"]
   },
   "durable_objects": {
-    "bindings": [{ "name": "ROOMS", "class_name": "RoomObject" }]
+    "bindings": [
+      { "name": "ROOMS", "class_name": "RoomObject" },
+      { "name": "LIMITER", "class_name": "LimiterObject" }
+    ]
   },
-  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["RoomObject"] }],
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["RoomObject", "LimiterObject"] }],
   "observability": { "enabled": true },
   "env": {
     "preview": {
       "name": "manila-tycoon-exposed-preview",
       "durable_objects": {
-        "bindings": [{ "name": "ROOMS", "class_name": "RoomObject" }]
+        "bindings": [
+          { "name": "ROOMS", "class_name": "RoomObject" },
+          { "name": "LIMITER", "class_name": "LimiterObject" }
+        ]
       }
     }
   }

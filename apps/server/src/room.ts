@@ -1,0 +1,517 @@
+import { DurableObject } from "cloudflare:workers";
+import {
+  apply,
+  clocksRunning,
+  createGame,
+  findPlayer,
+  HOST_HANDOVER_MS,
+  MAX_MESSAGE_BYTES,
+  privateView,
+  publicView,
+  ROOM_TTL_MS,
+  TICK_MS,
+  TRANSFER_TTL_MS,
+  type Action,
+  type ClientMessage,
+  type GameEvent,
+  type GameState,
+  type SeatId,
+  type ServerError,
+  type ServerMessage,
+} from "@mte/engine";
+import { randomId, randomSecret, sameHash, secureRandom, sha256 } from "./crypto";
+import { logError, logWarn } from "./log";
+import { parseClientMessage } from "./schema";
+
+const STATE_VERSION = 1;
+
+/** Who a socket has proven to be. Stored on the socket so it survives hibernation. */
+type Attachment =
+  | { role: "pending"; client: string }
+  | { role: "joiner"; client: string }
+  | { role: "board"; client: string }
+  | { role: "seat"; client: string; seat: SeatId };
+
+interface Snapshot {
+  state: GameState;
+  lastActivity: number;
+}
+
+interface JournalRow {
+  ok: boolean;
+  reason?: ServerError;
+}
+
+/**
+ * One game room. Processes one message at a time, saves after every accepted
+ * action, and sends each socket only what it is allowed to see.
+ */
+export class RoomObject extends DurableObject<Env> {
+  /** Injected for tests. */
+  now: () => number = () => Date.now();
+  random: () => number = secureRandom;
+
+  private snap: Snapshot | null = null;
+  private roomId: string | null = null;
+  private alarmAt: number | null = null;
+
+  constructor(ctx: DurableObjectState, env: Env) {
+    super(ctx, env);
+    ctx.storage.sql.exec(`
+      CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
+      CREATE TABLE IF NOT EXISTS snapshot (id INTEGER PRIMARY KEY CHECK (id = 1), state TEXT NOT NULL, last_activity INTEGER NOT NULL);
+      CREATE TABLE IF NOT EXISTS seats (seat TEXT PRIMARY KEY, secret_hash TEXT NOT NULL);
+      CREATE TABLE IF NOT EXISTS journal (key TEXT PRIMARY KEY, result TEXT NOT NULL, events TEXT NOT NULL, at INTEGER NOT NULL);
+      CREATE TABLE IF NOT EXISTS transfers (code_hash TEXT PRIMARY KEY, seat TEXT NOT NULL, expires_at INTEGER NOT NULL);
+    `);
+    const row = ctx.storage.sql.exec<{ state: string; last_activity: number }>("SELECT state, last_activity FROM snapshot WHERE id = 1").toArray()[0];
+    if (row) this.snap = { state: JSON.parse(row.state) as GameState, lastActivity: row.last_activity };
+    this.roomId = this.meta("room_id");
+    ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('{"t":"ping"}', '{"t":"pong"}'));
+  }
+
+  // ------------------------------------------------------------ storage helpers
+
+  private meta(key: string): string | null {
+    const r = this.ctx.storage.sql.exec<{ value: string }>("SELECT value FROM meta WHERE key = ?", key).toArray()[0];
+    return r?.value ?? null;
+  }
+
+  /** Writes the snapshot (1 row) and, when given, the journal row (1 row) in one transaction. */
+  persist(snap: Snapshot, journal?: { key: string; result: JournalRow; events: GameEvent[] }): void {
+    this.ctx.storage.transactionSync(() => this.writeRows(snap, journal));
+  }
+
+  private writeRows(snap: Snapshot, journal?: { key: string; result: JournalRow; events: GameEvent[] }): void {
+    {
+      this.ctx.storage.sql.exec(
+        "INSERT INTO snapshot (id, state, last_activity) VALUES (1, ?, ?) ON CONFLICT(id) DO UPDATE SET state = excluded.state, last_activity = excluded.last_activity",
+        JSON.stringify(snap.state),
+        snap.lastActivity,
+      );
+      if (journal) {
+        this.ctx.storage.sql.exec(
+          "INSERT INTO journal (key, result, events, at) VALUES (?, ?, ?, ?)",
+          journal.key,
+          JSON.stringify(journal.result),
+          JSON.stringify(journal.events),
+          this.now(),
+        );
+      }
+    }
+  }
+
+  // ------------------------------------------------------------ RPC from the Worker
+
+  /** Creates the room. Returns false if this id is already in use. */
+  async create(roomId: string, joinSecret: string, boardSecret: string): Promise<boolean> {
+    if (this.snap) return false;
+    const now = this.now();
+    const [joinHash, boardHash] = await Promise.all([sha256(joinSecret), sha256(boardSecret)]);
+    const snap: Snapshot = { state: createGame(now), lastActivity: now };
+    this.ctx.storage.transactionSync(() => {
+      this.ctx.storage.sql.exec("INSERT INTO meta (key, value) VALUES ('room_id', ?), ('join_hash', ?), ('board_hash', ?), ('version', ?)", roomId, joinHash, boardHash, String(STATE_VERSION));
+      this.writeRows(snap);
+    });
+    this.snap = snap;
+    this.roomId = roomId;
+    await this.scheduleAlarm();
+    return true;
+  }
+
+  /** Upgrades a request to a room WebSocket. */
+  override async fetch(request: Request): Promise<Response> {
+    if (request.headers.get("Upgrade") !== "websocket") return new Response("Expected WebSocket", { status: 426 });
+    const pair = new WebSocketPair();
+    const [client, server] = Object.values(pair) as [WebSocket, WebSocket];
+    this.ctx.acceptWebSocket(server);
+    const attachment: Attachment = { role: "pending", client: request.headers.get("x-client-key") ?? "unknown" };
+    server.serializeAttachment(attachment);
+    return new Response(null, { status: 101, webSocket: client });
+  }
+
+  // ------------------------------------------------------------ socket events
+
+  override async webSocketMessage(ws: WebSocket, raw: string | ArrayBuffer): Promise<void> {
+    if (typeof raw !== "string" || raw.length > MAX_MESSAGE_BYTES) {
+      this.send(ws, { t: "error", reason: "bad_message" });
+      return;
+    }
+    const msg = parseClientMessage(raw);
+    if (!msg) {
+      this.send(ws, { t: "error", reason: "bad_message" });
+      return;
+    }
+    const att = ws.deserializeAttachment() as Attachment;
+    try {
+      await this.handle(ws, att, msg);
+    } catch (err) {
+      logError({ room: this.roomId ?? undefined, event: "message_failed" }, err);
+      this.send(ws, { t: "error", reason: "try_again" });
+    }
+  }
+
+  override async webSocketClose(ws: WebSocket, code: number, reason: string): Promise<void> {
+    const att = ws.deserializeAttachment() as Attachment;
+    try {
+      ws.close(code >= 1000 && code < 5000 && ![1004, 1005, 1006, 1015].includes(code) ? code : 1000, reason);
+    } catch {
+      // already closed
+    }
+    if (att.role === "seat") await this.seatSocketGone(att.seat, ws);
+  }
+
+  override async webSocketError(ws: WebSocket): Promise<void> {
+    const att = ws.deserializeAttachment() as Attachment;
+    if (att.role === "seat") await this.seatSocketGone(att.seat, ws);
+  }
+
+  private async seatSocketGone(seat: SeatId, closing: WebSocket): Promise<void> {
+    const others = this.socketsFor(seat).filter((w) => w !== closing && w.readyState === WebSocket.OPEN);
+    if (others.length > 0) return;
+    await this.system({ type: "disconnect", seat });
+  }
+
+  // ------------------------------------------------------------ message handling
+
+  private async handle(ws: WebSocket, att: Attachment, msg: ClientMessage): Promise<void> {
+    if (msg.t === "ping") {
+      this.send(ws, { t: "pong" });
+      return;
+    }
+    if (!this.snap) {
+      await this.recordFailure(att.client);
+      this.send(ws, { t: "error", reason: "room_not_found", fatal: true });
+      ws.close(4004, "room_not_found");
+      return;
+    }
+    if (this.meta("version") !== String(STATE_VERSION) || this.snap.state.version !== STATE_VERSION) {
+      this.send(ws, { t: "error", reason: "old_version", fatal: true });
+      ws.close(4009, "old_version");
+      return;
+    }
+    if (msg.t === "hello") return this.hello(ws, att, msg);
+    if (att.role === "pending") {
+      this.send(ws, { t: "error", reason: "not_authenticated" });
+      return;
+    }
+    if (msg.t === "join") return this.join(ws, att, msg.nickname, msg.token);
+    if (att.role === "board" || att.role === "joiner") {
+      if (msg.t === "act") this.send(ws, { t: "ack", id: msg.id, ok: false, reason: "not_allowed" });
+      else this.send(ws, { t: "error", reason: "not_allowed" });
+      return;
+    }
+    if (msg.t === "act") return this.act(ws, att.seat, msg.id, msg.action);
+    if (msg.t === "transfer") return this.issueTransfer(ws, att.seat, msg.seat);
+  }
+
+  private async hello(ws: WebSocket, att: Attachment, msg: Extract<ClientMessage, { t: "hello" }>): Promise<void> {
+    if (att.role !== "pending") {
+      this.send(ws, { t: "error", reason: "not_allowed" });
+      return;
+    }
+    if (await this.isBlocked(att.client)) {
+      this.send(ws, { t: "error", reason: "too_many_attempts", fatal: true });
+      ws.close(4029, "too_many_attempts");
+      return;
+    }
+    const state = this.snap!.state;
+    const roomId = this.roomId!;
+
+    if (msg.board) {
+      if (sameHash(await sha256(msg.board), this.meta("board_hash") ?? "")) {
+        ws.serializeAttachment({ role: "board", client: att.client } satisfies Attachment);
+        this.send(ws, { t: "welcome", role: "board", roomId });
+        this.sendState(ws, []);
+        return;
+      }
+      return this.reject(ws, att.client, "room_not_found");
+    }
+
+    if (msg.seat) {
+      const seat = await this.seatForSecret(msg.seat);
+      const p = seat ? findPlayer(state, seat) : undefined;
+      if (!seat || !p || (!p.inGame && p.outReason !== "bankrupt")) return this.reject(ws, att.client, "seat_invalid");
+      return this.authenticateSeat(ws, att.client, seat);
+    }
+
+    if (msg.transfer) {
+      const seat = await this.consumeTransfer(msg.transfer);
+      if (!seat) return this.reject(ws, att.client, "transfer_invalid");
+      const secret = randomSecret();
+      this.ctx.storage.sql.exec("UPDATE seats SET secret_hash = ? WHERE seat = ?", await sha256(secret), seat);
+      for (const old of this.socketsFor(seat)) {
+        this.send(old, { t: "error", reason: "seat_invalid", fatal: true });
+        old.serializeAttachment({ role: "pending", client: att.client } satisfies Attachment);
+        old.close(4001, "seat_moved");
+      }
+      this.send(ws, { t: "seated", seat, seatSecret: secret });
+      return this.authenticateSeat(ws, att.client, seat);
+    }
+
+    if (msg.join) {
+      if (!sameHash(await sha256(msg.join), this.meta("join_hash") ?? "")) return this.reject(ws, att.client, "room_not_found");
+      if (state.phase !== "lobby") {
+        this.send(ws, { t: "error", reason: "game_in_progress", fatal: true });
+        ws.close(4003, "game_in_progress");
+        return;
+      }
+      ws.serializeAttachment({ role: "joiner", client: att.client } satisfies Attachment);
+      this.send(ws, { t: "welcome", role: "joiner", roomId });
+      this.sendState(ws, []);
+      return;
+    }
+    return this.reject(ws, att.client, "not_authenticated");
+  }
+
+  private async reject(ws: WebSocket, client: string, reason: ServerError): Promise<void> {
+    await this.recordFailure(client);
+    logWarn({ room: this.roomId ?? undefined, event: "hello_rejected", reason });
+    this.send(ws, { t: "error", reason, fatal: true });
+    ws.close(4001, reason);
+  }
+
+  private async authenticateSeat(ws: WebSocket, client: string, seat: SeatId): Promise<void> {
+    ws.serializeAttachment({ role: "seat", client, seat } satisfies Attachment);
+    this.send(ws, { t: "welcome", role: "seat", seat, roomId: this.roomId! });
+    const p = findPlayer(this.snap!.state, seat);
+    if (p && !p.connected && p.inGame) await this.system({ type: "connect", seat });
+    else this.sendState(ws, []);
+  }
+
+  private async join(ws: WebSocket, att: Attachment, nickname: string, token: string): Promise<void> {
+    if (att.role !== "joiner") {
+      this.send(ws, { t: "error", reason: "not_allowed" });
+      return;
+    }
+    const seat = randomId(16);
+    const now = this.now();
+    const r = apply(this.snap!.state, { type: "join", seat, nickname, token }, { actor: null, now, random: this.random });
+    if (!r.ok) {
+      this.send(ws, { t: "error", reason: r.reason });
+      return;
+    }
+    const secret = randomSecret();
+    const hash = await sha256(secret);
+    const snap: Snapshot = { state: r.state, lastActivity: now };
+    try {
+      this.ctx.storage.transactionSync(() => {
+        this.ctx.storage.sql.exec("INSERT INTO seats (seat, secret_hash) VALUES (?, ?)", seat, hash);
+        this.writeRows(snap);
+      });
+    } catch (err) {
+      logError({ room: this.roomId ?? undefined, event: "save_failed" }, err);
+      this.send(ws, { t: "error", reason: "try_again" });
+      return;
+    }
+    this.snap = snap;
+    this.send(ws, { t: "seated", seat, seatSecret: secret });
+    ws.serializeAttachment({ role: "seat", client: att.client, seat } satisfies Attachment);
+    this.send(ws, { t: "welcome", role: "seat", seat, roomId: this.roomId! });
+    this.broadcast(r.events);
+    await this.scheduleAlarm();
+  }
+
+  private async act(ws: WebSocket, seat: SeatId, id: string, action: Action): Promise<void> {
+    const key = `${seat}:${id}`;
+    const prior = this.ctx.storage.sql.exec<{ result: string }>("SELECT result FROM journal WHERE key = ?", key).toArray()[0];
+    if (prior) {
+      const res = JSON.parse(prior.result) as JournalRow;
+      this.send(ws, { t: "ack", id, ok: res.ok, ...(res.reason ? { reason: res.reason } : {}) });
+      return;
+    }
+    const now = this.now();
+    const r = apply(this.snap!.state, action, { actor: seat, now, random: this.random });
+    if (!r.ok) {
+      this.send(ws, { t: "ack", id, ok: false, reason: r.reason });
+      return;
+    }
+    const snap: Snapshot = { state: r.state, lastActivity: now };
+    try {
+      this.persist(snap, { key, result: { ok: true }, events: r.events });
+    } catch (err) {
+      logError({ room: this.roomId ?? undefined, event: "save_failed" }, err);
+      this.send(ws, { t: "ack", id, ok: false, reason: "try_again" });
+      return;
+    }
+    this.snap = snap;
+    this.send(ws, { t: "ack", id, ok: true });
+    this.broadcast(r.events);
+    if (r.state.phase !== "lobby") this.closeJoiners();
+    await this.closeRemovedSeats();
+    await this.scheduleAlarm();
+  }
+
+  /** Applies a server-originated action (connect, disconnect, tick). */
+  private async system(action: Action): Promise<void> {
+    if (!this.snap) return;
+    const r = apply(this.snap.state, action, { actor: null, now: this.now(), random: this.random });
+    if (!r.ok) return;
+    const snap: Snapshot = { state: r.state, lastActivity: this.snap.lastActivity };
+    try {
+      this.persist(snap);
+    } catch (err) {
+      logError({ room: this.roomId ?? undefined, event: "save_failed" }, err);
+      return;
+    }
+    this.snap = snap;
+    if (r.events.length > 0 || action.type !== "tick") this.broadcast(r.events);
+    await this.closeRemovedSeats();
+    await this.scheduleAlarm();
+  }
+
+  // ------------------------------------------------------------ seat transfer
+
+  private async issueTransfer(ws: WebSocket, from: SeatId, target: SeatId): Promise<void> {
+    const state = this.snap!.state;
+    if (state.host !== from) {
+      this.send(ws, { t: "error", reason: "not_host" });
+      return;
+    }
+    const p = findPlayer(state, target);
+    if (!p || !p.inGame) {
+      this.send(ws, { t: "error", reason: "unknown_player" });
+      return;
+    }
+    const code = randomSecret();
+    const expiresAt = this.now() + TRANSFER_TTL_MS;
+    this.ctx.storage.sql.exec("DELETE FROM transfers WHERE seat = ? OR expires_at < ?", target, this.now());
+    this.ctx.storage.sql.exec("INSERT INTO transfers (code_hash, seat, expires_at) VALUES (?, ?, ?)", await sha256(code), target, expiresAt);
+    this.send(ws, { t: "transferCode", seat: target, code, expiresAt });
+  }
+
+  private async consumeTransfer(code: string): Promise<SeatId | null> {
+    const hash = await sha256(code);
+    const row = this.ctx.storage.sql.exec<{ seat: string; expires_at: number }>("SELECT seat, expires_at FROM transfers WHERE code_hash = ?", hash).toArray()[0];
+    if (!row) return null;
+    this.ctx.storage.sql.exec("DELETE FROM transfers WHERE code_hash = ?", hash);
+    if (row.expires_at < this.now()) return null;
+    const p = findPlayer(this.snap!.state, row.seat);
+    return p?.inGame ? row.seat : null;
+  }
+
+  private async seatForSecret(secret: string): Promise<SeatId | null> {
+    const hash = await sha256(secret);
+    const rows = this.ctx.storage.sql.exec<{ seat: string; secret_hash: string }>("SELECT seat, secret_hash FROM seats").toArray();
+    return rows.find((r) => sameHash(r.secret_hash, hash))?.seat ?? null;
+  }
+
+  // ------------------------------------------------------------ alarms: clocks, host handover, expiry
+
+  override async alarm(): Promise<void> {
+    this.alarmAt = null;
+    if (!this.snap) return;
+    const now = this.now();
+    if (now - this.snap.lastActivity >= ROOM_TTL_MS) {
+      await this.destroy();
+      return;
+    }
+    if (this.snap.state.phase !== "ended") await this.system({ type: "tick" });
+    else await this.scheduleAlarm();
+  }
+
+  private nextAlarm(): number | null {
+    if (!this.snap) return null;
+    const now = this.now();
+    const s = this.snap.state;
+    let next = this.snap.lastActivity + ROOM_TTL_MS;
+    if (s.phase !== "ended" && clocksRunning(s)) next = Math.min(next, now + TICK_MS);
+    const host = findPlayer(s, s.host);
+    if (s.phase !== "ended" && host && !host.connected && host.disconnectedAt !== null) {
+      next = Math.min(next, Math.max(now + 1000, host.disconnectedAt + HOST_HANDOVER_MS + 500));
+    }
+    return next;
+  }
+
+  private async scheduleAlarm(): Promise<void> {
+    const next = this.nextAlarm();
+    if (next === null || next === this.alarmAt) return;
+    this.alarmAt = next;
+    await this.ctx.storage.setAlarm(next);
+  }
+
+  /** Deletes everything this room stored. */
+  async destroy(): Promise<void> {
+    for (const ws of this.ctx.getWebSockets()) {
+      this.send(ws, { t: "error", reason: "room_not_found", fatal: true });
+      try {
+        ws.close(4004, "room_not_found");
+      } catch {
+        // ignore
+      }
+    }
+    await this.ctx.storage.deleteAlarm();
+    await this.ctx.storage.deleteAll();
+    this.snap = null;
+    this.roomId = null;
+    this.alarmAt = null;
+  }
+
+  // ------------------------------------------------------------ fan-out
+
+  private socketsFor(seat: SeatId): WebSocket[] {
+    return this.ctx.getWebSockets().filter((w) => {
+      const a = w.deserializeAttachment() as Attachment;
+      return a.role === "seat" && a.seat === seat;
+    });
+  }
+
+  private send(ws: WebSocket, msg: ServerMessage): void {
+    try {
+      ws.send(JSON.stringify(msg));
+    } catch {
+      // socket already gone
+    }
+  }
+
+  private sendState(ws: WebSocket, events: GameEvent[]): void {
+    const att = ws.deserializeAttachment() as Attachment;
+    if (att.role === "pending" || !this.snap) return;
+    const state = this.snap.state;
+    const priv = att.role === "seat" ? privateView(state, att.seat) : null;
+    this.send(ws, { t: "state", public: publicView(state), private: priv, events, serverNow: this.now() });
+  }
+
+  private broadcast(events: GameEvent[]): void {
+    for (const ws of this.ctx.getWebSockets()) this.sendState(ws, events);
+  }
+
+  private closeJoiners(): void {
+    for (const ws of this.ctx.getWebSockets()) {
+      const a = ws.deserializeAttachment() as Attachment;
+      if (a.role === "joiner") {
+        this.send(ws, { t: "error", reason: "game_in_progress", fatal: true });
+        ws.close(4003, "game_in_progress");
+      }
+    }
+  }
+
+  /** Disconnects sockets of seats that were kicked in the lobby, removed or left. */
+  private async closeRemovedSeats(): Promise<void> {
+    const state = this.snap!.state;
+    for (const ws of this.ctx.getWebSockets()) {
+      const a = ws.deserializeAttachment() as Attachment;
+      if (a.role !== "seat") continue;
+      const p = findPlayer(state, a.seat);
+      if (p && (p.inGame || p.outReason === "bankrupt")) continue;
+      this.send(ws, { t: "error", reason: "seat_invalid", fatal: true });
+      ws.serializeAttachment({ role: "pending", client: a.client } satisfies Attachment);
+      ws.close(4001, "removed");
+      if (!p) this.ctx.storage.sql.exec("DELETE FROM seats WHERE seat = ?", a.seat);
+    }
+  }
+
+  // ------------------------------------------------------------ rate limiting
+
+  private limiter(client: string) {
+    return this.env.LIMITER.getByName(client);
+  }
+
+  private async isBlocked(client: string): Promise<boolean> {
+    return this.limiter(client).blocked();
+  }
+
+  private async recordFailure(client: string): Promise<void> {
+    await this.limiter(client).fail();
+  }
+}

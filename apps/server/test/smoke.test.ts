@@ -1,13 +1,14 @@
-import { env, exports } from "cloudflare:workers";
+import { exports } from "cloudflare:workers";
 import { describe, expect, it } from "vitest";
 
-describe("server", () => {
+describe("worker", () => {
   it("answers health checks", async () => {
     const res = await exports.default.fetch("https://example.com/api/health");
-    expect(await res.json()).toEqual({ ok: true });
+    expect(res.status).toBe(200);
+    expect(await res.text()).toBe(JSON.stringify({ ok: true }));
   });
-  it("has a room durable object", async () => {
-    const stub = env.ROOMS.getByName("smoke");
-    expect(await stub.ping()).toBe("pong");
+  it("returns 404 for unknown api paths", async () => {
+    const res = await exports.default.fetch("https://example.com/api/nope");
+    expect(res.status).toBe(404);
   });
 });

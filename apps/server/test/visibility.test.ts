@@ -1,0 +1,148 @@
+import { describe, expect, it } from "vitest";
+import type { ServerMessage } from "@mte/engine";
+import { Client, board, control, createRoom, diceRandom, joinAs, settle, startedRoom } from "./helpers";
+
+const cashFields = (m: unknown): number[] => {
+  const found: number[] = [];
+  const walk = (x: unknown, key?: string) => {
+    if (Array.isArray(x)) x.forEach((v) => walk(v));
+    else if (x && typeof x === "object") for (const [k, v] of Object.entries(x)) walk(v, k);
+    else if (key === "cash" && typeof x === "number") found.push(x);
+  };
+  walk(m);
+  return found;
+};
+
+describe("projections (10.1)", () => {
+  it("sends each phone only its own cash and the board none", async () => {
+    const { room, players } = await startedRoom(3);
+    const b = await board(room);
+    await control(room.roomId, { random: diceRandom(3, 4) });
+    await players[0]!.client.act({ type: "roll" });
+    await players[0]!.client.act({ type: "buy", confirmed: true });
+    await settle();
+    const anaState = await players[0]!.client.latestState();
+    expect(anaState.private).toMatchObject({ seat: players[0]!.seat, cash: 14000 });
+    expect(JSON.stringify(anaState.public)).not.toMatch(/"cash"/);
+    const benState = await players[1]!.client.latestState();
+    expect(benState.private!.cash).toBe(15000);
+    expect(cashFields(benState)).toEqual([15000]);
+    const boardState = await b.latestState();
+    expect(boardState.private).toBeNull();
+    expect(cashFields(boardState)).toEqual([]);
+  });
+
+  it("reveals totals to everyone only after the game ends", async () => {
+    const { room, players } = await startedRoom(2);
+    const b = await board(room);
+    await players[0]!.client.act({ type: "pause" });
+    expect((await b.latestState()).public.results).toBeNull();
+    await players[0]!.client.act({ type: "resume" });
+    expect((await players[1]!.client.act({ type: "leave", confirmed: true })).ok).toBe(true);
+    await settle();
+    const st = await b.latestState();
+    expect(st.public.phase).toBe("ended");
+    expect(st.public.results).toEqual([{ id: players[0]!.seat, cash: 15000, netWorth: 15000 }]);
+    expect(room.roomId).toBeTruthy();
+  });
+});
+
+describe("board connections (10.2)", () => {
+  it("is read-only", async () => {
+    const { room, players } = await startedRoom(2);
+    const b = await board(room);
+    const ack = (await (async () => {
+      b.send({ t: "act", id: "b1", action: { type: "roll" } });
+      return b.next("ack");
+    })()) as Extract<ServerMessage, { t: "ack" }>;
+    expect(ack).toMatchObject({ ok: false, reason: "not_allowed" });
+    const st = await players[0]!.client.latestState();
+    expect(st.public.turn!.rolled).toBe(false);
+  });
+
+  it("cannot be opened with the join code once the game has started, or with a wrong secret", async () => {
+    const { room } = await startedRoom(2);
+    const c = await Client.open(room.roomId);
+    c.send({ t: "hello", board: room.joinSecret });
+    expect((await c.next("error")).reason).toBe("room_not_found");
+    expect(c.msgs.some((m) => m.t === "state")).toBe(false);
+    const d = await Client.open(room.roomId);
+    d.send({ t: "hello", join: room.joinSecret });
+    expect((await d.next("error")).reason).toBe("game_in_progress");
+  });
+});
+
+describe("history and trade privacy (10.3)", () => {
+  it("shows rent amounts, hides trade cash and keeps the open offer between its parties", async () => {
+    const { room, players } = await startedRoom(3);
+    const [ana, ben, carla] = players;
+    const b = await board(room);
+    await control(room.roomId, { random: diceRandom(3, 4) });
+    await ana!.client.act({ type: "roll" });
+    await ana!.client.act({ type: "buy", confirmed: true });
+    await settle();
+    b.clear();
+    carla!.client.clear();
+    expect((await ana!.client.act({ type: "offer", to: ben!.seat, give: { properties: [7], cash: 0, releaseCards: [] }, get: { properties: [], cash: 777, releaseCards: [] } })).ok).toBe(true);
+    await settle();
+    const benState = await ben!.client.latestState();
+    expect(benState.private!.offer).toMatchObject({ from: ana!.seat, get: { cash: 777 } });
+    const carlaState = await carla!.client.latestState();
+    expect(carlaState.private!.offer).toBeNull();
+    expect(JSON.stringify(carla!.client.msgs)).not.toContain("777");
+    expect(JSON.stringify(b.msgs)).not.toContain("777");
+
+    expect((await ben!.client.act({ type: "acceptOffer", confirmed: true })).ok).toBe(true);
+    await settle();
+    const boardMsgs = JSON.stringify(b.msgs);
+    expect(boardMsgs).toContain('"type":"traded"');
+    expect(boardMsgs).not.toContain("777");
+
+    // rent is public with its amount
+    await ana!.client.act({ type: "endTurn" });
+    await control(room.roomId, { random: diceRandom(3, 4) });
+    b.clear();
+    await ben!.client.act({ type: "roll" });
+    await ben!.client.act({ type: "endTurn" });
+    await control(room.roomId, { random: diceRandom(3, 4) });
+    await carla!.client.act({ type: "roll" });
+    await settle();
+    const rent = b.msgs
+      .flatMap((m) => (m.t === "state" ? m.events : []))
+      .find((e) => e.type === "rentPaid");
+    expect(rent).toMatchObject({ from: carla!.seat, to: ben!.seat, amount: 70 });
+  });
+
+  it("refuses a third party acting on the open offer", async () => {
+    const { players } = await startedRoom(3);
+    const [ana, ben, carla] = players;
+    await ana!.client.act({ type: "offer", to: ben!.seat, give: { properties: [], cash: 10, releaseCards: [] }, get: { properties: [], cash: 0, releaseCards: [] } });
+    expect(await carla!.client.act({ type: "acceptOffer", confirmed: true })).toMatchObject({ ok: false, reason: "not_party" });
+  });
+
+  it("never puts secrets or codes into the history", async () => {
+    const room = await createRoom();
+    const b = await board(room);
+    const ana = await joinAs(room, "Ana", "jeepney");
+    await joinAs(room, "Ben", "bangka");
+    await ana.client.act({ type: "start" });
+    await settle();
+    const all = JSON.stringify(b.msgs);
+    expect(all).not.toContain(room.joinSecret);
+    expect(all).not.toContain(room.boardSecret);
+    expect(all).not.toContain(ana.secret);
+  });
+});
+
+describe("rooms are separate (10.4)", () => {
+  it("does not accept a seat from one room in another", async () => {
+    const a = await startedRoom(2);
+    const other = await startedRoom(2);
+    const c = await Client.open(other.room.roomId);
+    c.send({ t: "hello", seat: a.players[0]!.secret });
+    expect((await c.next("error")).reason).toBe("seat_invalid");
+    const d = await Client.open(other.room.roomId);
+    d.send({ t: "hello", board: a.room.boardSecret });
+    expect((await d.next("error")).reason).toBe("room_not_found");
+  });
+});
