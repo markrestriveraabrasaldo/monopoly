@@ -47,6 +47,7 @@ Different people may run different agents (Claude Code, Codex, Cursor and others
 - **Tests.** Every behaviour in a spec delta gets a test. Run tests and lint before saying a task is done, and report real output.
 - **Secrets and user data.** Never commit `.env` files, API keys or real user data (names, addresses, emails, payment details). Use fake seed data.
 - **No third-party memory tools.** Don't send this repo's code or user data to external memory or indexing services. Project knowledge lives in this repo.
+- **Explain the game on screen.** Many players are new to this kind of game. The board and phones must always say what is happening and why, and what each player can do right now. Write this into the specs of every change that adds or touches a rule.
 - **Ask when unsure.** If a requirement is ambiguous, stop and ask in the PR or change folder instead of guessing.
 
 ## Repo map
