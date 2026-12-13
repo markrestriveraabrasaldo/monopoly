@@ -9,7 +9,8 @@
     "lint": "eslint .",
     "typecheck": "pnpm -r typecheck",
     "e2e": "playwright test --trace off",
-    "deploy:preview": "pnpm build && pnpm --filter @mte/server deploy:preview"
+    "deploy:preview": "pnpm build && pnpm --filter @mte/server deploy:preview",
+    "deploy:live": "pnpm build && pnpm --filter @mte/server deploy:live"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.0",

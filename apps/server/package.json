@@ -5,6 +5,7 @@
   "scripts": {
     "dev": "wrangler dev",
     "deploy:preview": "wrangler deploy --env preview",
+    "deploy:live": "wrangler deploy",
     "test": "vitest run",
     "typecheck": "tsc -p tsconfig.json",
     "types": "wrangler types"
