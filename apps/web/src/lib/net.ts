@@ -22,6 +22,8 @@ export type ConnectionStatus = "connecting" | "open" | "reconnecting" | "unreach
 export const HEARTBEAT_MS = 15_000;
 export const DEAD_AFTER_MS = 40_000;
 export const UNREACHABLE_AFTER_FAILURES = 3;
+/** A connection that is not welcomed by the server in this time is abandoned and retried. */
+export const CONNECT_TIMEOUT_MS = 8_000;
 
 export interface Listener {
   state?: (s: RoomSnapshot) => void;
@@ -63,6 +65,8 @@ export class RoomConnection {
   private lastHeard = 0;
   /** Connection attempts in a row that ended before the server welcomed us. */
   failures = 0;
+  /** Connection attempts since the page opened, shown on the connecting screen to help diagnose problems. */
+  attempts = 0;
   status: ConnectionStatus = "connecting";
   last: RoomSnapshot | null = null;
   authenticated = false;
@@ -153,6 +157,19 @@ export class RoomConnection {
     const ws = this.factory(this.url);
     this.ws = ws;
     this.authenticated = false;
+    this.attempts++;
+    // Some phones leave a socket hanging without ever opening or failing; give up on it and try again.
+    const guard = setTimeout(() => {
+      if (this.ws === ws && !this.authenticated) {
+        this.dropped(ws);
+        try {
+          ws.close();
+        } catch {
+          // ignore
+        }
+      }
+    }, CONNECT_TIMEOUT_MS);
+    const clear = () => clearTimeout(guard);
     ws.onopen = () => {
       ws.send(JSON.stringify({ t: "hello", ...this.hello }));
       this.startHeartbeat(ws);
@@ -162,7 +179,10 @@ export class RoomConnection {
       this.lastHeard = Date.now();
       this.onMessage(JSON.parse(String(ev.data)) as ServerMessage);
     };
-    ws.onclose = () => this.dropped(ws);
+    ws.onclose = () => {
+      clear();
+      this.dropped(ws);
+    };
     ws.onerror = () => {
       // onclose follows
     };

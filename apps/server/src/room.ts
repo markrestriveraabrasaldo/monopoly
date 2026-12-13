@@ -309,8 +309,8 @@ export class RoomObject extends DurableObject<Env> {
     ws.serializeAttachment({ role: "seat", client, seat } satisfies Attachment);
     this.send(ws, { t: "welcome", role: "seat", seat, roomId: this.roomId! });
     const p = findPlayer(this.snap!.state, seat);
-    if (p && !p.connected && p.inGame) await this.system({ type: "connect", seat });
-    else this.sendState(ws, []);
+    // A reconnecting phone always gets the game, even if marking it connected could not be saved.
+    if (!(p && !p.connected && p.inGame && (await this.system({ type: "connect", seat })))) this.sendState(ws, []);
     if (this.snap!.state.host === seat) {
       for (const r of this.openRejoins()) this.send(ws, { t: "rejoinRequest", requestId: r.id, seat: r.seat, expiresAt: r.expires_at });
     }
@@ -471,21 +471,23 @@ export class RoomObject extends DurableObject<Env> {
   }
 
   /** Applies a server-originated action (connect, disconnect, tick). */
-  private async system(action: Action): Promise<void> {
-    if (!this.snap) return;
+  /** Returns false if the change could not be saved (nothing was broadcast then). */
+  private async system(action: Action): Promise<boolean> {
+    if (!this.snap) return false;
     const r = apply(this.snap.state, action, { actor: null, now: this.now(), random: this.random });
-    if (!r.ok) return;
+    if (!r.ok) return false;
     const snap: Snapshot = { state: r.state, lastActivity: this.snap.lastActivity };
     try {
       this.persist(snap);
     } catch (err) {
       logError({ room: this.roomId ?? undefined, event: "save_failed" }, err);
-      return;
+      return false;
     }
     this.snap = snap;
     if (r.events.length > 0 || action.type !== "tick") this.broadcast(r.events);
     await this.closeRemovedSeats();
     await this.scheduleAlarm();
+    return true;
   }
 
   // ------------------------------------------------------------ seat transfer

@@ -79,7 +79,8 @@ export function PhoneApp({ roomId, joinSecret, moveCode }: { roomId: string; joi
     );
   }
 
-  if (!room.conn || room.status === "connecting" || !pub) return <Message text="Connecting…" />;
+  if (!room.conn || room.status === "connecting" || !pub)
+    return <Message text={room.conn && room.conn.attempts > 1 ? `Connecting… (try ${room.conn.attempts})` : "Connecting…"} />;
 
   const act = room.conn.act.bind(room.conn);
   const name = nameOf(pub);

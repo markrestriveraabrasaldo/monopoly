@@ -130,6 +130,18 @@ describe("connection layer (11.1)", () => {
     conn.close();
   });
 
+  it("gives up on a connection that never opens and tries again", async () => {
+    const conn = new RoomConnection("room", { seat: "secret" }, factory, "ws://x");
+    const first = FakeSocket.all[0]!;
+    first.close = () => {}; // hangs: never opens, never fails
+    await vi.advanceTimersByTimeAsync(8_000);
+    expect(conn.status).toBe("reconnecting");
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect(FakeSocket.all.length).toBe(2);
+    expect(conn.attempts).toBe(2);
+    conn.close();
+  });
+
   it("delivers state messages to subscribers", () => {
     const conn = new RoomConnection("room", { board: "b" }, factory, "ws://x");
     const states: unknown[] = [];

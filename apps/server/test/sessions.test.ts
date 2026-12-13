@@ -101,3 +101,24 @@ describe("kicked lobby players", () => {
     expect((await c.next("error")).reason).toBe("seat_invalid");
   });
 });
+
+describe("reconnect when saving fails", () => {
+  it("still sends the game to a reconnecting phone", async () => {
+    const { runInDurableObject } = await import("cloudflare:test");
+    const { stub, startedRoom: started } = await import("./helpers");
+    const { room, players } = await started(2);
+    const [, ben] = players;
+    ben!.client.close();
+    await settle();
+    await runInDurableObject(stub(room.roomId), (instance: import("../src/room").RoomObject) => {
+      instance.persist = () => {
+        throw new Error("database is locked");
+      };
+    });
+    const again = await Client.open(room.roomId);
+    again.send({ t: "hello", seat: ben!.secret });
+    await again.next("welcome");
+    const st = await again.next("state");
+    expect(st.private!.seat).toBe(ben!.seat);
+  });
+});

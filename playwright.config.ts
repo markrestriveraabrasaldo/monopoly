@@ -13,7 +13,8 @@ export default defineConfig({
   projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
   webServer: {
     // TEST_HOOKS turns on the local-only clock and dice hooks; it is never set in a deployed environment.
-    command: `pnpm --filter @mte/web build && pnpm --filter @mte/server exec wrangler dev --port ${PORT} --var TEST_HOOKS:1`,
+    // --persist-to keeps test rooms apart from `pnpm dev` rooms, so a test run never touches a game being played.
+    command: `pnpm --filter @mte/web build && pnpm --filter @mte/server exec wrangler dev --port ${PORT} --var TEST_HOOKS:1 --persist-to .wrangler/e2e-state`,
     url: `http://localhost:${PORT}/api/health`,
     reuseExistingServer: false,
     timeout: 180_000,
