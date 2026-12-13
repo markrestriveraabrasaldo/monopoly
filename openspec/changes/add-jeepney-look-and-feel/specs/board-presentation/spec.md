@@ -1,0 +1,115 @@
+# Spec Delta
+
+## Purpose
+
+Sets out how the shared board screen looks: the sign-style squares, their pictures, the vehicle tokens, the centre stage and the player placards, so the board reads clearly on a TV across the room and never shows what must stay private.
+
+## ADDED Requirements
+
+### Requirement: Sign-style squares
+The board SHALL draw each of the 36 squares as a painted route sign showing its name in upright lettering. A district SHALL show its colour band, and an unowned property SHALL show its price. Text on a square SHALL NOT be rotated to follow the board's edge.
+
+#### Scenario: District square
+- **WHEN** the board shows an unowned district
+- **THEN** the square shows the district's name, its set colour band and its price, all upright
+
+#### Scenario: Longest names fit
+- **WHEN** the board shows "Bonifacio Global City" and "Barangay Clearance Fee"
+- **THEN** each name is fully visible inside its own square and does not overlap its neighbours
+
+#### Scenario: Unknown square kind
+- **WHEN** the board is given a square whose kind it has no drawing for
+- **THEN** it still shows the square's name on a plain sign and the rest of the board is unaffected
+
+### Requirement: Pictures match the square
+Every square that is not a district SHALL show a picture of what its name says: Kilometer Zero a road marker, Presinto a police station, Luneta Rest Stop a park monument, Huli Ka! handcuffs, Tsismis speech bubbles, Suerte a clover, transit a train, Kuryente Co-op a power pole, Tubig Works a faucet, Barangay Clearance Fee a stamped paper, Traffic Fine a traffic light. Each picture SHALL have a text name for screen readers.
+
+#### Scenario: Corner square picture
+- **WHEN** the board shows the Luneta Rest Stop corner
+- **THEN** it shows the park monument picture together with the square's name
+
+#### Scenario: Picture missing for a square
+- **WHEN** a non-district square has no picture defined
+- **THEN** the automated content check fails and names that square
+
+### Requirement: Vehicle tokens
+The board SHALL draw each of the 8 tokens as its own vehicle in its own colour, recognisable without a label. Tokens sharing a square SHALL fan out so that each stays visible, and a detained player's token SHALL look different from one that is just visiting Presinto.
+
+#### Scenario: Token on a square
+- **WHEN** a player using the tricycle token stands on Paco
+- **THEN** the tricycle drawing in that token's colour appears on Paco
+
+#### Scenario: Eight tokens on one square
+- **WHEN** 8 players stand on the same square
+- **THEN** all 8 tokens are visible and each can be told apart
+
+#### Scenario: Player out of the game
+- **WHEN** a player is bankrupt or removed
+- **THEN** their token is no longer drawn on the board
+
+### Requirement: Ownership, buildings and mortgages on squares
+A property's square SHALL show its owner's badge in the owner's token colour, its houses or tower on the colour band, and a faded mortgaged look while it is mortgaged.
+
+#### Scenario: Owned district with houses
+- **WHEN** a player owns Tondo with 2 houses
+- **THEN** Tondo shows that player's badge and 2 houses, and no price
+
+#### Scenario: Mortgaged property
+- **WHEN** a property is mortgaged
+- **THEN** its square shows the faded mortgaged look and still shows its owner's badge
+
+#### Scenario: Owner left the game
+- **WHEN** a property's owner is no longer in the game and the property returned to the bank
+- **THEN** the square shows no badge and shows its price again
+
+### Requirement: Centre stage
+The middle of the board SHALL show, in large text, the game's title, whose turn it is, the last dice, the square the current player landed on (with its landmark picture when it is a district) and the most recent public event.
+
+#### Scenario: After a landing
+- **WHEN** a player lands on a district owned by someone else
+- **THEN** the centre shows that district as a large sign with its landmark, its owner and the rent paid
+
+#### Scenario: Before the first roll
+- **WHEN** the game has started and nobody has rolled yet
+- **THEN** the centre shows the title and whose turn it is, with no dice total and no landed square
+
+### Requirement: Player placards without cash
+The board SHALL show one placard per player with their token, nickname, how many properties they own, the sets they own in, and their status (current turn, detained, offline, out). While the game is in progress a placard SHALL NOT show, count or hint at that player's cash.
+
+#### Scenario: Placard contents
+- **WHEN** a game with 4 players is in progress
+- **THEN** the board shows 4 placards, the current player's is highlighted, and none contains a cash amount
+
+#### Scenario: Eight players
+- **WHEN** a game has 8 players, each with a 16-character nickname
+- **THEN** all 8 placards fit on the screen without overlapping and each nickname is readable
+
+#### Scenario: Cash stays off the board
+- **WHEN** any player's cash changes during the game
+- **THEN** nothing on the board screen shows that player's balance before or after the change
+
+#### Scenario: After the game ends
+- **WHEN** the game has ended
+- **THEN** placards may show each remaining player's final cash and net worth
+
+### Requirement: Readable on a television
+On a 1920 by 1080 screen the board SHALL show square names at no less than 16 pixels, all centre-stage and placard text at no less than 20 pixels, and the turn banner, dice total, landed square's name and player nicknames at no less than 32 pixels, with text contrast of at least 4.5 to 1. Hand-drawn wobble and script lettering SHALL NOT be applied to text smaller than 24 pixels.
+
+#### Scenario: Full HD television
+- **WHEN** the board is shown at 1920 by 1080
+- **THEN** every square name is at least 16 pixels tall, the turn banner, dice total, landed square's name and nicknames are at least 32 pixels tall, and no other centre or placard text is under 20 pixels
+
+#### Scenario: Smaller laptop screen
+- **WHEN** the board is shown at 1280 by 720
+- **THEN** the whole board, centre stage and all placards are visible without scrolling and no text overlaps
+
+### Requirement: Art is the game's own
+All drawings, lettering styles and pictures shown SHALL be made for this game. The board SHALL NOT reuse the name, layout, artwork, tokens or card look of any existing board game.
+
+#### Scenario: Originality check
+- **WHEN** the art is reviewed against the originality checklist
+- **THEN** every drawing is recorded as made for this game
+
+#### Scenario: Borrowed artwork found
+- **WHEN** a drawing or sound is found to come from another game or an unlicensed source
+- **THEN** the change is not accepted until it is replaced
