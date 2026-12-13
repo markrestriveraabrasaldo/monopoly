@@ -84,7 +84,7 @@ function YouTubeCard({ playlist, load, onFail }: { playlist: string; load: () =>
         slot.current.replaceChildren(el);
         player = new YT.Player(el, {
           host: "https://www.youtube-nocookie.com",
-          width: 240,
+          width: 200,
           height: 200,
           playerVars: { listType: "playlist", list: playlist, autoplay: 1, loop: 1, playsinline: 1, rel: 0, modestbranding: 1 },
           events: {

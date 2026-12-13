@@ -247,6 +247,8 @@ describe("sound controls (game-sound 7.5, 7.6)", () => {
   const controls = (over: Partial<Parameters<typeof BoardControls>[0]> = {}) => {
     const props = { sound: true, onSound: vi.fn(), level: "full" as const, onLevel: vi.fn(), soundBlocked: false, onUnlock: vi.fn(), ...over };
     render(<BoardControls {...props} />);
+    // Everything but the sound prompt lives behind the Settings button.
+    if (screen.queryByRole("button", { name: "Settings" })) fireEvent.click(screen.getByRole("button", { name: "Settings" }));
     return props;
   };
 
@@ -267,6 +269,15 @@ describe("sound controls (game-sound 7.5, 7.6)", () => {
     const p = controls({ soundBlocked: true });
     fireEvent.click(screen.getByRole("button", { name: "Tap for sound" }));
     expect(p.onUnlock).toHaveBeenCalled();
+  });
+
+  it("keeps the settings folded away until Settings is tapped, and Escape closes them", () => {
+    render(<BoardControls sound onSound={vi.fn()} level="full" onLevel={vi.fn()} soundBlocked={false} onUnlock={vi.fn()} />);
+    expect(screen.queryByRole("group", { name: "Board settings" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Settings" }));
+    expect(screen.getByRole("group", { name: "Board settings" })).toBeTruthy();
+    fireEvent.keyDown(document, { key: "Escape" });
+    expect(screen.queryByRole("group", { name: "Board settings" })).toBeNull();
   });
 
   it("changing the motion level is offered on the board", () => {

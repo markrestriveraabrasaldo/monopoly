@@ -344,7 +344,35 @@ tr.winner { font-weight: 800; color: var(--green); }
 .rejoin-qr svg { width: clamp(80px, 7.5vw, 190px); height: auto; }
 .rejoin-qr h3 { font-family: var(--sign); font-weight: 400; text-transform: uppercase; letter-spacing: 0.03em; font-size: clamp(13px, 1.3vw, 34px); line-height: 1.1; margin: 0; }
 .rejoin-qr .scan { font-family: var(--sign); text-transform: uppercase; color: var(--red); font-size: clamp(13px, 1.3vw, 34px); line-height: 1.1; display: block; margin-top: 0.3vw; }
-.board-controls { display: flex; gap: 0.6rem; align-items: center; flex-wrap: wrap; color: var(--cream); }
+.board-controls { position: relative; display: flex; gap: 0.6rem; align-items: center; justify-content: flex-end; color: var(--cream); }
+.settings-btn { display: inline-flex; gap: 0.4em; align-items: center; }
+.settings-pop { position: absolute; right: 0; bottom: calc(100% + 0.6rem); z-index: 30; background: var(--cream); color: var(--ink); border: 3px solid var(--ink); border-radius: 12px; box-shadow: 0 6px 0 rgba(0, 0, 0, 0.3); padding: 0.9rem 1rem; display: flex; flex-direction: column; gap: 0.8rem; min-width: min(26rem, 80vw); }
+.settings-grid { display: grid; grid-template-columns: auto 1fr; gap: 0.55rem 1rem; align-items: center; }
+.settings-grid button, .settings-grid select { justify-self: stretch; }
+.settings-label { font-family: var(--sign); text-transform: uppercase; letter-spacing: 0.04em; font-size: clamp(13px, 0.9vw, 24px); }
+.settings-new { border-top: 2px dashed rgba(0, 0, 0, 0.25); padding-top: 0.7rem; display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; }
+.settings-new .new-game-note { color: var(--ink); }
+.board-grid .center { position: relative; }
+.center-music { position: absolute; right: 1cqw; bottom: 0.6cqw; z-index: 2; }
+.center-music:empty { display: none; }
+/* Five to eight players: two columns of smaller placards, the name on one line and the sign count under it. */
+.placards.dense { gap: 0.7vw; }
+.placards.dense .placard { display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-rows: auto auto; column-gap: 0.8vw; row-gap: 0.2vw; align-content: center; padding: 0.5vw 0.9vw 0.5vw 1.9vw; }
+.placards.dense .placard-stripe { width: 0.8vw; }
+.placards.dense .placard-token { grid-row: 1 / span 2; align-self: center; }
+.placards.dense .pname { font-size: clamp(14px, 1.35vw, 36px); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; overflow-wrap: normal; }
+.placards.dense .name-row { flex-wrap: nowrap; }
+.placards.dense .tags .tag { font-size: clamp(10px, 0.8vw, 22px); }
+.placards.dense .owns { grid-column: 2; justify-self: start; font-size: clamp(11px, 0.95vw, 26px); }
+/* Many players: a tighter "Who goes first" sign. */
+.opening.many { gap: 0.3cqw; padding: 1cqw 1.3cqw; }
+.opening.many .opening-title { font-size: clamp(14px, 2.3cqw, 48px); }
+.opening.many .opening-sub { font-size: clamp(11px, 1.2cqw, 24px); }
+.opening.many .opening-list { gap: 0.15cqw; }
+.opening.many .opening-list li { padding: 0.15cqw 0.5cqw; font-size: clamp(11px, 1.35cqw, 28px); }
+.opening.many .opening-dice .die { width: 1.6cqw; height: 1.6cqw; }
+.opening.many .opening-token { width: 2.2cqw; }
+.opening.many .opening-reroll { margin-top: -0.4em; font-size: 0.7em; }
 .board-controls button { font-size: clamp(13px, 0.9vw, 24px); }
 .board-controls button.armed { background: var(--red); color: #fff; }
 .new-game-note { flex-basis: 100%; font-weight: 800; font-size: clamp(12px, 0.85vw, 22px); }
@@ -355,9 +383,9 @@ tr.winner { font-weight: 800; color: var(--green); }
 .host-choice p { margin: 0; font-weight: 800; }
 .home-music { position: absolute; top: 1rem; right: 1rem; }
 .lobby-music { position: absolute; top: 1rem; left: 1rem; display: flex; flex-direction: column; align-items: flex-start; gap: 0.6rem; }
-.now-playing { background: var(--cream); color: var(--ink); border: 3px solid var(--ink); border-radius: 12px; padding: 0.5rem; display: inline-flex; flex-direction: column; gap: 0.35rem; }
-.now-playing-title { margin: 0; font-weight: 800; font-size: clamp(12px, 0.8vw, 20px); }
-.now-playing-player, .now-playing-player iframe { width: 240px; height: 200px; display: block; border-radius: 6px; }
+.now-playing { box-shadow: 0 0.5cqw 0 rgba(0, 0, 0, 0.3); transform: rotate(1deg); background: var(--cream); color: var(--ink); border: 3px solid var(--ink); border-radius: 12px; padding: 0.5rem; display: inline-flex; flex-direction: column; gap: 0.35rem; }
+.now-playing-title { margin: 0; font-family: var(--sign); text-transform: uppercase; letter-spacing: 0.04em; font-size: clamp(11px, 0.75vw, 20px); }
+.now-playing-player, .now-playing-player iframe { width: 200px; height: 200px; display: block; border-radius: 6px; }
 .now-playing-error { margin: 0; font-weight: 800; font-size: clamp(12px, 0.85vw, 22px); color: var(--cream); flex-basis: 100%; }
 .host-music { margin: 1rem 0; display: flex; flex-direction: column; gap: 0.5rem; }
 .host-music h3 { margin: 0; }

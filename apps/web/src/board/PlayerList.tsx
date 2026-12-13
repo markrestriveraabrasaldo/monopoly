@@ -14,7 +14,7 @@ export function PlayerList({ pub }: { pub: PublicView }) {
   const ordered = pub.order.length ? pub.order.map((id) => pub.players.find((p) => p.id === id)!).filter(Boolean) : pub.players;
   const results = pub.phase === "ended" ? pub.results : null;
   return (
-    <ul className={`player-list placards n${ordered.length}`} aria-label="Players">
+    <ul className={`player-list placards n${ordered.length}${ordered.length > 4 ? " dense" : ""}`} aria-label="Players">
       {ordered.map((p, i) => {
         const owned = Object.entries(pub.properties)
           .filter(([, prop]) => prop.owner === p.id)
