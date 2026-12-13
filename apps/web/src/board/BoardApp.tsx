@@ -1,4 +1,5 @@
 import { Die } from "../components/Die";
+import { Buildings } from "../components/Buildings";
 import { FullscreenButton } from "../components/FullscreenButton";
 import { NewGameButton } from "../components/NewGameButton";
 import { BoardMusic } from "./BoardMusic";
@@ -385,7 +386,7 @@ function LandedSign({ index, pub, payment }: { index: number; pub: PublicView; p
   return (
     <div className="landed" data-landed aria-label={`Landed on ${sq.name}`} style={{ "--band": band } as CSSProperties}>
       <div className="landed-band" aria-hidden="true">
-        {level > 0 && (level === 5 ? <span className="house tower" /> : Array.from({ length: level }, (_, i) => <span key={i} className="house" />))}
+        <Buildings level={level} />
       </div>
       <div className="landed-name" style={{ fontSize: `clamp(14px, ${nameSize(sq.name)}cqw, 88px)` }}>
         {sq.name}

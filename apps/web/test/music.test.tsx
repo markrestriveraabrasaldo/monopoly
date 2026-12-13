@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
-import { BoardMusic, GAME_TUNE, PLAYLIST_VOLUME } from "../src/board/BoardMusic";
+import { BoardMusic, MAX_SKIPS, PLAYLIST_VOLUME } from "../src/board/BoardMusic";
 import { playlistId } from "../src/lib/playlist";
 import { HostMusic } from "../src/phone/HostMusic";
 import type { Music } from "../src/sound/music";
@@ -94,11 +94,11 @@ describe("board music (add-cheerful-music)", () => {
     };
   };
 
-  it("plays the game's own music when no playlist is set, named in the mini player, and stops it when music is off", () => {
+  it("plays the game's own music with no mini player when no playlist is set, and stops it when music is off", () => {
     const music = fakeMusic();
     const { rerender } = render(<BoardMusic on playlist={null} music={music} />);
     expect(music.set).toHaveBeenLastCalledWith(true);
-    expect(screen.getByRole("region", { name: "Now playing" }).textContent).toContain(GAME_TUNE.title);
+    expect(screen.queryByRole("region", { name: "Now playing" })).toBeNull();
     rerender(<BoardMusic on={false} playlist={null} music={music} />);
     expect(music.set).toHaveBeenLastCalledWith(false);
     expect(screen.queryByRole("region", { name: "Now playing" })).toBeNull();
@@ -125,15 +125,26 @@ describe("board music (add-cheerful-music)", () => {
     expect(yt.player.nextVideo).toHaveBeenCalled();
   });
 
-  it("falls back to the game's music and says so when the playlist can't play here", async () => {
+  it("skips a song that can't play on the board and keeps the playlist going", async () => {
     const music = fakeMusic();
     const yt = fakeYouTube();
     render(<BoardMusic on playlist={PL} music={music} load={yt.load} />);
     await act(async () => {});
+    act(() => yt.ready());
     act(() => void yt.error(150));
-    const np = screen.getByRole("region", { name: "Now playing" });
-    expect(np.textContent).toContain(GAME_TUNE.title);
-    expect(np.textContent).toContain("can't play here");
+    expect(yt.player.nextVideo).toHaveBeenCalledTimes(1);
+    expect(yt.player.destroy).not.toHaveBeenCalled();
+    expect(screen.getByRole("region", { name: "Now playing" })).toBeTruthy();
+  });
+
+  it("gives way to the game's music, and hides the mini player, when several songs in a row can't play", async () => {
+    const music = fakeMusic();
+    const yt = fakeYouTube();
+    render(<BoardMusic on playlist={PL} music={music} load={yt.load} />);
+    await act(async () => {});
+    act(() => yt.ready());
+    for (let i = 0; i < MAX_SKIPS; i++) act(() => void yt.error(150));
+    expect(screen.queryByRole("region", { name: "Now playing" })).toBeNull();
     expect(music.set).toHaveBeenLastCalledWith(true);
     expect(yt.player.destroy).toHaveBeenCalled();
   });

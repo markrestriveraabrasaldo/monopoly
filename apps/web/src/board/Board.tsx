@@ -1,4 +1,5 @@
 import { manilaContent as C, type PublicView } from "@mte/engine";
+import { Buildings } from "../components/Buildings";
 import type { CSSProperties, ReactNode } from "react";
 import { SquarePicture, TokenArt, signTilt } from "../art";
 import { textOn } from "../art/palette";
@@ -105,7 +106,7 @@ export function SignFace({
         <div className="band" style={{ background: color }}>
           {level > 0 && (
             <span className="houses" aria-label={level === 5 ? "tower" : `${level} house${level > 1 ? "s" : ""}`}>
-              {level === 5 ? <span className="house tower" /> : Array.from({ length: level }, (_, i) => <span key={i} className="house" />)}
+              <Buildings level={level} />
             </span>
           )}
         </div>

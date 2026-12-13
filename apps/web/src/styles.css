@@ -200,8 +200,10 @@ tr.winner { font-weight: 800; color: var(--green); }
 .owner, .owner-chip { display: inline-grid; place-items: center; width: 2.6cqw; height: 2.6cqw; border-radius: 50%; font-family: var(--body); font-weight: 800; font-size: clamp(8px, 1.4cqw, 26px); line-height: 1; border: 0.24cqw solid var(--ink); flex: none; }
 .houses { display: flex; gap: 0.25cqw; align-items: center; justify-content: center; }
 .square.side-left .houses, .square.side-right .houses { flex-direction: column; }
-.house { display: inline-block; width: 1.55cqw; height: 1.45cqw; background: var(--cream); border: 0.2cqw solid var(--ink); clip-path: polygon(50% 0, 100% 48%, 100% 100%, 0 100%, 0 48%); }
-.house.tower { width: 2.1cqw; height: 2.2cqw; background: var(--red); clip-path: polygon(50% 0, 100% 30%, 100% 100%, 0 100%, 0 30%); }
+.house { display: block; max-width: none; width: 3cqw; height: 3cqw; flex: none; margin: -0.8cqw -0.2cqw; position: relative; z-index: 1; filter: drop-shadow(0 0.15cqw 0 rgba(0, 0, 0, 0.4)); }
+.square.side-left .house, .square.side-right .house { width: 2.3cqw; height: 2.3cqw; margin: -0.3cqw -0.9cqw; }
+.house.tower { width: 3.6cqw; height: 4.8cqw; margin: -1.8cqw 0 -0.6cqw; }
+.square.side-left .house.tower, .square.side-right .house.tower { width: 3.4cqw; height: 4.5cqw; margin: 0 -1.1cqw; }
 
 .token-layer { position: absolute; inset: 0; pointer-events: none; }
 /* A white sticker edge, then an ink outline and a drop shadow, so a token stands out on any square colour. */
@@ -277,8 +279,8 @@ tr.winner { font-weight: 800; color: var(--green); }
 .dice-wait { font-family: var(--sign); font-size: clamp(16px, 3cqw, 60px); letter-spacing: 0.05em; text-transform: uppercase; color: var(--cream); }
 .landed { position: relative; flex: 0 0 36%; align-self: stretch; max-height: 38cqw; display: flex; flex-direction: column; align-items: center; background: var(--cream); color: var(--ink); border: 0.45cqw solid var(--ink); border-radius: 0.7cqw; box-shadow: 0 0.9cqw 0 rgba(0, 0, 0, 0.3); overflow: hidden; transform: rotate(-2.5deg); padding-bottom: 1.2cqw; }
 .landed-band { width: 100%; flex: 0 0 6.4cqw; background: var(--band); border-bottom: 0.45cqw solid var(--ink); display: flex; align-items: center; justify-content: center; gap: 0.8cqw; }
-.landed-band .house { width: 3cqw; height: 2.8cqw; }
-.landed-band .house.tower { width: 3.6cqw; height: 3.8cqw; }
+.landed-band .house { width: 3.2cqw; height: 3.2cqw; }
+.landed-band .house.tower { width: 3.4cqw; height: 4.5cqw; }
 .landed-name { margin-top: 1.4cqw; padding: 0 1.5cqw; max-width: 100%; box-sizing: border-box; text-align: center; font-family: var(--display); text-transform: uppercase; line-height: 1; color: var(--red); text-shadow: 0.3cqw 0.3cqw 0 var(--yellow); }
 .landed-art { display: block; width: 15cqw; height: auto; margin: 0.8cqw auto 0; }
 .landed-owner { display: flex; align-items: center; gap: 0.8cqw; margin-top: 1cqw; font-weight: 800; font-size: clamp(14px, 2.4cqw, 46px); line-height: 1.1; padding: 0 0.8cqw; text-align: left; text-wrap: balance; }
@@ -310,7 +312,10 @@ tr.winner { font-weight: 800; color: var(--green); }
 .clock-time { font-family: var(--display); font-size: clamp(22px, 2.45vw, 64px); line-height: 1; color: var(--yellow); text-shadow: 0.2vw 0.2vw 0 var(--red); }
 .clock-time .digit { display: inline-block; width: 0.8em; text-align: center; }
 .clock-time .sep { display: inline-block; width: 0.3em; text-align: center; }
-.placards { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: minmax(0, 1fr); grid-auto-rows: minmax(0, 1fr); gap: 1vw; flex: 1 1 auto; min-height: 0; max-height: 50vh; }
+.placards { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: minmax(0, 1fr); grid-auto-rows: minmax(0, 1fr); gap: 1vw; flex: 1 1 auto; min-height: 0; max-height: 62vh; }
+/* The mini player only shows with the host's playlist; the cards and history share its space otherwise. */
+aside:has(.now-playing) .placards { max-height: 50vh; }
+aside:not(:has(.now-playing)) .history { max-height: 30vh; }
 .placards.n5, .placards.n6, .placards.n7, .placards.n8 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .placards.n1, .placards.n2 { grid-auto-rows: minmax(0, 8.5vw); }
 .placard { position: relative; display: flex; gap: 1.1vw; align-items: center; background: var(--cream); color: var(--ink); border: 0.25vw solid var(--ink); border-radius: 0.4vw; padding: 0.6vw 1.4vw 0.6vw 2.6vw; box-shadow: 0 0.35vw 0 rgba(0, 0, 0, 0.3); min-width: 0; min-height: 0; transform: rotate(var(--tilt, 0deg)); overflow: hidden; }

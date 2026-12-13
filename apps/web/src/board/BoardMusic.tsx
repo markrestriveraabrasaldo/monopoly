@@ -55,8 +55,8 @@ export function loadYouTube(): Promise<YtApi> {
 /** Playlist volume (0 to 100): background level, under the game's effects. */
 export const PLAYLIST_VOLUME = 35;
 
-/** The name of the game's own tune, shown in the mini player. */
-export const GAME_TUNE = { title: "Jeepney Joyride", artist: "Manila Tycoon's own tune" };
+/** Songs in a row that may refuse to play on the board before the playlist gives way to the game's own tune. */
+export const MAX_SKIPS = 5;
 
 /**
  * The board's music as a mini player in the sidebar: song and artist, with pause and next for the host's
@@ -72,19 +72,9 @@ export function BoardMusic({ on, playlist, music = sharedMusic(), load = loadYou
     music.set(on && !youtube);
   }, [on, youtube, music]);
 
-  if (!on) return null;
-  if (youtube) return <YouTubeCard playlist={playlist!} load={load} onFail={() => setFailedFor(playlist)} />;
-  return (
-    <section className="now-playing game-tune" aria-label="Now playing">
-      <span className="np-note" aria-hidden="true">
-        ♪
-      </span>
-      <div className="np-text">
-        <span className="np-title">{GAME_TUNE.title}</span>
-        <span className="np-artist">{failed ? "The host's playlist can't play here, so the game's own music is on." : GAME_TUNE.artist}</span>
-      </div>
-    </section>
-  );
+  // The mini player shows only while the host's playlist plays; otherwise its space goes to the player cards.
+  if (!youtube) return null;
+  return <YouTubeCard playlist={playlist!} load={load} onFail={() => setFailedFor(playlist)} />;
 }
 
 function YouTubeCard({ playlist, load, onFail }: { playlist: string; load: () => Promise<YtApi>; onFail: () => void }) {
@@ -97,6 +87,7 @@ function YouTubeCard({ playlist, load, onFail }: { playlist: string; load: () =>
   useEffect(() => {
     let player: YtPlayer | null = null;
     let live = true;
+    let misses = 0;
     const readSong = (p: YtPlayer) => {
       const d = p.getVideoData?.();
       if (d?.title) setSong({ title: d.title, artist: d.author ?? "" });
@@ -123,10 +114,19 @@ function YouTubeCard({ playlist, load, onFail }: { playlist: string; load: () =>
             onStateChange: (e) => {
               if (!live) return;
               setPlaying(e.data === 1);
-              if (e.data === 1) readSong(e.target);
+              if (e.data === 1) {
+                misses = 0;
+                readSong(e.target);
+              }
             },
-            // 2 bad id, 5 can't play here, 100 not found or private, 101/150 not allowed outside YouTube.
-            onError: () => live && fail.current(),
+            // 2 bad id, 5 can't play here, 100 not found or private, 101/150 the owner blocks playing outside
+            // YouTube. One such song is skipped; if several in a row fail, the game's own tune comes back.
+            onError: (e) => {
+              if (!live) return;
+              misses += 1;
+              if (misses >= MAX_SKIPS || e.data === 2 || !playerRef.current) fail.current();
+              else playerRef.current.nextVideo();
+            },
           },
         });
       },
