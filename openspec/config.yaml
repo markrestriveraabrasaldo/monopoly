@@ -1,7 +1,8 @@
 schema: spec-driven
 
 context: |
-  monopoly: TBD. Describe what the project is and who uses it in one or two lines.
+  Manila Tycoon Exposed: an original property-trading board game for friends in one room. A shared screen is the board; players join by QR and play from their phones. Content (names, board, cards, tokens) must be original, never copied from an existing board game.
+  Stack: TypeScript, pnpm workspaces; pure rules engine in packages/engine; Cloudflare Worker + one SQLite Durable Object per room in apps/server; React + Vite web app in apps/web.
   Treat user personal data and payments (if any) as sensitive: call out privacy and access-control impact in every design.
   Several people and their AI agents may work in parallel; keep each change small and independent.
 
