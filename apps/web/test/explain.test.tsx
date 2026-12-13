@@ -88,3 +88,16 @@ describe("telling players what they can do (add-turn-explanations)", () => {
     expect(btn(/Roll dice/).textContent).toBe("Roll dicefor doubles, try 2 of 3");
   });
 });
+
+describe("history names wear their token colour", () => {
+  it("splits out whole player names only", async () => {
+    const { colourNames } = await import("../src/board/History");
+    const ps = [
+      { nickname: "Me", color: "#c0392b" },
+      { nickname: "Mark", color: "#2980b9" },
+    ];
+    expect(colourNames("Me's turn", ps)).toEqual([{ ...ps[0], text: "Me's" }, " turn"]);
+    expect(colourNames("Mark paid ₱50 to Me", ps)).toEqual([{ ...ps[1], text: "Mark" }, " paid ₱50 to ", { ...ps[0], text: "Me" }]);
+    expect(colourNames("Meralco bill", ps)).toEqual(["Meralco bill"]);
+  });
+});

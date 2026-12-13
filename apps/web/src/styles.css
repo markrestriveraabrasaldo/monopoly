@@ -232,7 +232,7 @@ tr.winner { font-weight: 800; color: var(--green); }
 .landed-band { width: 100%; flex: 0 0 6.4cqw; background: var(--band); border-bottom: 0.45cqw solid var(--ink); display: flex; align-items: center; justify-content: center; gap: 0.8cqw; }
 .landed-band .house { width: 3cqw; height: 2.8cqw; }
 .landed-band .house.tower { width: 3.6cqw; height: 3.8cqw; }
-.landed-name { margin-top: 1.4cqw; padding: 0 0.8cqw; font-family: var(--display); text-transform: uppercase; line-height: 1; color: var(--red); text-shadow: 0.3cqw 0.3cqw 0 var(--yellow); }
+.landed-name { margin-top: 1.4cqw; padding: 0 1.5cqw; max-width: 100%; box-sizing: border-box; text-align: center; font-family: var(--display); text-transform: uppercase; line-height: 1; color: var(--red); text-shadow: 0.3cqw 0.3cqw 0 var(--yellow); }
 .landed-art { display: block; width: 15cqw; height: auto; margin: 0.8cqw auto 0; }
 .landed-owner { display: flex; align-items: center; gap: 0.8cqw; margin-top: 1cqw; font-weight: 800; font-size: clamp(14px, 2.4cqw, 46px); line-height: 1.1; padding: 0 0.8cqw; text-align: left; text-wrap: balance; }
 .landed-amount { margin-top: auto; display: flex; flex-direction: column; align-items: center; gap: 0.3cqw; max-width: 100%; padding: 0 0.8cqw; }
@@ -292,6 +292,7 @@ tr.winner { font-weight: 800; color: var(--green); }
 /* Older lines fade out at the bottom instead of being cut in half. */
 .history::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 2.4em; background: linear-gradient(rgba(23, 87, 77, 0), var(--teal-dark) 85%); pointer-events: none; }
 .history li { padding: 0.15vw 0; }
+.history .who { display: inline-block; padding: 0 0.35em; border-radius: 0.3em; color: #fff; font-weight: 800; text-shadow: 0 1px 0 rgba(0, 0, 0, 0.45); line-height: 1.25; }
 .rejoin-qr { flex: none; display: flex; align-items: center; gap: 0.8vw; margin: 0; padding: 0.7vw 1vw; background: var(--cream); color: var(--ink); border: 0.25vw solid var(--ink); border-radius: 0.4vw; box-shadow: 0 0.35vw 0 rgba(0, 0, 0, 0.3); transform: rotate(-0.8deg); text-align: left; }
 .rejoin-qr svg { width: clamp(80px, 7.5vw, 190px); height: auto; }
 .rejoin-qr h3 { font-family: var(--sign); font-weight: 400; text-transform: uppercase; letter-spacing: 0.03em; font-size: clamp(13px, 1.3vw, 34px); line-height: 1.1; margin: 0; }
