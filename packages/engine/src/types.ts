@@ -1,0 +1,248 @@
+import type { DeckId } from "./content/types";
+
+export type SeatId = string;
+export type Creditor = SeatId | "bank";
+
+export const MIN_PLAYERS = 2;
+export const MAX_PLAYERS = 8;
+export const NICKNAME_MAX = 16;
+export const TURN_SECONDS_DEFAULT = 90;
+export const TIME_LIMIT_OPTIONS = [0, 30, 60, 90, 120] as const;
+export const TIME_LIMIT_DEFAULT = 90;
+export const HOST_HANDOVER_MS = 2 * 60 * 1000;
+/** While clocks run the server ticks every 10 s; a longer silence means it was not running. */
+export const OUTAGE_GAP_MS = 30 * 1000;
+export const KICK_AFTER_AUTO_TURNS = 3;
+export const MAX_BUILDING_LEVEL = 5; // 4 houses, then the top-tier tower
+
+export interface Settings {
+  /** 0 turns the timer off. */
+  turnSeconds: number;
+  /** 0 means no limit. */
+  timeLimitMinutes: number;
+}
+
+export interface Player {
+  id: SeatId;
+  nickname: string;
+  token: string;
+  joinOrder: number;
+  cash: number;
+  position: number;
+  inGame: boolean;
+  outReason: "bankrupt" | "removed" | "left" | null;
+  /** Number of failed release attempts so far, or null when not detained. */
+  detention: number | null;
+  releaseCards: string[];
+  connected: boolean;
+  disconnectedAt: number | null;
+  /** Turns finished by the turn timer over the whole game. Never reset. */
+  autoPlayedTurns: number;
+}
+
+export interface PropertyState {
+  owner: SeatId | null;
+  /** 0-4 houses, 5 = tower. */
+  level: number;
+  mortgaged: boolean;
+}
+
+export interface Debt {
+  creditor: Creditor;
+  amount: number;
+  /** Movement still owed after paying, e.g. the forced release fee. */
+  thenMoveBy?: number;
+}
+
+export interface TurnState {
+  player: SeatId;
+  /** True once the player has made a roll this turn. */
+  rolled: boolean;
+  /** True when the player may (and must) roll again. */
+  rollOwed: boolean;
+  doubles: number;
+  lastDice: [number, number] | null;
+  pendingBuy: number | null;
+  debt: Debt | null;
+}
+
+export interface Bundle {
+  properties: number[];
+  cash: number;
+  releaseCards: string[];
+}
+
+export interface TradeOffer {
+  id: number;
+  from: SeatId;
+  to: SeatId;
+  give: Bundle;
+  get: Bundle;
+}
+
+export interface Clocks {
+  /** Remaining turn time in ms; null when the timer is off. */
+  turnRemainingMs: number | null;
+  /** Remaining game time in ms; null when there is no limit. */
+  gameRemainingMs: number | null;
+  lastSeenAt: number;
+}
+
+export interface GameState {
+  version: 1;
+  phase: "lobby" | "playing" | "ended";
+  settings: Settings;
+  players: Player[];
+  host: SeatId | null;
+  order: SeatId[];
+  properties: Record<number, PropertyState>;
+  decks: Record<DeckId, string[]>;
+  turn: TurnState | null;
+  paused: boolean;
+  finalTurn: boolean;
+  offer: TradeOffer | null;
+  nextOfferId: number;
+  clocks: Clocks;
+  winners: SeatId[];
+  endReason: "lastStanding" | "timeLimit" | null;
+}
+
+export type Action =
+  // lobby
+  | { type: "join"; seat: SeatId; nickname: string; token: string }
+  | { type: "setSettings"; turnSeconds?: number; timeLimitMinutes?: number }
+  | { type: "rename"; seat: SeatId; nickname: string }
+  | { type: "kick"; seat: SeatId; confirmed?: boolean }
+  | { type: "start" }
+  // turn
+  | { type: "roll" }
+  | { type: "buy"; confirmed?: boolean }
+  | { type: "decline" }
+  | { type: "endTurn" }
+  | { type: "payRelease" }
+  | { type: "useReleaseCard" }
+  // property
+  | { type: "build"; square: number; confirmed?: boolean }
+  | { type: "sellBuilding"; square: number }
+  | { type: "mortgage"; square: number; confirmed?: boolean }
+  | { type: "liftMortgage"; square: number }
+  // trade
+  | { type: "offer"; to: SeatId; give: Bundle; get: Bundle }
+  | { type: "acceptOffer"; confirmed?: boolean }
+  | { type: "declineOffer" }
+  | { type: "counterOffer"; give: Bundle; get: Bundle }
+  | { type: "withdrawOffer" }
+  // end
+  | { type: "declareBankruptcy"; confirmed?: boolean }
+  // session / host
+  | { type: "leave"; confirmed?: boolean }
+  | { type: "pause" }
+  | { type: "resume" }
+  | { type: "skipTurn" }
+  | { type: "remove"; seat: SeatId; confirmed?: boolean }
+  | { type: "handHost"; seat: SeatId }
+  // system (server only)
+  | { type: "connect"; seat: SeatId }
+  | { type: "disconnect"; seat: SeatId }
+  | { type: "tick" };
+
+export type ActionType = Action["type"];
+
+export const SYSTEM_ACTIONS: ReadonlySet<ActionType> = new Set(["join", "connect", "disconnect", "tick"]);
+
+export interface Context {
+  /** The seat the action comes from; null for system actions. */
+  actor: SeatId | null;
+  now: number;
+  /** Returns a float in [0, 1). Injected so rules are deterministic in tests. */
+  random: () => number;
+}
+
+export type GameEvent =
+  | { type: "joined"; player: SeatId }
+  | { type: "renamed"; player: SeatId; nickname: string }
+  | { type: "kicked"; player: SeatId }
+  | { type: "settingsChanged"; settings: Settings }
+  | { type: "started"; order: SeatId[] }
+  | { type: "turnStarted"; player: SeatId }
+  | { type: "rolled"; player: SeatId; dice: [number, number] }
+  | { type: "moved"; player: SeatId; to: number }
+  | { type: "passedStart"; player: SeatId; amount: number }
+  | { type: "bought"; player: SeatId; square: number; price: number }
+  | { type: "declined"; player: SeatId; square: number }
+  | { type: "rentPaid"; from: SeatId; to: SeatId; square: number; amount: number }
+  | { type: "taxPaid"; player: SeatId; square: number; amount: number }
+  | { type: "paidBank"; player: SeatId; amount: number; reason: "card" | "releaseFee" | "tradeFee" | "liftMortgage" }
+  | { type: "gotFromBank"; player: SeatId; amount: number }
+  | { type: "cardDrawn"; player: SeatId; deck: DeckId; card: string; text: string }
+  | { type: "detained"; player: SeatId }
+  | { type: "released"; player: SeatId; how: "doubles" | "fee" | "card" | "forced" }
+  | { type: "stayedDetained"; player: SeatId }
+  | { type: "inDebt"; player: SeatId; creditor: Creditor; amount: number }
+  | { type: "debtPaid"; player: SeatId; creditor: Creditor; amount: number }
+  | { type: "built"; player: SeatId; square: number; level: number }
+  | { type: "soldBuilding"; player: SeatId; square: number; level: number }
+  | { type: "mortgaged"; player: SeatId; square: number }
+  | { type: "unmortgaged"; player: SeatId; square: number }
+  | { type: "offerOpened"; from: SeatId; to: SeatId }
+  | { type: "offerClosed"; from: SeatId; to: SeatId; outcome: "declined" | "withdrawn" | "cancelled" | "countered" | "failed" }
+  | { type: "traded"; a: SeatId; b: SeatId; aGave: { properties: number[]; releaseCards: number }; bGave: { properties: number[]; releaseCards: number } }
+  | { type: "autoPlayed"; player: SeatId; by: "timer" | "host" }
+  | { type: "waiting"; player: SeatId }
+  | { type: "paused" }
+  | { type: "resumed" }
+  | { type: "hostChanged"; host: SeatId }
+  | { type: "connected"; player: SeatId }
+  | { type: "disconnected"; player: SeatId }
+  | { type: "out"; player: SeatId; reason: "bankrupt" | "removed" | "left"; creditor: Creditor | null }
+  | { type: "finalTurn" }
+  | { type: "ended"; winners: SeatId[]; reason: "lastStanding" | "timeLimit" };
+
+export type Reason =
+  | "unknown_action"
+  | "not_allowed"
+  | "not_host"
+  | "not_your_turn"
+  | "wrong_phase"
+  | "game_over"
+  | "paused"
+  | "needs_confirmation"
+  | "room_full"
+  | "nickname_invalid"
+  | "nickname_taken"
+  | "token_invalid"
+  | "token_taken"
+  | "already_seated"
+  | "not_enough_players"
+  | "invalid_setting"
+  | "unknown_player"
+  | "already_rolled"
+  | "roll_owed"
+  | "nothing_to_buy"
+  | "not_enough_cash"
+  | "in_debt"
+  | "not_in_debt"
+  | "not_detained"
+  | "no_release_card"
+  | "pending_purchase"
+  | "not_owner"
+  | "incomplete_set"
+  | "uneven_building"
+  | "max_level"
+  | "no_building"
+  | "set_has_buildings"
+  | "mortgaged"
+  | "not_mortgaged"
+  | "not_a_district"
+  | "offer_invalid"
+  | "offer_open"
+  | "no_offer"
+  | "not_party"
+  | "player_connected"
+  | "player_not_connected"
+  | "kick_not_allowed"
+  | "not_waiting";
+
+export type Result =
+  | { ok: true; state: GameState; events: GameEvent[] }
+  | { ok: false; reason: Reason };

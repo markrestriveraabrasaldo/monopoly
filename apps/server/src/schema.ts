@@ -1,0 +1,64 @@
+import { z } from "zod";
+import type { ClientMessage } from "@mte/engine";
+
+const secret = z.string().min(10).max(200);
+const seat = z.string().min(1).max(64);
+const square = z.number().int().min(0).max(35);
+const bundle = z.object({
+  properties: z.array(square).max(30),
+  cash: z.number().int().min(0).max(100_000_000),
+  releaseCards: z.array(z.string().max(16)).max(10),
+});
+const confirmed = z.boolean().optional();
+
+const action = z.discriminatedUnion("type", [
+  z.object({ type: z.literal("setSettings"), turnSeconds: z.number().int().optional(), timeLimitMinutes: z.number().int().optional() }),
+  z.object({ type: z.literal("rename"), seat, nickname: z.string().max(64) }),
+  z.object({ type: z.literal("kick"), seat, confirmed }),
+  z.object({ type: z.literal("start") }),
+  z.object({ type: z.literal("roll") }),
+  z.object({ type: z.literal("buy"), confirmed }),
+  z.object({ type: z.literal("decline") }),
+  z.object({ type: z.literal("endTurn") }),
+  z.object({ type: z.literal("payRelease") }),
+  z.object({ type: z.literal("useReleaseCard") }),
+  z.object({ type: z.literal("build"), square, confirmed }),
+  z.object({ type: z.literal("sellBuilding"), square }),
+  z.object({ type: z.literal("mortgage"), square, confirmed }),
+  z.object({ type: z.literal("liftMortgage"), square }),
+  z.object({ type: z.literal("offer"), to: seat, give: bundle, get: bundle }),
+  z.object({ type: z.literal("acceptOffer"), confirmed }),
+  z.object({ type: z.literal("declineOffer") }),
+  z.object({ type: z.literal("counterOffer"), give: bundle, get: bundle }),
+  z.object({ type: z.literal("withdrawOffer") }),
+  z.object({ type: z.literal("declareBankruptcy"), confirmed }),
+  z.object({ type: z.literal("leave"), confirmed }),
+  z.object({ type: z.literal("pause") }),
+  z.object({ type: z.literal("resume") }),
+  z.object({ type: z.literal("skipTurn") }),
+  z.object({ type: z.literal("remove"), seat, confirmed }),
+  z.object({ type: z.literal("handHost"), seat }),
+]);
+
+const message = z.discriminatedUnion("t", [
+  z.object({ t: z.literal("hello"), join: secret.optional(), board: secret.optional(), seat: secret.optional(), transfer: secret.optional() }),
+  z.object({ t: z.literal("join"), nickname: z.string().max(64), token: z.string().max(32) }),
+  z.object({ t: z.literal("act"), id: z.string().min(1).max(64), action }),
+  z.object({ t: z.literal("transfer"), seat }),
+  z.object({ t: z.literal("rejoin"), seat }),
+  z.object({ t: z.literal("rejoinAnswer"), requestId: z.string().min(1).max(64), allow: z.boolean() }),
+  z.object({ t: z.literal("ping") }),
+]);
+
+/** Parses and validates one client message; unknown fields are dropped. */
+export function parseClientMessage(raw: unknown): ClientMessage | null {
+  if (typeof raw !== "string") return null;
+  let json: unknown;
+  try {
+    json = JSON.parse(raw);
+  } catch {
+    return null;
+  }
+  const r = message.safeParse(json);
+  return r.success ? (r.data as ClientMessage) : null;
+}

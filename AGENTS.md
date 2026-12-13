@@ -4,13 +4,18 @@ Shared rules for every AI coding agent (Claude Code, Codex, Cursor, Copilot and 
 
 ## Project
 
-- **What it is:** _TBD. One line on what the project is and who uses it._
-- **Stack:** _TBD. Fill in framework, language, database, hosting and package manager once chosen._
-- **Commands:** _TBD. Add the exact install, dev, test, lint and build commands here, e.g._
-  - `install`: …
-  - `dev`: …
-  - `test`: …
-  - `lint`: …
+- **What it is:** Manila Tycoon Exposed, an original property-trading board game for friends in one room. A shared screen (TV or laptop browser) shows the board; each player joins by scanning a QR and plays from their phone. Its board, names, cards and tokens are our own; never copy another board game's name, layout, card text, tokens or art.
+- **Stack:** TypeScript everywhere, pnpm workspaces. `packages/engine` is the pure rules engine (no I/O). `apps/server` is a Cloudflare Worker with one SQLite-backed Durable Object per room (WebSockets, alarms). `apps/web` is a React + Vite single-page app with a board view and a phone view. Tests use Vitest (`@cloudflare/vitest-plugin` for the server) and Playwright for end-to-end.
+- **Commands** (run from the repo root):
+  - `install`: `pnpm install`
+  - `dev`: `pnpm dev` (builds the web app, then serves everything on http://localhost:8787)
+  - `test`: `pnpm test`
+  - `lint`: `pnpm lint`
+  - `typecheck`: `pnpm typecheck`
+  - `e2e`: `pnpm e2e` (starts the app itself)
+  - `deploy (preview)`: `pnpm deploy:preview` (needs a Cloudflare login or `CLOUDFLARE_API_TOKEN`; URL `manila-tycoon-exposed-preview.<subdomain>.workers.dev`)
+  - `deploy (live)`: `pnpm deploy:live` (same, without `-preview` in the URL). Only with the owner's go-ahead.
+  - After changing `apps/server/wrangler.jsonc`, run `pnpm --filter @mte/server types`.
 
 ## How we work: one change, one folder (OpenSpec)
 

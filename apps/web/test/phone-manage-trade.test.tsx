@@ -1,0 +1,132 @@
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { describe, expect, it } from "vitest";
+import { ConfirmProvider } from "../src/components/ConfirmDialog";
+import { Manage } from "../src/phone/Manage";
+import { Trade } from "../src/phone/Trade";
+import { fakeAct, started, type Fixture } from "./fixtures";
+
+const btn = (name: string | RegExp) => screen.getByRole("button", { name }) as HTMLButtonElement;
+const own = (f: Fixture, seat: string, ...squares: number[]) => {
+  for (const sq of squares) f.state.properties[sq] = { owner: seat, level: 0, mortgaged: false };
+  return f;
+};
+
+describe("property management (11.4)", () => {
+  it("mortgages only after confirmation", async () => {
+    const f = own(started(3), "s1", 7);
+    const act = fakeAct();
+    render(
+      <ConfirmProvider>
+        <Manage pub={f.pub()} priv={f.priv("s1")} act={act} />
+      </ConfirmProvider>,
+    );
+    fireEvent.click(btn("Mortgage"));
+    expect(screen.getByRole("dialog").textContent).toContain("You get ₱500");
+    expect(act).not.toHaveBeenCalled();
+    fireEvent.click(screen.getAllByRole("button", { name: "Mortgage" }).at(-1)!);
+    await waitFor(() => expect(act).toHaveBeenCalledWith({ type: "mortgage", square: 7, confirmed: true }));
+  });
+
+  it("offers lift on a mortgaged property and build on a district", () => {
+    const f = own(started(3), "s1", 7, 8);
+    f.state.properties[8]!.mortgaged = true;
+    const act = fakeAct();
+    render(
+      <ConfirmProvider>
+        <Manage pub={f.pub()} priv={f.priv("s1")} act={act} />
+      </ConfirmProvider>,
+    );
+    fireEvent.click(btn(/Lift mortgage \(₱550\)/));
+    expect(act).toHaveBeenCalledWith({ type: "liftMortgage", square: 8 });
+    expect(btn(/Build \(₱500\)/)).toBeTruthy();
+  });
+});
+
+describe("trades (11.4)", () => {
+  const withOffer = () => {
+    const f = own(started(3), "s1", 7);
+    f.do("s1", { type: "offer", to: "s2", give: { properties: [7], cash: 0, releaseCards: [] }, get: { properties: [], cash: 1500, releaseCards: [] } });
+    return f;
+  };
+
+  it("shows an incoming offer to its recipient with accept, decline and counter", async () => {
+    const f = withOffer();
+    const act = fakeAct();
+    render(
+      <ConfirmProvider>
+        <Trade pub={f.pub()} priv={f.priv("s2")} act={act} />
+      </ConfirmProvider>,
+    );
+    expect(screen.getByLabelText("Incoming offer").textContent).toContain("Ana offers you Sampaloc for ₱1,500.");
+    fireEvent.click(btn("Accept"));
+    fireEvent.click(screen.getAllByRole("button", { name: "Accept" }).at(-1)!);
+    await waitFor(() => expect(act).toHaveBeenCalledWith({ type: "acceptOffer", confirmed: true }));
+  });
+
+  it("does not show the offer to anyone else", () => {
+    const f = withOffer();
+    render(
+      <ConfirmProvider>
+        <Trade pub={f.pub()} priv={f.priv("s3")} act={fakeAct()} />
+      </ConfirmProvider>,
+    );
+    expect(screen.queryByLabelText("Incoming offer")).toBeNull();
+    expect(document.body.textContent).not.toContain("1,500");
+    expect(screen.getByText("Another trade is open. Wait for it to finish.")).toBeTruthy();
+  });
+
+  it("lets the sender withdraw", () => {
+    const f = withOffer();
+    const act = fakeAct();
+    render(
+      <ConfirmProvider>
+        <Trade pub={f.pub()} priv={f.priv("s1")} act={act} />
+      </ConfirmProvider>,
+    );
+    fireEvent.click(btn("Withdraw offer"));
+    expect(act).toHaveBeenCalledWith({ type: "withdrawOffer" });
+  });
+
+  it("builds and sends a new offer and a counter-offer", async () => {
+    const f = own(started(3), "s1", 7);
+    own(f, "s2", 1);
+    const act = fakeAct();
+    const { unmount } = render(
+      <ConfirmProvider>
+        <Trade pub={f.pub()} priv={f.priv("s1")} act={act} />
+      </ConfirmProvider>,
+    );
+    fireEvent.click(btn("Trade with Ben"));
+    fireEvent.click(screen.getByLabelText("Sampaloc"));
+    fireEvent.click(screen.getByLabelText("Tondo"));
+    fireEvent.change(screen.getByLabelText("Cash you get"), { target: { value: "200" } });
+    fireEvent.click(btn("Send offer"));
+    await waitFor(() =>
+      expect(act).toHaveBeenCalledWith({
+        type: "offer",
+        to: "s2",
+        give: { properties: [7], cash: 0, releaseCards: [] },
+        get: { properties: [1], cash: 200, releaseCards: [] },
+      }),
+    );
+    unmount();
+
+    f.do("s1", { type: "offer", to: "s2", give: { properties: [7], cash: 0, releaseCards: [] }, get: { properties: [1], cash: 0, releaseCards: [] } });
+    const act2 = fakeAct();
+    render(
+      <ConfirmProvider>
+        <Trade pub={f.pub()} priv={f.priv("s2")} act={act2} />
+      </ConfirmProvider>,
+    );
+    fireEvent.click(btn("Counter"));
+    fireEvent.change(screen.getByLabelText("Cash you give"), { target: { value: "100" } });
+    fireEvent.click(btn("Send offer"));
+    await waitFor(() =>
+      expect(act2).toHaveBeenCalledWith({
+        type: "counterOffer",
+        give: { properties: [1], cash: 100, releaseCards: [] },
+        get: { properties: [7], cash: 0, releaseCards: [] },
+      }),
+    );
+  });
+});

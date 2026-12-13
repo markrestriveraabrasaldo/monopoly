@@ -1,0 +1,178 @@
+import { useEffect, useMemo, useState } from "react";
+import { ConfirmProvider } from "../components/ConfirmDialog";
+import { formatClock, useCountdown } from "../components/Countdown";
+import { gameClockRunning, turnTimerRunning } from "../lib/clocks";
+import { describeEvent, nameOf, reasonText } from "../lib/format";
+import type { Hello } from "../lib/net";
+import { go } from "../lib/routes";
+import { seatStore } from "../lib/storage";
+import { useRoom } from "../lib/useRoom";
+import { Hand } from "./Hand";
+import { JoinScreen } from "./JoinScreen";
+import { Lobby } from "./Lobby";
+import { Manage } from "./Manage";
+import { RejoinPrompt } from "./RejoinPrompt";
+import { RejoinScreen } from "./RejoinScreen";
+import { Results } from "./Results";
+import { Session } from "./Session";
+import { Trade } from "./Trade";
+
+type Tab = "hand" | "manage" | "trade" | "options";
+
+export function PhoneApp({ roomId, joinSecret, moveCode }: { roomId: string; joinSecret?: string; moveCode?: string }) {
+  const hello: Hello | null = useMemo(() => {
+    const stored = seatStore.get(roomId);
+    if (moveCode) return { transfer: moveCode };
+    if (stored) return { seat: stored };
+    if (joinSecret) return { join: joinSecret };
+    return null;
+    // Decided once, when the page opens.
+  }, [roomId, joinSecret, moveCode]);
+  const room = useRoom(roomId, hello);
+  const [tab, setTab] = useState<Tab>("hand");
+  const [joinError, setJoinError] = useState<string | null>(null);
+
+  // A new seat secret (after joining or moving phones) is saved on this device only.
+  const seated = room.messages.filter((m) => m.t === "seated").at(-1);
+  useEffect(() => {
+    if (seated && seated.t === "seated") {
+      seatStore.set(roomId, seated.seatSecret);
+      room.conn?.setHello({ seat: seated.seatSecret });
+      go(`#/play/${encodeURIComponent(roomId)}`);
+    }
+  }, [seated, roomId, room.conn]);
+
+  useEffect(() => {
+    if (room.fatal === "seat_invalid") seatStore.clear(roomId);
+  }, [room.fatal, roomId]);
+
+  useEffect(() => {
+    if (room.lastError) setJoinError(room.lastError.reason);
+  }, [room.lastError]);
+
+  const transferMsg = room.messages.filter((m) => m.t === "transferCode").at(-1);
+  const transfer = transferMsg && transferMsg.t === "transferCode" ? { seat: transferMsg.seat, code: transferMsg.code, expiresAt: transferMsg.expiresAt } : null;
+
+  const pub = room.snap?.public ?? null;
+  const priv = room.snap?.private ?? null;
+  const receivedAt = room.snap?.receivedAt ?? Date.now();
+  const turnMs = useCountdown(pub?.clocks.turnRemainingMs ?? null, receivedAt, pub ? turnTimerRunning(pub) : false);
+  const gameMs = useCountdown(pub?.clocks.gameRemainingMs ?? null, receivedAt, pub ? gameClockRunning(pub) : false);
+
+  if (!hello) return <Message text="Scan the QR code on the board to join." />;
+  if (room.fatal) return <Message text={reasonText(room.fatal)} />;
+  if (room.status === "unreachable" && !pub && !room.rejoinOptions) return <Message text={UNREACHABLE} />;
+
+  if (room.conn && room.role === "joiner" && room.rejoinOptions) {
+    return (
+      <main className="phone">
+        <RejoinScreen
+          options={room.rejoinOptions}
+          pending={room.rejoinPending}
+          error={room.rejoinPending ? null : joinError}
+          onPick={(seat) => {
+            setJoinError(null);
+            room.conn!.send({ t: "rejoin", seat });
+          }}
+        />
+      </main>
+    );
+  }
+
+  if (!room.conn || room.status === "connecting" || !pub)
+    return <Message text={room.conn && room.conn.attempts > 1 ? `Connecting… (try ${room.conn.attempts})` : "Connecting…"} />;
+
+  const act = room.conn.act.bind(room.conn);
+  const name = nameOf(pub);
+
+  if (room.role === "joiner" || !priv) {
+    return (
+      <main className="phone">
+        <JoinScreen pub={pub} serverError={joinError} onJoin={(nickname, token) => room.conn!.send({ t: "join", nickname, token })} />
+      </main>
+    );
+  }
+
+  if (pub.phase === "lobby") {
+    return (
+      <main className="phone">
+        <ConnectionBar status={room.status} />
+        <Lobby pub={pub} seat={priv.seat} act={act} />
+      </main>
+    );
+  }
+
+  const me = pub.players.find((p) => p.id === priv.seat);
+  const props = { pub, priv, act };
+  return (
+    <ConfirmProvider>
+      <main className="phone">
+        <ConnectionBar status={room.status} />
+        {pub.host === priv.seat && (
+          <RejoinPrompt pub={pub} requests={room.rejoinRequests} answer={(requestId, allow) => room.conn!.send({ t: "rejoinAnswer", requestId, allow })} />
+        )}
+        <header className="phone-top">
+          <span>{me?.nickname}</span>
+          {turnMs !== null && pub.phase === "playing" && <span aria-label="Turn timer">⏱ {formatClock(turnMs)}</span>}
+          {gameMs !== null && pub.phase === "playing" && <span aria-label="Game clock">{formatClock(gameMs)} left</span>}
+        </header>
+        {pub.paused && <p className="banner">The host paused the game.</p>}
+        {pub.finalTurn && pub.phase === "playing" && <p className="banner">Time's up: this is the final turn.</p>}
+        {room.snap?.events
+          .filter((e) => e.type === "cardDrawn" && e.player === priv.seat)
+          .map((e, i) => (
+            <p className="banner" key={i}>
+              {describeEvent(e, name)}
+            </p>
+          ))}
+        {pub.phase === "ended" ? (
+          <Results pub={pub} />
+        ) : me && !me.inGame ? (
+          <Message text="You're out of the game. You can keep watching the board." />
+        ) : (
+          <>
+            {tab === "hand" && <Hand {...props} />}
+            {tab === "manage" && <Manage {...props} />}
+            {tab === "trade" && <Trade {...props} />}
+            {tab === "options" && (
+              <Session {...props} roomId={roomId} transfer={transfer} requestTransfer={(seat) => room.conn!.send({ t: "transfer", seat })} />
+            )}
+            <nav className="tabs" aria-label="Phone sections">
+              {(
+                [
+                  ["hand", "Hand"],
+                  ["manage", "Properties"],
+                  ["trade", priv.offer?.to === priv.seat ? "Trade •" : "Trade"],
+                  ["options", "Options"],
+                ] as [Tab, string][]
+              ).map(([id, label]) => (
+                <button key={id} type="button" aria-current={tab === id} onClick={() => setTab(id)}>
+                  {label}
+                </button>
+              ))}
+            </nav>
+          </>
+        )}
+      </main>
+    </ConfirmProvider>
+  );
+}
+
+const UNREACHABLE = "Can't reach the game. Check that this phone is on the same Wi-Fi as the board. This page keeps trying on its own.";
+
+function ConnectionBar({ status }: { status: string }) {
+  if (status === "open") return null;
+  return (
+    <p className="banner warn" role="status">
+      {status === "unreachable" ? UNREACHABLE : "Reconnecting…"}
+    </p>
+  );
+}
+
+function Message({ text }: { text: string }) {
+  return (
+    <main className="phone">
+      <p className="panel center">{text}</p>
+    </main>
+  );
+}

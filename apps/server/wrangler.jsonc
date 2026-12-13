@@ -1,0 +1,31 @@
+{
+  "$schema": "../../node_modules/wrangler/config-schema.json",
+  "name": "manila-tycoon-exposed",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    "directory": "../web/dist",
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*"]
+  },
+  "durable_objects": {
+    "bindings": [
+      { "name": "ROOMS", "class_name": "RoomObject" },
+      { "name": "LIMITER", "class_name": "LimiterObject" }
+    ]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["RoomObject", "LimiterObject"] }],
+  "observability": { "enabled": true },
+  "env": {
+    "preview": {
+      "name": "manila-tycoon-exposed-preview",
+      "durable_objects": {
+        "bindings": [
+          { "name": "ROOMS", "class_name": "RoomObject" },
+          { "name": "LIMITER", "class_name": "LimiterObject" }
+        ]
+      }
+    }
+  }
+}

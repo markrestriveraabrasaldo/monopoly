@@ -1,0 +1,115 @@
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { renderHook } from "@testing-library/react";
+import type { GameEvent } from "@mte/engine";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { Board } from "../src/board/Board";
+import { CenterPanel, LobbyBoard } from "../src/board/BoardApp";
+import { History, useHistory } from "../src/board/History";
+import { PlayerList } from "../src/board/PlayerList";
+import { Home } from "../src/Home";
+import { joinLink, parseRoute } from "../src/lib/routes";
+import { boardStore } from "../src/lib/storage";
+import { lobby, started } from "./fixtures";
+
+afterEach(() => vi.unstubAllGlobals());
+
+describe("board page and lobby (12.1)", () => {
+  it("creates a room, keeps the board secret on this device and opens the board", async () => {
+    const created = { roomId: "abcdefghijklmnopqrstuvwx", joinSecret: "JOIN-SECRET", boardSecret: "BOARD-SECRET" };
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify(created), { status: 201 })));
+    render(<Home />);
+    fireEvent.click(screen.getByRole("button", { name: /Start a new game/ }));
+    await waitFor(() => expect(location.hash).toContain("abcdefghijklmnopqrstuvwx"));
+    expect(boardStore.get(created.roomId)).toEqual({ boardSecret: "BOARD-SECRET", joinSecret: "JOIN-SECRET" });
+    expect(parseRoute(location.hash)).toEqual({ name: "board", roomId: created.roomId, boardSecret: "BOARD-SECRET", joinSecret: "JOIN-SECRET" });
+  });
+
+  it("shows a join QR that encodes the join link and never the board secret", () => {
+    const link = joinLink("https://game.test", "room123", "JOIN-SECRET");
+    render(<LobbyBoard pub={lobby(2).pub()} link={link} />);
+    const qr = screen.getByLabelText("Join QR code");
+    expect(qr.getAttribute("data-qr-text")).toBe("https://game.test/#/join/room123/JOIN-SECRET");
+    expect(document.body.innerHTML).not.toContain("BOARD-SECRET");
+    expect(screen.getByText("Ana")).toBeTruthy();
+    expect(screen.getByText("Ben")).toBeTruthy();
+    expect(screen.getByText("host")).toBeTruthy();
+  });
+});
+
+describe("flat board (12.2)", () => {
+  it("draws ownership, buildings, mortgages and detention, and no cash", () => {
+    const f = started(3);
+    f.state.properties[7] = { owner: "s2", level: 2, mortgaged: false };
+    f.state.properties[8] = { owner: "s2", level: 0, mortgaged: true };
+    f.player("s3").position = 9;
+    f.player("s3").detention = 0;
+    f.player("s1").cash = 12345;
+    f.player("s2").cash = 23456;
+    const pub = f.pub();
+    render(
+      <>
+        <Board pub={pub}>
+          <CenterPanel pub={pub} turnMs={60_000} gameMs={null} />
+        </Board>
+        <PlayerList pub={pub} />
+      </>,
+    );
+    expect(document.querySelectorAll("[data-square]")).toHaveLength(36);
+    const sampaloc = document.querySelector('[data-square="7"]')!;
+    expect(sampaloc.getAttribute("aria-label")).toBe("Sampaloc, owned by Ben");
+    expect(sampaloc.querySelector('[aria-label="2 houses"]')).toBeTruthy();
+    expect(document.querySelector('[data-square="8"]')!.getAttribute("aria-label")).toContain("mortgaged");
+    const carla = document.querySelector('[data-token="s3"]')!;
+    expect(carla.closest("[data-square]")!.getAttribute("data-square")).toBe("9");
+    expect(carla.getAttribute("data-detained")).toBe("true");
+    expect(screen.getByText("detained")).toBeTruthy();
+    expect(screen.getByText(/Now playing/).textContent).toContain("Ana");
+    expect(screen.getByLabelText("Turn timer").textContent).toBe("Turn 1:00");
+    const text = document.body.textContent ?? "";
+    expect(text).not.toMatch(/12,?345/);
+    expect(text).not.toMatch(/23,?456/);
+    expect(text).not.toMatch(/15,?000/);
+  });
+
+  it("marks offline players and the host", () => {
+    const f = started(3).do(null, { type: "disconnect", seat: "s2" });
+    render(<PlayerList pub={f.pub()} />);
+    expect(screen.getByText("offline")).toBeTruthy();
+    expect(screen.getByText("host")).toBeTruthy();
+  });
+});
+
+describe("history, banners and results (12.3)", () => {
+  it("describes a completed trade with properties and no cash amount", () => {
+    const f = started(3);
+    const events: GameEvent[] = [
+      { type: "traded", a: "s1", b: "s2", aGave: { properties: [7], releaseCards: 0 }, bGave: { properties: [1, 3], releaseCards: 1 } },
+      { type: "rentPaid", from: "s3", to: "s1", square: 7, amount: 70 },
+    ];
+    const pub = f.pub();
+    const { result } = renderHook(() => useHistory(events, pub));
+    render(<History lines={result.current} />);
+    const text = screen.getByLabelText("Game history").textContent ?? "";
+    expect(text).toContain("Ana and Ben traded: Ana gave Sampaloc, Ben gave Tondo, Paco and a release card");
+    expect(text).toContain("Carla paid ₱70 rent to Ana for Sampaloc");
+    expect(text.split("traded")[1]!.split("Carla")[0]).not.toMatch(/₱/);
+  });
+
+  it("shows paused, waiting and final-turn banners", () => {
+    const f = started(3).do(null, { type: "disconnect", seat: "s1" });
+    f.state.finalTurn = true;
+    render(<CenterPanel pub={f.pub()} turnMs={null} gameMs={null} />);
+    expect(screen.getByText("Final turn")).toBeTruthy();
+    expect(screen.getByText("Waiting for Ana to reconnect")).toBeTruthy();
+    f.state.paused = true;
+    render(<CenterPanel pub={f.pub()} turnMs={null} gameMs={null} />);
+    expect(screen.getByText("Paused by the host")).toBeTruthy();
+  });
+
+  it("shows the results screen when the game ends", () => {
+    const f = started(2).do("s2", { type: "leave", confirmed: true });
+    render(<CenterPanel pub={f.pub()} turnMs={null} gameMs={null} />);
+    expect(screen.getByLabelText("Results").textContent).toContain("Ana");
+    expect(screen.getByText("Last player standing.")).toBeTruthy();
+  });
+});

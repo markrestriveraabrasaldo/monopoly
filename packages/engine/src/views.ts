@@ -1,0 +1,105 @@
+import { clone } from "./clone";
+import { manilaContent as C } from "./content/manila";
+import { netWorth } from "./engine";
+import type { Creditor, GameState, SeatId, Settings, TradeOffer } from "./types";
+
+/** What the board and every phone may see. Never contains cash, held cards, offer contents or deck order. */
+export interface PublicView {
+  phase: GameState["phase"];
+  settings: Settings;
+  host: SeatId | null;
+  order: SeatId[];
+  paused: boolean;
+  finalTurn: boolean;
+  players: {
+    id: SeatId;
+    nickname: string;
+    token: string;
+    position: number;
+    inGame: boolean;
+    outReason: GameState["players"][number]["outReason"];
+    detained: boolean;
+    connected: boolean;
+    autoPlayedTurns: number;
+  }[];
+  properties: GameState["properties"];
+  turn: {
+    player: SeatId;
+    rolled: boolean;
+    rollOwed: boolean;
+    lastDice: [number, number] | null;
+    pendingBuy: number | null;
+    debt: { creditor: Creditor; amount: number } | null;
+  } | null;
+  clocks: { turnRemainingMs: number | null; gameRemainingMs: number | null };
+  openOffer: { from: SeatId; to: SeatId } | null;
+  winners: SeatId[];
+  endReason: GameState["endReason"];
+  /** Only filled once the game has ended. */
+  results: { id: SeatId; cash: number; netWorth: number }[] | null;
+}
+
+/** What only one seat's own phone may see. */
+export interface PrivateView {
+  seat: SeatId;
+  cash: number;
+  releaseCards: { id: string; text: string }[];
+  offer: TradeOffer | null;
+}
+
+const CARD_TEXT: Record<string, string> = Object.fromEntries(
+  Object.values(C.decks).flatMap((d) => d.cards.map((c) => [c.id, c.text])),
+);
+
+export function publicView(s: GameState): PublicView {
+  return {
+    phase: s.phase,
+    settings: { ...s.settings },
+    host: s.host,
+    order: [...s.order],
+    paused: s.paused,
+    finalTurn: s.finalTurn,
+    players: s.players.map((p) => ({
+      id: p.id,
+      nickname: p.nickname,
+      token: p.token,
+      position: p.position,
+      inGame: p.inGame,
+      outReason: p.outReason,
+      detained: p.detention !== null,
+      connected: p.connected,
+      autoPlayedTurns: p.autoPlayedTurns,
+    })),
+    properties: clone(s.properties),
+    turn: s.turn
+      ? {
+          player: s.turn.player,
+          rolled: s.turn.rolled,
+          rollOwed: s.turn.rollOwed,
+          lastDice: s.turn.lastDice ? [...s.turn.lastDice] : null,
+          pendingBuy: s.turn.pendingBuy,
+          debt: s.turn.debt ? { creditor: s.turn.debt.creditor, amount: s.turn.debt.amount } : null,
+        }
+      : null,
+    clocks: { turnRemainingMs: s.clocks.turnRemainingMs, gameRemainingMs: s.clocks.gameRemainingMs },
+    openOffer: s.offer ? { from: s.offer.from, to: s.offer.to } : null,
+    winners: [...s.winners],
+    endReason: s.endReason,
+    results:
+      s.phase === "ended"
+        ? s.players.filter((p) => p.inGame).map((p) => ({ id: p.id, cash: p.cash, netWorth: netWorth(s, p.id) }))
+        : null,
+  };
+}
+
+export function privateView(s: GameState, seat: SeatId): PrivateView | null {
+  const p = s.players.find((x) => x.id === seat);
+  if (!p) return null;
+  const offer = s.offer && (s.offer.from === seat || s.offer.to === seat) ? clone(s.offer) : null;
+  return {
+    seat,
+    cash: p.cash,
+    releaseCards: p.releaseCards.map((id) => ({ id, text: CARD_TEXT[id] ?? "" })),
+    offer,
+  };
+}

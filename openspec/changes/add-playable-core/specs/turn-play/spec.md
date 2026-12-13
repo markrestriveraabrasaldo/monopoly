@@ -1,0 +1,173 @@
+# Spec Delta
+
+## Purpose
+
+Defines how a turn is played: whose turn it is, dice decided by the server, moving around the board, what each kind of square does, the turn timer that finishes stalled turns, and the host's pause.
+
+## ADDED Requirements
+
+### Requirement: Turn order
+The system SHALL fix a turn order when the game starts and SHALL allow only the player whose turn it is to roll, buy, decline, or end the turn. Players who are out of the game SHALL be skipped.
+
+#### Scenario: Play passes to the next player
+- **WHEN** a player ends their turn
+- **THEN** the next player in turn order who is still in the game becomes the current player and every screen shows it
+
+#### Scenario: Action out of turn
+- **WHEN** a player who is not the current player sends a roll, buy, decline or end-turn action
+- **THEN** the action is refused with a "not your turn" message and the game is unchanged
+
+### Requirement: Server-decided dice
+The system SHALL generate both dice values on the server when the current player requests a roll, and SHALL ignore any dice values supplied by a client. Each roll SHALL be two independent fair values from 1 to 6.
+
+#### Scenario: Player rolls
+- **WHEN** the current player taps "Roll"
+- **THEN** the server picks two dice values, moves the player's token by their sum, and shows the values on the board and on that player's phone
+
+#### Scenario: Client supplies dice values
+- **WHEN** a roll request includes dice values chosen by the client
+- **THEN** those values are ignored and the server's own roll is used
+
+#### Scenario: Rolling twice
+- **WHEN** the current player sends a roll after they have already rolled and are not entitled to another roll
+- **THEN** the roll is refused and the token does not move
+
+### Requirement: Doubles
+The system SHALL grant the current player another roll after rolling doubles, once the effects of the square are resolved. Rolling doubles three times in one turn SHALL send the player to detention instead of moving, and end their turn.
+
+#### Scenario: Doubles grant another roll
+- **WHEN** the current player rolls doubles and resolves the square they land on
+- **THEN** they may roll again before ending their turn
+
+#### Scenario: Third doubles in a row
+- **WHEN** the current player rolls doubles for the third time in the same turn
+- **THEN** their token goes to detention, they collect nothing for passing the start square, and their turn ends
+
+#### Scenario: Ending the turn while a roll is owed
+- **WHEN** the current player tries to end their turn before making a roll they are required to make
+- **THEN** the end-turn is refused
+
+### Requirement: Passing the start square
+The system SHALL pay the current player the start-square amount each time their token lands on or passes the start square by normal movement or by a card that says so. Being sent to detention SHALL NOT pay it.
+
+#### Scenario: Passing start
+- **WHEN** a player's move takes their token past the start square
+- **THEN** their cash increases by the start-square amount and the board announces it
+
+#### Scenario: Sent to detention across start
+- **WHEN** a player is sent to detention from a square that lies before the start square
+- **THEN** their cash is unchanged
+
+### Requirement: Buying unowned property
+The system SHALL offer the current player the choice to buy an unowned property they land on at its listed price, after a confirmation step. If they decline, the property SHALL stay unowned.
+
+#### Scenario: Player buys
+- **WHEN** the current player lands on an unowned property, chooses "Buy" and confirms, and has enough cash
+- **THEN** the price is deducted from their cash, the property becomes theirs, and the board shows the new owner
+
+#### Scenario: Player declines
+- **WHEN** the current player declines to buy
+- **THEN** the property stays unowned and no cash changes hands
+
+#### Scenario: Not enough cash
+- **WHEN** the current player tries to buy a property that costs more than their cash
+- **THEN** the purchase is refused and the property stays unowned
+
+#### Scenario: Buying a property you are not on
+- **WHEN** a player sends a buy action for a property other than the unowned one their token is on in the current turn
+- **THEN** the purchase is refused
+
+### Requirement: Paying rent
+The system SHALL charge rent automatically when the current player lands on a property owned by another player that is not mortgaged, and SHALL pay it to the owner. Rent SHALL follow the property's rent table: base rent, doubled for a complete unbuilt colour set, the listed amount per building level, the number of transit stations the owner holds, and the dice roll multiplier for utilities.
+
+#### Scenario: Rent is paid
+- **WHEN** the current player lands on another player's unmortgaged property
+- **THEN** the rent is moved from the current player to the owner and the board announces the payment
+
+#### Scenario: Mortgaged property
+- **WHEN** the current player lands on another player's mortgaged property
+- **THEN** no rent is charged
+
+#### Scenario: Own property
+- **WHEN** the current player lands on a property they own
+- **THEN** no rent is charged
+
+#### Scenario: Rent larger than cash
+- **WHEN** the rent is more than the current player's cash
+- **THEN** the player enters debt settlement for the amount owed to the owner and cannot end their turn until it is settled
+
+### Requirement: Tax and card squares
+The system SHALL charge the listed amount when a player lands on a tax square, and SHALL draw the top card of the matching deck when a player lands on a card square and apply its effect. A drawn card SHALL go to the bottom of its deck, except a keepable release card, which stays with the player until used.
+
+#### Scenario: Tax square
+- **WHEN** the current player lands on a tax square
+- **THEN** the listed amount is deducted from their cash and paid to the bank
+
+#### Scenario: Card drawn
+- **WHEN** the current player lands on a card square
+- **THEN** the top card of that deck is shown on the board and its effect is applied to that player
+
+#### Scenario: Tax larger than cash
+- **WHEN** the tax is more than the current player's cash
+- **THEN** the player enters debt settlement for the amount owed to the bank
+
+#### Scenario: Client cannot choose the card
+- **WHEN** a client's request names which card to draw
+- **THEN** the named card is ignored and the server draws the top card
+
+### Requirement: Detention
+The system SHALL send a player to the detention square when they land on the send-to-detention square, draw a card that says so, or roll three doubles in a turn. A detained player SHALL be released by paying the release fee before rolling, using a release card, or rolling doubles; after a third failed attempt they SHALL pay the fee and move by that roll. Landing on the detention square by normal movement SHALL have no effect.
+
+#### Scenario: Sent to detention
+- **WHEN** the current player lands on the send-to-detention square
+- **THEN** their token moves to the detention square, they are marked detained, and their turn ends
+
+#### Scenario: Release by doubles
+- **WHEN** a detained player rolls doubles on their turn
+- **THEN** they are released, move by that roll, and do not get another roll for those doubles
+
+#### Scenario: Failed attempt
+- **WHEN** a detained player rolls without doubles on their first or second attempt
+- **THEN** they stay detained and their turn ends
+
+#### Scenario: Paying the fee without enough cash
+- **WHEN** a detained player chooses to pay the release fee but has less cash than the fee
+- **THEN** the payment is refused and they remain detained
+
+#### Scenario: Using a release card you do not hold
+- **WHEN** a detained player sends a use-release-card action without holding one
+- **THEN** the action is refused
+
+### Requirement: Turn timer
+The system SHALL run a visible countdown for the current player's turn when the turn timer is on, restarting it each time the player earns another roll. When it reaches zero the system SHALL finish the turn automatically and safely: roll if a roll is owed, decline any purchase, pay what is owed, cancel that player's open trade offer, and end the turn. The timer SHALL NOT run while the game is paused or the current player is disconnected.
+
+#### Scenario: Timer expires before rolling
+- **WHEN** the turn timer reaches zero and the current player has not rolled
+- **THEN** the server rolls for them, resolves the square without buying anything, ends the turn, and adds one to that player's count of auto-played turns
+
+#### Scenario: Timer expires on a purchase decision
+- **WHEN** the turn timer reaches zero while the current player is deciding whether to buy
+- **THEN** the purchase is declined and the turn ends
+
+#### Scenario: Timer switched off
+- **WHEN** the host set the turn timer to off in the lobby
+- **THEN** no countdown is shown and turns are never finished automatically by time
+
+#### Scenario: A client cannot extend the timer
+- **WHEN** a client sends a request to reset or extend the turn timer
+- **THEN** the request is refused and the countdown is unchanged
+
+### Requirement: Host pause
+The system SHALL let the host, and only the host, pause and resume a game in progress. While paused, the turn timer and the game clock SHALL stop and all game actions SHALL be refused.
+
+#### Scenario: Host pauses
+- **WHEN** the host pauses the game
+- **THEN** the board shows "paused", the turn timer and game clock stop, and they continue from the same values on resume
+
+#### Scenario: Action while paused
+- **WHEN** any player sends a game action while the game is paused
+- **THEN** the action is refused with a "game is paused" message
+
+#### Scenario: Non-host cannot pause
+- **WHEN** a player who is not the host sends a pause or resume
+- **THEN** the request is refused

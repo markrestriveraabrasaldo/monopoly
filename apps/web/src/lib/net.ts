@@ -1,0 +1,234 @@
+import type { Action, ClientMessage, PrivateView, PublicView, ServerError, ServerMessage, GameEvent } from "@mte/engine";
+
+export type Hello = Omit<Extract<ClientMessage, { t: "hello" }>, "t">;
+
+export interface Ack {
+  ok: boolean;
+  reason?: ServerError;
+}
+
+export interface RoomSnapshot {
+  public: PublicView;
+  private: PrivateView | null;
+  events: GameEvent[];
+  /** Local time when the state arrived, for counting clocks down between messages. */
+  receivedAt: number;
+}
+
+/** "unreachable": several tries in a row failed before the server answered; still retrying. */
+export type ConnectionStatus = "connecting" | "open" | "reconnecting" | "unreachable" | "closed";
+
+/** How often an open connection is checked, and how long silence means it is dead. */
+export const HEARTBEAT_MS = 15_000;
+export const DEAD_AFTER_MS = 40_000;
+export const UNREACHABLE_AFTER_FAILURES = 3;
+/** A connection that is not welcomed by the server in this time is abandoned and retried. */
+export const CONNECT_TIMEOUT_MS = 8_000;
+
+export interface Listener {
+  state?: (s: RoomSnapshot) => void;
+  status?: (s: ConnectionStatus) => void;
+  message?: (m: ServerMessage) => void;
+  fatal?: (reason: ServerError) => void;
+}
+
+type SocketLike = Pick<WebSocket, "send" | "close" | "readyState"> & {
+  onopen: ((ev: Event) => unknown) | null;
+  onmessage: ((ev: MessageEvent) => unknown) | null;
+  onclose: ((ev: CloseEvent) => unknown) | null;
+  onerror: ((ev: Event) => unknown) | null;
+};
+
+export type SocketFactory = (url: string) => SocketLike;
+
+const OPEN = 1;
+
+let idCounter = 0;
+export function newActionId(): string {
+  idCounter = (idCounter + 1) % 1_000_000;
+  const rand = Math.random().toString(36).slice(2, 10);
+  return `${Date.now().toString(36)}-${rand}-${idCounter}`;
+}
+
+/**
+ * One WebSocket to a room that reconnects on its own. Actions carry a client id and are
+ * resent with the same id after a reconnect until the server acknowledges them.
+ */
+export class RoomConnection {
+  private ws: SocketLike | null = null;
+  private pending = new Map<string, { msg: ClientMessage; resolve: (a: Ack) => void }>();
+  private listeners = new Set<Listener>();
+  private retry = 0;
+  private stopped = false;
+  private timer: ReturnType<typeof setTimeout> | null = null;
+  private heartbeat: ReturnType<typeof setInterval> | null = null;
+  private lastHeard = 0;
+  /** Connection attempts in a row that ended before the server welcomed us. */
+  failures = 0;
+  /** Connection attempts since the page opened, shown on the connecting screen to help diagnose problems. */
+  attempts = 0;
+  status: ConnectionStatus = "connecting";
+  last: RoomSnapshot | null = null;
+  authenticated = false;
+
+  constructor(
+    private roomId: string,
+    private hello: Hello,
+    private factory: SocketFactory = (url) => new WebSocket(url) as unknown as SocketLike,
+    private url: string = defaultUrl(roomId),
+  ) {
+    this.connect();
+  }
+
+  /** Changes the credentials used on the next (re)connect, e.g. after taking a seat. */
+  setHello(hello: Hello): void {
+    this.hello = hello;
+  }
+
+  subscribe(l: Listener): () => void {
+    this.listeners.add(l);
+    return () => this.listeners.delete(l);
+  }
+
+  send(msg: ClientMessage): void {
+    if (this.ws && this.ws.readyState === OPEN) this.ws.send(JSON.stringify(msg));
+  }
+
+  act(action: Action, id = newActionId()): Promise<Ack> {
+    return new Promise((resolve) => {
+      const msg: ClientMessage = { t: "act", id, action };
+      this.pending.set(id, { msg, resolve });
+      if (this.authenticated) this.send(msg);
+    });
+  }
+
+  close(): void {
+    this.stopped = true;
+    if (this.timer) clearTimeout(this.timer);
+    this.stopHeartbeat();
+    this.ws?.close(1000, "bye");
+    this.setStatus("closed");
+  }
+
+  private stopHeartbeat(): void {
+    if (this.heartbeat) clearInterval(this.heartbeat);
+    this.heartbeat = null;
+  }
+
+  /** Pings while open; if nothing comes back for a while the connection is treated as dead and replaced. */
+  private startHeartbeat(ws: SocketLike): void {
+    this.stopHeartbeat();
+    this.lastHeard = Date.now();
+    this.heartbeat = setInterval(() => {
+      if (this.ws !== ws) return;
+      if (Date.now() - this.lastHeard > DEAD_AFTER_MS) {
+        this.dropped(ws);
+        try {
+          ws.close();
+        } catch {
+          // already closed
+        }
+        return;
+      }
+      if (ws.readyState === OPEN) ws.send(JSON.stringify({ t: "ping" }));
+    }, HEARTBEAT_MS);
+  }
+
+  /** Handles the end of a socket exactly once, then schedules the next attempt. */
+  private dropped(ws: SocketLike): void {
+    if (this.ws !== ws) return;
+    this.ws = null;
+    this.stopHeartbeat();
+    if (!this.authenticated) this.failures++;
+    this.authenticated = false;
+    if (this.stopped) return;
+    this.setStatus(this.failures >= UNREACHABLE_AFTER_FAILURES ? "unreachable" : "reconnecting");
+    const delay = Math.min(10_000, 500 * 2 ** Math.min(this.retry++, 5));
+    this.timer = setTimeout(() => this.connect(), delay);
+  }
+
+  private setStatus(s: ConnectionStatus): void {
+    this.status = s;
+    for (const l of this.listeners) l.status?.(s);
+  }
+
+  private connect(): void {
+    if (this.stopped) return;
+    const ws = this.factory(this.url);
+    this.ws = ws;
+    this.authenticated = false;
+    this.attempts++;
+    // Some phones leave a socket hanging without ever opening or failing; give up on it and try again.
+    const guard = setTimeout(() => {
+      if (this.ws === ws && !this.authenticated) {
+        this.dropped(ws);
+        try {
+          ws.close();
+        } catch {
+          // ignore
+        }
+      }
+    }, CONNECT_TIMEOUT_MS);
+    const clear = () => clearTimeout(guard);
+    ws.onopen = () => {
+      ws.send(JSON.stringify({ t: "hello", ...this.hello }));
+      this.startHeartbeat(ws);
+    };
+    ws.onmessage = (ev) => {
+      if (this.ws !== ws) return;
+      this.lastHeard = Date.now();
+      this.onMessage(JSON.parse(String(ev.data)) as ServerMessage);
+    };
+    ws.onclose = () => {
+      clear();
+      this.dropped(ws);
+    };
+    ws.onerror = () => {
+      // onclose follows
+    };
+  }
+
+  private onMessage(m: ServerMessage): void {
+    for (const l of this.listeners) l.message?.(m);
+    switch (m.t) {
+      case "welcome":
+        if (m.role !== "joiner" || !this.authenticated) {
+          this.authenticated = true;
+          this.retry = 0;
+          this.failures = 0;
+          this.setStatus("open");
+          for (const p of this.pending.values()) this.send(p.msg);
+        }
+        return;
+      case "state":
+        this.last = { public: m.public, private: m.private, events: m.events, receivedAt: Date.now() };
+        for (const l of this.listeners) l.state?.(this.last);
+        return;
+      case "ack": {
+        const p = this.pending.get(m.id);
+        if (p) {
+          this.pending.delete(m.id);
+          p.resolve(m.reason ? { ok: m.ok, reason: m.reason } : { ok: m.ok });
+        }
+        return;
+      }
+      case "error":
+        if (m.fatal) {
+          this.stopped = true;
+          this.stopHeartbeat();
+          for (const p of this.pending.values()) p.resolve({ ok: false, reason: m.reason });
+          this.pending.clear();
+          for (const l of this.listeners) l.fatal?.(m.reason);
+          this.setStatus("closed");
+        }
+        return;
+      default:
+        return;
+    }
+  }
+}
+
+function defaultUrl(roomId: string): string {
+  const proto = location.protocol === "https:" ? "wss:" : "ws:";
+  return `${proto}//${location.host}/api/rooms/${encodeURIComponent(roomId)}/ws`;
+}

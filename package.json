@@ -1,0 +1,23 @@
+{
+  "name": "manila-tycoon-exposed",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "pnpm --filter @mte/web build && pnpm --filter @mte/server dev",
+    "build": "pnpm --filter @mte/web build",
+    "test": "pnpm -r --workspace-concurrency=1 test",
+    "lint": "eslint .",
+    "typecheck": "pnpm -r typecheck",
+    "e2e": "playwright test --trace off",
+    "deploy:preview": "pnpm build && pnpm --filter @mte/server deploy:preview",
+    "deploy:live": "pnpm build && pnpm --filter @mte/server deploy:live"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.0",
+    "@playwright/test": "1.66.0",
+    "eslint": "^10.17.0",
+    "typescript": "~6.0.3",
+    "typescript-eslint": "^8.75.0"
+  },
+  "packageManager": "pnpm@12.29.0"
+}

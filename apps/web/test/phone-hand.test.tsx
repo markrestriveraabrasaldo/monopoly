@@ -1,0 +1,80 @@
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { describe, expect, it } from "vitest";
+import { ConfirmProvider } from "../src/components/ConfirmDialog";
+import { Hand } from "../src/phone/Hand";
+import { dice, fakeAct, started } from "./fixtures";
+
+const btn = (name: string | RegExp) => screen.getByRole("button", { name }) as HTMLButtonElement;
+
+describe("hand and turn actions (11.3)", () => {
+  it("shows own cash and disables turn actions out of turn", () => {
+    const f = started(3);
+    render(
+      <ConfirmProvider>
+        <Hand pub={f.pub()} priv={f.priv("s2")} act={fakeAct()} />
+      </ConfirmProvider>,
+    );
+    expect(screen.getByLabelText("Your cash").textContent).toBe("₱15,000");
+    expect(btn("Roll dice").disabled).toBe(true);
+    expect(btn("End turn").disabled).toBe(true);
+    expect(screen.getByText("Ana's turn")).toBeTruthy();
+  });
+
+  it("lets the current player roll", () => {
+    const f = started(3);
+    const act = fakeAct();
+    render(
+      <ConfirmProvider>
+        <Hand pub={f.pub()} priv={f.priv("s1")} act={act} />
+      </ConfirmProvider>,
+    );
+    expect(btn("Roll dice").disabled).toBe(false);
+    fireEvent.click(btn("Roll dice"));
+    expect(act).toHaveBeenCalledWith({ type: "roll" });
+  });
+
+  it("asks for confirmation before buying", async () => {
+    const f = started(3).do("s1", { type: "roll" }, dice(3, 4));
+    const act = fakeAct();
+    render(
+      <ConfirmProvider>
+        <Hand pub={f.pub()} priv={f.priv("s1")} act={act} />
+      </ConfirmProvider>,
+    );
+    fireEvent.click(btn("Buy Sampaloc"));
+    expect(screen.getByRole("dialog").textContent).toContain("Buy Sampaloc for ₱1,000?");
+    expect(act).not.toHaveBeenCalled();
+    fireEvent.click(btn("Cancel"));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(act).not.toHaveBeenCalled();
+    fireEvent.click(btn("Buy Sampaloc"));
+    fireEvent.click(btn("Buy"));
+    await waitFor(() => expect(act).toHaveBeenCalledWith({ type: "buy", confirmed: true }));
+  });
+
+  it("shows the server's reason when an action is refused", async () => {
+    const f = started(3);
+    render(
+      <ConfirmProvider>
+        <Hand pub={f.pub()} priv={f.priv("s1")} act={fakeAct({ ok: false, reason: "paused" })} />
+      </ConfirmProvider>,
+    );
+    fireEvent.click(btn("Roll dice"));
+    expect((await screen.findByRole("alert")).textContent).toBe("The game is paused.");
+  });
+
+  it("offers release options while detained", () => {
+    const f = started(3);
+    f.player("s1").detention = 0;
+    f.player("s1").position = 9;
+    f.player("s1").releaseCards = ["t6"];
+    render(
+      <ConfirmProvider>
+        <Hand pub={f.pub()} priv={f.priv("s1")} act={fakeAct()} />
+      </ConfirmProvider>,
+    );
+    expect(btn(/Pay ₱500 to get out/)).toBeTruthy();
+    expect(btn("Use release card")).toBeTruthy();
+    expect(screen.getByText("Cards you hold")).toBeTruthy();
+  });
+});
