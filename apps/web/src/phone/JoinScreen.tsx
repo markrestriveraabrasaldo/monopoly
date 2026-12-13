@@ -62,7 +62,7 @@ export function JoinScreen({
             </div>
           </fieldset>
           {(error || serverError) && <p className="error" role="alert">{error ?? reasonText(serverError ?? undefined)}</p>}
-          <button className="primary" type="submit">
+          <button className="primary big" type="submit">
             Join game
           </button>
         </>

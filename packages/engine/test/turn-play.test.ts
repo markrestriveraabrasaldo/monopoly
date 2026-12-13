@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { manilaContent as C } from "../src/content/manila";
-import type { Action } from "../src/types";
-import { started, types } from "./helpers";
+import { applyCardEffect } from "../src/engine";
+import type { Action, GameEvent } from "../src/types";
+import { keepOrder, started, types } from "./helpers";
 
 const START = C.startingCash;
 
@@ -343,5 +344,53 @@ describe("host pause", () => {
     g.refuse("p2", { type: "pause" }, "not_host");
     g.do("p1", { type: "pause" });
     g.refuse("p2", { type: "resume" }, "not_host");
+  });
+});
+
+describe("movement events carry their steps (add-jeepney-look-and-feel 4.1, 4.2)", () => {
+  it("reports a forward roll with a positive step count", () => {
+    const g = started(3);
+    const ev = g.roll(3, 4);
+    expect(ev).toContainEqual({ type: "moved", player: "p1", to: 7, steps: 7 });
+  });
+
+  it("reports a go-back card with a negative step count", () => {
+    const g = started(2);
+    const p = g.p("p1");
+    p.position = 2;
+    const events: GameEvent[] = [];
+    applyCardEffect(g.state, p, { type: "moveBy", steps: -3 }, events, keepOrder);
+    expect(events).toContainEqual({ type: "moved", player: "p1", to: 35, steps: -3 });
+    expect(types(events)).not.toContain("passedStart");
+  });
+
+  it("reports a move past Kilometer Zero with the payout first and the full step count", () => {
+    const g = started(3);
+    g.setPos("p1", 33);
+    const ev = g.roll(2, 3);
+    const moved = ev.findIndex((e) => e.type === "moved");
+    const paid = ev.findIndex((e) => e.type === "passedStart");
+    expect(ev[moved]).toEqual({ type: "moved", player: "p1", to: 2, steps: 5 });
+    expect(paid).toBeGreaterThanOrEqual(0);
+    expect(paid).toBeLessThan(moved);
+  });
+
+  it("sends a player to Presinto with a detained event, no movement and no start payout", () => {
+    const g = started(3);
+    g.setPos("p1", 20);
+    const ev = g.roll(3, 4);
+    expect(g.p("p1").position).toBe(9);
+    expect(types(ev)).toContain("detained");
+    expect(types(ev)).not.toContain("passedStart");
+    expect(ev.filter((e) => e.type === "moved")).toEqual([{ type: "moved", player: "p1", to: 27, steps: 7 }]);
+    expect(g.p("p1").cash).toBe(START);
+  });
+
+  it("puts nothing private in a movement event", () => {
+    const g = started(3);
+    g.p("p1").cash = 4321;
+    const moved = g.roll(3, 4).find((e) => e.type === "moved")!;
+    expect(Object.keys(moved).sort()).toEqual(["player", "steps", "to", "type"]);
+    expect(JSON.stringify(moved)).not.toContain("4321");
   });
 });

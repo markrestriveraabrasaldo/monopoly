@@ -354,7 +354,7 @@ function moveBy(s: GameState, p: Player, steps: number, events: GameEvent[]): vo
   const raw = p.position + steps;
   if (steps > 0 && raw >= BOARD_SIZE) payStart(p, events);
   p.position = ((raw % BOARD_SIZE) + BOARD_SIZE) % BOARD_SIZE;
-  events.push({ type: "moved", player: p.id, to: p.position });
+  events.push({ type: "moved", player: p.id, to: p.position, steps });
 }
 
 function moveForwardTo(s: GameState, p: Player, target: number, events: GameEvent[]): void {

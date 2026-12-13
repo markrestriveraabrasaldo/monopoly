@@ -5,6 +5,7 @@ import { Hand } from "../src/phone/Hand";
 import { dice, fakeAct, started } from "./fixtures";
 
 const btn = (name: string | RegExp) => screen.getByRole("button", { name }) as HTMLButtonElement;
+const unavailable = (b: HTMLButtonElement) => b.getAttribute("aria-disabled") === "true";
 
 describe("hand and turn actions (11.3)", () => {
   it("shows own cash and disables turn actions out of turn", () => {
@@ -15,8 +16,8 @@ describe("hand and turn actions (11.3)", () => {
       </ConfirmProvider>,
     );
     expect(screen.getByLabelText("Your cash").textContent).toBe("₱15,000");
-    expect(btn("Roll dice").disabled).toBe(true);
-    expect(btn("End turn").disabled).toBe(true);
+    expect(unavailable(btn("Roll dice"))).toBe(true);
+    expect(unavailable(btn("End turn"))).toBe(true);
     expect(screen.getByText("Ana's turn")).toBeTruthy();
   });
 
@@ -28,7 +29,7 @@ describe("hand and turn actions (11.3)", () => {
         <Hand pub={f.pub()} priv={f.priv("s1")} act={act} />
       </ConfirmProvider>,
     );
-    expect(btn("Roll dice").disabled).toBe(false);
+    expect(unavailable(btn("Roll dice"))).toBe(false);
     fireEvent.click(btn("Roll dice"));
     expect(act).toHaveBeenCalledWith({ type: "roll" });
   });

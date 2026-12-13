@@ -6,6 +6,7 @@ import { describeEvent, nameOf, reasonText } from "../lib/format";
 import type { Hello } from "../lib/net";
 import { go } from "../lib/routes";
 import { seatStore } from "../lib/storage";
+import { useReducedMotion } from "../lib/useReducedMotion";
 import { useRoom } from "../lib/useRoom";
 import { Hand } from "./Hand";
 import { JoinScreen } from "./JoinScreen";
@@ -16,6 +17,7 @@ import { RejoinScreen } from "./RejoinScreen";
 import { Results } from "./Results";
 import { Session } from "./Session";
 import { Trade } from "./Trade";
+import { useTurnPulse } from "./useTurnPulse";
 
 type Tab = "hand" | "manage" | "trade" | "options";
 
@@ -58,6 +60,9 @@ export function PhoneApp({ roomId, joinSecret, moveCode }: { roomId: string; joi
   const receivedAt = room.snap?.receivedAt ?? Date.now();
   const turnMs = useCountdown(pub?.clocks.turnRemainingMs ?? null, receivedAt, pub ? turnTimerRunning(pub) : false);
   const gameMs = useCountdown(pub?.clocks.gameRemainingMs ?? null, receivedAt, pub ? gameClockRunning(pub) : false);
+  const reduce = useReducedMotion();
+  const myTurn = !!pub && !!priv && pub.phase === "playing" && pub.turn?.player === priv.seat;
+  const pulse = useTurnPulse(myTurn, reduce);
 
   if (!hello) return <Message text="Scan the QR code on the board to join." />;
   if (room.fatal) return <Message text={reasonText(room.fatal)} />;
@@ -106,7 +111,7 @@ export function PhoneApp({ roomId, joinSecret, moveCode }: { roomId: string; joi
   const props = { pub, priv, act };
   return (
     <ConfirmProvider>
-      <main className="phone">
+      <main className={`phone${pulse ? " my-turn" : ""}`}>
         <ConnectionBar status={room.status} />
         {pub.host === priv.seat && (
           <RejoinPrompt pub={pub} requests={room.rejoinRequests} answer={(requestId, allow) => room.conn!.send({ t: "rejoinAnswer", requestId, allow })} />
@@ -135,7 +140,14 @@ export function PhoneApp({ roomId, joinSecret, moveCode }: { roomId: string; joi
             {tab === "manage" && <Manage {...props} />}
             {tab === "trade" && <Trade {...props} />}
             {tab === "options" && (
-              <Session {...props} roomId={roomId} transfer={transfer} requestTransfer={(seat) => room.conn!.send({ t: "transfer", seat })} />
+              <Session
+                {...props}
+                roomId={roomId}
+                transfer={transfer}
+                requestTransfer={(seat) => room.conn!.send({ t: "transfer", seat })}
+                sound={room.sound}
+                setSound={(on) => room.conn!.send({ t: "sound", on })}
+              />
             )}
             <nav className="tabs" aria-label="Phone sections">
               {(

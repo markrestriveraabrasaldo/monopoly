@@ -129,7 +129,7 @@ export function Trade({ pub, priv, act }: PhoneProps) {
       )}
       {!offer && pub.openOffer && <p className="muted">Another trade is open. Wait for it to finish.</p>}
       {!offer && !pub.openOffer && (
-        <div className="row wrap">
+        <div className="stack">
           {others.map((p) => (
             <button key={p.id} type="button" disabled={disabled} onClick={() => setDraft({ to: p.id, give: emptyBundle(), get: emptyBundle(), counter: false })}>
               Trade with {p.nickname}

@@ -1,0 +1,130 @@
+import type { GameEvent, PublicView } from "@mte/engine";
+import { applySteps, fromPublic, planTimeline, totalMs, type MotionLevel, type Shown, type Step } from "./plan";
+
+/** Where the motion happens. The real one drives the page; tests use a fake. */
+export interface Stage {
+  /** Plays one step's motion at the given speed (1 = normal) and resolves when it is done. */
+  play(step: Step, rate: number): Promise<void>;
+}
+
+/** Up to this much queued motion plays at normal speed. */
+export const NORMAL_SPEED_MS = 4000;
+/** Never be further behind the game than this; beyond it the queue is skipped. */
+export const MAX_BEHIND_MS = 6000;
+
+export interface AnimatorOptions {
+  level?: MotionLevel;
+  /** Called for every step that actually plays, so sound follows motion and skipped steps stay silent. */
+  onStep?: (step: Step) => void;
+}
+
+/**
+ * Keeps three things: the latest public state from the server, what the board shows, and the steps
+ * in between. The board draws only what this shows, and when the queue is empty that is exactly the
+ * latest public state (plus what the centre stage last displayed).
+ */
+export class Animator {
+  latest: PublicView | null = null;
+  shown: Shown | null = null;
+  private queue: Step[] = [];
+  /** What the board will show once the queue has played. */
+  private projected: Shown | null = null;
+  private running = false;
+  private generation = 0;
+  level: MotionLevel;
+  hidden = false;
+
+  constructor(
+    private stage: Stage,
+    private emit: (s: Shown) => void,
+    private opts: AnimatorOptions = {},
+  ) {
+    this.level = opts.level ?? "full";
+  }
+
+  get pending(): number {
+    return this.queue.length;
+  }
+
+  get queuedMs(): number {
+    return totalMs(this.queue);
+  }
+
+  /**
+   * A new public state and the events that produced it. `snapshot` marks the first state after a
+   * connection opens: it is shown as it is, and nothing from before the connection is replayed.
+   */
+  receive(pub: PublicView, events: readonly GameEvent[], snapshot = false): void {
+    this.latest = pub;
+    if (snapshot || !this.shown) return this.snapTo(pub);
+    if ((this.level === "off" || this.hidden) && !this.running) return this.instant(pub, events);
+    const base = this.projected ?? this.shown;
+    const plan = planTimeline(events, base, this.level);
+    if (plan.resync) return this.snapTo(pub);
+    if (plan.steps.length === 0) {
+      if (!this.running) this.settle();
+      return;
+    }
+    this.queue.push(...plan.steps);
+    this.projected = applySteps(base, plan.steps);
+    if (this.queuedMs > MAX_BEHIND_MS) return this.snapTo(pub);
+    if (!this.running) void this.run();
+  }
+
+  setLevel(level: MotionLevel): void {
+    this.level = level;
+    if (level === "off" && this.latest) this.snapTo(this.latest);
+  }
+
+  /** A hidden tab is throttled by the browser, so it stops animating and catches up at once. */
+  setHidden(hidden: boolean): void {
+    this.hidden = hidden;
+    if (hidden && this.latest && (this.running || this.queue.length)) this.snapTo(this.latest);
+  }
+
+  /** No motion: the centre stage still shows what happened, and the board jumps to the latest state. */
+  private instant(pub: PublicView, events: readonly GameEvent[]): void {
+    const plan = planTimeline(events, this.shown!, "simple");
+    if (plan.resync) return this.snapTo(pub);
+    this.shown = fromPublic(pub, applySteps(this.shown!, plan.steps));
+    this.emit(this.shown);
+  }
+
+  /** Drops the queue and shows exactly the latest public state. */
+  snapTo(pub: PublicView): void {
+    this.generation++;
+    this.queue = [];
+    this.projected = null;
+    this.running = false;
+    this.shown = fromPublic(pub, this.shown ?? undefined);
+    this.emit(this.shown);
+  }
+
+  private settle(): void {
+    if (!this.latest) return;
+    this.projected = null;
+    this.shown = fromPublic(this.latest, this.shown ?? undefined);
+    this.emit(this.shown);
+  }
+
+  private async run(): Promise<void> {
+    this.running = true;
+    const gen = this.generation;
+    while (this.queue.length) {
+      const step = this.queue.shift()!;
+      const remaining = step.ms + totalMs(this.queue);
+      const rate = remaining > NORMAL_SPEED_MS ? Math.min(4, Math.max(2, remaining / 2000)) : 1;
+      this.shown = applySteps(this.shown!, [step]);
+      this.emit(this.shown);
+      this.opts.onStep?.(step);
+      try {
+        await this.stage.play(step, rate);
+      } catch {
+        // A failed effect never holds up the game.
+      }
+      if (gen !== this.generation) return;
+    }
+    this.running = false;
+    this.settle();
+  }
+}

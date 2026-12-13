@@ -12,10 +12,13 @@ export interface SessionProps extends PhoneProps {
   transfer: { seat: string; code: string; expiresAt: number } | null;
   requestTransfer: (seat: string) => void;
   origin?: string;
+  /** The room's sound setting, which the host may change. It only affects the board's speakers. */
+  sound?: boolean | null;
+  setSound?: (on: boolean) => void;
 }
 
 /** Host moderation plus everyone's own session actions (leave, bankruptcy). */
-export function Session({ pub, priv, act, roomId, transfer, requestTransfer, origin = location.origin }: SessionProps) {
+export function Session({ pub, priv, act, roomId, transfer, requestTransfer, origin = location.origin, sound = null, setSound }: SessionProps) {
   const confirm = useConfirm();
   const { run, busy, error } = useAction(act);
   const isHost = pub.host === priv.seat;
@@ -40,6 +43,11 @@ export function Session({ pub, priv, act, roomId, transfer, requestTransfer, ori
                 Pause game
               </button>
             )}
+            {setSound && sound !== null && (
+              <button type="button" aria-pressed={sound} onClick={() => setSound(!sound)}>
+                {sound ? "Board sound on" : "Board sound off"}
+              </button>
+            )}
             {current && !current.connected && (
               <button type="button" disabled={busy} onClick={() => run({ type: "skipTurn" })}>
                 Skip {current.nickname}'s turn
@@ -49,9 +57,11 @@ export function Session({ pub, priv, act, roomId, transfer, requestTransfer, ori
           <ul className="players">
             {others.map((p) => (
               <li key={p.id}>
-                {p.nickname} {!p.connected && <span className="tag warn">offline</span>}
-                {p.autoPlayedTurns > 0 && <span className="tag">{p.autoPlayedTurns} timed-out</span>}
-                <span className="row small wrap">
+                <span className="pl-name">
+                  {p.nickname} {!p.connected && <span className="tag warn">offline</span>}
+                  {p.autoPlayedTurns > 0 && <span className="tag">{p.autoPlayedTurns} timed-out</span>}
+                </span>
+                <span className="pl-actions">
                   {!p.connected && (
                     <button
                       type="button"

@@ -23,7 +23,7 @@ test("refuses late joins, out-of-turn rolls, double-tap buys and non-host pauses
   await expect(late.getByText("This game has already started.")).toBeVisible();
 
   // Out-of-turn roll.
-  await expect(other.getByRole("button", { name: "Roll dice" })).toBeDisabled();
+  await expect(other.getByRole("button", { name: "Roll dice" })).toHaveAttribute("aria-disabled", "true");
   await expect(other.getByText(`${first}'s turn`)).toBeVisible();
 
   // Double-tap buy: one purchase only.

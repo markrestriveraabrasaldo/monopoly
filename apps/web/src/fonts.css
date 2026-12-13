@@ -1,0 +1,49 @@
+/*
+ * Fonts ship with the app (SIL Open Font License 1.1, see docs/CONTENT-ORIGINALITY.md).
+ * Only the Latin subset of each family is bundled, plus one face that supplies the peso sign.
+ * Nothing is fetched from a font host.
+ */
+@font-face {
+  font-family: "Anton";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("../node_modules/@fontsource/anton/files/anton-latin-400-normal.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Bowlby One";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("../node_modules/@fontsource/bowlby-one/files/bowlby-one-latin-400-normal.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Nunito";
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url("../node_modules/@fontsource/nunito/files/nunito-latin-700-normal.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Nunito";
+  font-style: normal;
+  font-weight: 800;
+  font-display: swap;
+  src: url("../node_modules/@fontsource/nunito/files/nunito-latin-800-normal.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Kaushan Script";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("../node_modules/@fontsource/kaushan-script/files/kaushan-script-latin-400-normal.woff2") format("woff2");
+}
+/* The peso sign is outside the Latin subset; this face is used for that one character only. */
+@font-face {
+  font-family: "Peso";
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url("../node_modules/@fontsource/nunito/files/nunito-latin-ext-800-normal.woff2") format("woff2");
+  unicode-range: U+20B1;
+}

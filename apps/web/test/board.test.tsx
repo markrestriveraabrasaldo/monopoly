@@ -3,7 +3,7 @@ import { renderHook } from "@testing-library/react";
 import type { GameEvent } from "@mte/engine";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { Board } from "../src/board/Board";
-import { CenterPanel, LobbyBoard } from "../src/board/BoardApp";
+import { CenterPanel, LobbyBoard, SideHeader } from "../src/board/BoardApp";
 import { History, useHistory } from "../src/board/History";
 import { PlayerList } from "../src/board/PlayerList";
 import { Home } from "../src/Home";
@@ -36,7 +36,7 @@ describe("board page and lobby (12.1)", () => {
   });
 });
 
-describe("flat board (12.2)", () => {
+describe("board (12.2, restyled by add-jeepney-look-and-feel)", () => {
   it("draws ownership, buildings, mortgages and detention, and no cash", () => {
     const f = started(3);
     f.state.properties[7] = { owner: "s2", level: 2, mortgaged: false };
@@ -49,8 +49,9 @@ describe("flat board (12.2)", () => {
     render(
       <>
         <Board pub={pub}>
-          <CenterPanel pub={pub} turnMs={60_000} gameMs={null} />
+          <CenterPanel pub={pub} />
         </Board>
+        <SideHeader turnMs={60_000} gameMs={null} />
         <PlayerList pub={pub} />
       </>,
     );
@@ -60,10 +61,10 @@ describe("flat board (12.2)", () => {
     expect(sampaloc.querySelector('[aria-label="2 houses"]')).toBeTruthy();
     expect(document.querySelector('[data-square="8"]')!.getAttribute("aria-label")).toContain("mortgaged");
     const carla = document.querySelector('[data-token="s3"]')!;
-    expect(carla.closest("[data-square]")!.getAttribute("data-square")).toBe("9");
+    expect(carla.getAttribute("data-at")).toBe("9");
     expect(carla.getAttribute("data-detained")).toBe("true");
     expect(screen.getByText("detained")).toBeTruthy();
-    expect(screen.getByText(/Now playing/).textContent).toContain("Ana");
+    expect(document.querySelector("[data-turn-banner]")!.textContent!.trim()).toBe("Ana's turn");
     expect(screen.getByLabelText("Turn timer").textContent).toBe("Turn 1:00");
     const text = document.body.textContent ?? "";
     expect(text).not.toMatch(/12,?345/);
@@ -98,17 +99,17 @@ describe("history, banners and results (12.3)", () => {
   it("shows paused, waiting and final-turn banners", () => {
     const f = started(3).do(null, { type: "disconnect", seat: "s1" });
     f.state.finalTurn = true;
-    render(<CenterPanel pub={f.pub()} turnMs={null} gameMs={null} />);
+    render(<CenterPanel pub={f.pub()} />);
     expect(screen.getByText("Final turn")).toBeTruthy();
     expect(screen.getByText("Waiting for Ana to reconnect")).toBeTruthy();
     f.state.paused = true;
-    render(<CenterPanel pub={f.pub()} turnMs={null} gameMs={null} />);
+    render(<CenterPanel pub={f.pub()} />);
     expect(screen.getByText("Paused by the host")).toBeTruthy();
   });
 
   it("shows the results screen when the game ends", () => {
     const f = started(2).do("s2", { type: "leave", confirmed: true });
-    render(<CenterPanel pub={f.pub()} turnMs={null} gameMs={null} />);
+    render(<CenterPanel pub={f.pub()} />);
     expect(screen.getByLabelText("Results").textContent).toContain("Ana");
     expect(screen.getByText("Last player standing.")).toBeTruthy();
   });

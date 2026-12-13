@@ -1,21 +1,75 @@
-import type { PublicView } from "@mte/engine";
-import { tokenOf } from "../lib/format";
+import { manilaContent as C, type PublicView } from "@mte/engine";
+import type { CSSProperties } from "react";
+import { TokenArt } from "../art";
+import { money, setColor, tokenOf } from "../lib/format";
 
-/** Players with connection, host and turn markers. No cash is shown here. */
+const KIND_CHIP: Record<string, string> = { transit: "#14378a", utility: "#16a085" };
+
+/**
+ * One placard per player: a stripe and token in their colour, their name, a chip for each sign
+ * they own, the count, and their status. While the game is in progress a placard never shows cash;
+ * final cash and net worth appear only once it has ended.
+ */
 export function PlayerList({ pub }: { pub: PublicView }) {
   const ordered = pub.order.length ? pub.order.map((id) => pub.players.find((p) => p.id === id)!).filter(Boolean) : pub.players;
+  const results = pub.phase === "ended" ? pub.results : null;
   return (
-    <ul className="player-list" aria-label="Players">
-      {ordered.map((p) => (
-        <li key={p.id} className={`${pub.turn?.player === p.id ? "current" : ""}${p.inGame ? "" : " out"}`}>
-          <span className="dot" style={{ background: tokenOf(p.token)?.color }} />
-          <span className="pname">{p.nickname}</span>
-          {pub.host === p.id && <span className="tag">host</span>}
-          {p.detained && <span className="tag">detained</span>}
-          {!p.connected && p.inGame && <span className="tag warn">offline</span>}
-          {!p.inGame && p.outReason && <span className="tag">{p.outReason}</span>}
-        </li>
-      ))}
+    <ul className={`player-list placards n${ordered.length}`} aria-label="Players">
+      {ordered.map((p, i) => {
+        const owned = Object.entries(pub.properties)
+          .filter(([, prop]) => prop.owner === p.id)
+          .map(([k]) => Number(k))
+          .sort((a, b) => a - b);
+        const sets = C.sets.filter((s) => owned.some((k) => {
+          const sq = C.squares[k];
+          return sq?.kind === "district" && sq.set === s.id;
+        }));
+        const result = results?.find((r) => r.id === p.id);
+        const t = tokenOf(p.token);
+        const style = { "--who": t?.color ?? "#888", "--tilt": `${i % 2 ? 0.5 : -0.5}deg` } as CSSProperties;
+        return (
+          <li key={p.id} className={`placard${pub.turn?.player === p.id ? " current" : ""}${p.inGame ? "" : " out"}`} data-placard={p.id} style={style}>
+            <span className="placard-stripe" aria-hidden="true" />
+            <TokenArt id={p.token} color={t?.color ?? "#888"} className="placard-token" />
+            <div className="placard-text">
+              <span className="name-row">
+                <span className="pname">{p.nickname}</span>
+                <span className="tags">
+                  {pub.host === p.id && <span className="tag">host</span>}
+                  {p.detained && <span className="tag warn">detained</span>}
+                  {!p.connected && p.inGame && <span className="tag warn">offline</span>}
+                  {!p.inGame && p.outReason && <span className="tag">{p.outReason}</span>}
+                </span>
+              </span>
+              {pub.phase !== "lobby" && owned.length > 0 && (
+                <span className="chips" aria-label={sets.length ? `Owns in ${sets.map((s) => s.name).join(", ")}` : undefined}>
+                  {owned.map((k) => {
+                    const sq = C.squares[k]!;
+                    const color = setColor(k) ?? KIND_CHIP[sq.kind] ?? "#5b5346";
+                    return sq.kind === "district" ? (
+                      <span key={k} className="set-dot" style={{ background: color }} />
+                    ) : (
+                      <span key={k} className="kind-chip">
+                        {sq.name.split(" ")[0]}
+                      </span>
+                    );
+                  })}
+                </span>
+              )}
+              {result && (
+                <span className="final">
+                  Cash {money(result.cash)} · Worth {money(result.netWorth)}
+                </span>
+              )}
+            </div>
+            {pub.phase !== "lobby" && (
+              <span className="owns">
+                {owned.length === 0 ? "No signs" : `${owned.length} ${owned.length === 1 ? "sign" : "signs"}`}
+              </span>
+            )}
+          </li>
+        );
+      })}
     </ul>
   );
 }
