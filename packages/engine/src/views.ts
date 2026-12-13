@@ -12,7 +12,7 @@ export interface PublicView {
   /** Each player's roll at the start to decide who goes first; empty before the start. */
   openingRolls: OpeningRoll[];
   /** While players roll for the first turn: places so far (ties share a group), the round, who still has to roll, and time left. */
-  opening: { groups: SeatId[][]; round: number; waiting: SeatId[]; remainingMs: number } | null;
+  opening: { groups: SeatId[][]; round: number; waiting: SeatId[] } | null;
   paused: boolean;
   finalTurn: boolean;
   players: {
@@ -43,6 +43,8 @@ export interface PublicView {
   openOffer: { from: SeatId; to: SeatId } | null;
   winners: SeatId[];
   endReason: GameState["endReason"];
+  /** Who closed the game for a new one, if anyone. */
+  closedBy: SeatId | "board" | null;
   /** Only filled once the game has ended. */
   results: { id: SeatId; cash: number; netWorth: number }[] | null;
 }
@@ -71,7 +73,6 @@ export function publicView(s: GameState): PublicView {
           groups: s.opening.groups.map((g) => [...g]),
           round: s.opening.round,
           waiting: openingWaiting(s),
-          remainingMs: s.opening.remainingMs,
         }
       : null,
     paused: s.paused,
@@ -104,6 +105,7 @@ export function publicView(s: GameState): PublicView {
     openOffer: s.offer ? { from: s.offer.from, to: s.offer.to } : null,
     winners: [...s.winners],
     endReason: s.endReason,
+    closedBy: s.closedBy ?? null,
     results:
       s.phase === "ended"
         ? s.players.filter((p) => p.inGame).map((p) => ({ id: p.id, cash: p.cash, netWorth: netWorth(s, p.id) }))

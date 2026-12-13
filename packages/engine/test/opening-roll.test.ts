@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { rollForOrder } from "../src/engine";
 import { publicView } from "../src/views";
-import { OPENING_ROLL_MS } from "../src/engine";
 import { diceSeq, keepOrder, lobby, types } from "./helpers";
 
 describe("rolling for the first turn (add-first-player-roll)", () => {
@@ -57,19 +56,14 @@ describe("rolling for the first turn (add-first-player-roll)", () => {
     expect(g.state.order).toEqual(["p3", "p1", "p2"]);
   });
 
-  it("rolls for anyone who hasn't after the time runs out, and the game clock waits", () => {
+  it("never rolls for anyone on its own, and the game clock waits", () => {
     const g = lobby(3);
     g.do("p1", { type: "setSettings", timeLimitMinutes: 60 });
     g.do("p1", { type: "start" });
     g.do("p1", { type: "roll" }, diceSeq(6, 6));
-    g.now += OPENING_ROLL_MS - 1;
-    g.do(null, { type: "tick" });
-    expect(g.state.opening).not.toBeNull();
+    g.tick(10 * 60_000);
+    expect(publicView(g.state).opening).toMatchObject({ waiting: ["p2", "p3"] });
     expect(g.state.clocks.gameRemainingMs).toBe(60 * 60_000);
-    g.now += 1;
-    const ev = g.do(null, { type: "tick" }, diceSeq(1, 2, 2, 3));
-    expect(ev.filter((e) => e.type === "openingRolled").map((e) => (e as { auto: boolean }).auto)).toEqual([true, true]);
-    expect(g.state.order).toEqual(["p1", "p3", "p2"]);
   });
 
   it("the host can roll for everyone left; others cannot", () => {
@@ -90,5 +84,31 @@ describe("rolling for the first turn (add-first-player-roll)", () => {
     expect(g.state.opening).toBeNull();
     expect(g.state.order.slice(0, 2)).toEqual(["p2", "p1"]);
     expect(g.state.turn!.player).toBe("p2");
+  });
+});
+
+describe("closing a game for a new one", () => {
+  it("the host can close the game for a new one, with confirmation; others cannot", () => {
+    const g = lobby(3);
+    g.do("p1", { type: "start" });
+    g.refuse("p2", { type: "newGame", confirmed: true }, "not_host");
+    g.refuse("p1", { type: "newGame" }, "needs_confirmation");
+    const ev = g.do("p1", { type: "newGame", confirmed: true });
+    expect(ev).toContainEqual({ type: "ended", winners: [], reason: "newGame", by: "p1" });
+    expect(publicView(g.state)).toMatchObject({ phase: "ended", endReason: "newGame", closedBy: "p1", opening: null });
+    g.refuse("p2", { type: "roll" }, "game_over");
+  });
+
+  it("the board can close the game too, even while paused", () => {
+    const g = lobby(2);
+    g.do("p1", { type: "start" });
+    g.finishOpening();
+    g.do("p1", { type: "pause" });
+    g.do(null, { type: "newGame" });
+    expect(g.state.closedBy).toBe("board");
+  });
+
+  it("cannot close a game still in the lobby", () => {
+    lobby(2).refuse("p1", { type: "newGame", confirmed: true }, "wrong_phase");
   });
 });

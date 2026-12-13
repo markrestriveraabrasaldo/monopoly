@@ -7,6 +7,7 @@ import {
   HOST_HANDOVER_MS,
   MAX_MESSAGE_BYTES,
   privateView,
+  PROTOCOL_VERSION,
   publicView,
   REJOIN_TTL_MS,
   ROOM_TTL_MS,
@@ -227,6 +228,12 @@ export class RoomObject extends DurableObject<Env> {
       return;
     }
     if (msg.t === "sound") return this.setSound(ws, att, msg.on);
+    if (msg.t === "closeForNewGame") {
+      if (att.role !== "board") return this.send(ws, { t: "error", reason: "not_allowed" });
+      // Only a game in progress needs closing; a lobby or finished game is simply left behind.
+      if (this.snap?.state.phase === "playing") await this.system({ type: "newGame" });
+      return;
+    }
     if (msg.t === "join") return this.join(ws, att, msg.nickname, msg.token);
     if (msg.t === "rejoin" && att.role === "joiner") return this.requestRejoin(ws, att, msg.seat);
     if (att.role === "board" || att.role === "joiner") {
@@ -243,6 +250,11 @@ export class RoomObject extends DurableObject<Env> {
   private async hello(ws: WebSocket, att: Attachment, msg: Extract<ClientMessage, { t: "hello" }>): Promise<void> {
     if (att.role !== "pending") {
       this.send(ws, { t: "error", reason: "not_allowed" });
+      return;
+    }
+    if (msg.v !== PROTOCOL_VERSION) {
+      this.send(ws, { t: "error", reason: "old_version", fatal: true });
+      ws.close(4009, "old_version");
       return;
     }
     if (await this.isBlocked(att.client)) {

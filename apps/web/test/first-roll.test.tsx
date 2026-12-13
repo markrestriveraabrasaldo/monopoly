@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { CenterPanel } from "../src/board/BoardApp";
 import { ConfirmProvider } from "../src/components/ConfirmDialog";
 import { FullscreenButton } from "../src/components/FullscreenButton";
-import { OpeningRoll } from "../src/phone/OpeningRoll";
+import { HOST_CHOICE_AFTER_MS, OpeningRoll } from "../src/phone/OpeningRoll";
 import { beforeFirstRoll, openingLine } from "../src/lib/explain";
 import { describeEvent, nameOf } from "../src/lib/format";
 import { dice, fakeAct, lobby } from "./fixtures";
@@ -102,12 +102,40 @@ describe("rolling for the first turn on the phone", () => {
     expect(screen.getByLabelText("Your roll: 4 and 5")).toBeTruthy();
   });
 
-  it("a tied player is asked to roll again; the host can roll for everyone left", () => {
+  it("a tied player is asked to roll again", () => {
     const f = lobby(3).do("s1", { type: "start" }).do("s1", { type: "roll" }, dice(4, 4)).do("s2", { type: "roll" }, dice(1, 2)).do("s3", { type: "roll" }, dice(5, 3));
     phone(f, "s1");
     expect(screen.getByRole("status").textContent).toBe("You tied! Roll again to settle who goes first.");
     expect(screen.getByRole("button", { name: "Roll again" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Roll for everyone left" })).toBeTruthy();
+  });
+
+  it("nothing rolls on its own: only after a wait is the host offered a choice", async () => {
+    vi.useFakeTimers();
+    try {
+      const f = lobby(3).do("s1", { type: "start" }).do("s1", { type: "roll" }, dice(4, 4));
+      const send = phone(f, "s1");
+      expect(screen.queryByRole("group", { name: "Host choice" })).toBeNull();
+      act(() => void vi.advanceTimersByTime(HOST_CHOICE_AFTER_MS));
+      const choice = screen.getByRole("group", { name: "Host choice" });
+      expect(choice.textContent).toContain("Ben, Carla haven't rolled yet.");
+      expect(screen.getByRole("button", { name: "Roll for them and continue" })).toBeTruthy();
+      expect(screen.getByRole("button", { name: "Start a new game" })).toBeTruthy();
+      expect(send).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("a player who isn't host never gets the choice", () => {
+    vi.useFakeTimers();
+    try {
+      const f = lobby(3).do("s1", { type: "start" }).do("s2", { type: "roll" }, dice(4, 4));
+      phone(f, "s2");
+      act(() => void vi.advanceTimersByTime(HOST_CHOICE_AFTER_MS * 2));
+      expect(screen.queryByRole("group", { name: "Host choice" })).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("the board shows who has rolled, who is still rolling and the auto-roll countdown", () => {
@@ -115,15 +143,16 @@ describe("rolling for the first turn on the phone", () => {
     render(<CenterPanel pub={f.pub()} />);
     const rows = [...screen.getByLabelText("Who goes first").querySelectorAll("li")].map((li) => li.textContent?.replace(/\s+/g, " ").trim());
     expect(rows.map((r) => r?.includes("Rolling…"))).toEqual([true, false, true]);
-    expect(screen.getByText(/Rolling for anyone left in 20 s/)).toBeTruthy();
+    expect(screen.getByText("Waiting for Ana, Carla to roll")).toBeTruthy();
   });
 
   it("history explains the opening roll", () => {
     const f = lobby(3);
     const n = nameOf(f.do("s1", { type: "start" }).pub());
     expect(describeEvent({ type: "openingRolled", player: "s1", dice: [3, 4], round: 1, auto: true }, n)).toBe(
-      "Ana didn't roll in time, so the game rolled 3 and 4 for them",
+      "Ana hadn't rolled, so the host rolled 3 and 4 for them",
     );
     expect(describeEvent({ type: "openingTied", players: ["s1", "s3"], round: 2 }, n)).toBe("Ana and Carla tied and roll again");
+    expect(describeEvent({ type: "ended", winners: [], reason: "newGame", by: "s1" }, n)).toBe("Ana (host) started a new game");
   });
 });

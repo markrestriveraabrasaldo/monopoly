@@ -1,4 +1,4 @@
-import type { Action, ClientMessage, PrivateView, PublicView, ServerError, ServerMessage, GameEvent } from "@mte/engine";
+import { PROTOCOL_VERSION, type Action, type ClientMessage, type PrivateView, type PublicView, type ServerError, type ServerMessage, type GameEvent } from "@mte/engine";
 
 export type Hello = Omit<Extract<ClientMessage, { t: "hello" }>, "t">;
 
@@ -175,7 +175,7 @@ export class RoomConnection {
     }, CONNECT_TIMEOUT_MS);
     const clear = () => clearTimeout(guard);
     ws.onopen = () => {
-      ws.send(JSON.stringify({ t: "hello", ...this.hello }));
+      ws.send(JSON.stringify({ t: "hello", ...this.hello, v: PROTOCOL_VERSION }));
       this.startHeartbeat(ws);
     };
     ws.onmessage = (ev) => {
@@ -224,6 +224,8 @@ export class RoomConnection {
           this.stopHeartbeat();
           for (const p of this.pending.values()) p.resolve({ ok: false, reason: m.reason });
           this.pending.clear();
+          // This page is older than the server: load the new one once (same address, so the seat is kept).
+          if (m.reason === "old_version" && reloadOnce()) return;
           for (const l of this.listeners) l.fatal?.(m.reason);
           this.setStatus("closed");
         }
@@ -237,4 +239,19 @@ export class RoomConnection {
 function defaultUrl(roomId: string): string {
   const proto = location.protocol === "https:" ? "wss:" : "ws:";
   return `${proto}//${location.host}/api/rooms/${encodeURIComponent(roomId)}/ws`;
+}
+
+const RELOAD_KEY = "mte:reloaded-for-version";
+
+/** Reloads the page unless it already did so in the last minute (a guard against a reload loop). */
+function reloadOnce(): boolean {
+  try {
+    const last = Number(sessionStorage.getItem(RELOAD_KEY) ?? 0);
+    if (Date.now() - last < 60_000) return false;
+    sessionStorage.setItem(RELOAD_KEY, String(Date.now()));
+    location.reload();
+    return true;
+  } catch {
+    return false;
+  }
 }

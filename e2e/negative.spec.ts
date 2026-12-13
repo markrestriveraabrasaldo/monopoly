@@ -14,7 +14,7 @@ test("refuses late joins, out-of-turn rolls, double-tap buys and non-host pauses
   const { board, joinLink, roomId } = await openBoard(browser);
   const ana = await join(browser, joinLink, "Ana", /Jeepney/);
   const ben = await join(browser, joinLink, "Ben", /Tricycle/);
-  await startGame(ana);
+  await startGame(ana, ben);
   const [first] = await playOrder(board);
   const [now, other] = first === "Ana" ? [ana, ben] : [ben, ana];
 

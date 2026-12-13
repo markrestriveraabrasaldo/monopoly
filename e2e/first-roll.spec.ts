@@ -31,3 +31,40 @@ test("players roll for the first turn on their phones; a tie rolls again; highes
   await expect(who).toContainText("Everyone rolled. Highest goes first.");
   await expect(board.getByLabel("Game history")).toContainText("Ana and Ben tied and roll again");
 });
+
+test("nothing rolls on its own: after a wait the host chooses to roll for a player, and can start a new game from the phone", async ({ browser }) => {
+  const { board, joinLink } = await openBoard(browser);
+  const ana = await join(browser, joinLink, "Ana", /Jeepney/);
+  const ben = await join(browser, joinLink, "Ben", /Tricycle/);
+  await ana.getByLabel("Turn timer").selectOption("0");
+  await ana.getByRole("button", { name: /Start game/ }).click();
+  await ana.getByRole("button", { name: "Roll", exact: true }).click();
+  await expect(board.getByLabel("Who goes first")).toContainText("Waiting for Ben to roll");
+
+  // After 15 seconds the host is offered a choice; Ben is still waiting to roll.
+  const choice = ana.getByRole("group", { name: "Host choice" });
+  await expect(choice).toContainText("Ben hasn't rolled yet", { timeout: 20_000 });
+  await expect(ben.getByRole("button", { name: "Roll", exact: true })).toBeVisible();
+  await choice.getByRole("button", { name: "Roll for them and continue" }).click();
+  await ana.getByRole("dialog").getByRole("button", { name: "Roll for them" }).click();
+  await expect(board.getByLabel("Game history")).toContainText("so the host rolled");
+
+  // A tie would need another round; settle it by rolling until play starts.
+  for (let i = 0; i < 5 && (await ana.getByLabel("Roll for the first turn").isVisible()); i++) {
+    for (const p of [ana, ben]) {
+      const again = p.getByRole("button", { name: "Roll again" });
+      if (await again.isVisible()) await again.click();
+    }
+    await ana.waitForTimeout(1500);
+  }
+  await expect(ana.getByLabel("Your cash")).toBeVisible();
+
+  // The host starts a new game from the phone: everyone is told and the board shows a fresh QR code.
+  await ana.getByRole("navigation", { name: "Phone sections" }).getByRole("button", { name: "Options" }).click();
+  await ana.getByRole("button", { name: "New game" }).click();
+  await expect(ana.getByRole("dialog")).toContainText("Everyone's phone will say the host started a new game");
+  await ana.getByRole("dialog").getByRole("button", { name: "Start a new game" }).click();
+  await expect(ben.getByRole("alert")).toContainText("Ana (host) started a new game");
+  await expect(board.getByLabel("Join QR code")).toBeVisible({ timeout: 10_000 });
+  await expect(board.getByRole("heading", { name: "Scan to join" })).toBeVisible();
+});

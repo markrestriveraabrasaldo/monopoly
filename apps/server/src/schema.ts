@@ -17,6 +17,7 @@ const action = z.discriminatedUnion("type", [
   z.object({ type: z.literal("kick"), seat, confirmed }),
   z.object({ type: z.literal("start") }),
   z.object({ type: z.literal("rollForRest"), confirmed }),
+  z.object({ type: z.literal("newGame"), confirmed }),
   z.object({ type: z.literal("roll") }),
   z.object({ type: z.literal("buy"), confirmed }),
   z.object({ type: z.literal("decline") }),
@@ -42,13 +43,14 @@ const action = z.discriminatedUnion("type", [
 ]);
 
 const message = z.discriminatedUnion("t", [
-  z.object({ t: z.literal("hello"), join: secret.optional(), board: secret.optional(), seat: secret.optional(), transfer: secret.optional() }),
+  z.object({ t: z.literal("hello"), join: secret.optional(), board: secret.optional(), seat: secret.optional(), transfer: secret.optional(), v: z.number().int().optional() }),
   z.object({ t: z.literal("join"), nickname: z.string().max(64), token: z.string().max(32) }),
   z.object({ t: z.literal("act"), id: z.string().min(1).max(64), action }),
   z.object({ t: z.literal("transfer"), seat }),
   z.object({ t: z.literal("rejoin"), seat }),
   z.object({ t: z.literal("rejoinAnswer"), requestId: z.string().min(1).max(64), allow: z.boolean() }),
   z.object({ t: z.literal("sound"), on: z.boolean() }),
+  z.object({ t: z.literal("closeForNewGame") }),
   z.object({ t: z.literal("ping") }),
 ]);
 

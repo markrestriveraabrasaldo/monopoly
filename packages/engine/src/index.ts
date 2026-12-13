@@ -16,7 +16,6 @@ export {
   rentFor,
   rollForOrder,
   openingWaiting,
-  OPENING_ROLL_MS,
   transferFee,
   validNickname,
   TURN_SECONDS_MAX,

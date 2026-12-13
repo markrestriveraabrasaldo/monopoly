@@ -342,6 +342,10 @@ tr.winner { font-weight: 800; color: var(--green); }
 .board-controls button.armed { background: var(--red); color: #fff; }
 .new-game-note { flex-basis: 100%; font-weight: 800; font-size: clamp(12px, 0.85vw, 22px); }
 .play-again { margin: 0.8rem 0.5rem; font-weight: 800; text-align: center; color: var(--cream); }
+.closed-game { text-align: center; }
+.closed-game h2 { margin-top: 0; }
+.host-choice { display: flex; flex-direction: column; gap: 0.6rem; width: min(86vw, 360px); background: var(--cream); color: var(--ink); border: 3px solid var(--ink); border-radius: 12px; padding: 0.9rem; }
+.host-choice p { margin: 0; font-weight: 800; }
 .results-wrap { display: flex; flex-direction: column; align-items: center; gap: 1rem; }
 .motion-pick { display: flex; gap: 0.4rem; align-items: center; margin: 0; font-family: var(--sign); letter-spacing: 0.04em; text-transform: uppercase; font-size: clamp(13px, 0.9vw, 24px); }
 .motion-pick select { width: auto; }

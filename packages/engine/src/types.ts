@@ -108,7 +108,9 @@ export interface GameState {
   nextOfferId: number;
   clocks: Clocks;
   winners: SeatId[];
-  endReason: "lastStanding" | "timeLimit" | null;
+  endReason: "lastStanding" | "timeLimit" | "newGame" | null;
+  /** Who closed this game to start a new one: a seat for the host, "board" for the shared screen. */
+  closedBy?: SeatId | "board" | null;
 }
 
 export type Action =
@@ -119,6 +121,8 @@ export type Action =
   | { type: "kick"; seat: SeatId; confirmed?: boolean }
   | { type: "start" }
   | { type: "rollForRest"; confirmed?: boolean }
+  /** Host (or the board, as a system action) closes this game so everyone can start a new one. */
+  | { type: "newGame"; confirmed?: boolean }
   // turn
   | { type: "roll" }
   | { type: "buy"; confirmed?: boolean }
@@ -205,7 +209,7 @@ export type GameEvent =
   | { type: "disconnected"; player: SeatId }
   | { type: "out"; player: SeatId; reason: "bankrupt" | "removed" | "left"; creditor: Creditor | null }
   | { type: "finalTurn" }
-  | { type: "ended"; winners: SeatId[]; reason: "lastStanding" | "timeLimit" };
+  | { type: "ended"; winners: SeatId[]; reason: "lastStanding" | "timeLimit" | "newGame"; by?: SeatId | "board" };
 
 export type Reason =
   | "unknown_action"
@@ -270,6 +274,4 @@ export interface OpeningState {
   round: number;
   /** This round's rolls so far. */
   rolled: Record<SeatId, [number, number]>;
-  /** Time left before the server rolls for anyone who hasn't. */
-  remainingMs: number;
 }

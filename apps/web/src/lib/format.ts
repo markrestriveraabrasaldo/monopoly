@@ -42,7 +42,7 @@ export function describeEvent(e: GameEvent, name: (id: SeatId | "bank" | null) =
       return "Everyone rolls for the first turn. Highest goes first";
     case "openingRolled":
       return e.auto
-        ? `${name(e.player)} didn't roll in time, so the game rolled ${e.dice[0]} and ${e.dice[1]} for them`
+        ? `${name(e.player)} hadn't rolled, so the host rolled ${e.dice[0]} and ${e.dice[1]} for them`
         : `${name(e.player)} rolled ${e.dice[0]} and ${e.dice[1]} for the first turn`;
     case "openingTied": {
       const who = e.players.map((id) => name(id));
@@ -125,6 +125,7 @@ export function describeEvent(e: GameEvent, name: (id: SeatId | "bank" | null) =
     case "finalTurn":
       return "Time is up: this is the final turn";
     case "ended":
+      if (e.reason === "newGame") return e.by === "board" ? "The board started a new game" : `${name(e.by ?? null)} (host) started a new game`;
       return `Game over. Winner${e.winners.length > 1 ? "s" : ""}: ${e.winners.map((w) => name(w)).join(" and ")}`;
     case "renamed":
       return `A player was renamed to ${e.nickname}`;

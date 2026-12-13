@@ -131,10 +131,15 @@ export function PhoneApp({ roomId, joinSecret, moveCode }: { roomId: string; joi
               {describeEvent(e, name)}
             </p>
           ))}
-        {pub.phase === "ended" ? (
+        {pub.phase === "ended" && pub.endReason === "newGame" ? (
+          <section className="panel closed-game" role="alert">
+            <h2>{pub.closedBy === "board" ? "The board started a new game" : `${name(pub.closedBy)} (host) started a new game`}</h2>
+            <p>This game is over. Scan the new QR code on the board to join the next one.</p>
+          </section>
+        ) : pub.phase === "ended" ? (
           <>
             <Results pub={pub} />
-            <p className="play-again">Want another round? Tap New game on the board, then scan the new QR code.</p>
+            <p className="play-again">Want another round? The host can tap New game, or tap it on the board, then everyone scans the new QR code.</p>
           </>
         ) : me && !me.inGame ? (
           <Message text="You're out of the game. You can keep watching the board." />

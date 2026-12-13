@@ -1,13 +1,14 @@
 import { Die } from "../components/Die";
 import { FullscreenButton } from "../components/FullscreenButton";
 import { NewGameButton } from "../components/NewGameButton";
+import { startNewGame } from "../lib/newGame";
 import { beforeFirstRoll, boardHint, openingOrder, ordinal } from "../lib/explain";
 import { manilaContent as C, type PublicView } from "@mte/engine";
-import { useMemo, type CSSProperties } from "react";
+import { useEffect, useMemo, useState, type CSSProperties } from "react";
 import { SquareArt, TokenArt } from "../art";
 import { textOn } from "../art/palette";
 import { fromPublic, type MotionLevel, type Shown } from "../anim/plan";
-import { formatClock, useCountdown, useServerCountdown } from "../components/Countdown";
+import { formatClock, useCountdown } from "../components/Countdown";
 import { Qr } from "../components/Qr";
 import { gameClockRunning, turnTimerRunning } from "../lib/clocks";
 import { money, nameOf, reasonText, setColor, tokenOf } from "../lib/format";
@@ -28,9 +29,30 @@ export function BoardApp({ roomId, boardSecret, joinSecret, origin = location.or
   const receivedAt = room.snap?.receivedAt ?? Date.now();
   const turnMs = useCountdown(latestPub?.clocks.turnRemainingMs ?? null, receivedAt, latestPub ? turnTimerRunning(latestPub) : false);
   const gameMs = useCountdown(latestPub?.clocks.gameRemainingMs ?? null, receivedAt, latestPub ? gameClockRunning(latestPub) : false);
+  // The host closed this game from their phone: this screen opens the new game and shows its QR code.
+  const hostClosed = latestPub?.endReason === "newGame" && latestPub.closedBy !== "board";
+  const [followFailed, setFollowFailed] = useState(false);
+  useEffect(() => {
+    if (!hostClosed) return;
+    let live = true;
+    startNewGame().catch(() => live && setFollowFailed(true));
+    return () => {
+      live = false;
+    };
+  }, [hostClosed]);
 
   if (room.fatal) return <main className="board-page"><p className="panel center">{reasonText(room.fatal)}</p></main>;
   if (!latestPub) return <main className="board-page"><p className="panel center">Connecting…</p></main>;
+
+  if (latestPub.endReason === "newGame")
+    return (
+      <main className="board-page">
+        <div className="panel center closed-game">
+          <h2>{latestPub.closedBy === "board" ? "Starting a new game…" : `${nameOf(latestPub)(latestPub.closedBy)} (host) started a new game`}</h2>
+          {followFailed ? <NewGameButton confirmFirst={false} className="primary big" /> : <p>Opening the new game's QR code…</p>}
+        </div>
+      </main>
+    );
 
   const link = joinSecret ? joinLink(origin, roomId, joinSecret) : null;
   if (latestPub.phase === "lobby") return <LobbyBoard pub={latestPub} link={link} />;
@@ -45,6 +67,7 @@ export function BoardApp({ roomId, boardSecret, joinSecret, origin = location.or
       onLevel={anim.setLevel}
       soundBlocked={anim.soundBlocked && room.sound !== false}
       onUnlock={anim.unlockSound}
+      onNewGame={() => room.conn?.send({ t: "closeForNewGame" })}
     />
   );
 
@@ -79,6 +102,7 @@ export function BoardControls(props: {
   onLevel: (l: MotionLevel) => void;
   soundBlocked: boolean;
   onUnlock: () => void;
+  onNewGame?: () => void;
 }) {
   return (
     <div className="board-controls" role="group" aria-label="Board settings">
@@ -99,7 +123,7 @@ export function BoardControls(props: {
           <option value="off">Off</option>
         </select>
       </label>
-      <NewGameButton confirmFirst />
+      <NewGameButton confirmFirst onLeave={props.onNewGame} />
     </div>
   );
 }
@@ -337,7 +361,6 @@ function LandedSign({ index, pub, payment }: { index: number; pub: PublicView; p
 function OpeningRolls({ pub }: { pub: PublicView }) {
   const rows = openingOrder(pub);
   const o = pub.opening;
-  const left = useServerCountdown(o ? o.remainingMs : null, !!o && !pub.paused);
   if (!rows.length && !o) return null;
   const name = nameOf(pub);
   const tieRound = !!o && o.round > 1;
@@ -376,7 +399,7 @@ function OpeningRolls({ pub }: { pub: PublicView }) {
           );
         })}
       </ol>
-      {o && left !== null && o.waiting.length > 0 && <p className="opening-timer">Rolling for anyone left in {Math.ceil(left / 1000)} s</p>}
+      {o && o.waiting.length > 0 && <p className="opening-timer">Waiting for {o.waiting.map((id) => name(id)).join(", ")} to roll</p>}
     </section>
   );
 }

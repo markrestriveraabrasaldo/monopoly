@@ -1,4 +1,5 @@
 import { runInDurableObject } from "cloudflare:test";
+import { PROTOCOL_VERSION } from "@mte/engine";
 import { describe, expect, it } from "vitest";
 import type { RoomObject } from "../src/room";
 import { parseClientMessage } from "../src/schema";
@@ -116,7 +117,16 @@ describe("who may change sound (7.3)", () => {
     expect((await b.next("sound")).on).toBe(true);
   });
 
-  it("refuses a join-link device and a connection that has not said hello", async () => {
+  it("tells a page from an older build to reload instead of joining", async () => {
+    const room = await createRoom();
+    for (const v of [undefined, PROTOCOL_VERSION - 1]) {
+      const c = await Client.open(room.roomId);
+      c.send({ t: "hello", join: room.joinSecret, v });
+      expect(await c.next("error")).toMatchObject({ reason: "old_version", fatal: true });
+    }
+  });
+
+    it("refuses a join-link device and a connection that has not said hello", async () => {
     const room = await createRoom();
     const ana = await joinAs(room, "Ana", "jeepney");
     const joiner = await Client.open(room.roomId);

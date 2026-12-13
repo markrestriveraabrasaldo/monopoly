@@ -195,13 +195,11 @@ function gameClockRunning(s: GameState): boolean {
   return s.phase === "playing" && !s.paused && !s.opening && s.clocks.gameRemainingMs !== null;
 }
 
-function openingClockRunning(s: GameState): boolean {
-  return s.phase === "playing" && !s.paused && !!s.opening;
-}
+
 
 /** True while some clock is counting down, so the server needs to keep ticking. */
 export function clocksRunning(s: GameState): boolean {
-  return turnTimerRunning(s) || gameClockRunning(s) || openingClockRunning(s);
+  return turnTimerRunning(s) || gameClockRunning(s);
 }
 
 function resetTurnTimer(s: GameState): void {
@@ -213,13 +211,6 @@ function advanceClocks(s: GameState, now: number, events: GameEvent[], random: (
   if (!(delta > 0) || delta > OUTAGE_GAP_MS) delta = 0;
   if (turnTimerRunning(s)) s.clocks.turnRemainingMs = Math.max(0, s.clocks.turnRemainingMs! - delta);
   if (gameClockRunning(s)) s.clocks.gameRemainingMs = Math.max(0, s.clocks.gameRemainingMs! - delta);
-  if (openingClockRunning(s)) {
-    s.opening!.remainingMs = Math.max(0, s.opening!.remainingMs - delta);
-    if (s.opening!.remainingMs === 0) {
-      for (const id of openingWaiting(s)) openingRoll(s, id, true, events, random);
-      settleOpening(s, events);
-    }
-  }
   s.clocks.lastSeenAt = Math.max(s.clocks.lastSeenAt, now);
 
   const host = findPlayer(s, s.host);
@@ -715,7 +706,7 @@ function executeOffer(s: GameState, events: GameEvent[], random: () => number): 
 
 const LOBBY_ACTIONS = new Set(["join", "setSettings", "rename", "kick", "start", "leave", "handHost", "connect", "disconnect", "tick"]);
 const ALWAYS_ALLOWED = new Set(["connect", "disconnect", "tick"]);
-const ALLOWED_WHILE_PAUSED = new Set(["resume", "handHost", "connect", "disconnect", "tick"]);
+const ALLOWED_WHILE_PAUSED = new Set(["resume", "handHost", "newGame", "connect", "disconnect", "tick"]);
 
 export function apply(state: GameState, action: Action, ctx: Context): Result {
   const s = clone(state);
@@ -725,7 +716,9 @@ export function apply(state: GameState, action: Action, ctx: Context): Result {
     const type = action.type;
     if (!HANDLERS[type]) refuse("unknown_action");
     if (SYSTEM_ACTIONS.has(type) && ctx.actor !== null) refuse("not_allowed");
-    if (!SYSTEM_ACTIONS.has(type)) {
+    // The board may close the game for a new one; it acts as the system, not as a seat.
+    const boardClosing = type === "newGame" && ctx.actor === null;
+    if (!SYSTEM_ACTIONS.has(type) && !boardClosing) {
       const actor = player(s, ctx.actor);
       if (s.phase === "playing" && !actor.inGame) refuse("not_allowed");
     }
@@ -843,7 +836,7 @@ const HANDLERS: Handlers = {
     const order = [...s.players].sort((a, b) => a.joinOrder - b.joinOrder).map((p) => p.id);
     s.order = order;
     s.openingRolls = [];
-    s.opening = { groups: [order], round: 1, rolled: {}, remainingMs: OPENING_ROLL_MS };
+    s.opening = { groups: [order], round: 1, rolled: {} };
     for (const p of s.players) {
       p.cash = C.startingCash;
       p.position = 0;
@@ -854,6 +847,23 @@ const HANDLERS: Handlers = {
     s.clocks.gameRemainingMs = s.settings.timeLimitMinutes > 0 ? s.settings.timeLimitMinutes * 60_000 : null;
     s.clocks.lastSeenAt = ctx.now;
     events.push({ type: "openingBegan" });
+  },
+  newGame(s, a, ctx, events) {
+    if (s.phase !== "playing") refuse("wrong_phase");
+    if (ctx.actor !== null) {
+      requireHost(s, ctx);
+      requireConfirmed(a);
+    }
+    s.closedBy = ctx.actor ?? "board";
+    s.phase = "ended";
+    s.turn = null;
+    s.offer = null;
+    s.opening = null;
+    s.paused = false;
+    s.winners = [];
+    s.endReason = "newGame";
+    s.clocks.turnRemainingMs = null;
+    events.push({ type: "ended", winners: [], reason: "newGame", by: s.closedBy });
   },
   rollForRest(s, a, ctx, events) {
     requireHost(s, ctx);
@@ -1096,9 +1106,6 @@ const HANDLERS: Handlers = {
 /** Rounds of re-rolls for a tie before tied players keep the order they joined in. */
 const MAX_ORDER_ROUNDS = 5;
 
-/** How long players have to roll for the first turn before the server rolls for them. */
-export const OPENING_ROLL_MS = 20_000;
-
 /** True if this player is in a group that still has to settle its places. */
 function openingNeeds(s: GameState, id: SeatId): boolean {
   return !!s.opening?.groups.some((g) => g.length > 1 && g.includes(id));
@@ -1135,7 +1142,6 @@ function settleOpening(s: GameState, events: GameEvent[]): void {
   if (ties.length && o.round < MAX_ORDER_ROUNDS) {
     o.round += 1;
     o.rolled = {};
-    o.remainingMs = OPENING_ROLL_MS;
     for (const g of ties) events.push({ type: "openingTied", players: [...g], round: o.round });
     return;
   }

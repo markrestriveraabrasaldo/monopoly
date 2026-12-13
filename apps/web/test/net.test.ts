@@ -1,3 +1,4 @@
+import { PROTOCOL_VERSION } from "@mte/engine";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { RoomConnection, type SocketFactory } from "../src/lib/net";
 
@@ -46,7 +47,7 @@ describe("connection layer (11.1)", () => {
     conn.subscribe({ status: (s) => statuses.push(s) });
     const first = FakeSocket.all[0]!;
     first.open();
-    expect(first.sent[0]).toEqual({ t: "hello", seat: "secret" });
+    expect(first.sent[0]).toEqual({ t: "hello", seat: "secret", v: PROTOCOL_VERSION });
     first.receive({ t: "welcome", role: "seat", seat: "s1", roomId: "room" });
     expect(conn.status).toBe("open");
 
@@ -56,7 +57,7 @@ describe("connection layer (11.1)", () => {
     const second = FakeSocket.all[1]!;
     expect(second).toBeDefined();
     second.open();
-    expect(second.sent[0]).toEqual({ t: "hello", seat: "secret" });
+    expect(second.sent[0]).toEqual({ t: "hello", seat: "secret", v: PROTOCOL_VERSION });
     second.receive({ t: "welcome", role: "seat", seat: "s1", roomId: "room" });
     expect(statuses).toEqual(["open", "reconnecting", "open"]);
     conn.close();

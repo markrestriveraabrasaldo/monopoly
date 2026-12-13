@@ -46,21 +46,22 @@ export async function playOrder(board: Page): Promise<string[]> {
   return board.getByLabel("Players").locator(".pname").allTextContents();
 }
 
-/** The host starts the game and settles who goes first by rolling for everyone (ties roll again). */
-export async function startGame(host: Page): Promise<void> {
+/** The host starts the game, then every phone rolls for the first turn until who goes first is settled (ties roll again). */
+export async function startGame(host: Page, ...others: Page[]): Promise<void> {
   await host.getByRole("button", { name: /Start game/ }).click();
-  const opening = host.getByLabel("Roll for the first turn");
-  await expect(opening).toBeVisible();
-  for (let i = 0; i < 12 && (await opening.isVisible()); i++) {
-    const rest = host.getByRole("button", { name: "Roll for everyone left" });
-    const own = opening.getByRole("button", { name: /^Roll( again)?$/ });
-    if (await rest.isVisible()) {
-      await rest.click();
-      await host.getByRole("button", { name: "Roll for them" }).click();
-    } else if (await own.isVisible()) {
-      await own.click();
+  const all = [host, ...others];
+  for (const p of all) await expect(p.getByLabel("Roll for the first turn")).toBeVisible();
+  for (let round = 0; round < 6; round++) {
+    let rolled = false;
+    for (const p of all) {
+      const btn = p.getByLabel("Roll for the first turn").getByRole("button", { name: /^Roll( again)?$/ });
+      if (await btn.isVisible()) {
+        await btn.click();
+        rolled = true;
+      }
     }
-    await host.waitForTimeout(1400);
+    if (!rolled && !(await host.getByLabel("Roll for the first turn").isVisible())) break;
+    await host.waitForTimeout(1500);
   }
-  await expect(opening).toHaveCount(0);
+  for (const p of all) await expect(p.getByLabel("Roll for the first turn")).toHaveCount(0);
 }

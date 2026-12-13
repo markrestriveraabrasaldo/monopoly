@@ -1,6 +1,6 @@
 import { env, exports } from "cloudflare:workers";
 import { runInDurableObject } from "cloudflare:test";
-import type { Action, ClientMessage, CreatedRoom, ServerMessage } from "@mte/engine";
+import { PROTOCOL_VERSION, type Action, type ClientMessage, type CreatedRoom, type ServerMessage } from "@mte/engine";
 import type { RoomObject } from "../src/room";
 
 export async function createRoom(): Promise<CreatedRoom> {
@@ -48,8 +48,10 @@ export class Client {
     return new Client(res.webSocket);
   }
 
+  /** Sends a message; a hello carries the current protocol version unless the test sets its own. */
   send(msg: ClientMessage | Record<string, unknown>): void {
-    this.ws.send(JSON.stringify(msg));
+    const m = msg as Record<string, unknown>;
+    this.ws.send(JSON.stringify(m.t === "hello" && !("v" in m) ? { ...m, v: PROTOCOL_VERSION } : m));
   }
   raw(text: string): void {
     this.ws.send(text);

@@ -5,7 +5,7 @@ import { startNewGame } from "../lib/newGame";
  * Starts a new game on this screen. Mid-game it asks for a second tap first, so a stray press on the TV
  * can't end the game everyone is playing; after the game it goes straight away.
  */
-export function NewGameButton({ confirmFirst, className }: { confirmFirst: boolean; className?: string }) {
+export function NewGameButton({ confirmFirst, className, onLeave }: { confirmFirst: boolean; className?: string; onLeave?: () => void }) {
   const [armed, setArmed] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -19,6 +19,8 @@ export function NewGameButton({ confirmFirst, className }: { confirmFirst: boole
     setBusy(true);
     setError(null);
     try {
+      // Tell the phones first, so nobody keeps playing a game the board has left.
+      onLeave?.();
       await startNewGame();
     } catch {
       setError("Couldn't start a new game. Check the connection and try again.");

@@ -5,7 +5,7 @@ test("a player on a new phone rescans the board and the host lets them back in",
   const { board, joinLink } = await openBoard(browser);
   const ana = await join(browser, joinLink, "Ana", /Jeepney/);
   const ben = await join(browser, joinLink, "Ben", /Tricycle/);
-  await startGame(ana);
+  await startGame(ana, ben);
   await playOrder(board);
   await expect(ben.getByLabel("Your cash")).toHaveText("₱15,000");
   await expect(board.getByLabel("Rejoin QR code")).toBeVisible();

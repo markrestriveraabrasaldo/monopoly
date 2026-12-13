@@ -20,9 +20,3 @@ export function formatClock(ms: number): string {
   return h > 0 ? `${h}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}` : `${m}:${String(s).padStart(2, "0")}`;
 }
 
-/** Counts down from a remaining time the server sent, measured from when this screen received it. */
-export function useServerCountdown(remainingMs: number | null, running: boolean): number | null {
-  const [mark, setMark] = useState(() => ({ remainingMs, at: Date.now() }));
-  if (mark.remainingMs !== remainingMs) setMark({ remainingMs, at: Date.now() });
-  return useCountdown(remainingMs, mark.remainingMs === remainingMs ? mark.at : Date.now(), running);
-}
