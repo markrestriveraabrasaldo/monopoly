@@ -1,0 +1,113 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { RoomConnection, type SocketFactory } from "../src/lib/net";
+
+class FakeSocket {
+  static all: FakeSocket[] = [];
+  readyState: 0 | 1 | 2 | 3 = 0;
+  sent: unknown[] = [];
+  onopen: ((ev: Event) => unknown) | null = null;
+  onmessage: ((ev: MessageEvent) => unknown) | null = null;
+  onclose: ((ev: CloseEvent) => unknown) | null = null;
+  onerror: ((ev: Event) => unknown) | null = null;
+  constructor(public url: string) {
+    FakeSocket.all.push(this);
+  }
+  send(data: string) {
+    this.sent.push(JSON.parse(data));
+  }
+  close() {
+    this.drop();
+  }
+  open() {
+    this.readyState = 1;
+    this.onopen?.(new Event("open"));
+  }
+  receive(msg: unknown) {
+    this.onmessage?.(new MessageEvent("message", { data: JSON.stringify(msg) }));
+  }
+  drop() {
+    this.readyState = 3;
+    this.onclose?.(new CloseEvent("close"));
+  }
+}
+
+const factory: SocketFactory = (url) => new FakeSocket(url);
+
+describe("connection layer (11.1)", () => {
+  beforeEach(() => {
+    FakeSocket.all = [];
+    vi.useFakeTimers();
+  });
+  afterEach(() => vi.useRealTimers());
+
+  it("says hello with its credentials and reconnects after a dropped socket", async () => {
+    const conn = new RoomConnection("room", { seat: "secret" }, factory, "ws://x");
+    const statuses: string[] = [];
+    conn.subscribe({ status: (s) => statuses.push(s) });
+    const first = FakeSocket.all[0]!;
+    first.open();
+    expect(first.sent[0]).toEqual({ t: "hello", seat: "secret" });
+    first.receive({ t: "welcome", role: "seat", seat: "s1", roomId: "room" });
+    expect(conn.status).toBe("open");
+
+    first.drop();
+    expect(conn.status).toBe("reconnecting");
+    await vi.advanceTimersByTimeAsync(600);
+    const second = FakeSocket.all[1]!;
+    expect(second).toBeDefined();
+    second.open();
+    expect(second.sent[0]).toEqual({ t: "hello", seat: "secret" });
+    second.receive({ t: "welcome", role: "seat", seat: "s1", roomId: "room" });
+    expect(statuses).toEqual(["open", "reconnecting", "open"]);
+    conn.close();
+  });
+
+  it("resends an unacknowledged action with the same id after reconnecting", async () => {
+    const conn = new RoomConnection("room", { seat: "secret" }, factory, "ws://x");
+    const first = FakeSocket.all[0]!;
+    first.open();
+    first.receive({ t: "welcome", role: "seat", seat: "s1", roomId: "room" });
+    const result = conn.act({ type: "roll" });
+    const sent = first.sent[1] as { t: string; id: string };
+    expect(sent.t).toBe("act");
+
+    first.drop();
+    await vi.advanceTimersByTimeAsync(600);
+    const second = FakeSocket.all[1]!;
+    second.open();
+    second.receive({ t: "welcome", role: "seat", seat: "s1", roomId: "room" });
+    const resent = second.sent[1] as { t: string; id: string };
+    expect(resent).toEqual(sent);
+    second.receive({ t: "ack", id: sent.id, ok: true });
+    await expect(result).resolves.toEqual({ ok: true });
+    conn.close();
+  });
+
+  it("stops reconnecting after a fatal error and fails pending actions", async () => {
+    const conn = new RoomConnection("room", { seat: "secret" }, factory, "ws://x");
+    const fatal = vi.fn();
+    conn.subscribe({ fatal });
+    const first = FakeSocket.all[0]!;
+    first.open();
+    first.receive({ t: "welcome", role: "seat", seat: "s1", roomId: "room" });
+    const pending = conn.act({ type: "roll" });
+    first.receive({ t: "error", reason: "seat_invalid", fatal: true });
+    first.drop();
+    await vi.advanceTimersByTimeAsync(20_000);
+    expect(FakeSocket.all).toHaveLength(1);
+    expect(fatal).toHaveBeenCalledWith("seat_invalid");
+    await expect(pending).resolves.toEqual({ ok: false, reason: "seat_invalid" });
+  });
+
+  it("delivers state messages to subscribers", () => {
+    const conn = new RoomConnection("room", { board: "b" }, factory, "ws://x");
+    const states: unknown[] = [];
+    conn.subscribe({ state: (s) => states.push(s.public) });
+    const s = FakeSocket.all[0]!;
+    s.open();
+    s.receive({ t: "welcome", role: "board", roomId: "room" });
+    s.receive({ t: "state", public: { phase: "lobby" }, private: null, events: [], serverNow: 1 });
+    expect(states).toEqual([{ phase: "lobby" }]);
+    conn.close();
+  });
+});
