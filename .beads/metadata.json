@@ -1,0 +1,7 @@
+{
+  "database": "dolt",
+  "backend": "dolt",
+  "dolt_mode": "embedded",
+  "dolt_database": "monopoly",
+  "project_id": "55bca225-efe6-453b-94c7-0b74481f47f3"
+}
