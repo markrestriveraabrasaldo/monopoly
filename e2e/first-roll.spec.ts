@@ -26,7 +26,11 @@ test("players roll for the first turn on their phones; a tie rolls again; highes
   await setDice(ben, roomId, 6, 6, 1, 1);
   await ben.getByRole("button", { name: "Roll again" }).click();
   await ana.getByRole("button", { name: "Roll again" }).click();
-  await expect(ben.getByText("It's your turn.")).toBeVisible({ timeout: 8_000 });
+  // The dice land, then each phone shows the turn order before the game screen.
+  await expect(ben.getByRole("heading", { name: "You go first!" })).toBeVisible({ timeout: 8_000 });
+  await expect(ana.getByRole("heading", { name: "You go 2nd" })).toBeVisible({ timeout: 8_000 });
+  await ben.getByRole("button", { name: "Let's play" }).click();
+  await expect(ben.getByText("It's your turn.")).toBeVisible();
   await expect(ben.getByText("You rolled 7, tied and re-rolled 12, the highest, so you go first.")).toBeVisible();
   await expect(who).toContainText("Everyone rolled. Highest goes first.");
   await expect(board.getByLabel("Game history")).toContainText("Ana and Ben tied and roll again");
@@ -57,6 +61,7 @@ test("nothing rolls on its own: after a wait the host chooses to roll for a play
     }
     await ana.waitForTimeout(1500);
   }
+  await ana.getByRole("button", { name: "Let's play" }).click();
   await expect(ana.getByLabel("Your cash")).toBeVisible();
 
   // The host starts a new game from the phone: everyone is told and the board shows a fresh QR code.

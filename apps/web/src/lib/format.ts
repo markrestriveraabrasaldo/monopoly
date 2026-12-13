@@ -164,6 +164,9 @@ export const REASON_TEXT: Record<string, string> = {
   seat_invalid: "This phone is no longer linked to a seat.",
   transfer_invalid: "That code has expired or was already used.",
   try_again: "Something went wrong. Try again.",
+  old_version: "This page was updated. Refresh the page to continue.",
+  not_authenticated: "Still connecting. Try again in a moment.",
+  bad_message: "Something went wrong. Refresh the page and try again.",
 };
 
 export const reasonText = (r: string | undefined): string => (r && REASON_TEXT[r]) || "That didn't work.";

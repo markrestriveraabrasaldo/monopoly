@@ -11,6 +11,10 @@ The system SHALL fix a turn order when the game starts from an opening roll that
 - **WHEN** the players are rolling for the first turn
 - **THEN** each phone shows two big dice, a Roll button and one line saying what to do, and the dice shake and land on the player's roll
 
+#### Scenario: The last roll and the turn order
+- **WHEN** the last player rolls and that settles who goes first
+- **THEN** their dice finish rolling and land first, then every phone shows "You go first!" or "You go 2nd" (and so on) with everyone's place and roll, and goes on to the game when the player taps "Let's play" or after 8 seconds
+
 #### Scenario: A player who does not roll
 - **WHEN** a player has not rolled, however long it has been
 - **THEN** nothing is rolled for them, the board says who it is waiting for, and after 15 seconds the host's phone says who hasn't rolled and offers "Roll for them and continue" or "Start a new game"

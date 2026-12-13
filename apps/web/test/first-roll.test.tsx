@@ -3,7 +3,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { CenterPanel } from "../src/board/BoardApp";
 import { ConfirmProvider } from "../src/components/ConfirmDialog";
 import { FullscreenButton } from "../src/components/FullscreenButton";
-import { HOST_CHOICE_AFTER_MS, OpeningRoll } from "../src/phone/OpeningRoll";
+import { HOST_CHOICE_AFTER_MS, ORDER_SCREEN_MS, OpeningRoll } from "../src/phone/OpeningRoll";
+import { DICE_REVEAL_MS } from "../src/phone/Hand";
 import { beforeFirstRoll, openingLine } from "../src/lib/explain";
 import { describeEvent, nameOf } from "../src/lib/format";
 import { dice, fakeAct, lobby } from "./fixtures";
@@ -124,6 +125,51 @@ describe("rolling for the first turn on the phone", () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it("the last roll lands on the dice first, then the phone shows the turn order, then the game", async () => {
+    vi.useFakeTimers();
+    try {
+      const f = lobby(3).do("s1", { type: "start" }).do("s1", { type: "roll" }, dice(6, 5)).do("s2", { type: "roll" }, dice(1, 2));
+      let done = 0;
+      const send = vi.fn(async () => {
+        f.do("s3", { type: "roll" }, dice(4, 3));
+        return { ok: true };
+      });
+      const view = render(
+        <ConfirmProvider>
+          <OpeningRoll pub={f.pub()} priv={f.priv("s3")} act={send} onDone={() => done++} />
+        </ConfirmProvider>,
+      );
+      fireEvent.click(screen.getByRole("button", { name: "Roll" }));
+      await act(async () => {});
+      // The opening is over on the server, but this phone is still rolling its dice.
+      view.rerender(
+        <ConfirmProvider>
+          <OpeningRoll pub={f.pub()} priv={f.priv("s3")} act={send} onDone={() => done++} />
+        </ConfirmProvider>,
+      );
+      expect(f.pub().opening).toBeNull();
+      expect(screen.getByRole("status").textContent).toBe("Rolling…");
+      await act(async () => void vi.advanceTimersByTime(DICE_REVEAL_MS));
+      const order = screen.getByRole("region", { name: "Turn order" });
+      expect(order.querySelector("h2")!.textContent).toBe("You go 2nd");
+      expect([...order.querySelectorAll("li")].map((li) => li.textContent)).toEqual(["1stAnarolled 11", "2ndYourolled 7", "3rdBenrolled 3"]);
+      expect(order.textContent).toContain("Highest roll starts, so Ana goes first.");
+      act(() => void vi.advanceTimersByTime(ORDER_SCREEN_MS));
+      expect(done).toBe(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("Let's play goes straight to the game", () => {
+    const f = lobby(2).do("s1", { type: "start" }).finishOpening();
+    let done = 0;
+    render(<OpeningRoll pub={f.pub()} priv={f.priv("s1")} act={fakeAct()} onDone={() => done++} />, { wrapper: ConfirmProvider });
+    expect(screen.getByRole("heading", { name: "You go first!" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Let's play" }));
+    expect(done).toBe(1);
   });
 
   it("a player who isn't host never gets the choice", () => {

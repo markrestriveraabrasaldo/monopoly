@@ -1,6 +1,8 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import type { PublicView } from "@mte/engine";
 import { useConfirm } from "../components/ConfirmDialog";
 import { Die } from "../components/Die";
+import { ordinal, openingOrder } from "../lib/explain";
 import { nameOf } from "../lib/format";
 import { useReducedMotion } from "../lib/useReducedMotion";
 import { DICE_REVEAL_MS } from "./Hand";
@@ -12,11 +14,18 @@ import { useAction } from "./useAction";
 export const HOST_CHOICE_AFTER_MS = 15_000;
 
 /** The phone while everyone rolls for the first turn: nothing but two big dice, a Roll button and one line of help. */
-export function OpeningRoll({ pub, priv, act }: PhoneProps) {
+/** How long the turn order stays up before the game screen, unless the player taps Let's play. */
+export const ORDER_SCREEN_MS = 8_000;
+
+export function OpeningRoll({ pub, priv, act, onDone }: PhoneProps & { onDone?: () => void }) {
   const confirm = useConfirm();
   const { run, busy, error } = useAction(act);
   const reduce = useReducedMotion();
-  const o = pub.opening!;
+  // Once the order is settled the server no longer sends the opening; keep the last one to finish this screen.
+  const lastOpening = useRef<NonNullable<PublicView["opening"]>>(pub.opening ?? { groups: [], round: 1, waiting: [] });
+  if (pub.opening) lastOpening.current = pub.opening;
+  const o = pub.opening ?? { ...lastOpening.current, waiting: [] };
+  const settled = !pub.opening;
   const seat = priv.seat;
   const mine = (pub.openingRolls ?? []).filter((r) => r.player === seat);
   const last = mine[mine.length - 1];
@@ -52,6 +61,8 @@ export function OpeningRoll({ pub, priv, act }: PhoneProps) {
     }
     setRolling(false);
   };
+
+  if (settled && !rolling) return <TurnOrder pub={pub} seat={seat} onDone={onDone} />;
 
   // Before this round's roll, a tied player sees blank dice again.
   const shown: [number, number] = rolling ? faces : last && !myTurnToRoll ? last.dice : [0, 0];
@@ -90,7 +101,7 @@ export function OpeningRoll({ pub, priv, act }: PhoneProps) {
         {help}
       </p>
       {error && <p className="error">{error}</p>}
-      {pub.host === seat && waitingOthers.length > 0 && hostChoice && (
+      {!settled && pub.host === seat && waitingOthers.length > 0 && hostChoice && (
         <div className="host-choice" role="group" aria-label="Host choice">
           <p>
             {waitingOthers.map((id) => name(id)).join(", ")} {waitingOthers.length > 1 ? "haven't" : "hasn't"} rolled yet. You can roll for them and carry on, or start a new game.
@@ -114,6 +125,42 @@ export function OpeningRoll({ pub, priv, act }: PhoneProps) {
           </button>
         </div>
       )}
+    </section>
+  );
+}
+
+/** After everyone has rolled: where each player goes, biggest for this player, then on to the game. */
+function TurnOrder({ pub, seat, onDone }: { pub: PublicView; seat: string; onDone?: () => void }) {
+  const name = nameOf(pub);
+  const rows = openingOrder(pub);
+  const mine = rows.find((r) => r.player === seat);
+  // The parent re-renders often (clocks), so hold the latest callback in a ref and start the timer once.
+  const done = useRef(onDone);
+  done.current = onDone;
+  useEffect(() => {
+    const t = setTimeout(() => done.current?.(), ORDER_SCREEN_MS);
+    return () => clearTimeout(t);
+  }, []);
+  const first = pub.order[0];
+  return (
+    <section className="opening-phone turn-order" aria-label="Turn order">
+      <h2 className="turn-order-me">{mine?.place ? (mine.place === 1 ? "You go first!" : `You go ${ordinal(mine.place)}`) : "Turn order"}</h2>
+      <ol className="turn-order-list">
+        {rows.map((r) => (
+          <li key={r.player} className={r.player === seat ? "me" : undefined}>
+            <span className="turn-order-place">{r.place ? ordinal(r.place) : ""}</span>
+            <span className="turn-order-name">{r.player === seat ? "You" : name(r.player)}</span>
+            <span className="turn-order-roll">
+              rolled {r.total}
+              {r.reRolls.length ? `, re-rolled ${r.reRolls.join(", ")}` : ""}
+            </span>
+          </li>
+        ))}
+      </ol>
+      <p className="opening-help">{first === seat ? "Highest roll starts, so it's your turn first." : `Highest roll starts, so ${name(first ?? null)} goes first.`}</p>
+      <button type="button" className="primary big opening-roll-btn" onClick={() => onDone?.()}>
+        Let's play
+      </button>
     </section>
   );
 }

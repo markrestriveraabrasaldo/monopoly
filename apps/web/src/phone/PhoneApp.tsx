@@ -65,6 +65,16 @@ export function PhoneApp({ roomId, joinSecret, moveCode }: { roomId: string; joi
   const myTurn = !!pub && !!priv && pub.phase === "playing" && pub.turn?.player === priv.seat;
   const pulse = useTurnPulse(myTurn, reduce);
 
+  // When the last opening roll settles who goes first, this phone keeps the dice up until they land, then shows
+  // the turn order before the game screen. Tracked during render so the dice screen is never unmounted mid-roll.
+  const inOpening = !!pub?.opening;
+  const [wasOpening, setWasOpening] = useState(inOpening);
+  const [showOrder, setShowOrder] = useState(false);
+  if (wasOpening !== inOpening) {
+    setWasOpening(inOpening);
+    setShowOrder(!inOpening && pub?.phase === "playing");
+  }
+
   if (!hello) return <Message text="Scan the QR code on the board to join." />;
   if (room.fatal) return <Message text={reasonText(room.fatal)} />;
   if (room.status === "unreachable" && !pub && !room.rejoinOptions) return <Message text={UNREACHABLE} />;
@@ -143,8 +153,8 @@ export function PhoneApp({ roomId, joinSecret, moveCode }: { roomId: string; joi
           </>
         ) : me && !me.inGame ? (
           <Message text="You're out of the game. You can keep watching the board." />
-        ) : pub.opening ? (
-          <OpeningRoll {...props} />
+        ) : pub.opening || showOrder ? (
+          <OpeningRoll {...props} onDone={() => setShowOrder(false)} />
         ) : (
           <>
             {tab === "hand" && <Hand {...props} />}
