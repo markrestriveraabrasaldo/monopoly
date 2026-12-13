@@ -5,6 +5,7 @@ context: |
   Stack: TypeScript, pnpm workspaces; pure rules engine in packages/engine; Cloudflare Worker + one SQLite Durable Object per room in apps/server; React + Vite web app in apps/web.
   Treat user personal data and payments (if any) as sensitive: call out privacy and access-control impact in every design.
   Several people and their AI agents may work in parallel; keep each change small and independent.
+  Many players have never played this kind of board game. The board and phones must always say what is happening and why (for example: doubles mean roll again; in Presinto the roll is a try for doubles), and show each player what they can do right now, on their turn and while waiting.
 
 rules:
   proposal:
@@ -13,6 +14,7 @@ rules:
     - If a /grill session was run, link or paste its decision log and list any open risks it left
   specs:
     - Every requirement has at least one failure or negative scenario (invalid input, missing permission, external service down) next to the happy path
+    - Any rule or state a player meets during play has a scenario saying what the board and the phone tell the player about it, in plain words for someone new to the game
     - Any requirement touching user data or payments has a scenario proving another user cannot see or change it
   design:
     - Explain how each item in the proposal's 'What can go wrong' section is handled, or why it is accepted
