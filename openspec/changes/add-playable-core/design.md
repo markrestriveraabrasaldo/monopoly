@@ -109,6 +109,10 @@ State comes only from server projections over one WebSocket with automatic recon
 | Everyone disconnects | Room waits; expiry applies |
 | One player left | Engine end-of-game check after every removal, leave or bankruptcy |
 
+### 11. Local-only test hooks for the browser tests
+
+The end-to-end test must reach a time-limit result and land on known squares, which real dice and a 30-minute clock don't allow. The Worker has two hooks, `POST /api/test/rooms/<id>/advance` (moves the room clock forward in 10-second ticks) and `POST /api/test/rooms/<id>/dice` (sets the next dice faces). Both answer 404 unless the `TEST_HOOKS` variable is `1`, which only the Playwright web server command sets (`wrangler dev --var TEST_HOOKS:1`). It is not in `wrangler.jsonc`, so no deployed environment has it, and a server test checks the 404.
+
 ## Risks / Trade-offs
 
 - [Provider lock-in to one hosting platform] → The engine has no platform code; only `apps/server` would need rewriting.

@@ -48,7 +48,9 @@ interface JournalRow {
  */
 export class RoomObject extends DurableObject<Env> {
   /** Injected for tests. */
-  now: () => number = () => Date.now();
+  now: () => number = () => Date.now() + this.clockOffset;
+  /** Only moved by the local end-to-end test hook. */
+  private clockOffset = 0;
   random: () => number = secureRandom;
 
   private snap: Snapshot | null = null;
@@ -117,6 +119,31 @@ export class RoomObject extends DurableObject<Env> {
     this.roomId = roomId;
     await this.scheduleAlarm();
     return true;
+  }
+
+  /**
+   * Local end-to-end tests only (the Worker refuses this unless TEST_HOOKS is set):
+   * moves the room clock forward in 10 s ticks, as if that time had passed.
+   */
+  async advanceForTest(ms: number): Promise<void> {
+    for (let left = ms; left > 0 && this.snap; left -= TICK_MS) {
+      this.clockOffset += Math.min(TICK_MS, left);
+      if (this.snap.state.phase === "ended") break;
+      await this.system({ type: "tick" });
+    }
+  }
+
+  /** Local end-to-end tests only: the next dice faces to roll, then back to secure random. */
+  setDiceForTest(faces: number[]): void {
+    const queue = [...faces];
+    this.random = () => {
+      const f = queue.shift();
+      if (f === undefined) {
+        this.random = secureRandom;
+        return secureRandom();
+      }
+      return (f - 1) / 6 + 0.01;
+    };
   }
 
   /** Upgrades a request to a room WebSocket. */

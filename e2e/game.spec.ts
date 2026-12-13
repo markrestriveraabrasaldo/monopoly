@@ -1,0 +1,91 @@
+import { expect, test } from "@playwright/test";
+import { advance, join, openBoard, playOrder, setDice, tab } from "./helpers";
+
+test("one board and three phones play a game to a time-limit result", async ({ browser }) => {
+  const { board, joinLink, roomId } = await openBoard(browser);
+  const ana = await join(browser, joinLink, "Ana", /Jeepney/);
+  const ben = await join(browser, joinLink, "Ben", /Tricycle/);
+  const carla = await join(browser, joinLink, "Carla", /Bangka/);
+  await expect(board.getByLabel("Players")).toContainText("Ana");
+  await expect(board.getByLabel("Players")).toContainText("Carla");
+
+  // Host settings, then start.
+  await ana.getByLabel("Turn timer").selectOption("0");
+  await ana.getByLabel("Game time limit").selectOption("30");
+  await expect(ben.getByLabel("Game time limit")).toHaveValue("30");
+  await ana.getByRole("button", { name: /Start game/ }).click();
+  const order = await playOrder(board);
+  const pages = { Ana: ana, Ben: ben, Carla: carla } as Record<string, typeof ana>;
+  const [A, B] = order as [string, string, string];
+  const a = pages[order[0]!]!;
+  const b = pages[order[1]!]!;
+  const c = pages[order[2]!]!;
+  await expect(a.getByText("It's your turn.")).toBeVisible();
+  await expect(b.getByRole("button", { name: "Roll dice" })).toBeDisabled();
+
+  // The first player buys Sampaloc.
+  await setDice(a, roomId, 3, 4);
+  await a.getByRole("button", { name: "Roll dice" }).click();
+  await a.getByRole("button", { name: "Buy Sampaloc" }).click();
+  await a.getByRole("dialog").getByRole("button", { name: "Buy" }).click();
+  await expect(a.getByLabel("Your cash")).toHaveText("₱14,000");
+  await expect(board.locator('[data-square="7"]')).toHaveAttribute("aria-label", `Sampaloc, owned by ${A}`);
+  await a.getByRole("button", { name: "End turn" }).click();
+
+  // The second player lands on it and pays rent.
+  await setDice(b, roomId, 3, 4);
+  await b.getByRole("button", { name: "Roll dice" }).click();
+  await expect(board.getByLabel("Game history")).toContainText(`${B} paid ₱70 rent to ${A} for Sampaloc`);
+  await expect(b.getByLabel("Your cash")).toHaveText("₱14,930");
+  await expect(a.getByLabel("Your cash")).toHaveText("₱14,070");
+  await b.getByRole("button", { name: "End turn" }).click();
+
+  // The third player buys Paco.
+  await setDice(c, roomId, 1, 2);
+  await c.getByRole("button", { name: "Roll dice" }).click();
+  await c.getByRole("button", { name: "Buy Paco" }).click();
+  await c.getByRole("dialog").getByRole("button", { name: "Buy" }).click();
+  await expect(c.getByLabel("Your cash")).toHaveText("₱14,400");
+  await c.getByRole("button", { name: "End turn" }).click();
+
+  // The first player sells Sampaloc to the second for ₱1,500.
+  await tab(a, /Trade/).click();
+  await a.getByRole("button", { name: `Trade with ${B}` }).click();
+  await a.getByLabel("Sampaloc").check();
+  await a.getByLabel("Cash you get").fill("1500");
+  await a.getByRole("button", { name: "Send offer" }).click();
+  await expect(c.getByText(/offers you/)).toHaveCount(0);
+  await tab(b, /Trade/).click();
+  await expect(b.getByLabel("Incoming offer")).toContainText(`${A} offers you Sampaloc for ₱1,500.`);
+  await b.getByRole("button", { name: "Accept" }).click();
+  await b.getByRole("dialog").getByRole("button", { name: "Accept" }).click();
+  await expect(board.getByLabel("Game history")).toContainText(`${A} and ${B} traded: ${A} gave Sampaloc, ${B} gave nothing`);
+  await expect(board.getByLabel("Game history")).not.toContainText("1,500");
+  await expect(board.locator('[data-square="7"]')).toHaveAttribute("aria-label", `Sampaloc, owned by ${B}`);
+  await tab(a, /Hand/).click();
+  await expect(a.getByLabel("Your cash")).toHaveText("₱15,570");
+
+  // The board refreshes and comes back to the same game.
+  await board.reload();
+  await expect(board.locator('[data-square="7"]')).toHaveAttribute("aria-label", `Sampaloc, owned by ${B}`);
+  await expect(board.getByText("Now playing:")).toContainText(A);
+  await expect(board.locator("body")).not.toContainText("15,570");
+
+  // A phone reloads and reconnects to its seat.
+  await c.reload();
+  await expect(c.getByLabel("Your cash")).toHaveText("₱14,400");
+  await expect(c.getByText(`${A}'s turn`)).toBeVisible();
+
+  // Time runs out: the current turn becomes the final turn, then the game ends.
+  await advance(board, roomId, 30 * 60_000);
+  await expect(board.getByText("Final turn", { exact: true })).toBeVisible();
+  await setDice(a, roomId, 2, 4);
+  await a.getByRole("button", { name: "Roll dice" }).click();
+  await a.getByRole("button", { name: "Don't buy" }).click();
+  await a.getByRole("button", { name: "End turn" }).click();
+  await expect(board.getByLabel("Results")).toContainText("Time ran out");
+  await expect(board.getByLabel("Results")).toContainText(A);
+  await expect(b.getByLabel("Results")).toBeVisible();
+  // Totals are revealed to everyone only now.
+  await expect(board.getByLabel("Results")).toContainText("₱15,570");
+});

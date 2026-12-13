@@ -12,3 +12,13 @@ describe("worker", () => {
     expect(res.status).toBe(404);
   });
 });
+
+describe("test hooks", () => {
+  it("are switched off unless TEST_HOOKS is set", async () => {
+    const res = await exports.default.fetch("https://example.com/api/test/rooms/abcdefghijklmnopqrstuvwx/advance", {
+      method: "POST",
+      body: JSON.stringify({ ms: 60_000 }),
+    });
+    expect(res.status).toBe(404);
+  });
+});

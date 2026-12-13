@@ -42,6 +42,24 @@ export default {
       return json({ error: "try_again" }, 503);
     }
 
+    // Local end-to-end tests only. Never enabled in a deployed environment.
+    const hook = path.match(/^\/api\/test\/rooms\/([a-z0-9]{24})\/(advance|dice)$/);
+    if (hook && request.method === "POST") {
+      if ((env as Env & { TEST_HOOKS?: string }).TEST_HOOKS !== "1") return json({ error: "not_found" }, 404);
+      const room = env.ROOMS.getByName(hook[1]!);
+      const body = await request.json<{ ms?: unknown; faces?: unknown }>();
+      if (hook[2] === "advance") {
+        const ms = body.ms;
+        if (typeof ms !== "number" || !Number.isInteger(ms) || ms <= 0 || ms > 3 * 3_600_000) return json({ error: "bad_request" }, 400);
+        await room.advanceForTest(ms);
+      } else {
+        const faces = body.faces;
+        if (!Array.isArray(faces) || faces.length > 20 || !faces.every((f) => Number.isInteger(f) && f >= 1 && f <= 6)) return json({ error: "bad_request" }, 400);
+        await room.setDiceForTest(faces as number[]);
+      }
+      return json({ ok: true });
+    }
+
     const ws = path.match(/^\/api\/rooms\/([^/]+)\/ws$/);
     if (ws) {
       const roomId = ws[1]!;
