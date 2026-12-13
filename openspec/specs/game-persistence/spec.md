@@ -1,0 +1,85 @@
+# game-persistence Specification
+
+## Purpose
+
+Makes a game survive the things that go wrong in a living room: refreshed tabs, dropped Wi-Fi, server restarts and double taps, and makes sure a room's data is deleted when it is over.
+
+## Requirements
+
+### Requirement: Save after every action
+The system SHALL store the full game state durably on the server after every accepted action, before telling any client that the action succeeded.
+
+#### Scenario: Server restarts mid-game
+- **WHEN** the server restarts between two turns
+- **THEN** the game resumes with the same positions, owners, cash, decks, timers and current player as before the restart
+
+#### Scenario: Save fails
+- **WHEN** the state cannot be stored for an action
+- **THEN** the action is reported as failed with a "try again" message, and no client is shown the action as having happened
+
+### Requirement: Reopening the board
+The system SHALL let the device that created the room reopen the board from its board link at any time before the room is deleted, and SHALL show the current game. The board link SHALL contain a secret that is different from the join code and is never shown in the QR.
+
+#### Scenario: Board tab refreshed
+- **WHEN** the board tab is refreshed or reopened from its board link
+- **THEN** it shows the current game exactly where it is
+
+#### Scenario: Join code cannot open the board
+- **WHEN** someone uses the join code from the QR to request the board view of a started game
+- **THEN** the request is refused
+
+#### Scenario: Invalid board secret
+- **WHEN** a board link with a wrong secret is opened
+- **THEN** it is refused and receives no game data
+
+### Requirement: Each action counts once
+The system SHALL apply an action at most once even if the client sends it more than once, and SHALL answer a repeat with the result of the first.
+
+#### Scenario: Double tap on Buy
+- **WHEN** a phone sends the same buy action twice because of a double tap or a retry
+- **THEN** the price is deducted once and the property is bought once
+
+#### Scenario: Double tap on Roll
+- **WHEN** a phone sends the same roll action twice
+- **THEN** the dice are rolled once and the token moves once
+
+#### Scenario: Simultaneous conflicting actions
+- **WHEN** two different actions that cannot both succeed arrive at nearly the same time
+- **THEN** the server applies the first to arrive and refuses the other, and the state stays consistent
+
+### Requirement: Clocks ignore outages
+The system SHALL NOT count time during which the server was unavailable against the turn timer or the game clock.
+
+#### Scenario: Outage during a turn
+- **WHEN** the server is unavailable for one minute during a player's turn and then recovers
+- **THEN** the turn timer and the game clock continue from the values they had when the outage began
+
+#### Scenario: Turn is not auto-played because of an outage
+- **WHEN** the server recovers after an outage longer than the turn timer
+- **THEN** the current player's turn is not finished automatically on recovery
+
+### Requirement: Automatic reconnection
+The system SHALL have phones and the board reconnect on their own after a dropped connection and refresh their view from the server's saved state.
+
+#### Scenario: Wi-Fi drops for everyone
+- **WHEN** every device loses its connection for a short time and then regains it
+- **THEN** each device reconnects without the player doing anything and shows the current game
+
+#### Scenario: Stale view after reconnecting
+- **WHEN** a phone reconnects after missing several actions and sends an action based on its old view
+- **THEN** the server checks the action against the current state and refuses it if it is no longer valid
+
+### Requirement: Data kept and logs
+The system SHALL store for a room only nicknames, token choices, seat secrets and game state, and SHALL delete all of it when the room is deleted. Logs SHALL NOT contain nicknames, join codes, board secrets, seat secrets or transfer codes.
+
+#### Scenario: Room deletion removes everything
+- **WHEN** a room is deleted
+- **THEN** no nickname, seat or game state from that room can be retrieved by any link
+
+#### Scenario: Error is logged without secrets
+- **WHEN** an error is logged for a room
+- **THEN** the log entry identifies the room only by a non-secret identifier and contains no nickname, code or secret
+
+#### Scenario: One room cannot read another
+- **WHEN** a device seated in one room requests data using another room's identifier
+- **THEN** the request is refused
