@@ -170,9 +170,20 @@ test("the TV board is readable at 1920 by 1080 and fits 1280 by 720", async ({ b
         if (x > 1 && y > 1) overlaps.push(`${a.e.tagName}.${a.e.className} "${a.e.textContent!.slice(0, 20)}" / ${b.e.tagName}.${b.e.className} "${b.e.textContent!.slice(0, 20)}"`);
       }
     const names = [...document.querySelectorAll(".sq-name")].filter((n) => (n as HTMLElement).scrollWidth > (n as HTMLElement).clientWidth + 1).map((n) => n.textContent);
-    return { scrollX: doc.scrollWidth > innerWidth, scrollY: doc.scrollHeight > innerHeight, overlaps, names };
+    // Tokens stand in a strip of their square that has no text, so no token ever covers a name or price.
+    const covered: string[] = [];
+    for (const t of document.querySelectorAll("[data-token]")) {
+      const tr = t.getBoundingClientRect();
+      for (const w of document.querySelectorAll(".sq-name, .sq-price")) {
+        const r = w.getBoundingClientRect();
+        const x = Math.min(tr.right, r.right) - Math.max(tr.left, r.left);
+        const y = Math.min(tr.bottom, r.bottom) - Math.max(tr.top, r.top);
+        if (x > 1 && y > 1) covered.push(`${t.getAttribute("data-token")} / ${w.textContent}`);
+      }
+    }
+    return { scrollX: doc.scrollWidth > innerWidth, scrollY: doc.scrollHeight > innerHeight, overlaps, names, covered };
   });
-  expect(fit).toEqual({ scrollX: false, scrollY: false, overlaps: [], names: [] });
+  expect(fit).toEqual({ scrollX: false, scrollY: false, overlaps: [], names: [], covered: [] });
 });
 
 test("several animated turns each end with the board matching the game", async ({ browser }) => {
@@ -306,8 +317,19 @@ test("phones fit a 320 pixel screen with touch targets of at least 44 pixels", a
         .map((e) => ({ t: (e.textContent || e.getAttribute("aria-label") || "").trim(), r: e.getBoundingClientRect() }))
         .filter(({ r }) => r.height < 44 || r.width < 44)
         .map(({ t, r }) => `${t} ${Math.round(r.width)}x${Math.round(r.height)}`),
+      // No button label runs past its own edges.
+      cut: [...document.querySelectorAll("main button, nav button")]
+        .filter((e) => {
+          if ((e as HTMLElement).offsetParent === null) return false;
+          const range = document.createRange();
+          range.selectNodeContents(e);
+          const text = range.getBoundingClientRect();
+          const box = e.getBoundingClientRect();
+          return text.left < box.left + 2 || text.right > box.right - 2;
+        })
+        .map((e) => (e.textContent || "").trim()),
     }));
-    expect(r, where).toEqual({ scroll: false, small: [] });
+    expect(r, where).toEqual({ scroll: false, small: [], cut: [] });
   };
   await expect(small.getByLabel("Your name")).toBeVisible();
   await check(small, "join screen");

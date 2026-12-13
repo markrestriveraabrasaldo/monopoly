@@ -57,9 +57,11 @@ export function Session({ pub, priv, act, roomId, transfer, requestTransfer, ori
           <ul className="players">
             {others.map((p) => (
               <li key={p.id}>
-                {p.nickname} {!p.connected && <span className="tag warn">offline</span>}
-                {p.autoPlayedTurns > 0 && <span className="tag">{p.autoPlayedTurns} timed-out</span>}
-                <span className="row small wrap">
+                <span className="pl-name">
+                  {p.nickname} {!p.connected && <span className="tag warn">offline</span>}
+                  {p.autoPlayedTurns > 0 && <span className="tag">{p.autoPlayedTurns} timed-out</span>}
+                </span>
+                <span className="pl-actions">
                   {!p.connected && (
                     <button
                       type="button"

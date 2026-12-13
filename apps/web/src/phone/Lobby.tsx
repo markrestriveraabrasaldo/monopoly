@@ -14,10 +14,12 @@ export function Lobby({ pub, seat, act }: { pub: PublicView; seat: string; act: 
       <ul className="players">
         {pub.players.map((p) => (
           <li key={p.id}>
-            <span className="dot" style={{ background: tokenOf(p.token)?.color }} />
-            {p.nickname}
-            {p.id === pub.host && <span className="tag">host</span>}
-            {p.id === seat && <span className="tag">you</span>}
+            <span className="pl-name">
+              <span className="dot" style={{ background: tokenOf(p.token)?.color }} />
+              {p.nickname}
+              {p.id === pub.host && <span className="tag">host</span>}
+              {p.id === seat && <span className="tag">you</span>}
+            </span>
             {isHost && p.id !== seat && (
               <span className="row small">
                 <button type="button" onClick={() => (setRenaming(p.id), setNewName(p.nickname))}>
@@ -75,7 +77,7 @@ export function Lobby({ pub, seat, act }: { pub: PublicView; seat: string; act: 
         </label>
       </div>
       {isHost && (
-        <button className="primary" type="button" disabled={pub.players.length < 2} onClick={() => act({ type: "start" })}>
+        <button className="primary big" type="button" disabled={pub.players.length < 2} onClick={() => act({ type: "start" })}>
           Start game ({pub.players.length} players)
         </button>
       )}
