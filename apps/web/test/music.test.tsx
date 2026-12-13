@@ -1,0 +1,116 @@
+import { act, fireEvent, render, screen } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
+import { BoardMusic, PLAYLIST_VOLUME } from "../src/board/BoardMusic";
+import { playlistId } from "../src/lib/playlist";
+import { HostMusic } from "../src/phone/HostMusic";
+import type { Music } from "../src/sound/music";
+
+const PL = "PLx0sYbCqOb8TBPRdmBHs5Iftvv9TPboYG";
+
+describe("playlist links (add-cheerful-music)", () => {
+  it.each([
+    [`https://www.youtube.com/playlist?list=${PL}`, PL],
+    [`https://youtube.com/watch?v=dQw4w9WgXcQ&list=${PL}&index=2`, PL],
+    [`https://music.youtube.com/playlist?list=${PL}&si=abc`, PL],
+    [`https://youtu.be/dQw4w9WgXcQ?list=${PL}`, PL],
+    [`youtube.com/playlist?list=${PL}`, PL],
+    [`  ${PL}  `, PL],
+  ])("finds the playlist in %s", (input, id) => expect(playlistId(input)).toBe(id));
+
+  it.each([
+    "",
+    "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+    `https://evil.example/playlist?list=${PL}`,
+    "https://open.spotify.com/playlist/37i9dQZF1DXcBWIGoYBM5M",
+    "https://www.youtube.com/playlist?list=<script>",
+    "not a link",
+  ])("refuses %s", (input) => expect(playlistId(input)).toBeNull());
+});
+
+describe("host's music controls on the phone (add-cheerful-music)", () => {
+  it("sends only the playlist id from a pasted link, and can switch back to the game's music", () => {
+    const send = vi.fn();
+    const { rerender } = render(<HostMusic music={{ on: true, playlist: null }} send={send} />);
+    expect(screen.getByText(/The board plays the game's own music/)).toBeTruthy();
+    fireEvent.change(screen.getByLabelText("YouTube playlist link"), { target: { value: `https://www.youtube.com/playlist?list=${PL}` } });
+    fireEvent.click(screen.getByRole("button", { name: "Play on the board" }));
+    expect(send).toHaveBeenCalledWith({ playlist: PL, on: true });
+    rerender(<HostMusic music={{ on: true, playlist: PL }} send={send} />);
+    expect(screen.getByRole("status").textContent).toBe("The board is playing your YouTube playlist.");
+    fireEvent.click(screen.getByRole("button", { name: "Use the game's music instead" }));
+    expect(send).toHaveBeenLastCalledWith({ playlist: null });
+  });
+
+  it("says what it needs when the link has no playlist, and sends nothing", () => {
+    const send = vi.fn();
+    render(<HostMusic music={{ on: true, playlist: null }} send={send} />);
+    fireEvent.change(screen.getByLabelText("YouTube playlist link"), { target: { value: "https://www.youtube.com/watch?v=dQw4w9WgXcQ" } });
+    fireEvent.click(screen.getByRole("button", { name: "Play on the board" }));
+    expect(screen.getByRole("alert").textContent).toContain("Paste a YouTube playlist link");
+    expect(send).not.toHaveBeenCalled();
+  });
+
+  it("turns the board's music off and on", () => {
+    const send = vi.fn();
+    render(<HostMusic music={{ on: true, playlist: null }} send={send} />);
+    fireEvent.click(screen.getByRole("button", { name: "Board music on" }));
+    expect(send).toHaveBeenCalledWith({ on: false });
+  });
+});
+
+describe("board music (add-cheerful-music)", () => {
+  const fakeMusic = () => ({ set: vi.fn() }) as unknown as Music & { set: ReturnType<typeof vi.fn> };
+  const fakeYouTube = () => {
+    const player = { setVolume: vi.fn(), setShuffle: vi.fn(), setLoop: vi.fn(), playVideo: vi.fn(), destroy: vi.fn() };
+    let events: { onReady?: (e: { target: typeof player }) => void; onError?: (e: { data: number }) => void } = {};
+    const opts: unknown[] = [];
+    const YT = {
+      Player: vi.fn(function (_el: HTMLElement, o: { events: typeof events }) {
+        opts.push(o);
+        events = o.events;
+        return player;
+      }),
+    };
+    return { player, opts, load: () => Promise.resolve(YT as never), ready: () => events.onReady?.({ target: player }), error: (n: number) => events.onError?.({ data: n }) };
+  };
+
+  it("plays the game's own music when no playlist is set, and stops it when music is off", () => {
+    const music = fakeMusic();
+    const { rerender } = render(<BoardMusic on playlist={null} music={music} />);
+    expect(music.set).toHaveBeenLastCalledWith(true);
+    rerender(<BoardMusic on={false} playlist={null} music={music} />);
+    expect(music.set).toHaveBeenLastCalledWith(false);
+  });
+
+  it("plays the host's playlist quietly in a Now playing card instead of the game's music", async () => {
+    const music = fakeMusic();
+    const yt = fakeYouTube();
+    render(<BoardMusic on playlist={PL} music={music} load={yt.load} />);
+    expect(music.set).toHaveBeenLastCalledWith(false);
+    expect(screen.getByRole("region", { name: "Now playing" })).toBeTruthy();
+    await act(async () => {});
+    expect(yt.opts[0]).toMatchObject({ host: "https://www.youtube-nocookie.com", playerVars: { listType: "playlist", list: PL } });
+    yt.ready();
+    expect(yt.player.setVolume).toHaveBeenCalledWith(PLAYLIST_VOLUME);
+    expect(yt.player.playVideo).toHaveBeenCalled();
+  });
+
+  it("falls back to the game's music and says so when the playlist can't play here", async () => {
+    const music = fakeMusic();
+    const yt = fakeYouTube();
+    render(<BoardMusic on playlist={PL} music={music} load={yt.load} />);
+    await act(async () => {});
+    act(() => void yt.error(150));
+    expect(screen.queryByRole("region", { name: "Now playing" })).toBeNull();
+    expect(screen.getByRole("status").textContent).toContain("can't play here");
+    expect(music.set).toHaveBeenLastCalledWith(true);
+    expect(yt.player.destroy).toHaveBeenCalled();
+  });
+
+  it("falls back when YouTube can't be reached at all", async () => {
+    const music = fakeMusic();
+    render(<BoardMusic on playlist={PL} music={music} load={() => Promise.reject(new Error("offline"))} />);
+    await act(async () => {});
+    expect(music.set).toHaveBeenLastCalledWith(true);
+  });
+});

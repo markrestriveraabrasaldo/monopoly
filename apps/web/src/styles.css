@@ -353,6 +353,15 @@ tr.winner { font-weight: 800; color: var(--green); }
 .closed-game h2 { margin-top: 0; }
 .host-choice { display: flex; flex-direction: column; gap: 0.6rem; width: min(86vw, 360px); background: var(--cream); color: var(--ink); border: 3px solid var(--ink); border-radius: 12px; padding: 0.9rem; }
 .host-choice p { margin: 0; font-weight: 800; }
+.home-music { position: absolute; top: 1rem; right: 1rem; }
+.lobby-music { position: absolute; top: 1rem; left: 1rem; display: flex; flex-direction: column; align-items: flex-start; gap: 0.6rem; }
+.now-playing { background: var(--cream); color: var(--ink); border: 3px solid var(--ink); border-radius: 12px; padding: 0.5rem; display: inline-flex; flex-direction: column; gap: 0.35rem; }
+.now-playing-title { margin: 0; font-weight: 800; font-size: clamp(12px, 0.8vw, 20px); }
+.now-playing-player, .now-playing-player iframe { width: 240px; height: 200px; display: block; border-radius: 6px; }
+.now-playing-error { margin: 0; font-weight: 800; font-size: clamp(12px, 0.85vw, 22px); color: var(--cream); flex-basis: 100%; }
+.host-music { margin: 1rem 0; display: flex; flex-direction: column; gap: 0.5rem; }
+.host-music h3 { margin: 0; }
+.host-music form input { flex: 1; min-width: 0; }
 .results-wrap { display: flex; flex-direction: column; align-items: center; gap: 1rem; }
 .motion-pick { display: flex; gap: 0.4rem; align-items: center; margin: 0; font-family: var(--sign); letter-spacing: 0.04em; text-transform: uppercase; font-size: clamp(13px, 0.9vw, 24px); }
 .motion-pick select { width: auto; }

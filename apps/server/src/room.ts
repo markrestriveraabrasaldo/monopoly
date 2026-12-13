@@ -228,6 +228,7 @@ export class RoomObject extends DurableObject<Env> {
       return;
     }
     if (msg.t === "sound") return this.setSound(ws, att, msg.on);
+    if (msg.t === "music") return this.setMusic(ws, att, msg);
     if (msg.t === "closeForNewGame") {
       if (att.role !== "board") return this.send(ws, { t: "error", reason: "not_allowed" });
       // Only a game in progress needs closing; a lobby or finished game is simply left behind.
@@ -270,6 +271,7 @@ export class RoomObject extends DurableObject<Env> {
         ws.serializeAttachment({ role: "board", client: att.client } satisfies Attachment);
         this.send(ws, { t: "welcome", role: "board", roomId });
         this.send(ws, { t: "sound", on: this.soundOn() });
+    this.send(ws, this.musicMessage());
         this.sendState(ws, []);
         return;
       }
@@ -323,6 +325,7 @@ export class RoomObject extends DurableObject<Env> {
     ws.serializeAttachment({ role: "seat", client, seat } satisfies Attachment);
     this.send(ws, { t: "welcome", role: "seat", seat, roomId: this.roomId! });
     this.send(ws, { t: "sound", on: this.soundOn() });
+    this.send(ws, this.musicMessage());
     const p = findPlayer(this.snap!.state, seat);
     // A reconnecting phone always gets the game, even if marking it connected could not be saved.
     if (!(p && !p.connected && p.inGame && (await this.system({ type: "connect", seat })))) this.sendState(ws, []);
@@ -350,6 +353,32 @@ export class RoomObject extends DurableObject<Env> {
     for (const other of this.ctx.getWebSockets()) {
       const a = other.deserializeAttachment() as Attachment;
       if (a.role === "board" || a.role === "seat") this.send(other, { t: "sound", on });
+    }
+  }
+
+  // ------------------------------------------------------------ music setting and the host's playlist (also outside the game state)
+
+  private musicMessage(): Extract<ServerMessage, { t: "music" }> {
+    return { t: "music", on: this.meta("music") !== "0", playlist: this.meta("playlist") || null };
+  }
+
+  /** The board or the host may turn music on or off; only the host may set the playlist. */
+  private setMusic(ws: WebSocket, att: Attachment, msg: Extract<ClientMessage, { t: "music" }>): void {
+    const isHost = att.role === "seat" && this.snap!.state.host === att.seat;
+    if (!(isHost || att.role === "board") || (msg.playlist !== undefined && !isHost)) {
+      this.send(ws, { t: "error", reason: "not_host" });
+      return;
+    }
+    const before = this.musicMessage();
+    const set = (key: string, value: string) =>
+      this.ctx.storage.sql.exec("INSERT INTO meta (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value", key, value);
+    if (msg.on !== undefined && msg.on !== before.on) set("music", msg.on ? "1" : "0");
+    if (msg.playlist !== undefined && msg.playlist !== before.playlist) set("playlist", msg.playlist ?? "");
+    const after = this.musicMessage();
+    if (after.on === before.on && after.playlist === before.playlist) return;
+    for (const other of this.ctx.getWebSockets()) {
+      const a = other.deserializeAttachment() as Attachment;
+      if (a.role === "board" || a.role === "seat") this.send(other, after);
     }
   }
 
@@ -475,6 +504,7 @@ export class RoomObject extends DurableObject<Env> {
     ws.serializeAttachment({ role: "seat", client: att.client, seat } satisfies Attachment);
     this.send(ws, { t: "welcome", role: "seat", seat, roomId: this.roomId! });
     this.send(ws, { t: "sound", on: this.soundOn() });
+    this.send(ws, this.musicMessage());
     this.broadcast(r.events);
     await this.scheduleAlarm();
   }

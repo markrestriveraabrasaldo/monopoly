@@ -26,6 +26,8 @@ export interface RoomHandle {
   rejoinRequests: RejoinRequest[];
   /** Whether the board plays sound effects (the room's setting), once the server has said. */
   sound: boolean | null;
+  /** The room's music: on or off, and the host's YouTube playlist id (null for the game's own music). */
+  music: { on: boolean; playlist: string | null } | null;
 }
 
 /** Opens (and owns) one room connection for the lifetime of the component. */
@@ -42,6 +44,7 @@ export function useRoom(roomId: string, hello: Hello | null, factory?: SocketFac
   const [rejoinPending, setRejoinPending] = useState<RoomHandle["rejoinPending"]>(null);
   const [rejoinRequests, setRejoinRequests] = useState<RejoinRequest[]>([]);
   const [sound, setSound] = useState<boolean | null>(null);
+  const [music, setMusic] = useState<{ on: boolean; playlist: string | null } | null>(null);
   const helloRef = useRef(hello);
 
   useEffect(() => {
@@ -83,6 +86,9 @@ export function useRoom(roomId: string, hello: Hello | null, factory?: SocketFac
           case "sound":
             setSound(m.on);
             return;
+          case "music":
+            setMusic({ on: m.on, playlist: m.playlist });
+            return;
           case "rejoinClosed":
             setRejoinRequests((xs) => xs.filter((x) => x.requestId !== m.requestId));
             return;
@@ -98,5 +104,5 @@ export function useRoom(roomId: string, hello: Hello | null, factory?: SocketFac
     };
   }, [roomId, factory]);
 
-  return { conn, snap, status, role, seat, fatal, lastError, messages, rejoinOptions, rejoinPending, rejoinRequests, sound };
+  return { conn, snap, status, role, seat, fatal, lastError, messages, rejoinOptions, rejoinPending, rejoinRequests, sound, music };
 }

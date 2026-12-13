@@ -99,6 +99,7 @@ export function PhoneApp({ roomId, joinSecret, moveCode }: { roomId: string; joi
     return <Message text={room.conn && room.conn.attempts > 1 ? `Connecting… (try ${room.conn.attempts})` : "Connecting…"} />;
 
   const act = room.conn.act.bind(room.conn);
+  const hostMusic = { music: room.music, send: (m: { on?: boolean; playlist?: string | null }) => room.conn!.send({ t: "music", ...m }) };
   const name = nameOf(pub);
 
   if (room.role === "joiner" || !priv) {
@@ -113,7 +114,7 @@ export function PhoneApp({ roomId, joinSecret, moveCode }: { roomId: string; joi
     return (
       <main className="phone">
         <ConnectionBar status={room.status} />
-        <Lobby pub={pub} seat={priv.seat} act={act} />
+        <Lobby pub={pub} seat={priv.seat} act={act} music={hostMusic} />
       </main>
     );
   }
@@ -168,6 +169,7 @@ export function PhoneApp({ roomId, joinSecret, moveCode }: { roomId: string; joi
                 requestTransfer={(seat) => room.conn!.send({ t: "transfer", seat })}
                 sound={room.sound}
                 setSound={(on) => room.conn!.send({ t: "sound", on })}
+                music={hostMusic}
               />
             )}
             <nav className="tabs" aria-label="Phone sections">

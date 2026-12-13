@@ -1,3 +1,4 @@
+import { HostMusic, type HostMusicProps } from "./HostMusic";
 import { useState } from "react";
 import { KICK_AFTER_AUTO_TURNS } from "@mte/engine";
 import { useConfirm } from "../components/ConfirmDialog";
@@ -15,6 +16,8 @@ export interface SessionProps extends PhoneProps {
   /** The room's sound setting, which the host may change. It only affects the board's speakers. */
   sound?: boolean | null;
   setSound?: (on: boolean) => void;
+  /** The board's music and the host's playlist. */
+  music?: HostMusicProps;
 }
 
 /** Host moderation plus everyone's own session actions (leave, bankruptcy). */
@@ -22,7 +25,7 @@ export interface SessionProps extends PhoneProps {
 export const NEWGAME_BODY =
   "Everyone's phone will say the host started a new game. The board shows a new QR code, and everyone joins again from it. This game can't be continued.";
 
-export function Session({ pub, priv, act, roomId, transfer, requestTransfer, origin = location.origin, sound = null, setSound }: SessionProps) {
+export function Session({ pub, priv, act, roomId, transfer, requestTransfer, origin = location.origin, sound = null, setSound, music }: SessionProps) {
   const confirm = useConfirm();
   const { run, busy, error } = useAction(act);
   const isHost = pub.host === priv.seat;
@@ -67,6 +70,7 @@ export function Session({ pub, priv, act, roomId, transfer, requestTransfer, ori
               </button>
             )}
           </div>
+          {music && <HostMusic {...music} />}
           <ul className="players">
             {others.map((p) => (
               <li key={p.id}>

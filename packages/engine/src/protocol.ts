@@ -2,7 +2,7 @@
  * Bump when the messages or views change shape. A screen still running an older page (opened before a
  * deploy) is told to reload, so it never shows a game it doesn't understand.
  */
-export const PROTOCOL_VERSION = 2;
+export const PROTOCOL_VERSION = 3;
 
 import type { Action, GameEvent, Reason, SeatId } from "./types";
 import type { PrivateView, PublicView } from "./views";
@@ -22,6 +22,8 @@ export type ClientMessage =
   /** Host only: answer a rejoin request. */
   | { t: "rejoinAnswer"; requestId: string; allow: boolean }
   /** Board or host only: turn the room's sound effects on or off. */
+  /** Board or host: turn the room's music on or off. Host only: set or clear the YouTube playlist id. */
+  | { t: "music"; on?: boolean; playlist?: string | null }
   | { t: "sound"; on: boolean }
   /** From the board: close this game because the screen is starting a new one. */
   | { t: "closeForNewGame" }
@@ -58,6 +60,8 @@ export type ServerMessage =
   /** To the host's phone: the request was answered, withdrawn or lapsed. */
   | { t: "rejoinClosed"; requestId: string }
   /** To the board and every seat: whether the board plays sound effects. */
+  /** The room's music: on or off, and the host's YouTube playlist id (null for the game's own music). */
+  | { t: "music"; on: boolean; playlist: string | null }
   | { t: "sound"; on: boolean }
   | { t: "pong" };
 
@@ -73,3 +77,6 @@ export const TRANSFER_TTL_MS = 2 * 60 * 1000;
 export const REJOIN_TTL_MS = 2 * 60 * 1000;
 export const ROOM_TTL_MS = 24 * 60 * 60 * 1000;
 export const TICK_MS = 10_000;
+
+/** A YouTube playlist id: what the host's playlist link is reduced to before it is sent. */
+export const PLAYLIST_ID = /^[A-Za-z0-9_-]{10,64}$/;

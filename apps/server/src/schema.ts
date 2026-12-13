@@ -1,5 +1,5 @@
 import { z } from "zod";
-import type { ClientMessage } from "@mte/engine";
+import { PLAYLIST_ID, type ClientMessage } from "@mte/engine";
 
 const secret = z.string().min(10).max(200);
 const seat = z.string().min(1).max(64);
@@ -51,6 +51,7 @@ const message = z.discriminatedUnion("t", [
   z.object({ t: z.literal("rejoinAnswer"), requestId: z.string().min(1).max(64), allow: z.boolean() }),
   z.object({ t: z.literal("sound"), on: z.boolean() }),
   z.object({ t: z.literal("closeForNewGame") }),
+  z.object({ t: z.literal("music"), on: z.boolean().optional(), playlist: z.string().regex(PLAYLIST_ID).nullable().optional() }),
   z.object({ t: z.literal("ping") }),
 ]);
 

@@ -1,0 +1,23 @@
+import { expect, test } from "@playwright/test";
+import { join, openBoard } from "./helpers";
+
+test("the host sets a YouTube playlist from the lobby; only the host sees the field; the board shows Now playing", async ({ browser }) => {
+  const { board, joinLink } = await openBoard(browser);
+  const ana = await join(browser, joinLink, "Ana", /Jeepney/);
+  const ben = await join(browser, joinLink, "Ben", /Tricycle/);
+  await expect(board.getByRole("button", { name: "Music on" })).toBeVisible();
+  await expect(ben.getByLabel("YouTube playlist link")).toHaveCount(0);
+
+  await ana.getByLabel("YouTube playlist link").fill("https://www.youtube.com/watch?v=dQw4w9WgXcQ");
+  await ana.getByRole("button", { name: "Play on the board" }).click();
+  await expect(ana.getByRole("alert")).toContainText("Paste a YouTube playlist link");
+
+  await ana.getByLabel("YouTube playlist link").fill("https://www.youtube.com/playlist?list=PLx0sYbCqOb8TBPRdmBHs5Iftvv9TPboYG");
+  await ana.getByRole("button", { name: "Play on the board" }).click();
+  await expect(ana.getByText("The board is playing your YouTube playlist.")).toBeVisible();
+  await expect(board.getByRole("region", { name: "Now playing" }).or(board.getByText("can't play here"))).toBeVisible();
+
+  await board.getByRole("button", { name: "Music on" }).click();
+  await expect(ana.getByRole("button", { name: "Board music off" })).toBeVisible();
+  await expect(board.getByRole("region", { name: "Now playing" })).toHaveCount(0);
+});

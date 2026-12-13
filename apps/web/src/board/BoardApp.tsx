@@ -1,6 +1,7 @@
 import { Die } from "../components/Die";
 import { FullscreenButton } from "../components/FullscreenButton";
 import { NewGameButton } from "../components/NewGameButton";
+import { BoardMusic } from "./BoardMusic";
 import { startNewGame } from "../lib/newGame";
 import { beforeFirstRoll, boardHint, openingOrder, ordinal } from "../lib/explain";
 import { manilaContent as C, type PublicView } from "@mte/engine";
@@ -55,7 +56,20 @@ export function BoardApp({ roomId, boardSecret, joinSecret, origin = location.or
     );
 
   const link = joinSecret ? joinLink(origin, roomId, joinSecret) : null;
-  if (latestPub.phase === "lobby") return <LobbyBoard pub={latestPub} link={link} />;
+  const music = room.music ?? { on: true, playlist: null };
+  const musicCard = <BoardMusic on={music.on} playlist={music.playlist} />;
+  const setMusic = (on: boolean) => room.conn?.send({ t: "music", on });
+  if (latestPub.phase === "lobby")
+    return (
+      <LobbyBoard pub={latestPub} link={link}>
+        <div className="lobby-music">
+          <button type="button" aria-pressed={music.on} onClick={() => setMusic(!music.on)}>
+            {music.on ? "Music on" : "Music off"}
+          </button>
+          {musicCard}
+        </div>
+      </LobbyBoard>
+    );
 
   const shown = anim.shown ?? fromPublic(latestPub);
   const pub = shown.pub;
@@ -68,6 +82,9 @@ export function BoardApp({ roomId, boardSecret, joinSecret, origin = location.or
       soundBlocked={anim.soundBlocked && room.sound !== false}
       onUnlock={anim.unlockSound}
       onNewGame={() => room.conn?.send({ t: "closeForNewGame" })}
+      music={music.on}
+      onMusic={setMusic}
+      musicCard={musicCard}
     />
   );
 
@@ -103,6 +120,9 @@ export function BoardControls(props: {
   soundBlocked: boolean;
   onUnlock: () => void;
   onNewGame?: () => void;
+  music?: boolean;
+  onMusic?: (on: boolean) => void;
+  musicCard?: React.ReactNode;
 }) {
   return (
     <div className="board-controls" role="group" aria-label="Board settings">
@@ -114,6 +134,11 @@ export function BoardControls(props: {
       <button type="button" aria-pressed={props.sound} onClick={() => props.onSound(!props.sound)}>
         {props.sound ? "Sound on" : "Sound off"}
       </button>
+      {props.onMusic && (
+        <button type="button" aria-pressed={props.music} onClick={() => props.onMusic!(!props.music)}>
+          {props.music ? "Music on" : "Music off"}
+        </button>
+      )}
       <FullscreenButton />
       <label className="motion-pick">
         Motion
@@ -124,11 +149,12 @@ export function BoardControls(props: {
         </select>
       </label>
       <NewGameButton confirmFirst onLeave={props.onNewGame} />
+      {props.musicCard}
     </div>
   );
 }
 
-export function LobbyBoard({ pub, link }: { pub: PublicView; link: string | null }) {
+export function LobbyBoard({ pub, link, children }: { pub: PublicView; link: string | null; children?: React.ReactNode }) {
   return (
     <main className="board-page lobby-board">
       <FullscreenButton className="lobby-fullscreen" />
@@ -148,6 +174,7 @@ export function LobbyBoard({ pub, link }: { pub: PublicView; link: string | null
           </p>
         </div>
       </div>
+      {children}
     </main>
   );
 }
