@@ -19,6 +19,8 @@ export interface PublicView {
     inGame: boolean;
     outReason: GameState["players"][number]["outReason"];
     detained: boolean;
+    /** Failed tries for doubles in detention so far, or null when not detained. */
+    detentionTries: number | null;
     connected: boolean;
     autoPlayedTurns: number;
   }[];
@@ -27,6 +29,8 @@ export interface PublicView {
     player: SeatId;
     rolled: boolean;
     rollOwed: boolean;
+    /** Doubles rolled so far this turn. */
+    doubles: number;
     lastDice: [number, number] | null;
     pendingBuy: number | null;
     debt: { creditor: Creditor; amount: number } | null;
@@ -67,6 +71,7 @@ export function publicView(s: GameState): PublicView {
       inGame: p.inGame,
       outReason: p.outReason,
       detained: p.detention !== null,
+      detentionTries: p.detention,
       connected: p.connected,
       autoPlayedTurns: p.autoPlayedTurns,
     })),
@@ -76,6 +81,7 @@ export function publicView(s: GameState): PublicView {
           player: s.turn.player,
           rolled: s.turn.rolled,
           rollOwed: s.turn.rollOwed,
+          doubles: s.turn.doubles,
           lastDice: s.turn.lastDice ? [...s.turn.lastDice] : null,
           pendingBuy: s.turn.pendingBuy,
           debt: s.turn.debt ? { creditor: s.turn.debt.creditor, amount: s.turn.debt.amount } : null,

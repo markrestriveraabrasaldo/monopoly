@@ -45,6 +45,7 @@ describe("card effects", () => {
           expect(p.position).toBe(9);
           expect(p.detention).toBe(0);
           expect(p.cash).toBe(before.cash);
+          expect(events.find((x) => x.type === "detained")).toMatchObject({ reason: "card" });
           break;
         case "releaseCard":
           expect(p.cash).toBe(before.cash);

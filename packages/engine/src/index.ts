@@ -11,6 +11,7 @@ export {
   findPlayer,
   isOwnable,
   liftCost,
+  MAX_DETENTION_ATTEMPTS,
   netWorth,
   rentFor,
   transferFee,

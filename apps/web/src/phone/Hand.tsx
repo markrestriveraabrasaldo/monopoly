@@ -1,7 +1,8 @@
-import { manilaContent as C, isOwnable } from "@mte/engine";
+import { manilaContent as C, isOwnable, MAX_DETENTION_ATTEMPTS } from "@mte/engine";
 import { useEffect, useRef, useState } from "react";
 import { SquareArt } from "../art";
 import { useConfirm } from "../components/ConfirmDialog";
+import { detentionTry, nextStep } from "../lib/explain";
 import { money, nameOf, setColor, squareName } from "../lib/format";
 import { useReducedMotion } from "../lib/useReducedMotion";
 import { CashCounter } from "./CashCounter";
@@ -54,20 +55,22 @@ export function Hand({ pub, priv, act }: PhoneProps) {
     !turn?.rolled || turn.rollOwed ? "Roll the dice first." : turn.pendingBuy !== null ? "Decide whether to buy first." : turn.debt !== null ? "Pay what you owe first." : null,
   );
 
+  const hint = nextStep(pub, priv.seat, priv.releaseCards.length);
+  const tryNo = detentionTry(pub, priv.seat);
+
   return (
     <section className="panel hand" aria-label="Your hand">
       <CashCounter value={priv.cash} />
-      {me?.detained && <p className="notice">You are in {squareName(9)}.</p>}
       <p className={`turn-line${myTurn ? " mine" : ""}`}>{myTurn ? "It's your turn." : turn ? `${name(turn.player)}'s turn` : ""}</p>
-      {turn?.debt && myTurn && (
-        <p className="notice" role="status">
-          You owe {money(turn.debt.amount)} to {name(turn.debt.creditor)}. Sell buildings, mortgage or trade to raise it, or declare
-          bankruptcy.
+      {hint && (
+        <p className={`next-step${myTurn ? " mine" : ""}`} role="status" aria-label="What you can do now">
+          {hint}
         </p>
       )}
       <div className="actions">
         <GameButton className={`primary big roll-btn${rolling ? " shaking" : ""}`} unavailable={rolling || rollWhy !== null} reason={rollWhy ?? "Rolling…"} onPress={roll} onRefused={setError}>
           Roll dice
+          {tryNo !== null && myTurn && !turn?.rolled && <span className="roll-sub">for doubles, try {tryNo} of {MAX_DETENTION_ATTEMPTS}</span>}
         </GameButton>
         {myTurn && turn?.pendingBuy != null && (
           <>

@@ -1,3 +1,4 @@
+import { boardHint } from "../lib/explain";
 import { manilaContent as C, type PublicView } from "@mte/engine";
 import { useMemo, type CSSProperties } from "react";
 import { SquareArt, TokenArt } from "../art";
@@ -56,7 +57,7 @@ export function BoardApp({ roomId, boardSecret, joinSecret, origin = location.or
           <SideHeader turnMs={turnMs} gameMs={gameMs} />
           <PlayerList pub={pub} />
           <div className="side-row">
-            <History lines={lines} />
+            <History lines={lines} pub={latestPub} />
             {link && pub.phase === "playing" && <RejoinQr link={link} />}
           </div>
           {controls}
@@ -183,6 +184,7 @@ export function CenterPanel({ pub, shown, latest = null }: { pub: PublicView; sh
   if (pub.phase === "ended") return <Results pub={pub} />;
   const dice = stagePub.turn?.lastDice ?? null;
   const tok = current ? tokenOf(current.token) : undefined;
+  const hint = boardHint(stagePub);
   return (
     <div className="center-panel">
       <TitleSign />
@@ -202,6 +204,11 @@ export function CenterPanel({ pub, shown, latest = null }: { pub: PublicView; sh
               <span className="turn-text">
                 <strong>{current.nickname}</strong>'s turn
               </span>
+            </p>
+          )}
+          {hint && (
+            <p className="turn-hint" role="status" aria-label="What is happening">
+              {hint}
             </p>
           )}
           <div className="dice-big" aria-label="Dice" data-dice>
@@ -265,7 +272,7 @@ function PaymentRibbon({ payment, pub }: { payment: NonNullable<Shown["payment"]
 /** Big enough to read from the couch, small enough that the longest word fits on the sign. */
 function nameSize(name: string): number {
   const longest = Math.max(...name.split(/\s+/).map((w) => w.length));
-  return Math.min(4.6, 21 / (longest * 0.72));
+  return Math.min(4.4, 20 / (longest * 0.8));
 }
 
 const KIND_BAND: Record<string, string> = { transit: "#14378a", utility: "#16a085", tax: "#c81e1e", card: "#e8518d", start: "#f2c230", detention: "#cfd6da", rest: "#7fc08a", goToDetention: "#c81e1e" };
@@ -285,7 +292,7 @@ function LandedSign({ index, pub, payment }: { index: number; pub: PublicView; p
       <div className="landed-band" aria-hidden="true">
         {level > 0 && (level === 5 ? <span className="house tower" /> : Array.from({ length: level }, (_, i) => <span key={i} className="house" />))}
       </div>
-      <div className="landed-name" style={{ fontSize: `clamp(18px, ${nameSize(sq.name)}cqw, 88px)` }}>
+      <div className="landed-name" style={{ fontSize: `clamp(14px, ${nameSize(sq.name)}cqw, 88px)` }}>
         {sq.name}
       </div>
       <SquareArt index={index} className="landed-art" />
