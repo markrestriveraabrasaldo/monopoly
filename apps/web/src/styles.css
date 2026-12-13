@@ -114,3 +114,5 @@ tr.winner { font-weight: 700; color: var(--ok); }
 @media (max-width: 900px) {
   .board-layout, .lobby-cols { grid-template-columns: 1fr; }
 }
+.rejoin-qr svg { width: 140px; height: auto; }
+.rejoin-qr h3 { font-size: 1rem; }

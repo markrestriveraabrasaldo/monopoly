@@ -11,6 +11,10 @@ export type ClientMessage =
   | { t: "act"; id: string; action: Action }
   /** Host only: issue a one-time code that moves a seat to a new device. */
   | { t: "transfer"; seat: SeatId }
+  /** After the start, from a join-link device: ask the host to be let back into a disconnected seat. */
+  | { t: "rejoin"; seat: SeatId }
+  /** Host only: answer a rejoin request. */
+  | { t: "rejoinAnswer"; requestId: string; allow: boolean }
   | { t: "ping" };
 
 export type ServerError =
@@ -22,6 +26,8 @@ export type ServerError =
   | "not_authenticated"
   | "seat_invalid"
   | "transfer_invalid"
+  | "rejoin_denied"
+  | "rejoin_expired"
   | "try_again"
   | "old_version";
 
@@ -33,6 +39,14 @@ export type ServerMessage =
   | { t: "ack"; id: string; ok: boolean; reason?: ServerError }
   | { t: "transferCode"; seat: SeatId; code: string; expiresAt: number }
   | { t: "error"; reason: ServerError; fatal?: boolean }
+  /** To a join-link device after the start: the seats it may ask for (disconnected players only). */
+  | { t: "rejoinOptions"; players: { seat: SeatId; nickname: string; token: string }[] }
+  /** To the asking device: its request is waiting for the host. */
+  | { t: "rejoinPending"; seat: SeatId; expiresAt: number }
+  /** To the host's phone: a device asks to rejoin as this seat. */
+  | { t: "rejoinRequest"; requestId: string; seat: SeatId; expiresAt: number }
+  /** To the host's phone: the request was answered, withdrawn or lapsed. */
+  | { t: "rejoinClosed"; requestId: string }
   | { t: "pong" };
 
 export interface CreatedRoom {
@@ -44,5 +58,6 @@ export interface CreatedRoom {
 export const ROOM_ID_PATTERN = /^[a-z0-9]{24}$/;
 export const MAX_MESSAGE_BYTES = 4096;
 export const TRANSFER_TTL_MS = 2 * 60 * 1000;
+export const REJOIN_TTL_MS = 2 * 60 * 1000;
 export const ROOM_TTL_MS = 24 * 60 * 60 * 1000;
 export const TICK_MS = 10_000;

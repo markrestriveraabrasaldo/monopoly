@@ -99,6 +99,37 @@ describe("connection layer (11.1)", () => {
     await expect(pending).resolves.toEqual({ ok: false, reason: "seat_invalid" });
   });
 
+  it("reports the game as unreachable after repeated failed tries, and keeps trying", async () => {
+    const conn = new RoomConnection("room", { seat: "secret" }, factory, "ws://x");
+    for (let i = 0; i < 3; i++) {
+      const s = FakeSocket.all.at(-1)!;
+      s.drop();
+      await vi.advanceTimersByTimeAsync(10_000);
+    }
+    expect(conn.status).toBe("unreachable");
+    const s = FakeSocket.all.at(-1)!;
+    s.open();
+    s.receive({ t: "welcome", role: "seat", seat: "s1", roomId: "room" });
+    expect(conn.status).toBe("open");
+    expect(conn.failures).toBe(0);
+    conn.close();
+  });
+
+  it("replaces a connection that has gone silent", async () => {
+    const conn = new RoomConnection("room", { seat: "secret" }, factory, "ws://x");
+    const first = FakeSocket.all[0]!;
+    first.open();
+    first.receive({ t: "welcome", role: "seat", seat: "s1", roomId: "room" });
+    first.close = () => {}; // a dead socket never reports closing
+    await vi.advanceTimersByTimeAsync(15_000);
+    expect(first.sent.at(-1)).toEqual({ t: "ping" });
+    await vi.advanceTimersByTimeAsync(31_000);
+    expect(conn.status).toBe("reconnecting");
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect(FakeSocket.all.length).toBe(2);
+    conn.close();
+  });
+
   it("delivers state messages to subscribers", () => {
     const conn = new RoomConnection("room", { board: "b" }, factory, "ws://x");
     const states: unknown[] = [];

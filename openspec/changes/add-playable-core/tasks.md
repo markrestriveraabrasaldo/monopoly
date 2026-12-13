@@ -95,6 +95,13 @@
 - [ ] 13.3 Deploy to a preview environment and play one full game with real phones on shared Wi-Fi; verify the game completes and record any defects as beads issues
 - [x] 13.4 Run `openspec validate add-playable-core --strict`, the full test suite and lint; verify all pass and paste the real output into the pull request
 
+## 14. Rejoin without a host QR (added after the first play test)
+
+- [x] 14.1 Update the specs, design and proposal for rejoin requests approved by the host
+- [x] 14.2 Server: after the start, admit join-link devices as joiners that see only disconnected nicknames; store rejoin requests with a 2-minute expiry, show them to the host, and seat the device on Allow with a rotated secret; verify server tests for allow, deny, a connected seat, expiry, a non-host answer and no game data before approval
+- [x] 14.3 Web: keep the join QR on the board during the game, add the phone's pick-your-name screen and the host's Allow or Deny prompt, and show "can't reach the game" after repeated failed connections; verify component tests
+- [x] 14.4 Extend the browser test: a phone loses its saved seat, rescans the board's QR, and the host allows it back in
+
 ## Workflow follow-up
 
 - Tick the boxes above at the end from the beads record, as described in `AGENTS.md`.

@@ -23,7 +23,8 @@ export function BoardApp({ roomId, boardSecret, joinSecret, origin = location.or
   if (room.fatal) return <main className="board-page"><p className="panel center">{reasonText(room.fatal)}</p></main>;
   if (!pub) return <main className="board-page"><p className="panel center">Connecting…</p></main>;
 
-  if (pub.phase === "lobby") return <LobbyBoard pub={pub} link={joinSecret ? joinLink(origin, roomId, joinSecret) : null} />;
+  const link = joinSecret ? joinLink(origin, roomId, joinSecret) : null;
+  if (pub.phase === "lobby") return <LobbyBoard pub={pub} link={link} />;
 
   return (
     <main className="board-page">
@@ -34,6 +35,7 @@ export function BoardApp({ roomId, boardSecret, joinSecret, origin = location.or
         </Board>
         <aside>
           <PlayerList pub={pub} />
+          {link && pub.phase === "playing" && <RejoinQr link={link} />}
           <History lines={lines} />
         </aside>
       </div>
@@ -95,6 +97,17 @@ export function CenterPanel({ pub, turnMs, gameMs }: { pub: PublicView; turnMs: 
           {name(pub.openOffer.from)} is negotiating with {name(pub.openOffer.to)}
         </p>
       )}
+    </div>
+  );
+}
+
+/** During the game the join code only lets original players ask the host to let them back in. */
+export function RejoinQr({ link }: { link: string }) {
+  return (
+    <div className="panel center rejoin-qr">
+      <h3>Lost your connection?</h3>
+      <Qr text={link} label="Rejoin QR code" size={140} />
+      <p className="muted">Scan, tap your name, and the host lets you back in.</p>
     </div>
   );
 }

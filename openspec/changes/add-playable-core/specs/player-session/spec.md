@@ -55,6 +55,29 @@ The system SHALL let the host issue a one-time seat transfer code for a named se
 - **WHEN** the host issues a transfer code
 - **THEN** the code appears only on the host's phone and is not sent to the board or to any other phone
 
+### Requirement: Rejoin from the board's QR with host approval
+The system SHALL let a device that opens the join link after the start ask to rejoin a seat whose player is disconnected, by picking that nickname. The host's phone SHALL show the request with Allow and Deny. Allowing SHALL move the seat to the device and invalidate its previous secret. The device SHALL get no game data before approval, and a request SHALL expire after 2 minutes.
+
+#### Scenario: Player rejoins on a new phone
+- **WHEN** Ana's phone is disconnected, a new phone opens the join link, picks "Ana", and the host taps Allow
+- **THEN** the new phone holds Ana's seat with her state intact and her old seat secret no longer works
+
+#### Scenario: Host denies a rejoin request
+- **WHEN** a device asks to rejoin as Ana and the host taps Deny
+- **THEN** the device is told the request was declined, receives no game data, and Ana's seat is unchanged
+
+#### Scenario: Connected seat cannot be requested
+- **WHEN** a device asks to rejoin as a player who is currently connected
+- **THEN** the request is refused and never reaches the host
+
+#### Scenario: Rejoin request expires
+- **WHEN** the host has not answered a rejoin request within 2 minutes
+- **THEN** the request lapses and the device can ask again
+
+#### Scenario: Only the host can answer
+- **WHEN** a player who is not the host tries to allow a rejoin request
+- **THEN** the answer is refused and the request stays open
+
 ### Requirement: Host role and handover
 The system SHALL have exactly one host at all times while a room has players. The host SHALL be able to hand the role to another player. If the host has been disconnected for 2 minutes, the role SHALL pass automatically to the next connected player in turn order.
 

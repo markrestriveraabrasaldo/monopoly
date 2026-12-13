@@ -90,7 +90,7 @@ The system SHALL let the host, and only the host, rename or kick any other playe
 - **THEN** the request is refused and nothing changes
 
 ### Requirement: Starting and locking the room
-The system SHALL let the host start the game when the lobby has 2 to 8 players. Starting SHALL lock the room: no new seats can be taken afterwards, and the join link SHALL no longer admit anyone who was not seated at the start.
+The system SHALL let the host start the game when the lobby has 2 to 8 players. Starting SHALL lock the room: no new seats can be taken afterwards, and the join link SHALL no longer admit anyone who was not seated at the start. After the start, the join link SHALL only let a device ask to rejoin a seat whose player is currently disconnected (see `player-session`), and the board SHALL keep showing the join QR for that purpose.
 
 #### Scenario: Host starts the game
 - **WHEN** the host starts a lobby with 4 players
@@ -106,7 +106,7 @@ The system SHALL let the host start the game when the lobby has 2 to 8 players. 
 
 #### Scenario: Join after start refused
 - **WHEN** someone opens the join link, for example from a photo of the QR, after the game has started
-- **THEN** they are told the game is in progress and are given no seat and no view of the game
+- **THEN** they are told the game is in progress and are given no new seat and no view of the game; they see only the nicknames of currently disconnected players they may ask to rejoin as
 
 ### Requirement: Room expiry
 The system SHALL delete a room, in any state, once 24 hours have passed with no action from any player, and SHALL delete its nicknames, seats and game state with it.

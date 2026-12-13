@@ -45,6 +45,8 @@ const message = z.discriminatedUnion("t", [
   z.object({ t: z.literal("join"), nickname: z.string().max(64), token: z.string().max(32) }),
   z.object({ t: z.literal("act"), id: z.string().min(1).max(64), action }),
   z.object({ t: z.literal("transfer"), seat }),
+  z.object({ t: z.literal("rejoin"), seat }),
+  z.object({ t: z.literal("rejoinAnswer"), requestId: z.string().min(1).max(64), allow: z.boolean() }),
   z.object({ t: z.literal("ping") }),
 ]);
 

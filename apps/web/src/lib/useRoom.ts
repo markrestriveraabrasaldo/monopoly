@@ -1,6 +1,12 @@
 import { useEffect, useRef, useState } from "react";
-import type { ServerError, ServerMessage } from "@mte/engine";
+import type { SeatId, ServerError, ServerMessage } from "@mte/engine";
 import { RoomConnection, type ConnectionStatus, type Hello, type RoomSnapshot, type SocketFactory } from "./net";
+
+export interface RejoinRequest {
+  requestId: string;
+  seat: SeatId;
+  expiresAt: number;
+}
 
 export interface RoomHandle {
   conn: RoomConnection | null;
@@ -9,8 +15,15 @@ export interface RoomHandle {
   role: "joiner" | "board" | "seat" | null;
   seat: string | null;
   fatal: ServerError | null;
-  lastError: ServerError | null;
+  /** Latest non-fatal error, with a counter so the same reason twice still shows. */
+  lastError: { reason: ServerError; n: number } | null;
   messages: ServerMessage[];
+  /** After the start, for a join-link device: disconnected players it may ask to rejoin as. */
+  rejoinOptions: { seat: SeatId; nickname: string; token: string }[] | null;
+  /** This device's own waiting request. */
+  rejoinPending: { seat: SeatId; expiresAt: number } | null;
+  /** On the host's phone: requests waiting for Allow or Deny. */
+  rejoinRequests: RejoinRequest[];
 }
 
 /** Opens (and owns) one room connection for the lifetime of the component. */
@@ -20,9 +33,12 @@ export function useRoom(roomId: string, hello: Hello | null, factory?: SocketFac
   const [role, setRole] = useState<RoomHandle["role"]>(null);
   const [seat, setSeat] = useState<string | null>(null);
   const [fatal, setFatal] = useState<ServerError | null>(null);
-  const [lastError, setLastError] = useState<ServerError | null>(null);
+  const [lastError, setLastError] = useState<RoomHandle["lastError"]>(null);
   const [messages, setMessages] = useState<ServerMessage[]>([]);
   const [conn, setConn] = useState<RoomConnection | null>(null);
+  const [rejoinOptions, setRejoinOptions] = useState<RoomHandle["rejoinOptions"]>(null);
+  const [rejoinPending, setRejoinPending] = useState<RoomHandle["rejoinPending"]>(null);
+  const [rejoinRequests, setRejoinRequests] = useState<RejoinRequest[]>([]);
   const helloRef = useRef(hello);
 
   useEffect(() => {
@@ -33,12 +49,40 @@ export function useRoom(roomId: string, hello: Hello | null, factory?: SocketFac
       status: setStatus,
       fatal: setFatal,
       message: (m) => {
-        if (m.t === "welcome") {
-          setRole(m.role);
-          setSeat(m.seat ?? null);
+        switch (m.t) {
+          case "welcome":
+            setRole(m.role);
+            setSeat(m.seat ?? null);
+            if (m.role !== "joiner") {
+              setRejoinOptions(null);
+              setRejoinPending(null);
+            }
+            return;
+          case "error":
+            if (!m.fatal) {
+              setLastError((e) => ({ reason: m.reason, n: (e?.n ?? 0) + 1 }));
+              if (m.reason === "rejoin_denied" || m.reason === "rejoin_expired" || m.reason === "player_connected") setRejoinPending(null);
+            }
+            return;
+          case "seated":
+          case "transferCode":
+            setMessages((xs) => [...xs, m]);
+            return;
+          case "rejoinOptions":
+            setRejoinOptions(m.players);
+            return;
+          case "rejoinPending":
+            setRejoinPending({ seat: m.seat, expiresAt: m.expiresAt });
+            return;
+          case "rejoinRequest":
+            setRejoinRequests((xs) => [...xs.filter((x) => x.requestId !== m.requestId), { requestId: m.requestId, seat: m.seat, expiresAt: m.expiresAt }]);
+            return;
+          case "rejoinClosed":
+            setRejoinRequests((xs) => xs.filter((x) => x.requestId !== m.requestId));
+            return;
+          default:
+            return;
         }
-        if (m.t === "error" && !m.fatal) setLastError(m.reason);
-        if (m.t === "seated" || m.t === "transferCode") setMessages((xs) => [...xs, m]);
       },
     });
     setConn(c);
@@ -48,5 +92,5 @@ export function useRoom(roomId: string, hello: Hello | null, factory?: SocketFac
     };
   }, [roomId, factory]);
 
-  return { conn, snap, status, role, seat, fatal, lastError, messages };
+  return { conn, snap, status, role, seat, fatal, lastError, messages, rejoinOptions, rejoinPending, rejoinRequests };
 }

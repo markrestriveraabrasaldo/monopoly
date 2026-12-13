@@ -85,7 +85,7 @@ describe("room creation and joining (9.1)", () => {
     expect((await c.next("error")).reason).toBe("nickname_taken");
   });
 
-  it("refuses the join link after the game has started", async () => {
+  it("gives the join link no seat and no game view after the start", async () => {
     const room = await createRoom();
     const ana = await joinAs(room, "Ana", "jeepney");
     const waiting = await Client.open(room.roomId);
@@ -93,11 +93,14 @@ describe("room creation and joining (9.1)", () => {
     await waiting.next("welcome");
     await joinAs(room, "Ben", "bangka");
     expect((await ana.client.act({ type: "start" })).ok).toBe(true);
-    expect((await waiting.next("error")).reason).toBe("game_in_progress");
+    expect((await waiting.next("rejoinOptions")).players).toEqual([]);
     const late = await Client.open(room.roomId);
     late.send({ t: "hello", join: room.joinSecret });
-    const err = await late.next("error");
-    expect(err.reason).toBe("game_in_progress");
-    expect(late.msgs.some((m) => m.t === "state")).toBe(false);
+    expect((await late.next("welcome")).role).toBe("joiner");
+    expect((await late.next("rejoinOptions")).players).toEqual([]);
+    late.send({ t: "join", nickname: "Carla", token: "kalesa" });
+    expect((await late.next("error")).reason).toBe("wrong_phase");
+    await settle();
+    expect(late.msgs.some((m) => m.t === "state" || m.t === "seated")).toBe(false);
   });
 });

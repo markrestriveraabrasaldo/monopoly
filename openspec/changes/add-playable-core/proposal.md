@@ -21,7 +21,7 @@ There are no accounts, no admins and no operator powers over other people's room
 - Trading between players, limited to trades that involve the player whose turn it is.
 - Game end: bankruptcy (last player standing) or a host-chosen time limit (richest by net worth). The limit defaults to 90 minutes, about the length of a typical game in this genre, and the host can change it or turn it off.
 - Private hands: each phone sees only its own cash; the board shows properties and a public event history.
-- Sessions: reconnect to your own seat, host-issued seat transfer to a new device, automatic host handover, a turn timer that auto-plays a stalled turn, host moderation of disconnected or repeatedly idle players, and a "Leave game" action.
+- Sessions: reconnect to your own seat, host-issued seat transfer to a new device, rejoining from the board's QR on a new device with host approval, automatic host handover, a turn timer that auto-plays a stalled turn, host moderation of disconnected or repeatedly idle players, and a "Leave game" action.
 - Persistence: the game is saved after every action, survives board refresh and server restart, counts each tap once, and is deleted after 24 hours of inactivity.
 - Visuals in this change are deliberately flat (plain board, coloured tokens, numeric dice).
 
@@ -76,7 +76,7 @@ None. There are no existing specs.
 - Only the player whose turn it is can roll, buy or end the turn; only an owner can build, mortgage or offer their property.
 - Only the host can start, pause, skip, rename, kick or remove.
 - The board screen cannot change the game.
-- Nobody can take another player's seat without that seat's secret or a host-issued transfer.
+- Nobody can take another player's seat without that seat's secret, a host-issued transfer, or the host allowing a rejoin request for a disconnected seat.
 
 **User privacy**
 - The only personal data is a nickname. No email, phone number, location or account.

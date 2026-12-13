@@ -61,6 +61,7 @@ The room object never broadcasts raw state. A projection function builds three s
 - **Board secret**: separate random value kept by the board device (in the URL fragment and local storage); needed to open the board view. Never in the QR.
 - **Seat secret**: random value issued when a seat is taken, kept in the phone's local storage, sent in the first WebSocket message rather than the URL. Only a hash is stored server-side.
 - **Seat transfer code**: one-time, 2-minute value shown as a QR on the host's phone, carried in the URL fragment; using it rotates the seat secret.
+- **Rejoin request** (added after a play test, so a player on a new phone does not need the host to make a QR): after the start, the join link admits a device as a "joiner" that sees only the nicknames of disconnected players. It can ask for one of those seats; the request is stored with a 2-minute expiry and shown on the host's phone. Allow rotates the seat secret and seats the device, exactly like a transfer code; Deny or expiry leaves the seat alone. Requests are limited to one per device at a time, and the board keeps showing the join QR during the game.
 - Logging records a short non-secret room identifier and reason codes only.
 - Alternatives: accounts or magic links (ruled out: no personal data); a short typed room code (guessable, and nobody needs to type it because joining is by QR).
 
@@ -121,7 +122,7 @@ The end-to-end test must reach a time-limit result and land on known squares, wh
 - [The rules surface is large for one change] → Tasks are grouped so each group is independently testable and can be picked up by different people; the engine groups do not depend on server or client work.
 - [First-pass prices and rents may make games drag or end too fast] → A scripted full-game simulation test checks that games terminate; tuning is data-only and can follow play-tests.
 - [No auctions means declined properties can stay unowned for long] → Accepted in the proposal; the extras change adds auctions.
-- [Seat secret in local storage is lost if a player clears browser data] → Host-issued seat transfer covers it.
+- [Seat secret in local storage is lost if a player clears browser data] → The player scans the board's QR and asks to rejoin; the host allows it. A host-issued transfer code still works too.
 
 ## Migration Plan
 

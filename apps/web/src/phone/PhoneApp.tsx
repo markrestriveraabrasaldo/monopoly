@@ -11,6 +11,8 @@ import { Hand } from "./Hand";
 import { JoinScreen } from "./JoinScreen";
 import { Lobby } from "./Lobby";
 import { Manage } from "./Manage";
+import { RejoinPrompt } from "./RejoinPrompt";
+import { RejoinScreen } from "./RejoinScreen";
 import { Results } from "./Results";
 import { Session } from "./Session";
 import { Trade } from "./Trade";
@@ -45,7 +47,7 @@ export function PhoneApp({ roomId, joinSecret, moveCode }: { roomId: string; joi
   }, [room.fatal, roomId]);
 
   useEffect(() => {
-    if (room.lastError) setJoinError(room.lastError);
+    if (room.lastError) setJoinError(room.lastError.reason);
   }, [room.lastError]);
 
   const transferMsg = room.messages.filter((m) => m.t === "transferCode").at(-1);
@@ -59,6 +61,24 @@ export function PhoneApp({ roomId, joinSecret, moveCode }: { roomId: string; joi
 
   if (!hello) return <Message text="Scan the QR code on the board to join." />;
   if (room.fatal) return <Message text={reasonText(room.fatal)} />;
+  if (room.status === "unreachable" && !pub && !room.rejoinOptions) return <Message text={UNREACHABLE} />;
+
+  if (room.conn && room.role === "joiner" && room.rejoinOptions) {
+    return (
+      <main className="phone">
+        <RejoinScreen
+          options={room.rejoinOptions}
+          pending={room.rejoinPending}
+          error={room.rejoinPending ? null : joinError}
+          onPick={(seat) => {
+            setJoinError(null);
+            room.conn!.send({ t: "rejoin", seat });
+          }}
+        />
+      </main>
+    );
+  }
+
   if (!room.conn || room.status === "connecting" || !pub) return <Message text="Connecting…" />;
 
   const act = room.conn.act.bind(room.conn);
@@ -87,6 +107,9 @@ export function PhoneApp({ roomId, joinSecret, moveCode }: { roomId: string; joi
     <ConfirmProvider>
       <main className="phone">
         <ConnectionBar status={room.status} />
+        {pub.host === priv.seat && (
+          <RejoinPrompt pub={pub} requests={room.rejoinRequests} answer={(requestId, allow) => room.conn!.send({ t: "rejoinAnswer", requestId, allow })} />
+        )}
         <header className="phone-top">
           <span>{me?.nickname}</span>
           {turnMs !== null && pub.phase === "playing" && <span aria-label="Turn timer">⏱ {formatClock(turnMs)}</span>}
@@ -134,11 +157,13 @@ export function PhoneApp({ roomId, joinSecret, moveCode }: { roomId: string; joi
   );
 }
 
+const UNREACHABLE = "Can't reach the game. Check that this phone is on the same Wi-Fi as the board. This page keeps trying on its own.";
+
 function ConnectionBar({ status }: { status: string }) {
   if (status === "open") return null;
   return (
     <p className="banner warn" role="status">
-      Reconnecting…
+      {status === "unreachable" ? UNREACHABLE : "Reconnecting…"}
     </p>
   );
 }

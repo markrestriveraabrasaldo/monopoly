@@ -8,6 +8,7 @@ import {
   MAX_MESSAGE_BYTES,
   privateView,
   publicView,
+  REJOIN_TTL_MS,
   ROOM_TTL_MS,
   TICK_MS,
   TRANSFER_TTL_MS,
@@ -28,7 +29,7 @@ const STATE_VERSION = 1;
 /** Who a socket has proven to be. Stored on the socket so it survives hibernation. */
 type Attachment =
   | { role: "pending"; client: string }
-  | { role: "joiner"; client: string }
+  | { role: "joiner"; client: string; request?: string }
   | { role: "board"; client: string }
   | { role: "seat"; client: string; seat: SeatId };
 
@@ -65,6 +66,7 @@ export class RoomObject extends DurableObject<Env> {
       CREATE TABLE IF NOT EXISTS seats (seat TEXT PRIMARY KEY, secret_hash TEXT NOT NULL);
       CREATE TABLE IF NOT EXISTS journal (key TEXT PRIMARY KEY, result TEXT NOT NULL, events TEXT NOT NULL, at INTEGER NOT NULL);
       CREATE TABLE IF NOT EXISTS transfers (code_hash TEXT PRIMARY KEY, seat TEXT NOT NULL, expires_at INTEGER NOT NULL);
+      CREATE TABLE IF NOT EXISTS rejoins (id TEXT PRIMARY KEY, seat TEXT NOT NULL, expires_at INTEGER NOT NULL);
     `);
     const row = ctx.storage.sql.exec<{ state: string; last_activity: number }>("SELECT state, last_activity FROM snapshot WHERE id = 1").toArray()[0];
     if (row) this.snap = { state: JSON.parse(row.state) as GameState, lastActivity: row.last_activity };
@@ -180,6 +182,7 @@ export class RoomObject extends DurableObject<Env> {
 
   override async webSocketClose(ws: WebSocket, code: number, reason: string): Promise<void> {
     const att = ws.deserializeAttachment() as Attachment;
+    if (att.role === "joiner" && att.request && this.snap) this.closeRejoin(att.request);
     try {
       ws.close(code >= 1000 && code < 5000 && ![1004, 1005, 1006, 1015].includes(code) ? code : 1000, reason);
     } catch {
@@ -190,6 +193,7 @@ export class RoomObject extends DurableObject<Env> {
 
   override async webSocketError(ws: WebSocket): Promise<void> {
     const att = ws.deserializeAttachment() as Attachment;
+    if (att.role === "joiner" && att.request && this.snap) this.closeRejoin(att.request);
     if (att.role === "seat") await this.seatSocketGone(att.seat, ws);
   }
 
@@ -223,6 +227,7 @@ export class RoomObject extends DurableObject<Env> {
       return;
     }
     if (msg.t === "join") return this.join(ws, att, msg.nickname, msg.token);
+    if (msg.t === "rejoin" && att.role === "joiner") return this.requestRejoin(ws, att, msg.seat);
     if (att.role === "board" || att.role === "joiner") {
       if (msg.t === "act") this.send(ws, { t: "ack", id: msg.id, ok: false, reason: "not_allowed" });
       else this.send(ws, { t: "error", reason: "not_allowed" });
@@ -230,6 +235,8 @@ export class RoomObject extends DurableObject<Env> {
     }
     if (msg.t === "act") return this.act(ws, att.seat, msg.id, msg.action);
     if (msg.t === "transfer") return this.issueTransfer(ws, att.seat, msg.seat);
+    if (msg.t === "rejoinAnswer") return this.answerRejoin(ws, att.seat, msg.requestId, msg.allow);
+    this.send(ws, { t: "error", reason: "not_allowed" });
   }
 
   private async hello(ws: WebSocket, att: Attachment, msg: Extract<ClientMessage, { t: "hello" }>): Promise<void> {
@@ -278,7 +285,7 @@ export class RoomObject extends DurableObject<Env> {
 
     if (msg.join) {
       if (!sameHash(await sha256(msg.join), this.meta("join_hash") ?? "")) return this.reject(ws, att.client, "room_not_found");
-      if (state.phase !== "lobby") {
+      if (state.phase === "ended") {
         this.send(ws, { t: "error", reason: "game_in_progress", fatal: true });
         ws.close(4003, "game_in_progress");
         return;
@@ -304,6 +311,101 @@ export class RoomObject extends DurableObject<Env> {
     const p = findPlayer(this.snap!.state, seat);
     if (p && !p.connected && p.inGame) await this.system({ type: "connect", seat });
     else this.sendState(ws, []);
+    if (this.snap!.state.host === seat) {
+      for (const r of this.openRejoins()) this.send(ws, { t: "rejoinRequest", requestId: r.id, seat: r.seat, expiresAt: r.expires_at });
+    }
+  }
+
+  // ------------------------------------------------------------ rejoin requests (after the start, approved by the host)
+
+  /** Seats a join-link device may ask for: players in the game (or bankrupt, watching) who are disconnected. */
+  private rejoinable(): { seat: SeatId; nickname: string; token: string }[] {
+    const s = this.snap!.state;
+    if (s.phase !== "playing") return [];
+    return s.players
+      .filter((p) => (p.inGame || p.outReason === "bankrupt") && !p.connected)
+      .map((p) => ({ seat: p.id, nickname: p.nickname, token: p.token }));
+  }
+
+  private openRejoins(): { id: string; seat: string; expires_at: number }[] {
+    this.ctx.storage.sql.exec("DELETE FROM rejoins WHERE expires_at < ?", this.now());
+    return this.ctx.storage.sql.exec<{ id: string; seat: string; expires_at: number }>("SELECT id, seat, expires_at FROM rejoins").toArray();
+  }
+
+  private hostSockets(): WebSocket[] {
+    const host = this.snap?.state.host;
+    return host ? this.socketsFor(host) : [];
+  }
+
+  private requesterOf(id: string): WebSocket | undefined {
+    return this.ctx.getWebSockets().find((w) => {
+      const a = w.deserializeAttachment() as Attachment;
+      return a.role === "joiner" && a.request === id;
+    });
+  }
+
+  private closeRejoin(id: string): void {
+    this.ctx.storage.sql.exec("DELETE FROM rejoins WHERE id = ?", id);
+    for (const h of this.hostSockets()) this.send(h, { t: "rejoinClosed", requestId: id });
+  }
+
+  private async requestRejoin(ws: WebSocket, att: Extract<Attachment, { role: "joiner" }>, seat: SeatId): Promise<void> {
+    if (this.snap!.state.phase !== "playing") {
+      this.send(ws, { t: "error", reason: "wrong_phase" });
+      return;
+    }
+    if (!this.rejoinable().some((o) => o.seat === seat)) {
+      this.send(ws, { t: "error", reason: "player_connected" });
+      return;
+    }
+    if (att.request) this.closeRejoin(att.request);
+    const id = randomId(16);
+    const expiresAt = this.now() + REJOIN_TTL_MS;
+    this.ctx.storage.sql.exec("INSERT INTO rejoins (id, seat, expires_at) VALUES (?, ?, ?)", id, seat, expiresAt);
+    ws.serializeAttachment({ role: "joiner", client: att.client, request: id } satisfies Attachment);
+    this.send(ws, { t: "rejoinPending", seat, expiresAt });
+    for (const h of this.hostSockets()) this.send(h, { t: "rejoinRequest", requestId: id, seat, expiresAt });
+  }
+
+  private async answerRejoin(ws: WebSocket, from: SeatId, id: string, allow: boolean): Promise<void> {
+    if (this.snap!.state.host !== from) {
+      this.send(ws, { t: "error", reason: "not_host" });
+      return;
+    }
+    const row = this.openRejoins().find((r) => r.id === id);
+    const requester = this.requesterOf(id);
+    this.closeRejoin(id);
+    if (!row || !requester) {
+      if (requester) this.send(requester, { t: "error", reason: "rejoin_expired" });
+      this.send(ws, { t: "error", reason: "rejoin_expired" });
+      return;
+    }
+    const att = requester.deserializeAttachment() as Extract<Attachment, { role: "joiner" }>;
+    requester.serializeAttachment({ role: "joiner", client: att.client } satisfies Attachment);
+    if (!allow) {
+      this.send(requester, { t: "error", reason: "rejoin_denied" });
+      return;
+    }
+    if (!this.rejoinable().some((o) => o.seat === row.seat)) {
+      this.send(requester, { t: "error", reason: "player_connected" });
+      this.send(ws, { t: "error", reason: "player_connected" });
+      return;
+    }
+    const secret = randomSecret();
+    this.ctx.storage.sql.exec("UPDATE seats SET secret_hash = ? WHERE seat = ?", await sha256(secret), row.seat);
+    this.ctx.storage.sql.exec("DELETE FROM transfers WHERE seat = ?", row.seat);
+    for (const other of this.openRejoins().filter((r) => r.seat === row.seat)) {
+      const asker = this.requesterOf(other.id);
+      this.closeRejoin(other.id);
+      if (asker) this.send(asker, { t: "error", reason: "rejoin_denied" });
+    }
+    for (const old of this.socketsFor(row.seat)) {
+      this.send(old, { t: "error", reason: "seat_invalid", fatal: true });
+      old.serializeAttachment({ role: "pending", client: att.client } satisfies Attachment);
+      old.close(4001, "seat_moved");
+    }
+    this.send(requester, { t: "seated", seat: row.seat, seatSecret: secret });
+    await this.authenticateSeat(requester, att.client, row.seat);
   }
 
   private async join(ws: WebSocket, att: Attachment, nickname: string, token: string): Promise<void> {
@@ -364,7 +466,6 @@ export class RoomObject extends DurableObject<Env> {
     this.snap = snap;
     this.send(ws, { t: "ack", id, ok: true });
     this.broadcast(r.events);
-    if (r.state.phase !== "lobby") this.closeJoiners();
     await this.closeRemovedSeats();
     await this.scheduleAlarm();
   }
@@ -495,21 +596,24 @@ export class RoomObject extends DurableObject<Env> {
     const att = ws.deserializeAttachment() as Attachment;
     if (att.role === "pending" || !this.snap) return;
     const state = this.snap.state;
+    if (att.role === "joiner" && state.phase !== "lobby") {
+      if (state.phase === "ended") {
+        this.send(ws, { t: "error", reason: "game_in_progress", fatal: true });
+        ws.close(4003, "game_in_progress");
+        return;
+      }
+      this.send(ws, { t: "rejoinOptions", players: this.rejoinable() });
+      return;
+    }
     const priv = att.role === "seat" ? privateView(state, att.seat) : null;
     this.send(ws, { t: "state", public: publicView(state), private: priv, events, serverNow: this.now() });
   }
 
   private broadcast(events: GameEvent[]): void {
     for (const ws of this.ctx.getWebSockets()) this.sendState(ws, events);
-  }
-
-  private closeJoiners(): void {
-    for (const ws of this.ctx.getWebSockets()) {
-      const a = ws.deserializeAttachment() as Attachment;
-      if (a.role === "joiner") {
-        this.send(ws, { t: "error", reason: "game_in_progress", fatal: true });
-        ws.close(4003, "game_in_progress");
-      }
+    if (events.some((e) => e.type === "hostChanged")) {
+      const open = this.openRejoins();
+      for (const h of this.hostSockets()) for (const r of open) this.send(h, { t: "rejoinRequest", requestId: r.id, seat: r.seat, expiresAt: r.expires_at });
     }
   }
 

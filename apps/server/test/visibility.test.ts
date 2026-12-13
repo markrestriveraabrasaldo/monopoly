@@ -68,7 +68,9 @@ describe("board connections (10.2)", () => {
     expect(c.msgs.some((m) => m.t === "state")).toBe(false);
     const d = await Client.open(room.roomId);
     d.send({ t: "hello", join: room.joinSecret });
-    expect((await d.next("error")).reason).toBe("game_in_progress");
+    await d.next("rejoinOptions");
+    await settle();
+    expect(d.msgs.some((m) => m.t === "state")).toBe(false);
   });
 });
 

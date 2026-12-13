@@ -15,7 +15,13 @@ export interface RoomSnapshot {
   receivedAt: number;
 }
 
-export type ConnectionStatus = "connecting" | "open" | "reconnecting" | "closed";
+/** "unreachable": several tries in a row failed before the server answered; still retrying. */
+export type ConnectionStatus = "connecting" | "open" | "reconnecting" | "unreachable" | "closed";
+
+/** How often an open connection is checked, and how long silence means it is dead. */
+export const HEARTBEAT_MS = 15_000;
+export const DEAD_AFTER_MS = 40_000;
+export const UNREACHABLE_AFTER_FAILURES = 3;
 
 export interface Listener {
   state?: (s: RoomSnapshot) => void;
@@ -53,6 +59,10 @@ export class RoomConnection {
   private retry = 0;
   private stopped = false;
   private timer: ReturnType<typeof setTimeout> | null = null;
+  private heartbeat: ReturnType<typeof setInterval> | null = null;
+  private lastHeard = 0;
+  /** Connection attempts in a row that ended before the server welcomed us. */
+  failures = 0;
   status: ConnectionStatus = "connecting";
   last: RoomSnapshot | null = null;
   authenticated = false;
@@ -91,8 +101,46 @@ export class RoomConnection {
   close(): void {
     this.stopped = true;
     if (this.timer) clearTimeout(this.timer);
+    this.stopHeartbeat();
     this.ws?.close(1000, "bye");
     this.setStatus("closed");
+  }
+
+  private stopHeartbeat(): void {
+    if (this.heartbeat) clearInterval(this.heartbeat);
+    this.heartbeat = null;
+  }
+
+  /** Pings while open; if nothing comes back for a while the connection is treated as dead and replaced. */
+  private startHeartbeat(ws: SocketLike): void {
+    this.stopHeartbeat();
+    this.lastHeard = Date.now();
+    this.heartbeat = setInterval(() => {
+      if (this.ws !== ws) return;
+      if (Date.now() - this.lastHeard > DEAD_AFTER_MS) {
+        this.dropped(ws);
+        try {
+          ws.close();
+        } catch {
+          // already closed
+        }
+        return;
+      }
+      if (ws.readyState === OPEN) ws.send(JSON.stringify({ t: "ping" }));
+    }, HEARTBEAT_MS);
+  }
+
+  /** Handles the end of a socket exactly once, then schedules the next attempt. */
+  private dropped(ws: SocketLike): void {
+    if (this.ws !== ws) return;
+    this.ws = null;
+    this.stopHeartbeat();
+    if (!this.authenticated) this.failures++;
+    this.authenticated = false;
+    if (this.stopped) return;
+    this.setStatus(this.failures >= UNREACHABLE_AFTER_FAILURES ? "unreachable" : "reconnecting");
+    const delay = Math.min(10_000, 500 * 2 ** Math.min(this.retry++, 5));
+    this.timer = setTimeout(() => this.connect(), delay);
   }
 
   private setStatus(s: ConnectionStatus): void {
@@ -106,19 +154,15 @@ export class RoomConnection {
     this.ws = ws;
     this.authenticated = false;
     ws.onopen = () => {
-      this.retry = 0;
       ws.send(JSON.stringify({ t: "hello", ...this.hello }));
+      this.startHeartbeat(ws);
     };
-    ws.onmessage = (ev) => this.onMessage(JSON.parse(String(ev.data)) as ServerMessage);
-    ws.onclose = () => {
+    ws.onmessage = (ev) => {
       if (this.ws !== ws) return;
-      this.ws = null;
-      this.authenticated = false;
-      if (this.stopped) return;
-      this.setStatus("reconnecting");
-      const delay = Math.min(10_000, 500 * 2 ** this.retry++);
-      this.timer = setTimeout(() => this.connect(), delay);
+      this.lastHeard = Date.now();
+      this.onMessage(JSON.parse(String(ev.data)) as ServerMessage);
     };
+    ws.onclose = () => this.dropped(ws);
     ws.onerror = () => {
       // onclose follows
     };
@@ -130,6 +174,8 @@ export class RoomConnection {
       case "welcome":
         if (m.role !== "joiner" || !this.authenticated) {
           this.authenticated = true;
+          this.retry = 0;
+          this.failures = 0;
           this.setStatus("open");
           for (const p of this.pending.values()) this.send(p.msg);
         }
@@ -149,6 +195,7 @@ export class RoomConnection {
       case "error":
         if (m.fatal) {
           this.stopped = true;
+          this.stopHeartbeat();
           for (const p of this.pending.values()) p.resolve({ ok: false, reason: m.reason });
           this.pending.clear();
           for (const l of this.listeners) l.fatal?.(m.reason);
