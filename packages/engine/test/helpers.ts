@@ -1,0 +1,92 @@
+import { expect } from "vitest";
+import { apply, createGame } from "../src/engine";
+import type { Action, GameEvent, GameState, Reason, SeatId } from "../src/types";
+
+export const T0 = 1_000_000;
+
+/** A random source that keeps shuffles in their original order. */
+export const keepOrder = () => 0.9999;
+
+/** Builds a random source that produces the given dice faces in order, then falls back to keepOrder. */
+export function diceSeq(...faces: number[]): () => number {
+  const queue = [...faces];
+  return () => {
+    const f = queue.shift();
+    return f === undefined ? 0.9999 : (f - 1) / 6 + 0.01;
+  };
+}
+
+export class Game {
+  state: GameState;
+  now = T0;
+  events: GameEvent[] = [];
+  constructor(state?: GameState) {
+    this.state = state ?? createGame(T0);
+  }
+  do(actor: SeatId | null, action: Action, random: () => number = keepOrder): GameEvent[] {
+    const r = apply(this.state, action, { actor, now: this.now, random });
+    if (!r.ok) throw new Error(`refused ${action.type} by ${actor}: ${r.reason}`);
+    this.state = r.state;
+    this.events = r.events;
+    return r.events;
+  }
+  refuse(actor: SeatId | null, action: Action, reason?: Reason, random: () => number = keepOrder): void {
+    const before = JSON.stringify(this.state);
+    const r = apply(this.state, action, { actor, now: this.now, random });
+    expect(r.ok, `expected ${action.type} by ${actor} to be refused`).toBe(false);
+    if (!r.ok && reason) expect(r.reason).toBe(reason);
+    expect(JSON.stringify(this.state)).toBe(before);
+  }
+  /** Rolls specific dice for the current player. */
+  roll(a: number, b: number): GameEvent[] {
+    return this.do(this.turnPlayer, { type: "roll" }, diceSeq(a, b));
+  }
+  /** Advances time in 10 s server ticks. */
+  tick(ms: number): void {
+    let left = ms;
+    while (left > 0) {
+      const step = Math.min(10_000, left);
+      this.now += step;
+      left -= step;
+      this.do(null, { type: "tick" });
+    }
+  }
+  p(id: SeatId) {
+    const p = this.state.players.find((x) => x.id === id);
+    if (!p) throw new Error(`no player ${id}`);
+    return p;
+  }
+  prop(i: number) {
+    return this.state.properties[i]!;
+  }
+  get turnPlayer(): SeatId {
+    return this.state.turn!.player;
+  }
+  give(id: SeatId, ...squares: number[]): void {
+    for (const i of squares) this.state.properties[i]!.owner = id;
+  }
+  setPos(id: SeatId, pos: number): void {
+    this.p(id).position = pos;
+  }
+}
+
+export const TOKENS = ["jeepney", "tricycle", "bangka", "kalesa", "pedicab", "bus", "taxi", "habal"];
+export const NAMES = ["Ana", "Ben", "Carla", "Dodong", "Ella", "Fe", "Gabo", "Hana", "Ivan"];
+
+export function lobby(n: number): Game {
+  const g = new Game();
+  for (let i = 0; i < n; i++) g.do(null, { type: "join", seat: `p${i + 1}`, nickname: NAMES[i]!, token: TOKENS[i % TOKENS.length]! });
+  return g;
+}
+
+/** A started game whose turn order is p1, p2, ... and whose decks are in content order. */
+export function started(n = 3, settings?: { turnSeconds?: number; timeLimitMinutes?: number }): Game {
+  const g = lobby(n);
+  if (settings) g.do("p1", { type: "setSettings", ...settings });
+  g.do("p1", { type: "start" });
+  return g;
+}
+
+export function types(events: GameEvent[]): string[] {
+  return events.map((e) => e.type);
+}

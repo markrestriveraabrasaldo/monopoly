@@ -1,0 +1,1073 @@
+import { clone } from "./clone";
+import { manilaContent as C } from "./content/manila";
+import type { Card, CardEffect, DeckId, OwnableSquare, Square } from "./content/types";
+import {
+  HOST_HANDOVER_MS,
+  KICK_AFTER_AUTO_TURNS,
+  MAX_BUILDING_LEVEL,
+  MAX_PLAYERS,
+  MIN_PLAYERS,
+  NICKNAME_MAX,
+  OUTAGE_GAP_MS,
+  SYSTEM_ACTIONS,
+  TIME_LIMIT_DEFAULT,
+  TIME_LIMIT_OPTIONS,
+  TURN_SECONDS_DEFAULT,
+  type Action,
+  type Bundle,
+  type Context,
+  type Creditor,
+  type GameEvent,
+  type GameState,
+  type Player,
+  type Reason,
+  type Result,
+  type SeatId,
+} from "./types";
+
+const BOARD_SIZE = C.squares.length;
+const DETENTION_SQUARE = C.squares.findIndex((s) => s.kind === "detention");
+const MAX_DETENTION_ATTEMPTS = 3;
+export const TURN_SECONDS_MIN = 30;
+export const TURN_SECONDS_MAX = 300;
+
+class Refusal extends Error {
+  constructor(public reason: Reason) {
+    super(reason);
+  }
+}
+function refuse(reason: Reason): never {
+  throw new Refusal(reason);
+}
+
+const CARDS: Record<string, Card> = Object.fromEntries(
+  Object.values(C.decks).flatMap((d) => d.cards.map((c) => [c.id, c])),
+);
+
+// ---------------------------------------------------------------- creation
+
+export function createGame(now: number): GameState {
+  const properties: GameState["properties"] = {};
+  for (const sq of C.squares) if (isOwnable(sq)) properties[sq.index] = { owner: null, level: 0, mortgaged: false };
+  return {
+    version: 1,
+    phase: "lobby",
+    settings: { turnSeconds: TURN_SECONDS_DEFAULT, timeLimitMinutes: TIME_LIMIT_DEFAULT },
+    players: [],
+    host: null,
+    order: [],
+    properties,
+    decks: {
+      tsismis: C.decks.tsismis.cards.map((c) => c.id),
+      suerte: C.decks.suerte.cards.map((c) => c.id),
+    },
+    turn: null,
+    paused: false,
+    finalTurn: false,
+    offer: null,
+    nextOfferId: 1,
+    clocks: { turnRemainingMs: null, gameRemainingMs: null, lastSeenAt: now },
+    winners: [],
+    endReason: null,
+  };
+}
+
+// ---------------------------------------------------------------- helpers
+
+export function isOwnable(sq: Square | undefined): sq is OwnableSquare {
+  return !!sq && (sq.kind === "district" || sq.kind === "transit" || sq.kind === "utility");
+}
+
+function square(i: number): Square {
+  const sq = C.squares[i];
+  if (!sq) refuse("not_allowed");
+  return sq;
+}
+
+function ownable(i: number): OwnableSquare {
+  if (!Number.isInteger(i)) refuse("not_allowed");
+  const sq = C.squares[i];
+  if (!isOwnable(sq)) refuse("not_allowed");
+  return sq;
+}
+
+export function findPlayer(s: GameState, id: SeatId | null | undefined): Player | undefined {
+  return id ? s.players.find((p) => p.id === id) : undefined;
+}
+
+function player(s: GameState, id: SeatId | null | undefined): Player {
+  const p = findPlayer(s, id);
+  if (!p) refuse("unknown_player");
+  return p;
+}
+
+function setMembers(setId: string): number[] {
+  return C.squares.filter((q) => q.kind === "district" && q.set === setId).map((q) => q.index);
+}
+
+function setOf(i: number): number[] | null {
+  const sq = C.squares[i];
+  return sq?.kind === "district" ? setMembers(sq.set) : null;
+}
+
+function setHasBuildings(s: GameState, i: number): boolean {
+  const members = setOf(i);
+  return !!members && members.some((m) => s.properties[m]!.level > 0);
+}
+
+function ownsWholeSet(s: GameState, owner: SeatId, i: number): boolean {
+  const members = setOf(i);
+  return !!members && members.every((m) => s.properties[m]!.owner === owner);
+}
+
+function buildingCost(i: number): number {
+  const sq = C.squares[i];
+  if (sq?.kind !== "district") return 0;
+  return C.sets.find((x) => x.id === sq.set)!.buildingCost;
+}
+
+export function liftCost(i: number): number {
+  return Math.ceil((ownable(i).mortgageValue * 11) / 10);
+}
+
+export function transferFee(i: number): number {
+  return Math.ceil(ownable(i).mortgageValue / 10);
+}
+
+export function validNickname(raw: unknown): string | null {
+  if (typeof raw !== "string") return null;
+  const n = raw.trim();
+  if (n.length < 1 || [...n].length > NICKNAME_MAX) return null;
+  return n;
+}
+
+function nicknameTaken(s: GameState, nickname: string, except?: SeatId): boolean {
+  const k = nickname.toLocaleLowerCase();
+  return s.players.some((p) => p.id !== except && p.nickname.toLocaleLowerCase() === k);
+}
+
+export function netWorth(s: GameState, id: SeatId): number {
+  const p = findPlayer(s, id);
+  if (!p) return 0;
+  let total = p.cash;
+  for (const [k, prop] of Object.entries(s.properties)) {
+    if (prop.owner !== id) continue;
+    const i = Number(k);
+    const sq = ownable(i);
+    total += prop.mortgaged ? sq.price / 2 : sq.price;
+    total += prop.level * buildingCost(i);
+  }
+  return total;
+}
+
+export function rentFor(s: GameState, i: number, diceTotal: number): number {
+  const sq = ownable(i);
+  const prop = s.properties[i]!;
+  const owner = prop.owner;
+  if (!owner || prop.mortgaged) return 0;
+  if (sq.kind === "district") {
+    if (prop.level > 0) return sq.rent[prop.level]!;
+    return ownsWholeSet(s, owner, i) ? sq.rent[0] * 2 : sq.rent[0];
+  }
+  const sameKind = C.squares.filter((q) => q.kind === sq.kind && s.properties[q.index]!.owner === owner).length;
+  if (sq.kind === "transit") return C.transitRent[sameKind - 1]!;
+  return diceTotal * C.utilityMultiplier[sameKind - 1]!;
+}
+
+function inGamePlayers(s: GameState): Player[] {
+  return s.order.map((id) => findPlayer(s, id)!).filter((p) => p.inGame);
+}
+
+function current(s: GameState): Player {
+  return player(s, s.turn?.player);
+}
+
+// ---------------------------------------------------------------- clocks
+
+function turnTimerRunning(s: GameState): boolean {
+  if (s.phase !== "playing" || s.paused || !s.turn || s.clocks.turnRemainingMs === null) return false;
+  return findPlayer(s, s.turn.player)?.connected === true;
+}
+
+function gameClockRunning(s: GameState): boolean {
+  return s.phase === "playing" && !s.paused && s.clocks.gameRemainingMs !== null;
+}
+
+/** True while some clock is counting down, so the server needs to keep ticking. */
+export function clocksRunning(s: GameState): boolean {
+  return turnTimerRunning(s) || gameClockRunning(s);
+}
+
+function resetTurnTimer(s: GameState): void {
+  s.clocks.turnRemainingMs = s.settings.turnSeconds > 0 ? s.settings.turnSeconds * 1000 : null;
+}
+
+function advanceClocks(s: GameState, now: number, events: GameEvent[], random: () => number): void {
+  let delta = now - s.clocks.lastSeenAt;
+  if (!(delta > 0) || delta > OUTAGE_GAP_MS) delta = 0;
+  if (turnTimerRunning(s)) s.clocks.turnRemainingMs = Math.max(0, s.clocks.turnRemainingMs! - delta);
+  if (gameClockRunning(s)) s.clocks.gameRemainingMs = Math.max(0, s.clocks.gameRemainingMs! - delta);
+  s.clocks.lastSeenAt = Math.max(s.clocks.lastSeenAt, now);
+
+  const host = findPlayer(s, s.host);
+  if (host && !host.connected && host.disconnectedAt !== null && now - host.disconnectedAt >= HOST_HANDOVER_MS) {
+    const next = nextConnectedAfter(s, host.id);
+    if (next) setHost(s, next.id, events);
+  }
+
+  if (gameClockRunning(s) && s.clocks.gameRemainingMs === 0 && !s.finalTurn) {
+    s.finalTurn = true;
+    events.push({ type: "finalTurn" });
+  }
+  if (turnTimerRunning(s) && s.clocks.turnRemainingMs === 0) autoFinishTurn(s, "timer", events, random);
+}
+
+// ---------------------------------------------------------------- host
+
+function seatingOrder(s: GameState): Player[] {
+  if (s.phase === "lobby") return [...s.players].sort((a, b) => a.joinOrder - b.joinOrder);
+  return s.order.map((id) => findPlayer(s, id)!).filter(Boolean);
+}
+
+function nextConnectedAfter(s: GameState, id: SeatId): Player | undefined {
+  const seq = seatingOrder(s).filter((p) => p.inGame);
+  const start = seq.findIndex((p) => p.id === id);
+  for (let k = 1; k <= seq.length; k++) {
+    const p = seq[(start + k) % seq.length]!;
+    if (p.id !== id && p.connected) return p;
+  }
+  return undefined;
+}
+
+function nextInGameAfter(s: GameState, id: SeatId): Player | undefined {
+  const seq = seatingOrder(s).filter((p) => p.inGame);
+  const start = seq.findIndex((p) => p.id === id);
+  for (let k = 1; k <= seq.length; k++) {
+    const p = seq[(start + k) % seq.length]!;
+    if (p.id !== id) return p;
+  }
+  return undefined;
+}
+
+function setHost(s: GameState, id: SeatId, events: GameEvent[]): void {
+  if (s.host === id) return;
+  s.host = id;
+  events.push({ type: "hostChanged", host: id });
+}
+
+/** Passes the host role away from a player who is going away. */
+function handOffHost(s: GameState, leaving: SeatId, events: GameEvent[]): void {
+  if (s.host !== leaving) return;
+  const next = nextConnectedAfter(s, leaving) ?? nextInGameAfter(s, leaving);
+  if (next) setHost(s, next.id, events);
+  else s.host = null;
+}
+
+function requireHost(s: GameState, ctx: Context): Player {
+  const p = player(s, ctx.actor);
+  if (s.host !== p.id) refuse("not_host");
+  return p;
+}
+
+// ---------------------------------------------------------------- turn flow
+
+function startTurn(s: GameState, id: SeatId, events: GameEvent[]): void {
+  s.turn = { player: id, rolled: false, rollOwed: true, doubles: 0, lastDice: null, pendingBuy: null, debt: null };
+  resetTurnTimer(s);
+  events.push({ type: "turnStarted", player: id });
+  if (!findPlayer(s, id)!.connected) events.push({ type: "waiting", player: id });
+}
+
+/** Ends the current turn unconditionally and starts the next one (or ends the game). */
+function finishTurn(s: GameState, events: GameEvent[]): void {
+  if (s.phase !== "playing" || !s.turn) return;
+  const was = s.turn.player;
+  cancelOffer(s, "cancelled", events);
+  if (s.finalTurn) {
+    endByTimeLimit(s, events);
+    return;
+  }
+  const next = nextInGameAfter(s, was);
+  if (!next) return;
+  startTurn(s, next.id, events);
+}
+
+function rollDice(random: () => number): [number, number] {
+  const die = () => Math.min(6, Math.floor(random() * 6) + 1);
+  return [die(), die()];
+}
+
+function doRoll(s: GameState, events: GameEvent[], random: () => number): void {
+  const t = s.turn!;
+  const p = current(s);
+  const dice = rollDice(random);
+  const total = dice[0] + dice[1];
+  const isDoubles = dice[0] === dice[1];
+  t.lastDice = dice;
+  t.rolled = true;
+  t.rollOwed = false;
+  events.push({ type: "rolled", player: p.id, dice });
+
+  if (p.detention !== null) {
+    if (isDoubles) {
+      p.detention = null;
+      events.push({ type: "released", player: p.id, how: "doubles" });
+      moveBy(s, p, total, events);
+      resolveSquare(s, p, events, random);
+      return;
+    }
+    const attempts = p.detention + 1;
+    if (attempts >= MAX_DETENTION_ATTEMPTS) {
+      const paid = charge(s, p, "bank", C.releaseFee, { type: "paidBank", player: p.id, amount: C.releaseFee, reason: "releaseFee" }, events, total);
+      if (paid) releaseForcedAndMove(s, p, total, events, random);
+      return;
+    }
+    p.detention = attempts;
+    events.push({ type: "stayedDetained", player: p.id });
+    finishTurn(s, events);
+    return;
+  }
+
+  if (isDoubles) {
+    t.doubles += 1;
+    if (t.doubles >= 3) {
+      sendToDetention(s, p, events);
+      return;
+    }
+  }
+  moveBy(s, p, total, events);
+  resolveSquare(s, p, events, random);
+  if (s.turn === t && isDoubles && p.detention === null && p.inGame) {
+    t.rollOwed = true;
+    resetTurnTimer(s);
+  }
+}
+
+function releaseForcedAndMove(s: GameState, p: Player, steps: number, events: GameEvent[], random: () => number): void {
+  p.detention = null;
+  events.push({ type: "released", player: p.id, how: "forced" });
+  moveBy(s, p, steps, events);
+  resolveSquare(s, p, events, random);
+}
+
+function moveBy(s: GameState, p: Player, steps: number, events: GameEvent[]): void {
+  const raw = p.position + steps;
+  if (steps > 0 && raw >= BOARD_SIZE) payStart(p, events);
+  p.position = ((raw % BOARD_SIZE) + BOARD_SIZE) % BOARD_SIZE;
+  events.push({ type: "moved", player: p.id, to: p.position });
+}
+
+function moveForwardTo(s: GameState, p: Player, target: number, events: GameEvent[]): void {
+  const steps = (target - p.position + BOARD_SIZE) % BOARD_SIZE || BOARD_SIZE;
+  moveBy(s, p, steps, events);
+}
+
+function payStart(p: Player, events: GameEvent[]): void {
+  p.cash += C.startPay;
+  events.push({ type: "passedStart", player: p.id, amount: C.startPay });
+}
+
+function sendToDetention(s: GameState, p: Player, events: GameEvent[]): void {
+  p.position = DETENTION_SQUARE;
+  p.detention = 0;
+  events.push({ type: "detained", player: p.id });
+  if (s.turn?.player === p.id) {
+    s.turn.rollOwed = false;
+    s.turn.pendingBuy = null;
+    if (!s.turn.debt) finishTurn(s, events);
+  }
+}
+
+function resolveSquare(s: GameState, p: Player, events: GameEvent[], random: () => number): void {
+  const t = s.turn!;
+  const sq = square(p.position);
+  if (isOwnable(sq)) {
+    const prop = s.properties[sq.index]!;
+    if (prop.owner === null) {
+      t.pendingBuy = sq.index;
+      return;
+    }
+    if (prop.owner === p.id || prop.mortgaged) return;
+    const owner = findPlayer(s, prop.owner);
+    if (!owner?.inGame) return;
+    const dice = t.lastDice ? t.lastDice[0] + t.lastDice[1] : 0;
+    const amount = rentFor(s, sq.index, dice);
+    charge(s, p, owner.id, amount, { type: "rentPaid", from: p.id, to: owner.id, square: sq.index, amount }, events);
+    return;
+  }
+  switch (sq.kind) {
+    case "tax":
+      charge(s, p, "bank", sq.amount, { type: "taxPaid", player: p.id, square: sq.index, amount: sq.amount }, events);
+      return;
+    case "goToDetention":
+      sendToDetention(s, p, events);
+      return;
+    case "card":
+      drawCard(s, p, sq.deck, events, random);
+      return;
+    default:
+      return;
+  }
+}
+
+function drawCard(s: GameState, p: Player, deck: DeckId, events: GameEvent[], random: () => number): void {
+  const pile = s.decks[deck];
+  const id = pile.shift();
+  if (!id) return;
+  const card = CARDS[id]!;
+  events.push({ type: "cardDrawn", player: p.id, deck, card: id, text: card.text });
+  if (card.effect.type === "releaseCard") p.releaseCards.push(id);
+  else pile.push(id);
+  applyCardEffect(s, p, card.effect, events, random);
+}
+
+export function applyCardEffect(s: GameState, p: Player, effect: CardEffect, events: GameEvent[], random: () => number): void {
+  switch (effect.type) {
+    case "gain":
+      p.cash += effect.amount;
+      events.push({ type: "gotFromBank", player: p.id, amount: effect.amount });
+      return;
+    case "pay":
+      charge(s, p, "bank", effect.amount, { type: "paidBank", player: p.id, amount: effect.amount, reason: "card" }, events);
+      return;
+    case "moveTo":
+      moveForwardTo(s, p, effect.square, events);
+      resolveSquare(s, p, events, random);
+      return;
+    case "moveBy":
+      moveBy(s, p, effect.steps, events);
+      resolveSquare(s, p, events, random);
+      return;
+    case "nearestTransit": {
+      const target = [...C.squares.slice(p.position + 1), ...C.squares].find((q) => q.kind === "transit")!;
+      moveForwardTo(s, p, target.index, events);
+      resolveSquare(s, p, events, random);
+      return;
+    }
+    case "goToDetention":
+      sendToDetention(s, p, events);
+      return;
+    case "releaseCard":
+      return;
+    case "repairs": {
+      let amount = 0;
+      for (const prop of Object.values(s.properties)) {
+        if (prop.owner !== p.id || prop.level === 0) continue;
+        amount += prop.level === MAX_BUILDING_LEVEL ? effect.perTower : prop.level * effect.perHouse;
+      }
+      if (amount > 0) charge(s, p, "bank", amount, { type: "paidBank", player: p.id, amount, reason: "card" }, events);
+      return;
+    }
+    default: {
+      const unknown: never = effect;
+      throw new Error(`unknown card effect ${JSON.stringify(unknown)}`);
+    }
+  }
+}
+
+/** Pays now if possible; otherwise puts the current player into debt settlement. */
+function charge(
+  s: GameState,
+  p: Player,
+  creditor: Creditor,
+  amount: number,
+  paidEvent: GameEvent,
+  events: GameEvent[],
+  thenMoveBy?: number,
+): boolean {
+  if (amount <= 0) return true;
+  if (p.cash >= amount) {
+    p.cash -= amount;
+    if (creditor !== "bank") player(s, creditor).cash += amount;
+    events.push(paidEvent);
+    return true;
+  }
+  s.turn!.debt = { creditor, amount, ...(thenMoveBy !== undefined ? { thenMoveBy } : {}) };
+  events.push({ type: "inDebt", player: p.id, creditor, amount });
+  return false;
+}
+
+/** After a sale, mortgage or trade: pays the debt automatically once cash covers it. */
+function settleDebtIfCovered(s: GameState, events: GameEvent[], random: () => number): void {
+  const debt = s.turn?.debt;
+  if (!debt) return;
+  const p = current(s);
+  if (p.cash < debt.amount) return;
+  p.cash -= debt.amount;
+  if (debt.creditor !== "bank") player(s, debt.creditor).cash += debt.amount;
+  s.turn!.debt = null;
+  events.push({ type: "debtPaid", player: p.id, creditor: debt.creditor, amount: debt.amount });
+  if (debt.thenMoveBy !== undefined) releaseForcedAndMove(s, p, debt.thenMoveBy, events, random);
+  else if (p.detention !== null && s.turn?.player === p.id && !s.turn.rollOwed) finishTurn(s, events);
+}
+
+/** Fixed-order liquidation used when the timer runs out during debt settlement. */
+function liquidate(s: GameState, p: Player, events: GameEvent[]): void {
+  const debt = s.turn!.debt!;
+  const owned = () =>
+    Object.entries(s.properties)
+      .map(([k, v]) => ({ i: Number(k), ...v }))
+      .filter((x) => x.owner === p.id);
+  while (p.cash < debt.amount) {
+    const built = owned().filter((x) => x.level > 0).sort((a, b) => b.level - a.level || b.i - a.i)[0];
+    if (!built) break;
+    sellOneLevel(s, p, built.i, events);
+  }
+  while (p.cash < debt.amount) {
+    const m = owned().filter((x) => !x.mortgaged).sort((a, b) => a.i - b.i)[0];
+    if (!m) break;
+    doMortgage(s, p, m.i, events);
+  }
+}
+
+function sellOneLevel(s: GameState, p: Player, i: number, events: GameEvent[]): void {
+  const prop = s.properties[i]!;
+  prop.level -= 1;
+  p.cash += buildingCost(i) / 2;
+  events.push({ type: "soldBuilding", player: p.id, square: i, level: prop.level });
+}
+
+function doMortgage(s: GameState, p: Player, i: number, events: GameEvent[]): void {
+  s.properties[i]!.mortgaged = true;
+  p.cash += ownable(i).mortgageValue;
+  events.push({ type: "mortgaged", player: p.id, square: i });
+}
+
+/** Finishes the current turn safely: used by the turn timer and by the host's skip. */
+function autoFinishTurn(s: GameState, by: "timer" | "host", events: GameEvent[], random: () => number): void {
+  const t = s.turn;
+  if (!t) return;
+  const p = current(s);
+  if (by === "timer") p.autoPlayedTurns += 1;
+  events.push({ type: "autoPlayed", player: p.id, by });
+  for (let guard = 0; guard < 50 && s.turn === t && s.phase === "playing"; guard++) {
+    if (t.debt) {
+      liquidate(s, p, events);
+      if (p.cash >= t.debt.amount) settleDebtIfCovered(s, events, random);
+      else goOut(s, p, "bankrupt", t.debt.creditor, events);
+    } else if (t.pendingBuy !== null) {
+      events.push({ type: "declined", player: p.id, square: t.pendingBuy });
+      t.pendingBuy = null;
+    } else if (t.rollOwed) {
+      doRoll(s, events, random);
+    } else {
+      finishTurn(s, events);
+    }
+  }
+}
+
+// ---------------------------------------------------------------- going out and ending
+
+function goOut(s: GameState, p: Player, reason: "bankrupt" | "removed" | "left", creditor: Creditor, events: GameEvent[]): void {
+  if (!p.inGame) return;
+  const wasCurrent = s.turn?.player === p.id;
+  for (const [k, prop] of Object.entries(s.properties)) {
+    if (prop.owner !== p.id) continue;
+    const i = Number(k);
+    if (creditor !== "bank") {
+      p.cash += (prop.level * buildingCost(i)) / 2;
+      prop.level = 0;
+      prop.owner = creditor;
+    } else {
+      prop.level = 0;
+      prop.owner = null;
+      prop.mortgaged = false;
+    }
+  }
+  if (creditor !== "bank") {
+    const c = player(s, creditor);
+    c.cash += p.cash;
+    c.releaseCards.push(...p.releaseCards);
+  } else {
+    for (const id of p.releaseCards) s.decks[CARDS[id]!.deck].push(id);
+  }
+  p.releaseCards = [];
+  p.cash = 0;
+  p.inGame = false;
+  p.outReason = reason;
+  p.detention = null;
+  events.push({ type: "out", player: p.id, reason, creditor: reason === "bankrupt" ? creditor : null });
+  if (s.offer && (s.offer.from === p.id || s.offer.to === p.id)) cancelOffer(s, "cancelled", events);
+  handOffHost(s, p.id, events);
+  if (inGamePlayers(s).length <= 1) {
+    endLastStanding(s, events);
+    return;
+  }
+  if (wasCurrent) {
+    if (s.turn) s.turn.debt = null;
+    finishTurn(s, events);
+  }
+}
+
+function endGame(s: GameState, winners: SeatId[], reason: "lastStanding" | "timeLimit", events: GameEvent[]): void {
+  s.phase = "ended";
+  s.turn = null;
+  s.offer = null;
+  s.winners = winners;
+  s.endReason = reason;
+  s.clocks.turnRemainingMs = null;
+  events.push({ type: "ended", winners, reason });
+}
+
+function endLastStanding(s: GameState, events: GameEvent[]): void {
+  endGame(s, inGamePlayers(s).map((p) => p.id), "lastStanding", events);
+}
+
+function endByTimeLimit(s: GameState, events: GameEvent[]): void {
+  const remaining = inGamePlayers(s);
+  const worth = remaining.map((p) => ({ id: p.id, w: netWorth(s, p.id) }));
+  const best = Math.max(...worth.map((x) => x.w));
+  endGame(s, worth.filter((x) => x.w === best).map((x) => x.id), "timeLimit", events);
+}
+
+// ---------------------------------------------------------------- trading
+
+function cancelOffer(s: GameState, outcome: "cancelled" | "withdrawn" | "declined" | "countered" | "failed", events: GameEvent[]): void {
+  if (!s.offer) return;
+  events.push({ type: "offerClosed", from: s.offer.from, to: s.offer.to, outcome });
+  s.offer = null;
+}
+
+function cleanBundle(raw: unknown): Bundle {
+  const b = raw as Partial<Bundle> | null;
+  if (!b || typeof b !== "object") refuse("offer_invalid");
+  const properties = Array.isArray(b.properties) ? b.properties : [];
+  const releaseCards = Array.isArray(b.releaseCards) ? b.releaseCards : [];
+  const cash = b.cash ?? 0;
+  if (!properties.every((x) => Number.isInteger(x)) || !releaseCards.every((x) => typeof x === "string")) refuse("offer_invalid");
+  if (new Set(properties).size !== properties.length || new Set(releaseCards).size !== releaseCards.length) refuse("offer_invalid");
+  if (typeof cash !== "number" || !Number.isInteger(cash) || cash < 0) refuse("offer_invalid");
+  return { properties: [...properties], cash, releaseCards: [...releaseCards] };
+}
+
+function bundleValid(s: GameState, owner: Player, b: Bundle): boolean {
+  if (b.cash > owner.cash) return false;
+  if (!b.releaseCards.every((c) => owner.releaseCards.includes(c))) return false;
+  return b.properties.every((i) => isOwnable(C.squares[i]) && s.properties[i]!.owner === owner.id && !setHasBuildings(s, i));
+}
+
+function isEmpty(b: Bundle): boolean {
+  return b.cash === 0 && b.properties.length === 0 && b.releaseCards.length === 0;
+}
+
+function openOffer(s: GameState, fromId: SeatId, toId: SeatId, giveRaw: unknown, getRaw: unknown, events: GameEvent[]): void {
+  const from = player(s, fromId);
+  const to = findPlayer(s, toId);
+  if (!to || !to.inGame || !from.inGame || to.id === from.id) refuse("offer_invalid");
+  if (s.turn?.player !== from.id && s.turn?.player !== to.id) refuse("not_your_turn");
+  if (s.offer) refuse("offer_open");
+  const give = cleanBundle(giveRaw);
+  const get = cleanBundle(getRaw);
+  if (isEmpty(give) && isEmpty(get)) refuse("offer_invalid");
+  if (!bundleValid(s, from, give) || !bundleValid(s, to, get)) refuse("offer_invalid");
+  s.offer = { id: s.nextOfferId++, from: from.id, to: to.id, give, get };
+  events.push({ type: "offerOpened", from: from.id, to: to.id });
+}
+
+function executeOffer(s: GameState, events: GameEvent[], random: () => number): void {
+  const o = s.offer!;
+  const a = player(s, o.from);
+  const b = player(s, o.to);
+  const ok = a.inGame && b.inGame && bundleValid(s, a, o.give) && bundleValid(s, b, o.get);
+  const feeFor = (props: number[]) => props.filter((i) => s.properties[i]!.mortgaged).reduce((t, i) => t + transferFee(i), 0);
+  const aFee = feeFor(o.get.properties);
+  const bFee = feeFor(o.give.properties);
+  const aCashAfter = a.cash - o.give.cash + o.get.cash;
+  const bCashAfter = b.cash - o.get.cash + o.give.cash;
+  if (!ok || aCashAfter < aFee || bCashAfter < bFee) {
+    cancelOffer(s, "failed", events);
+    return;
+  }
+  for (const i of o.give.properties) s.properties[i]!.owner = b.id;
+  for (const i of o.get.properties) s.properties[i]!.owner = a.id;
+  a.cash = aCashAfter - aFee;
+  b.cash = bCashAfter - bFee;
+  a.releaseCards = a.releaseCards.filter((c) => !o.give.releaseCards.includes(c)).concat(o.get.releaseCards);
+  b.releaseCards = b.releaseCards.filter((c) => !o.get.releaseCards.includes(c)).concat(o.give.releaseCards);
+  s.offer = null;
+  events.push({
+    type: "traded",
+    a: a.id,
+    b: b.id,
+    aGave: { properties: o.give.properties, releaseCards: o.give.releaseCards.length },
+    bGave: { properties: o.get.properties, releaseCards: o.get.releaseCards.length },
+  });
+  if (aFee > 0) events.push({ type: "paidBank", player: a.id, amount: aFee, reason: "tradeFee" });
+  if (bFee > 0) events.push({ type: "paidBank", player: b.id, amount: bFee, reason: "tradeFee" });
+  settleDebtIfCovered(s, events, random);
+}
+
+// ---------------------------------------------------------------- reducer
+
+const LOBBY_ACTIONS = new Set(["join", "setSettings", "rename", "kick", "start", "leave", "handHost", "connect", "disconnect", "tick"]);
+const ALWAYS_ALLOWED = new Set(["connect", "disconnect", "tick"]);
+const ALLOWED_WHILE_PAUSED = new Set(["resume", "handHost", "connect", "disconnect", "tick"]);
+
+export function apply(state: GameState, action: Action, ctx: Context): Result {
+  const s = clone(state);
+  const events: GameEvent[] = [];
+  try {
+    if (!action || typeof action !== "object" || typeof action.type !== "string") refuse("unknown_action");
+    const type = action.type;
+    if (!HANDLERS[type]) refuse("unknown_action");
+    if (SYSTEM_ACTIONS.has(type) && ctx.actor !== null) refuse("not_allowed");
+    if (!SYSTEM_ACTIONS.has(type)) {
+      const actor = player(s, ctx.actor);
+      if (s.phase === "playing" && !actor.inGame) refuse("not_allowed");
+    }
+    if (s.phase === "ended" && !ALWAYS_ALLOWED.has(type)) refuse("game_over");
+    if (s.phase === "lobby" && !LOBBY_ACTIONS.has(type)) refuse("wrong_phase");
+    advanceClocks(s, ctx.now, events, ctx.random);
+    if (s.phase === "ended" && !ALWAYS_ALLOWED.has(type)) refuse("game_over");
+    if (s.paused && !ALLOWED_WHILE_PAUSED.has(type)) refuse("paused");
+    (HANDLERS[type] as Handler<typeof action>)(s, action, ctx, events);
+    return { ok: true, state: s, events };
+  } catch (e) {
+    if (e instanceof Refusal) return { ok: false, reason: e.reason };
+    throw e;
+  }
+}
+
+type Handler<A extends Action> = (s: GameState, a: A, ctx: Context, events: GameEvent[]) => void;
+type Handlers = { [K in Action["type"]]: Handler<Extract<Action, { type: K }>> };
+
+function requireTurn(s: GameState, ctx: Context): Player {
+  if (s.phase !== "playing" || !s.turn) refuse("wrong_phase");
+  if (s.turn.player !== ctx.actor) refuse("not_your_turn");
+  return current(s);
+}
+
+function requireConfirmed(a: { confirmed?: boolean }): void {
+  if (a.confirmed !== true) refuse("needs_confirmation");
+}
+
+function requireNoDebt(s: GameState): void {
+  if (s.turn?.debt) refuse("in_debt");
+}
+
+const HANDLERS: Handlers = {
+  // ---- lobby
+  join(s, a, _ctx, events) {
+    if (s.phase !== "lobby") refuse("wrong_phase");
+    if (typeof a.seat !== "string" || !a.seat) refuse("not_allowed");
+    if (findPlayer(s, a.seat)) refuse("already_seated");
+    if (s.players.length >= MAX_PLAYERS) refuse("room_full");
+    const nickname = validNickname(a.nickname);
+    if (!nickname) refuse("nickname_invalid");
+    if (nicknameTaken(s, nickname)) refuse("nickname_taken");
+    if (!C.tokens.some((t) => t.id === a.token)) refuse("token_invalid");
+    if (s.players.some((p) => p.token === a.token)) refuse("token_taken");
+    const joinOrder = s.players.reduce((m, p) => Math.max(m, p.joinOrder + 1), 0);
+    s.players.push({
+      id: a.seat,
+      nickname,
+      token: a.token,
+      joinOrder,
+      cash: 0,
+      position: 0,
+      inGame: true,
+      outReason: null,
+      detention: null,
+      releaseCards: [],
+      connected: true,
+      disconnectedAt: null,
+      autoPlayedTurns: 0,
+    });
+    events.push({ type: "joined", player: a.seat });
+    if (!s.host) setHost(s, a.seat, events);
+  },
+  setSettings(s, a, ctx, events) {
+    requireHost(s, ctx);
+    if (s.phase !== "lobby") refuse("wrong_phase");
+    const next = { ...s.settings };
+    if (a.turnSeconds !== undefined) {
+      const v = a.turnSeconds;
+      if (!Number.isInteger(v) || (v !== 0 && (v < TURN_SECONDS_MIN || v > TURN_SECONDS_MAX))) refuse("invalid_setting");
+      next.turnSeconds = v;
+    }
+    if (a.timeLimitMinutes !== undefined) {
+      if (!(TIME_LIMIT_OPTIONS as readonly number[]).includes(a.timeLimitMinutes)) refuse("invalid_setting");
+      next.timeLimitMinutes = a.timeLimitMinutes;
+    }
+    s.settings = next;
+    events.push({ type: "settingsChanged", settings: next });
+  },
+  rename(s, a, ctx, events) {
+    requireHost(s, ctx);
+    if (s.phase !== "lobby") refuse("wrong_phase");
+    const target = player(s, a.seat);
+    const nickname = validNickname(a.nickname);
+    if (!nickname) refuse("nickname_invalid");
+    if (nicknameTaken(s, nickname, target.id)) refuse("nickname_taken");
+    target.nickname = nickname;
+    events.push({ type: "renamed", player: target.id, nickname });
+  },
+  kick(s, a, ctx, events) {
+    const host = requireHost(s, ctx);
+    const target = player(s, a.seat);
+    if (target.id === host.id) refuse("not_allowed");
+    if (s.phase === "lobby") {
+      s.players = s.players.filter((p) => p.id !== target.id);
+      events.push({ type: "kicked", player: target.id });
+      return;
+    }
+    requireConfirmed(a);
+    if (!target.inGame) refuse("unknown_player");
+    if (!target.connected) refuse("player_not_connected");
+    if (target.autoPlayedTurns < KICK_AFTER_AUTO_TURNS) refuse("kick_not_allowed");
+    events.push({ type: "kicked", player: target.id });
+    goOut(s, target, "removed", "bank", events);
+  },
+  start(s, _a, ctx, events) {
+    requireHost(s, ctx);
+    if (s.phase !== "lobby") refuse("wrong_phase");
+    if (s.players.length < MIN_PLAYERS) refuse("not_enough_players");
+    if (s.players.length > MAX_PLAYERS) refuse("room_full");
+    const order = s.players.map((p) => p.id);
+    shuffle(order, ctx.random);
+    s.order = order;
+    for (const p of s.players) {
+      p.cash = C.startingCash;
+      p.position = 0;
+    }
+    shuffle(s.decks.tsismis, ctx.random);
+    shuffle(s.decks.suerte, ctx.random);
+    s.phase = "playing";
+    s.clocks.gameRemainingMs = s.settings.timeLimitMinutes > 0 ? s.settings.timeLimitMinutes * 60_000 : null;
+    s.clocks.lastSeenAt = ctx.now;
+    events.push({ type: "started", order: [...order] });
+    startTurn(s, order[0]!, events);
+  },
+
+  // ---- turn
+  roll(s, _a, ctx, events) {
+    const t = s.turn;
+    requireTurn(s, ctx);
+    requireNoDebt(s);
+    if (t!.pendingBuy !== null) refuse("pending_purchase");
+    if (!t!.rollOwed) refuse("already_rolled");
+    doRoll(s, events, ctx.random);
+  },
+  buy(s, a, ctx, events) {
+    const p = requireTurn(s, ctx);
+    const t = s.turn!;
+    if (t.pendingBuy === null) refuse("nothing_to_buy");
+    requireConfirmed(a);
+    const sq = ownable(t.pendingBuy);
+    if (p.cash < sq.price) refuse("not_enough_cash");
+    p.cash -= sq.price;
+    s.properties[sq.index]!.owner = p.id;
+    t.pendingBuy = null;
+    events.push({ type: "bought", player: p.id, square: sq.index, price: sq.price });
+  },
+  decline(s, _a, ctx, events) {
+    const p = requireTurn(s, ctx);
+    const t = s.turn!;
+    if (t.pendingBuy === null) refuse("nothing_to_buy");
+    events.push({ type: "declined", player: p.id, square: t.pendingBuy });
+    t.pendingBuy = null;
+  },
+  endTurn(s, _a, ctx, events) {
+    requireTurn(s, ctx);
+    const t = s.turn!;
+    requireNoDebt(s);
+    if (t.pendingBuy !== null) refuse("pending_purchase");
+    if (t.rollOwed) refuse("roll_owed");
+    finishTurn(s, events);
+  },
+  payRelease(s, _a, ctx, events) {
+    const p = requireTurn(s, ctx);
+    if (p.detention === null) refuse("not_detained");
+    if (s.turn!.rolled) refuse("already_rolled");
+    if (p.cash < C.releaseFee) refuse("not_enough_cash");
+    p.cash -= C.releaseFee;
+    p.detention = null;
+    events.push({ type: "paidBank", player: p.id, amount: C.releaseFee, reason: "releaseFee" });
+    events.push({ type: "released", player: p.id, how: "fee" });
+  },
+  useReleaseCard(s, _a, ctx, events) {
+    const p = requireTurn(s, ctx);
+    if (p.detention === null) refuse("not_detained");
+    if (s.turn!.rolled) refuse("already_rolled");
+    const id = p.releaseCards.shift();
+    if (!id) refuse("no_release_card");
+    s.decks[CARDS[id]!.deck].push(id);
+    p.detention = null;
+    events.push({ type: "released", player: p.id, how: "card" });
+  },
+
+  // ---- property
+  build(s, a, ctx, events) {
+    const p = requireTurn(s, ctx);
+    requireNoDebt(s);
+    const sq = ownable(a.square);
+    if (sq.kind !== "district") refuse("not_a_district");
+    const prop = s.properties[sq.index]!;
+    if (prop.owner !== p.id) refuse("not_owner");
+    const members = setMembers(sq.set);
+    if (!members.every((m) => s.properties[m]!.owner === p.id)) refuse("incomplete_set");
+    if (members.some((m) => s.properties[m]!.mortgaged)) refuse("mortgaged");
+    if (prop.level >= MAX_BUILDING_LEVEL) refuse("max_level");
+    if (prop.level > Math.min(...members.map((m) => s.properties[m]!.level))) refuse("uneven_building");
+    const cost = buildingCost(sq.index);
+    if (p.cash < cost) refuse("not_enough_cash");
+    requireConfirmed(a);
+    p.cash -= cost;
+    prop.level += 1;
+    events.push({ type: "built", player: p.id, square: sq.index, level: prop.level });
+  },
+  sellBuilding(s, a, ctx, events) {
+    const p = requireTurn(s, ctx);
+    const sq = ownable(a.square);
+    if (sq.kind !== "district") refuse("not_a_district");
+    const prop = s.properties[sq.index]!;
+    if (prop.owner !== p.id) refuse("not_owner");
+    if (prop.level === 0) refuse("no_building");
+    const members = setMembers(sq.set);
+    if (prop.level < Math.max(...members.map((m) => s.properties[m]!.level))) refuse("uneven_building");
+    sellOneLevel(s, p, sq.index, events);
+    settleDebtIfCovered(s, events, ctx.random);
+  },
+  mortgage(s, a, ctx, events) {
+    const p = requireTurn(s, ctx);
+    const sq = ownable(a.square);
+    const prop = s.properties[sq.index]!;
+    if (prop.owner !== p.id) refuse("not_owner");
+    if (prop.mortgaged) refuse("mortgaged");
+    if (setHasBuildings(s, sq.index)) refuse("set_has_buildings");
+    requireConfirmed(a);
+    doMortgage(s, p, sq.index, events);
+    settleDebtIfCovered(s, events, ctx.random);
+  },
+  liftMortgage(s, a, ctx, events) {
+    const p = requireTurn(s, ctx);
+    requireNoDebt(s);
+    const sq = ownable(a.square);
+    const prop = s.properties[sq.index]!;
+    if (prop.owner !== p.id) refuse("not_owner");
+    if (!prop.mortgaged) refuse("not_mortgaged");
+    const cost = liftCost(sq.index);
+    if (p.cash < cost) refuse("not_enough_cash");
+    p.cash -= cost;
+    prop.mortgaged = false;
+    events.push({ type: "unmortgaged", player: p.id, square: sq.index });
+  },
+
+  // ---- trade
+  offer(s, a, ctx, events) {
+    if (s.phase !== "playing") refuse("wrong_phase");
+    openOffer(s, ctx.actor!, a.to, a.give, a.get, events);
+  },
+  acceptOffer(s, a, ctx, events) {
+    if (!s.offer) refuse("no_offer");
+    if (s.offer.to !== ctx.actor) refuse("not_party");
+    requireConfirmed(a);
+    executeOffer(s, events, ctx.random);
+  },
+  declineOffer(s, _a, ctx, events) {
+    if (!s.offer) refuse("no_offer");
+    if (s.offer.to !== ctx.actor) refuse("not_party");
+    cancelOffer(s, "declined", events);
+  },
+  counterOffer(s, a, ctx, events) {
+    if (!s.offer) refuse("no_offer");
+    if (s.offer.to !== ctx.actor) refuse("not_party");
+    const original = s.offer;
+    s.offer = null;
+    openOffer(s, original.to, original.from, a.give, a.get, events);
+    events.splice(events.length - 1, 0, { type: "offerClosed", from: original.from, to: original.to, outcome: "countered" });
+  },
+  withdrawOffer(s, _a, ctx, events) {
+    if (!s.offer) refuse("no_offer");
+    if (s.offer.from !== ctx.actor) refuse("not_party");
+    cancelOffer(s, "withdrawn", events);
+  },
+
+  // ---- end
+  declareBankruptcy(s, a, ctx, events) {
+    const p = requireTurn(s, ctx);
+    const debt = s.turn!.debt;
+    if (!debt) refuse("not_in_debt");
+    requireConfirmed(a);
+    goOut(s, p, "bankrupt", debt.creditor, events);
+  },
+
+  // ---- session / host
+  leave(s, a, ctx, events) {
+    const p = player(s, ctx.actor);
+    requireConfirmed(a);
+    if (s.phase === "lobby") {
+      handOffHost(s, p.id, events);
+      s.players = s.players.filter((x) => x.id !== p.id);
+      events.push({ type: "out", player: p.id, reason: "left", creditor: null });
+      return;
+    }
+    handOffHost(s, p.id, events);
+    goOut(s, p, "left", "bank", events);
+  },
+  pause(s, _a, ctx, events) {
+    requireHost(s, ctx);
+    if (s.phase !== "playing") refuse("wrong_phase");
+    if (s.paused) refuse("paused");
+    s.paused = true;
+    events.push({ type: "paused" });
+  },
+  resume(s, _a, ctx, events) {
+    requireHost(s, ctx);
+    if (!s.paused) refuse("not_allowed");
+    s.paused = false;
+    s.clocks.lastSeenAt = ctx.now;
+    events.push({ type: "resumed" });
+  },
+  skipTurn(s, _a, ctx, events) {
+    requireHost(s, ctx);
+    if (s.phase !== "playing" || !s.turn) refuse("wrong_phase");
+    if (current(s).connected) refuse("not_waiting");
+    autoFinishTurn(s, "host", events, ctx.random);
+  },
+  remove(s, a, ctx, events) {
+    const host = requireHost(s, ctx);
+    if (s.phase !== "playing") refuse("wrong_phase");
+    const target = player(s, a.seat);
+    if (target.id === host.id || !target.inGame) refuse("not_allowed");
+    if (target.connected) refuse("player_connected");
+    requireConfirmed(a);
+    goOut(s, target, "removed", "bank", events);
+  },
+  handHost(s, a, ctx, events) {
+    const host = requireHost(s, ctx);
+    const target = player(s, a.seat);
+    if (target.id === host.id || !target.inGame) refuse("not_allowed");
+    setHost(s, target.id, events);
+  },
+
+  // ---- system
+  connect(s, a, ctx, events) {
+    const p = player(s, a.seat);
+    if (p.connected) return;
+    p.connected = true;
+    p.disconnectedAt = null;
+    s.clocks.lastSeenAt = Math.max(s.clocks.lastSeenAt, ctx.now);
+    events.push({ type: "connected", player: p.id });
+  },
+  disconnect(s, a, ctx, events) {
+    const p = player(s, a.seat);
+    if (!p.connected) return;
+    p.connected = false;
+    p.disconnectedAt = ctx.now;
+    events.push({ type: "disconnected", player: p.id });
+    if (s.phase === "playing" && s.turn?.player === p.id) events.push({ type: "waiting", player: p.id });
+  },
+  tick() {
+    // Clocks were advanced before dispatch.
+  },
+};
+
+function shuffle<T>(arr: T[], random: () => number): void {
+  for (let i = arr.length - 1; i > 0; i--) {
+    const j = Math.min(i, Math.floor(random() * (i + 1)));
+    [arr[i], arr[j]] = [arr[j]!, arr[i]!];
+  }
+}
+
+export { C as content };
