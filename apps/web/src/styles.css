@@ -178,17 +178,13 @@ tr.winner { font-weight: 800; color: var(--green); }
 .square.side-left .band { margin: 0.35cqw 0.35cqw 0.35cqw 0; border-bottom: 0; border-left: 0.3cqw solid var(--ink); flex-direction: column; }
 .square.side-right .sign-face { flex-direction: row; }
 .square.side-right .band { margin: 0.35cqw 0 0.35cqw 0.35cqw; border-bottom: 0; border-right: 0.3cqw solid var(--ink); flex-direction: column; }
-.sq-body { position: relative; flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 0.2cqw 0.3cqw; gap: 0.2cqw; }
-/* An empty strip on the side away from the band, where tokens stand, so they never cover the words. */
-.sq-body::after { content: ""; flex: 0 0 27%; }
-.square.side-bottom .band + .sq-body::after, .square.side-top .band + .sq-body::after { flex-basis: 34%; }
-.square.side-top .sq-body::after, .square.corner.side-left .sq-body::after { order: -1; }
-.sq-name { font-family: var(--sign); font-weight: 400; text-transform: uppercase; letter-spacing: 0.02em; line-height: 1.02; font-size: clamp(9px, 1.55cqw, 30px); overflow-wrap: normal; word-break: normal; hyphens: none; max-width: 100%; }
-.square.corner .sq-name { font-size: clamp(10px, 2cqw, 38px); }
-.sq-pic { width: 50%; max-height: 40%; height: auto; flex: 0 1 auto; min-height: 0; }
-.square.corner .sq-pic { width: 40%; max-height: 30%; }
-.square.side-left:not(.corner) .sq-pic, .square.side-right .sq-pic { width: 34%; max-height: 38%; }
-.sq-price { font-family: var(--body); font-weight: 800; font-size: clamp(8px, 1.3cqw, 26px); line-height: 1; color: #4a4338; }
+.sq-body { position: relative; flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 0.3cqw; gap: 0.35cqw; }
+.sq-name { font-family: var(--sign); font-weight: 400; text-transform: uppercase; letter-spacing: 0.02em; line-height: 1.04; font-size: clamp(9px, 1.7cqw, 32px); overflow-wrap: normal; word-break: normal; hyphens: none; max-width: 100%; }
+.square.corner .sq-name { font-size: clamp(10px, 2.15cqw, 40px); }
+.sq-pic { width: 66%; max-height: 50%; height: auto; flex: 0 1 auto; min-height: 0; }
+.square.corner .sq-pic { width: 58%; max-height: 48%; }
+.square.side-left:not(.corner) .sq-pic, .square.side-right .sq-pic { width: 46%; max-height: 50%; }
+.sq-price { font-family: var(--body); font-weight: 800; font-size: clamp(8px, 1.45cqw, 28px); line-height: 1; color: #4a4338; }
 .square.transit .sq-price, .square.tax .sq-price, .square.goToDetention .sq-price { color: var(--cream); }
 .square.corner .sq-price, .square.card .sq-price { color: var(--ink); }
 .square.mortgaged .sign-bg { background: #cfc8b8; }

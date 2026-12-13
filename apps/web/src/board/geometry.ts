@@ -34,10 +34,10 @@ export function squareCentre(i: number): { x: number; y: number } {
 export const TOKEN_WIDTH = (0.78 / TRACK) * 100;
 const TOKEN_ASPECT = 90 / 140;
 
-/** Share of a square kept free for tokens: the strip furthest from the colour band, where no text sits. */
+/** Share of a square that tokens stand in: the strip furthest from the colour band. */
 export const TOKEN_LANE = 0.28;
 
-/** The strip of square i that tokens stand in, in percent of the board. Text never goes there. */
+/** The strip of square i that tokens stand in, in percent of the board. They may cover part of the square's picture or words. */
 export function tokenLane(i: number): { x: number; y: number; w: number; h: number } {
   const b = squareBox(i);
   const { side } = cellOf(i);
@@ -55,7 +55,7 @@ export function tokenLane(i: number): { x: number; y: number; w: number; h: numb
 
 /**
  * Where the k-th of n tokens on square i sits and how wide it is (percent of the board). Tokens fan
- * out in a fixed grid inside the square's token lane, away from the name, so each stays visible.
+ * out in a fixed grid inside the square's token lane, so each token stays visible.
  */
 export function tokenSpot(i: number, k: number, n: number): { x: number; y: number; w: number } {
   const r = tokenLane(i);

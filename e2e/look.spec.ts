@@ -170,20 +170,9 @@ test("the TV board is readable at 1920 by 1080 and fits 1280 by 720", async ({ b
         if (x > 1 && y > 1) overlaps.push(`${a.e.tagName}.${a.e.className} "${a.e.textContent!.slice(0, 20)}" / ${b.e.tagName}.${b.e.className} "${b.e.textContent!.slice(0, 20)}"`);
       }
     const names = [...document.querySelectorAll(".sq-name")].filter((n) => (n as HTMLElement).scrollWidth > (n as HTMLElement).clientWidth + 1).map((n) => n.textContent);
-    // Tokens stand in a strip of their square that has no text, so no token ever covers a name or price.
-    const covered: string[] = [];
-    for (const t of document.querySelectorAll("[data-token]")) {
-      const tr = t.getBoundingClientRect();
-      for (const w of document.querySelectorAll(".sq-name, .sq-price")) {
-        const r = w.getBoundingClientRect();
-        const x = Math.min(tr.right, r.right) - Math.max(tr.left, r.left);
-        const y = Math.min(tr.bottom, r.bottom) - Math.max(tr.top, r.top);
-        if (x > 1 && y > 1) covered.push(`${t.getAttribute("data-token")} / ${w.textContent}`);
-      }
-    }
-    return { scrollX: doc.scrollWidth > innerWidth, scrollY: doc.scrollHeight > innerHeight, overlaps, names, covered };
+    return { scrollX: doc.scrollWidth > innerWidth, scrollY: doc.scrollHeight > innerHeight, overlaps, names };
   });
-  expect(fit).toEqual({ scrollX: false, scrollY: false, overlaps: [], names: [], covered: [] });
+  expect(fit).toEqual({ scrollX: false, scrollY: false, overlaps: [], names: [] });
 });
 
 test("several animated turns each end with the board matching the game", async ({ browser }) => {

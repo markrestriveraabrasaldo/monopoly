@@ -6,12 +6,12 @@ const inside = (inner: { x: number; y: number; w: number; h: number }, outer: { 
   inner.x >= outer.x - 1e-9 && inner.y >= outer.y - 1e-9 && inner.x + inner.w <= outer.x + outer.w + 1e-9 && inner.y + inner.h <= outer.y + outer.h + 1e-9;
 
 describe("token placement", () => {
-  it("every square's token lane sits inside the square, along the edge away from the name", () => {
+  it("every square's token lane sits inside the square, along its outer edge", () => {
     for (let i = 0; i < 36; i++) {
       const b = squareBox(i);
       const lane = tokenLane(i);
       expect(inside(lane, b), `square ${i}`).toBe(true);
-      // A strip, not the whole square: the name and price keep at least two thirds of it.
+      // A strip, not the whole square, so most of the sign still shows under the tokens.
       expect(lane.h / b.h, `square ${i}`).toBeLessThanOrEqual(0.3);
     }
   });
