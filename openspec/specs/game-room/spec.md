@@ -1,0 +1,124 @@
+# game-room Specification
+
+## Purpose
+
+Lets a group create a game room on a shared screen, join it from their phones by scanning a QR, set it up in a lobby, and start a game that is then closed to anyone else.
+
+## Requirements
+
+### Requirement: Room creation from the board screen
+The system SHALL create a new room when the board page is opened without an existing room, and SHALL show a QR on the board that encodes that room's join link. The join link SHALL carry a long random code that cannot be guessed or enumerated.
+
+#### Scenario: Board opens a new room
+- **WHEN** a device opens the board page with no room
+- **THEN** a room in the lobby state is created and the board shows its join QR and an empty player list
+
+#### Scenario: Unknown join code
+- **WHEN** a phone opens a join link whose code matches no room
+- **THEN** the phone is told the room does not exist and no room is created
+
+#### Scenario: Repeated bad join codes are slowed
+- **WHEN** the same client submits many invalid join codes in a short time
+- **THEN** further attempts from that client are delayed or refused for a cooling-off period
+
+### Requirement: Joining the lobby
+The system SHALL let a phone that opens a valid join link take a seat while the room is in the lobby by giving a nickname and choosing a token. The first player to take a seat SHALL become the host.
+
+#### Scenario: Player joins
+- **WHEN** a phone submits a valid nickname and a free token for a room in the lobby
+- **THEN** the player is seated, the board shows their nickname and token, and the phone shows the lobby
+
+#### Scenario: First player becomes host
+- **WHEN** the first player takes a seat in a room
+- **THEN** that player is marked as host on the board and sees the host controls on their phone
+
+#### Scenario: Ninth player refused
+- **WHEN** a phone tries to join a lobby that already has 8 players
+- **THEN** the join is refused with a "room is full" message and the player list is unchanged
+
+### Requirement: Nickname and token rules
+The system SHALL accept a nickname only if, after trimming surrounding whitespace, it is 1 to 16 characters long and is not already used in the room, compared case-insensitively. The system SHALL accept a token only if no other player in the room holds it.
+
+#### Scenario: Valid nickname and token
+- **WHEN** a player submits the nickname "Ana" and an unused token
+- **THEN** both are accepted
+
+#### Scenario: Blank or too long nickname
+- **WHEN** a player submits a nickname that is empty, only whitespace, or longer than 16 characters
+- **THEN** the join is refused with a message naming the rule and no seat is taken
+
+#### Scenario: Duplicate nickname
+- **WHEN** a player submits "ana" and another player in the room is already "Ana"
+- **THEN** the join is refused with a "name already taken" message
+
+#### Scenario: Token already taken
+- **WHEN** two players pick the same token at nearly the same time
+- **THEN** exactly one gets the token and the other is asked to pick again
+
+### Requirement: Lobby settings
+The system SHALL let the host, and only the host, set the turn timer (off, or a number of seconds, default 90) and the game time limit (none, 30, 60, 90 or 120 minutes, default 90) while the room is in the lobby.
+
+#### Scenario: Default time limit
+- **WHEN** a room is created and the host changes nothing
+- **THEN** the game time limit is 90 minutes and the lobby shows it
+
+#### Scenario: Host changes a setting
+- **WHEN** the host sets the time limit to 60 minutes in the lobby
+- **THEN** every phone and the board show the new setting
+
+#### Scenario: Non-host cannot change settings
+- **WHEN** a player who is not the host sends a settings change
+- **THEN** the change is refused and the settings are unchanged
+
+#### Scenario: Invalid setting value
+- **WHEN** the host sends a time limit that is not one of the allowed values
+- **THEN** the change is refused and the settings are unchanged
+
+### Requirement: Lobby moderation
+The system SHALL let the host, and only the host, rename or kick any other player while the room is in the lobby. A kicked player's seat, nickname and token SHALL be freed.
+
+#### Scenario: Host kicks a player in the lobby
+- **WHEN** the host kicks a player in the lobby
+- **THEN** the player is removed from the list, their phone is told they were removed, and their token is free again
+
+#### Scenario: Host renames a player
+- **WHEN** the host renames a player to a nickname that passes the nickname rules
+- **THEN** the board and that player's phone show the new nickname
+
+#### Scenario: Non-host cannot kick
+- **WHEN** a player who is not the host sends a kick or rename for another player
+- **THEN** the request is refused and nothing changes
+
+### Requirement: Starting and locking the room
+The system SHALL let the host start the game when the lobby has 2 to 8 players. Starting SHALL lock the room: no new seats can be taken afterwards, and the join link SHALL no longer admit anyone who was not seated at the start. After the start, the join link SHALL only let a device ask to rejoin a seat whose player is currently disconnected (see `player-session`), and the board SHALL keep showing the join QR for that purpose.
+
+#### Scenario: Host starts the game
+- **WHEN** the host starts a lobby with 4 players
+- **THEN** the game begins with a turn order, every player receives the starting cash, and the board switches from the QR to the game board
+
+#### Scenario: Start with one player refused
+- **WHEN** the host tries to start a lobby with only 1 player
+- **THEN** the start is refused with a "need at least 2 players" message
+
+#### Scenario: Non-host cannot start
+- **WHEN** a player who is not the host sends a start request
+- **THEN** the request is refused and the room stays in the lobby
+
+#### Scenario: Join after start refused
+- **WHEN** someone opens the join link, for example from a photo of the QR, after the game has started
+- **THEN** they are told the game is in progress and are given no new seat and no view of the game; they see only the nicknames of currently disconnected players they may ask to rejoin as
+
+### Requirement: Room expiry
+The system SHALL delete a room, in any state, once 24 hours have passed with no action from any player, and SHALL delete its nicknames, seats and game state with it.
+
+#### Scenario: Idle room is deleted
+- **WHEN** a room has had no player action for 24 hours
+- **THEN** the room and all data belonging to it are deleted
+
+#### Scenario: Links to a deleted room stop working
+- **WHEN** a phone or board opens a link to a deleted room
+- **THEN** it is told the room no longer exists and no data from the old room is shown
+
+#### Scenario: Activity keeps a room alive
+- **WHEN** a player acts in a room 23 hours after the previous action
+- **THEN** the 24-hour countdown starts again and the room is kept

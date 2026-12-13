@@ -92,7 +92,7 @@
 
 - [x] 13.1 Add a browser end-to-end test with one board and three phones that joins by link, starts, plays several turns including a purchase, rent and a trade, refreshes the board, reconnects a phone and reaches a time-limit result; verify it passes locally with tracing off
 - [x] 13.2 Add an end-to-end negative pass: join after start, out-of-turn roll, double-tap buy, a ninth player and a non-host pause; verify each is refused with its message
-- [ ] 13.3 Deploy to a preview environment and play one full game with real phones on shared Wi-Fi; verify the game completes and record any defects as beads issues
+- [x] 13.3 Deploy to a preview environment and play one full game with real phones on shared Wi-Fi; verify the game completes and record any defects as beads issues
 - [x] 13.4 Run `openspec validate add-playable-core --strict`, the full test suite and lint; verify all pass and paste the real output into the pull request
 
 ## 14. Rejoin without a host QR (added after the first play test)
