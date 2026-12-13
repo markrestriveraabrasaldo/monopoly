@@ -33,49 +33,88 @@ function Square({ index, pub }: { index: number; pub: PublicView }) {
   const { row, col, side } = cellOf(index);
   const prop = pub.properties[index];
   const owner = prop?.owner ? pub.players.find((p) => p.id === prop.owner) : undefined;
-  const color = setColor(index);
-  const price = "price" in sq ? sq.price : "amount" in sq ? sq.amount : null;
   const ownerColor = owner ? (tokenOf(owner.token)?.color ?? "#555") : null;
   const style = { gridRow: row, gridColumn: col, "--tilt": `${signTilt(index)}deg` } as CSSProperties;
   return (
     <div
-      className={`square ${sq.kind} ${KIND_CLASS[sq.kind] ?? ""} side-${side}${prop?.mortgaged ? " mortgaged" : ""}${owner ? " owned" : ""}`}
+      className={`square ${sq.kind} ${KIND_CLASS[sq.kind] ?? ""} side-${side}${"deck" in sq ? ` deck-${sq.deck}` : ""}${prop?.mortgaged ? " mortgaged" : ""}${owner ? " owned" : ""}`}
       style={style}
       data-square={index}
       role="gridcell"
       aria-label={`${sq.name}${owner ? `, owned by ${owner.nickname}` : ""}${prop?.mortgaged ? ", mortgaged" : ""}`}
     >
-      <SignFace square={sq} color={color} price={owner ? null : price} mortgaged={!!prop?.mortgaged} />
-      {owner && ownerColor && (
-        <div className="owner" style={{ background: ownerColor, color: textOn(ownerColor) }} title={`Owner: ${owner.nickname}`} data-owner={owner.id} aria-hidden="true">
-          {owner.nickname.slice(0, 1).toUpperCase()}
-        </div>
-      )}
-      {prop && prop.level > 0 && (
-        <div className="houses" aria-label={prop.level === 5 ? "tower" : `${prop.level} house${prop.level > 1 ? "s" : ""}`}>
-          {prop.level === 5 ? <span className="house tower" /> : Array.from({ length: prop.level }, (_, i) => <span key={i} className="house" />)}
-        </div>
-      )}
+      <SignFace
+        square={sq}
+        color={setColor(index)}
+        level={prop?.level ?? 0}
+        mortgaged={!!prop?.mortgaged}
+        owner={
+          owner && ownerColor ? (
+            <span className="owner" style={{ background: ownerColor, color: textOn(ownerColor) }} title={`Owner: ${owner.nickname}`} data-owner={owner.id} aria-hidden="true">
+              {owner.nickname.slice(0, 1).toUpperCase()}
+            </span>
+          ) : null
+        }
+      />
     </div>
   );
 }
 
 const KNOWN_KINDS = new Set(["start", "district", "card", "tax", "transit", "detention", "utility", "rest", "goToDetention"]);
 
+/** The small line under a square's name: its price, or what the corner does. */
+function subLine(square: { kind: string; price?: number; amount?: number }): string | null {
+  switch (square.kind) {
+    case "start":
+      return `Collect ${money(C.startPay)}`;
+    case "detention":
+      return "Just visiting";
+    case "rest":
+      return "Free stop";
+    case "goToDetention":
+      return `Go to ${C.squares[9]?.name ?? "detention"}`;
+    default:
+      return square.price !== undefined ? money(square.price) : square.amount !== undefined ? money(square.amount) : null;
+  }
+}
+
 /**
- * One painted sign: colour band, name, picture and price. A square of a kind this board does not
- * know still gets a plain sign with its name, so new content never leaves a blank square.
+ * One painted sign. Districts have a colour band on the side facing the middle (with any houses
+ * on it) and their name; owned ones show the owner's badge where the price was. Other squares are
+ * painted in their own colour with a picture. A square of a kind this board does not know still
+ * gets a plain sign with its name, so new content never leaves a blank square.
  */
-export function SignFace({ square, color = null, price = null, mortgaged = false }: { square: { index: number; name: string; kind: string }; color?: string | null; price?: number | null; mortgaged?: boolean }) {
+export function SignFace({
+  square,
+  color = null,
+  level = 0,
+  mortgaged = false,
+  owner = null,
+}: {
+  square: { index: number; name: string; kind: string; price?: number; amount?: number };
+  color?: string | null;
+  level?: number;
+  mortgaged?: boolean;
+  owner?: ReactNode;
+}) {
   const known = KNOWN_KINDS.has(square.kind);
+  const sub = known ? subLine(square) : null;
   return (
     <div className={`sign-face${known ? "" : " plain"}`}>
       <div className="sign-bg" aria-hidden="true" />
-      {color && <div className="band" style={{ background: color }} aria-hidden="true" />}
+      {color && (
+        <div className="band" style={{ background: color }}>
+          {level > 0 && (
+            <span className="houses" aria-label={level === 5 ? "tower" : `${level} house${level > 1 ? "s" : ""}`}>
+              {level === 5 ? <span className="house tower" /> : Array.from({ length: level }, (_, i) => <span key={i} className="house" />)}
+            </span>
+          )}
+        </div>
+      )}
       <div className="sq-body">
-        <div className="sq-name">{square.name}</div>
         {known && square.kind !== "district" && <SquarePicture index={square.index} />}
-        {price !== null && <div className="sq-price">{money(price)}</div>}
+        <div className="sq-name">{square.name}</div>
+        {owner ?? (sub && <div className="sq-price">{sub}</div>)}
       </div>
       {mortgaged && (
         <div className="mortgage-mark" aria-hidden="true">

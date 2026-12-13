@@ -1,11 +1,12 @@
 import { manilaContent as C, type PublicView } from "@mte/engine";
 import { useMemo, type CSSProperties } from "react";
-import { SquareArt } from "../art";
+import { SquareArt, TokenArt } from "../art";
+import { textOn } from "../art/palette";
 import { fromPublic, type MotionLevel, type Shown } from "../anim/plan";
 import { formatClock, useCountdown } from "../components/Countdown";
 import { Qr } from "../components/Qr";
 import { gameClockRunning, turnTimerRunning } from "../lib/clocks";
-import { money, nameOf, reasonText, setColor } from "../lib/format";
+import { money, nameOf, reasonText, setColor, tokenOf } from "../lib/format";
 import { joinLink } from "../lib/routes";
 import { useRoom } from "../lib/useRoom";
 import { Results } from "../phone/Results";
@@ -49,17 +50,19 @@ export function BoardApp({ roomId, boardSecret, joinSecret, origin = location.or
       {anim.slowNotice && <p className="banner">This screen was struggling, so the board switched to simple motion.</p>}
       <div className="board-layout">
         <Board pub={pub}>
-          <CenterPanel pub={latestPub} shown={shown} turnMs={turnMs} gameMs={gameMs} latest={lines[0] ?? null} />
+          <CenterPanel pub={latestPub} shown={shown} latest={lines[0] ?? null} />
         </Board>
         <aside className="sidebar">
+          <SideHeader turnMs={turnMs} gameMs={gameMs} />
           <PlayerList pub={pub} />
           <div className="side-row">
-            {link && pub.phase === "playing" && <RejoinQr link={link} />}
             <History lines={lines} />
+            {link && pub.phase === "playing" && <RejoinQr link={link} />}
           </div>
           {controls}
         </aside>
       </div>
+      <div className="route-stripe" aria-hidden="true" />
       <div className="fx-layer" data-fx aria-hidden="true" />
     </main>
   );
@@ -118,57 +121,95 @@ export function LobbyBoard({ pub, link }: { pub: PublicView; link: string | null
   );
 }
 
+/** Above the placards: a greeting and the clocks. */
+export function SideHeader({ turnMs, gameMs }: { turnMs: number | null; gameMs: number | null }) {
+  return (
+    <div className="side-header">
+      <span className="script-hello">Sakay na!</span>
+      <span className="clocks">
+        {turnMs !== null && (
+          <span className="clock" aria-label="Turn timer">
+            <span className="clock-label">Turn</span> <span className="clock-time">{formatClock(turnMs)}</span>
+          </span>
+        )}
+        {gameMs !== null && (
+          <span className="clock" aria-label="Game clock">
+            <span className="clock-label">Game ends in</span> <span className="clock-time">{formatClock(gameMs)}</span>
+          </span>
+        )}
+      </span>
+    </div>
+  );
+}
+
+/** The game title painted like a jeepney's name board. */
+export function TitleSign() {
+  const words = C.title.split(" ");
+  const last = words.pop()!;
+  return (
+    <h1 className="title-sign" aria-label={C.title}>
+      <span className="title-main" aria-hidden="true">
+        {words.join(" ")}
+      </span>
+      <span className="title-script" aria-hidden="true">
+        {last}!
+      </span>
+    </h1>
+  );
+}
+
 /**
  * The middle of the board: whose turn it is, the dice, the square just landed on, a drawn card and
  * the latest public payment. Built from the public view only.
  */
-export function CenterPanel({ pub, shown, turnMs, gameMs, latest = null }: { pub: PublicView; shown?: Shown; turnMs: number | null; gameMs: number | null; latest?: string | null }) {
+export function CenterPanel({ pub, shown, latest = null }: { pub: PublicView; shown?: Shown; latest?: string | null }) {
   const view = shown ?? fromPublic(pub);
   const stagePub = view.pub;
   const name = nameOf(pub);
   const current = stagePub.players.find((p) => p.id === stagePub.turn?.player);
   if (pub.phase === "ended") return <Results pub={pub} />;
   const dice = stagePub.turn?.lastDice ?? null;
+  const tok = current ? tokenOf(current.token) : undefined;
   return (
     <div className="center-panel">
-      <h1 className="script-title">{C.title}</h1>
+      <TitleSign />
       {pub.paused && <p className="banner">Paused by the host</p>}
       {pub.finalTurn && <p className="banner">Final turn</p>}
       {current && !current.connected && !pub.paused && <p className="banner warn">Waiting for {current.nickname} to reconnect</p>}
-      {current && (
-        <p className="now-playing turn-banner" data-turn-banner>
-          Now playing: <strong>{current.nickname}</strong>
-        </p>
-      )}
       <div className="stage-row">
-        <div className="dice-big" aria-label="Dice" data-dice>
-          {dice ? (
-            <>
-              <Die n={dice[0]} />
-              <Die n={dice[1]} />
-              <span className="dice-total" aria-label="Dice total">
-                {dice[0] + dice[1]}
+        {view.landed !== null ? (
+          <LandedSign index={view.landed} pub={stagePub} payment={view.payment} />
+        ) : (
+          view.card && <CardFace card={view.card} />
+        )}
+        <div className="stage-right">
+          {current && (
+            <p className="turn-banner" data-turn-banner style={{ "--who": tok?.color ?? "#2980b9" } as CSSProperties}>
+              <TokenArt id={current.token} color={tok?.color ?? "#888"} className="banner-token" />
+              <span className="turn-text">
+                <strong>{current.nickname}</strong>'s turn
               </span>
-            </>
-          ) : (
-            <span className="dice-wait">Ready to roll</span>
+            </p>
           )}
+          <div className="dice-big" aria-label="Dice" data-dice>
+            {dice ? (
+              <>
+                <Die n={dice[0]} />
+                <Die n={dice[1]} />
+                <span className="dice-total" aria-label="Dice total">
+                  {dice[0] + dice[1]}
+                </span>
+              </>
+            ) : (
+              <span className="dice-wait">Ready to roll</span>
+            )}
+          </div>
         </div>
-        {view.landed !== null && <LandedSign index={view.landed} pub={stagePub} payment={view.payment} />}
       </div>
-      {view.card && (
-        <div className={`card-face deck-${view.card.deck}`} data-card aria-label={`${C.decks[view.card.deck].name} card`}>
-          <span className="deck-name">{C.decks[view.card.deck].name}</span>
-          <span className="card-text">{view.card.text}</span>
-        </div>
-      )}
-      {view.payment && view.landed === null && <PaymentLine payment={view.payment} pub={stagePub} />}
-      {latest && <p className="latest-event">{latest}</p>}
+      {view.card && view.landed !== null && <CardFace card={view.card} />}
+      {view.payment && <PaymentRibbon payment={view.payment} pub={stagePub} />}
+      {latest && !view.payment && <p className="latest-event">{latest}</p>}
       {pub.turn?.debt && <p className="notice">{name(pub.turn.player)} must raise {money(pub.turn.debt.amount)} for {name(pub.turn.debt.creditor)}</p>}
-      <div className="clocks">
-        {turnMs !== null && <span aria-label="Turn timer">Turn {formatClock(turnMs)}</span>}
-        {gameMs !== null && <span aria-label="Game clock">Game {formatClock(gameMs)}</span>}
-      </div>
       {pub.openOffer && (
         <p className="muted">
           {name(pub.openOffer.from)} is negotiating with {name(pub.openOffer.to)}
@@ -178,29 +219,81 @@ export function CenterPanel({ pub, shown, turnMs, gameMs, latest = null }: { pub
   );
 }
 
-function PaymentLine({ payment, pub }: { payment: NonNullable<Shown["payment"]>; pub: PublicView }) {
-  const name = nameOf(pub);
-  const text = payment.from === "bank" ? `${name(payment.to)} collected ${money(payment.amount)}` : `${name(payment.from)} paid ${money(payment.amount)} to ${name(payment.to)}`;
+function CardFace({ card }: { card: NonNullable<Shown["card"]> }) {
   return (
-    <p className="payment" data-payment>
-      {text}
-    </p>
+    <div className={`card-face deck-${card.deck}`} data-card aria-label={`${C.decks[card.deck].name} card`}>
+      <span className="deck-name">{C.decks[card.deck].name}</span>
+      <span className="card-text">{card.text}</span>
+    </div>
   );
 }
+
+/** Who paid whom, on a yellow ribbon. Only the amount of this one payment, never a balance. */
+function PaymentRibbon({ payment, pub }: { payment: NonNullable<Shown["payment"]>; pub: PublicView }) {
+  const name = nameOf(pub);
+  const text =
+    payment.from === "bank"
+      ? `${name(payment.to)} collects ${money(payment.amount)}`
+      : payment.to === "bank"
+        ? `${name(payment.from)} pays ${money(payment.amount)}`
+        : `${name(payment.from)} pays ${name(payment.to)} ${money(payment.amount)}`;
+  return (
+    <div className="payment-ribbon">
+      <span className="payment" data-payment>
+        {text}
+      </span>
+      <span className="ribbon-script" aria-hidden="true">
+        {payment.from === "bank" ? "Ayos!" : "Bayad po!"}
+      </span>
+    </div>
+  );
+}
+
+/** Big enough to read from the couch, small enough that the longest word fits on the sign. */
+function nameSize(name: string): number {
+  const longest = Math.max(...name.split(/\s+/).map((w) => w.length));
+  return Math.min(4.6, 21 / (longest * 0.72));
+}
+
+const KIND_BAND: Record<string, string> = { transit: "#14378a", utility: "#16a085", tax: "#c81e1e", card: "#e8518d", start: "#f2c230", detention: "#cfd6da", rest: "#7fc08a", goToDetention: "#c81e1e" };
 
 function LandedSign({ index, pub, payment }: { index: number; pub: PublicView; payment: Shown["payment"] }) {
   const sq = C.squares[index];
   if (!sq) return null;
   const prop = pub.properties[index];
   const owner = prop?.owner ? pub.players.find((p) => p.id === prop.owner) : undefined;
-  const color = setColor(index);
+  const ownerColor = owner ? (tokenOf(owner.token)?.color ?? "#555") : null;
+  const band = setColor(index) ?? KIND_BAND[sq.kind] ?? "#5b5346";
+  const level = prop?.level ?? 0;
+  const rent = payment && owner && payment.to === owner.id ? payment.amount : null;
+  const price = !owner && "price" in sq ? sq.price : null;
   return (
-    <div className="landed" data-landed aria-label={`Landed on ${sq.name}`} style={{ "--band": color ?? "transparent" } as CSSProperties}>
-      {color && <div className="landed-band" aria-hidden="true" />}
-      <div className="landed-name">{sq.name}</div>
+    <div className="landed" data-landed aria-label={`Landed on ${sq.name}`} style={{ "--band": band } as CSSProperties}>
+      <div className="landed-band" aria-hidden="true">
+        {level > 0 && (level === 5 ? <span className="house tower" /> : Array.from({ length: level }, (_, i) => <span key={i} className="house" />))}
+      </div>
+      <div className="landed-name" style={{ fontSize: `clamp(18px, ${nameSize(sq.name)}cqw, 88px)` }}>
+        {sq.name}
+      </div>
       <SquareArt index={index} className="landed-art" />
-      {owner && <div className="landed-owner">Owned by {owner.nickname}</div>}
-      {payment && <PaymentLine payment={payment} pub={pub} />}
+      {owner && ownerColor && (
+        <div className="landed-owner">
+          <span className="owner-chip" style={{ background: ownerColor, color: textOn(ownerColor) }} aria-hidden="true">
+            {owner.nickname.slice(0, 1).toUpperCase()}
+          </span>
+          {owner.nickname}'s{level > 0 && `, ${level === 5 ? "tower" : `${level} house${level > 1 ? "s" : ""}`}`}
+        </div>
+      )}
+      {rent !== null && (
+        <div className="landed-amount">
+          <span className="amount-label">Rent</span> <span className="amount">{money(rent)}</span>
+        </div>
+      )}
+      {price !== null && (
+        <div className="landed-amount">
+          <span className="amount-label">Price</span> <span className="amount">{money(price)}</span>
+        </div>
+      )}
     </div>
   );
 }
@@ -228,10 +321,12 @@ function Die({ n }: { n: number }) {
 /** During the game the join code only lets original players ask the host to let them back in. */
 export function RejoinQr({ link }: { link: string }) {
   return (
-    <div className="panel center rejoin-qr">
-      <h3>Lost your connection?</h3>
+    <div className="panel rejoin-qr">
       <Qr text={link} label="Rejoin QR code" size={140} />
-      <p className="muted">Scan, tap your name, and the host lets you back in.</p>
+      <div>
+        <h3>Lost your connection?</h3>
+        <span className="scan">Scan to rejoin</span>
+      </div>
     </div>
   );
 }

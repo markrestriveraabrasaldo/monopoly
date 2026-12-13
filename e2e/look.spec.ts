@@ -76,8 +76,9 @@ async function finishTurn(p: Page) {
   for (let i = 0; i < 40; i++) {
     const decline = p.getByRole("button", { name: "Don't buy" });
     // The buttons go away once a purchase lands, so a click may find nothing to press.
-    if ((await decline.count()) && (await decline.getAttribute("aria-disabled").catch(() => "true")) !== "true") await decline.click({ timeout: 2_000 }).catch(() => {});
-    if ((await end.getAttribute("aria-disabled")) !== "true") break;
+    if ((await decline.count()) && (await decline.getAttribute("aria-disabled", { timeout: 1_000 }).catch(() => "true")) !== "true") await decline.click({ timeout: 2_000 }).catch(() => {});
+    if ((await end.getAttribute("aria-disabled", { timeout: 1_000 }).catch(() => "true")) !== "true") break;
+    if (!(await p.getByText("It's your turn.").count())) return;
     await p.waitForTimeout(150);
   }
   await end.click();
@@ -113,7 +114,7 @@ test("the TV board is readable at 1920 by 1080 and fits 1280 by 720", async ({ b
   await setDice(p2, g.roomId, 3, 4);
   await p2.getByRole("button", { name: "Roll dice" }).click();
   await expect(g.board.locator("[data-landed]")).toBeVisible({ timeout: 6_000 });
-  await expect(g.board.locator("[data-landed]")).toContainText("Owned by");
+  await expect(g.board.locator("[data-landed]")).toContainText("Rent");
 
   const sizes = await g.board.evaluate(() => {
     const px = (el: Element) => parseFloat(getComputedStyle(el).fontSize);
@@ -151,7 +152,12 @@ test("the TV board is readable at 1920 by 1080 and fits 1280 by 720", async ({ b
     const doc = document.documentElement;
     const rects = [...document.querySelectorAll(".pname, .owns, .tags, .history li, .rejoin-qr h3, .board-controls button, .turn-banner, .dice-big, [data-landed], .clocks, .latest-event")]
       .filter((e) => (e as HTMLElement).offsetParent !== null)
-      .map((e) => ({ e, r: e.getBoundingClientRect() }))
+      .map((e) => {
+        // History lines past the bottom of the history box are clipped by it, so only the visible part counts.
+        const r = e.getBoundingClientRect();
+        const box = e.closest(".history")?.getBoundingClientRect();
+        return { e, r: box ? new DOMRect(r.x, r.y, r.width, Math.max(0, Math.min(r.bottom, box.bottom) - r.y)) : r };
+      })
       .filter(({ r }) => r.width > 0 && r.height > 0 && r.bottom <= innerHeight);
     const overlaps: string[] = [];
     for (let i = 0; i < rects.length; i++)
@@ -161,7 +167,7 @@ test("the TV board is readable at 1920 by 1080 and fits 1280 by 720", async ({ b
         if (a.e.contains(b.e) || b.e.contains(a.e)) continue;
         const x = Math.min(a.r.right, b.r.right) - Math.max(a.r.left, b.r.left);
         const y = Math.min(a.r.bottom, b.r.bottom) - Math.max(a.r.top, b.r.top);
-        if (x > 1 && y > 1) overlaps.push(`${a.e.className} / ${b.e.className}`);
+        if (x > 1 && y > 1) overlaps.push(`${a.e.tagName}.${a.e.className} "${a.e.textContent!.slice(0, 20)}" / ${b.e.tagName}.${b.e.className} "${b.e.textContent!.slice(0, 20)}"`);
       }
     const names = [...document.querySelectorAll(".sq-name")].filter((n) => (n as HTMLElement).scrollWidth > (n as HTMLElement).clientWidth + 1).map((n) => n.textContent);
     return { scrollX: doc.scrollWidth > innerWidth, scrollY: doc.scrollHeight > innerHeight, overlaps, names };

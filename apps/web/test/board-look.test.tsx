@@ -51,6 +51,15 @@ describe("signs (board-presentation 2.1)", () => {
 });
 
 describe("board squares (3.1)", () => {
+  it("special squares are painted in their own colour and say what they do", () => {
+    render(<Board pub={started(3).pub()} />);
+    expect(sq(6).className).toContain("transit");
+    expect(sq(0).textContent).toContain("Collect ₱2,000");
+    expect(sq(9).textContent).toContain("Just visiting");
+    expect(sq(27).textContent).toContain("Go to Presinto");
+    expect(sq(2).className).toContain("deck-tsismis");
+  });
+
   it("an unowned district shows its price and no owner", () => {
     render(<Board pub={started(3).pub()} />);
     expect(sq(7).textContent).toContain("₱1,000");
@@ -63,7 +72,7 @@ describe("board squares (3.1)", () => {
     f.state.properties[7] = { owner: "s2", level: 2, mortgaged: false };
     render(<Board pub={f.pub()} />);
     expect(sq(7).querySelector(".owner")!.getAttribute("data-owner")).toBe("s2");
-    expect(sq(7).querySelectorAll(".house")).toHaveLength(2);
+    expect(sq(7).querySelectorAll(".band .house")).toHaveLength(2);
     expect(sq(7).textContent).not.toContain("₱");
   });
 
@@ -152,11 +161,11 @@ describe("tokens (3.2)", () => {
 
 describe("centre stage (3.3)", () => {
   it("before the first roll there is no dice total and no landed square", () => {
-    render(<CenterPanel pub={started(3).pub()} turnMs={null} gameMs={null} />);
+    render(<CenterPanel pub={started(3).pub()} />);
     expect(screen.queryByLabelText("Dice total")).toBeNull();
     expect(document.querySelector("[data-landed]")).toBeNull();
-    expect(screen.getByText(/Now playing/).textContent).toContain("Ana");
-    expect(screen.getByText(C.title)).toBeTruthy();
+    expect(document.querySelector("[data-turn-banner]")!.textContent!.trim()).toBe("Ana's turn");
+    expect(screen.getByRole("heading", { name: C.title })).toBeTruthy();
   });
 
   it("a landing on an owned district shows its sign, landmark, owner and the rent paid", () => {
@@ -167,20 +176,21 @@ describe("centre stage (3.3)", () => {
     expect(rent).toBeTruthy();
     const pub = f.pub();
     const shown = { ...fromPublic(pub), landed: 7, payment: { from: "s1", to: "s2", amount: (rent as { amount: number }).amount } };
-    render(<CenterPanel pub={pub} shown={shown} turnMs={null} gameMs={null} latest="Ana paid ₱70 rent to Ben for Sampaloc" />);
+    render(<CenterPanel pub={pub} shown={shown} latest="Ana paid ₱70 rent to Ben for Sampaloc" />);
     const landed = document.querySelector("[data-landed]") as HTMLElement;
     expect(landed.getAttribute("aria-label")).toBe("Landed on Sampaloc");
     expect(landed.querySelector("svg.landmark")).toBeTruthy();
-    expect(within(landed).getByText("Owned by Ben")).toBeTruthy();
-    expect(landed.querySelector("[data-payment]")!.textContent).toBe(`Ana paid ₱${(rent as { amount: number }).amount} to Ben`);
+    const amount = (rent as { amount: number }).amount;
+    expect(within(landed).getByText("Ben's")).toBeTruthy();
+    expect(landed.querySelector(".landed-amount")!.textContent).toBe(`Rent ₱${amount}`);
+    expect(document.querySelector("[data-payment]")!.textContent).toBe(`Ana pays Ben ₱${amount}`);
     expect(screen.getByLabelText("Dice total").textContent).toBe("7");
-    expect(screen.getByText("Ana paid ₱70 rent to Ben for Sampaloc")).toBeTruthy();
   });
 
   it("shows a drawn card", () => {
     const pub = started(3).pub();
     const shown = { ...fromPublic(pub), card: { deck: "suerte" as const, text: "A test card." } };
-    render(<CenterPanel pub={pub} shown={shown} turnMs={null} gameMs={null} />);
+    render(<CenterPanel pub={pub} shown={shown} />);
     expect(document.querySelector("[data-card]")!.textContent).toContain("A test card.");
   });
 });
@@ -193,7 +203,7 @@ describe("placards (3.4)", () => {
     expect(cards).toHaveLength(4);
     expect(document.querySelector('[data-placard="s1"]')!.className).toContain("current");
     expect(document.querySelectorAll(".placard.current")).toHaveLength(1);
-    expect(screen.getAllByText("No properties")).toHaveLength(4);
+    expect(screen.getAllByText("No signs")).toHaveLength(4);
   });
 
   it("8 players with 16-character nicknames each get a placard with the full name", () => {
@@ -211,7 +221,7 @@ describe("placards (3.4)", () => {
     f.player("s2").cash = 4321;
     render(<PlayerList pub={f.pub()} />);
     const ben = document.querySelector('[data-placard="s2"]')!;
-    expect(ben.textContent).toContain("2 properties");
+    expect(ben.textContent).toContain("2 signs");
     expect(ben.querySelector(".set-dot")).toBeTruthy();
     const all = screen.getByLabelText("Players").textContent ?? "";
     expect(all).not.toContain("₱");

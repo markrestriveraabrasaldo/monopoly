@@ -68,7 +68,7 @@ test("one board and three phones play a game to a time-limit result", async ({ b
   // The board refreshes and comes back to the same game.
   await board.reload();
   await expect(board.locator('[data-square="7"]')).toHaveAttribute("aria-label", `Sampaloc, owned by ${B}`);
-  await expect(board.getByText("Now playing:")).toContainText(A);
+  await expect(board.locator("[data-turn-banner]")).toContainText(`${A}'s turn`);
   await expect(board.locator("body")).not.toContainText("15,570");
 
   // A phone reloads and reconnects to its seat.
