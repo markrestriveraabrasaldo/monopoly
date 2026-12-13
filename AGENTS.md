@@ -1,51 +1,60 @@
-# Agent Instructions
+# AGENTS.md
 
-This project uses **bd** (beads) for issue tracking. Run `bd prime` for full workflow context.
+Shared rules for every AI coding agent (Claude Code, Codex, Cursor, Copilot and others) working in **monopoly**. Humans on the team follow the same rules. Keep this file short: if a rule can be enforced by a linter, test or hook, put it there instead and link to it here.
 
-> **Architecture in one line:** Issues live in a local Dolt database
-> (`.beads/dolt/`); cross-machine sync uses `bd dolt push/pull` (a
-> git-compatible protocol), stored under `refs/dolt/data` on your git
-> remote — separate from `refs/heads/*` where your code lives.
-> `.beads/issues.jsonl` is a passive export, not the wire protocol.
->
-> See [sync-concepts](https://github.com/gastownhall/beads/blob/main/docs/core-concepts/sync-concepts.md)
-> for the one-screen overview and anti-patterns (don't treat JSONL as the
-> source of truth; don't `bd import` during normal operation; don't
-> reach for third-party Dolt hosting before trying the default).
+## Project
 
-## Quick Reference
+- **What it is:** _TBD. One line on what the project is and who uses it._
+- **Stack:** _TBD. Fill in framework, language, database, hosting and package manager once chosen._
+- **Commands:** _TBD. Add the exact install, dev, test, lint and build commands here, e.g._
+  - `install`: …
+  - `dev`: …
+  - `test`: …
+  - `lint`: …
 
-```bash
-bd ready              # Find available work
-bd show <id>          # View issue details
-bd update <id> --claim  # Claim work atomically
-bd close <id>         # Complete work
-bd dolt push          # Push beads data to remote
-```
+## How we work: one change, one folder (OpenSpec)
 
-## Non-Interactive Shell Commands
+All non-trivial work goes through [OpenSpec](https://github.com/Fission-AI/OpenSpec). Install the CLI once per machine: `npm install -g @fission-ai/openspec@latest`.
 
-**ALWAYS use non-interactive flags** with file operations to avoid hanging on confirmation prompts.
+0. **Grill (bigger features).** For anything touching payments, logins, permissions or user data, or any core rule of the system, run `/grill "<idea>"` first. It questions the idea one point at a time and produces a decision log for the proposal. Optional for small changes.
+1. **Propose.** Run `/openspec-propose "<idea>"` (or ask your agent to "openspec propose"). This creates `openspec/changes/<change-name>/` with `proposal.md`, `design.md`, `tasks.md` and spec deltas.
+2. **Review.** Open a pull request with only the proposal. A teammate approves it before any code is written, and challenges its "What can go wrong" section. OpenSpec does not enforce this, so we do. (`openspec/config.yaml` makes every proposal include that section and every spec include failure scenarios.)
+3. **Apply.** Create beads for the tasks (see below), then run `/openspec-apply-change` to implement them on the same branch.
+4. **Archive.** After the code is merged, run `/openspec-archive-change`. This merges the spec deltas into `openspec/specs/` (the source of truth for how the system behaves) and moves the change to `openspec/changes/archive/`.
 
-Shell commands like `cp`, `mv`, and `rm` may be aliased to include `-i` (interactive) mode on some systems, causing the agent to hang indefinitely waiting for y/n input.
+Small fixes (typos, dependency bumps, one-line bugs) can skip OpenSpec and go straight to a PR.
 
-**Use these forms instead:**
-```bash
-# Force overwrite without prompting
-cp -f source dest           # NOT: cp source dest
-mv -f source dest           # NOT: mv source dest
-rm -f file                  # NOT: rm file
+## Tracking work: OpenSpec plans, beads tracks
 
-# For recursive operations
-rm -rf directory            # NOT: rm -r directory
-cp -rf source dest          # NOT: cp -r source dest
-```
+Different people may run different agents (Claude Code, Codex, Cursor and others), so live work is tracked in [beads](https://github.com/gastownhall/beads) (`bd`). Install it once per machine: `brew install beads` or `npm install -g @beads/bd`. After cloning, run `git config beads.role maintainer`, `chmod 700 .beads`, `bd bootstrap` and `bd hooks install`. The full walkthrough is in [docs/TEAM-WORKFLOW.md](docs/TEAM-WORKFLOW.md).
 
-**Other commands that may prompt:**
-- `scp` - use `-o BatchMode=yes` for non-interactive
-- `ssh` - use `-o BatchMode=yes` to fail instead of prompting
-- `apt-get` - use `-y` flag
-- `brew` - use `HOMEBREW_NO_AUTO_UPDATE=1` env var
+- **`tasks.md` is the plan; beads is the source of truth once work starts.** When a proposal is approved and you start applying it, create one epic for the change and one bead per task, e.g. `bd create "<change-name>: <task>" -t task --parent <epic-id>`. Put the change name in the epic title.
+- **From then on, update beads, not `tasks.md`.** Claim with `bd update <id> --claim`, close with `bd close <id>`. Only tick `tasks.md` boxes at the end, so the archived change records what was done.
+- **Check before you start.** Run `bd ready` and claim a bead before writing code, so two agents never pick up the same task. Record blockers with `bd dep add`.
+- **Sync.** Issues live in a local Dolt database and sync through `refs/dolt/data` on GitHub, not through normal commits. Run `bd dolt pull` when you start a session and `bd dolt push` when you finish.
+- The managed Beads sections below are generated by `bd setup`. Where they say "no markdown TODO lists", OpenSpec's `tasks.md` is the exception described here.
+
+## Rules for agents
+
+- **Read before you write.** Start from `openspec/specs/` and the active change folder. Do not invent requirements that are not in a proposal.
+- **Stay in your change.** Only edit files your change's `tasks.md` calls for. Never edit another person's change folder.
+- **Branches and PRs.** Work on a branch named `<type>/<change-name>` (e.g. `feat/<change-name>`). Never push to `main`. Never merge your own PR.
+- **Tests.** Every behaviour in a spec delta gets a test. Run tests and lint before saying a task is done, and report real output.
+- **Secrets and user data.** Never commit `.env` files, API keys or real user data (names, addresses, emails, payment details). Use fake seed data.
+- **No third-party memory tools.** Don't send this repo's code or user data to external memory or indexing services. Project knowledge lives in this repo.
+- **Ask when unsure.** If a requirement is ambiguous, stop and ask in the PR or change folder instead of guessing.
+
+## Repo map
+
+- `AGENTS.md`: this file, the shared rules.
+- `CLAUDE.md`: imports this file for Claude Code.
+- `docs/TEAM-WORKFLOW.md`: the human walkthrough of this setup.
+- `openspec/specs/`: current, agreed behaviour of the system.
+- `openspec/changes/`: in-flight proposals, one folder per change.
+- `openspec/config.yaml`: project context and rules OpenSpec gives every artifact.
+- `.beads/`: beads config and git hooks (the issue database itself is not committed).
+- `.claude/settings.json`, `.codex/`, `.cursor/`: per-agent hooks that load beads context at session start.
+- `.agents/skills/` and `.claude/skills/`: OpenSpec workflow and `/grill` skills (the `.claude` entries link to `.agents`; run `openspec update` after upgrading OpenSpec).
 
 <!-- BEGIN BEADS INTEGRATION v:1 profile:minimal hash:46cd31e7 -->
 ## Beads Issue Tracker

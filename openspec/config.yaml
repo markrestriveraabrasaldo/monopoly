@@ -1,0 +1,51 @@
+schema: spec-driven
+
+context: |
+  monopoly: TBD. Describe what the project is and who uses it in one or two lines.
+  Treat user personal data and payments (if any) as sensitive: call out privacy and access-control impact in every design.
+  Several people and their AI agents may work in parallel; keep each change small and independent.
+
+rules:
+  proposal:
+    - State who it is for (which users or roles) and what is out of scope
+    - "Include a 'What can go wrong' section covering: failures (network, external services, bad input), misuse and abuse, permissions (who must NOT be able to do this), user privacy, and edge cases (empty, duplicate, concurrent, very large). For each, say how the change handles it or mark it as an accepted risk"
+    - If a /grill session was run, link or paste its decision log and list any open risks it left
+  specs:
+    - Every requirement has at least one failure or negative scenario (invalid input, missing permission, external service down) next to the happy path
+    - Any requirement touching user data or payments has a scenario proving another user cannot see or change it
+  design:
+    - Explain how each item in the proposal's 'What can go wrong' section is handled, or why it is accepted
+  tasks:
+    - Every task that changes behaviour includes writing or updating a test
+    - Negative scenarios from the specs get tests too, not only the happy path
+
+# Project context (optional)
+# Add only constraints that should guide OpenSpec artifacts and workflows.
+# Include constraints an agent cannot infer by reading the code.
+# Keep general project documentation and discoverable codebase facts out.
+# Example:
+#   context: |
+#     Designs and tasks must cover Windows, macOS, and Linux
+#     Write all artifacts in Spanish
+
+# Per-artifact rules (optional)
+# Add custom rules for specific artifacts.
+# Example:
+#   rules:
+#     proposal:
+#       - Keep proposals under 500 words
+#       - Always state what is out of scope
+#     tasks:
+#       - Break tasks into chunks of max 2 hours
+
+# Per-operation guidance (optional)
+# Add advisory guidance for how apply and archive work should be conducted.
+# This is separate from artifact rules above.
+# Example:
+#   operations:
+#     apply:
+#       guidance:
+#         - Keep test summaries concise
+#     archive:
+#       guidance:
+#         - Summarize the archive outcome before finishing

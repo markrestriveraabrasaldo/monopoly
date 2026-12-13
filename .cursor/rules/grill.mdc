@@ -1,0 +1,6 @@
+---
+description: Grill a feature idea before writing an OpenSpec proposal (when the user says grill or /grill)
+alwaysApply: false
+---
+
+Follow the skill in `.agents/skills/grill/SKILL.md`.
