@@ -82,6 +82,7 @@ function simulate(players: number, seed: number, timeLimitMinutes: number) {
   for (let i = 0; i < players; i++) step(null, { type: "join", seat: `p${i}`, nickname: NAMES[i]!, token: TOKENS[i]! });
   step("p0", { type: "setSettings", timeLimitMinutes, turnSeconds: 90 });
   expect(step("p0", { type: "start" })).toBe(true);
+  while (s.opening) expect(step(s.host, { type: "rollForRest", confirmed: true })).toBe(true);
   let actions = 0;
   let turns = 0;
   let lastTurn = s.turn;

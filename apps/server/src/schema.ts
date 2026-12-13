@@ -16,6 +16,7 @@ const action = z.discriminatedUnion("type", [
   z.object({ type: z.literal("rename"), seat, nickname: z.string().max(64) }),
   z.object({ type: z.literal("kick"), seat, confirmed }),
   z.object({ type: z.literal("start") }),
+  z.object({ type: z.literal("rollForRest"), confirmed }),
   z.object({ type: z.literal("roll") }),
   z.object({ type: z.literal("buy"), confirmed }),
   z.object({ type: z.literal("decline") }),

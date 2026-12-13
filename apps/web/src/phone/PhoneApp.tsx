@@ -9,6 +9,7 @@ import { seatStore } from "../lib/storage";
 import { useReducedMotion } from "../lib/useReducedMotion";
 import { useRoom } from "../lib/useRoom";
 import { Hand } from "./Hand";
+import { OpeningRoll } from "./OpeningRoll";
 import { JoinScreen } from "./JoinScreen";
 import { Lobby } from "./Lobby";
 import { Manage } from "./Manage";
@@ -134,6 +135,8 @@ export function PhoneApp({ roomId, joinSecret, moveCode }: { roomId: string; joi
           <Results pub={pub} />
         ) : me && !me.inGame ? (
           <Message text="You're out of the game. You can keep watching the board." />
+        ) : pub.opening ? (
+          <OpeningRoll {...props} />
         ) : (
           <>
             {tab === "hand" && <Hand {...props} />}

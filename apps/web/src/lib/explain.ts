@@ -69,33 +69,65 @@ export function boardHint(pub: PublicView): string | null {
 const ORDINAL = ["1st", "2nd", "3rd", "4th", "5th", "6th", "7th", "8th"];
 export const ordinal = (n: number): string => ORDINAL[n - 1] ?? `${n}th`;
 
+export interface OpeningRow {
+  player: SeatId;
+  /** The first roll the player made, or null if they haven't rolled yet. */
+  dice: [number, number] | null;
+  total: number | null;
+  /** Settled place, or null while it is still being decided. */
+  place: number | null;
+  /** Totals of tie re-rolls so far. */
+  reRolls: number[];
+  /** Still has to roll this round. */
+  waiting: boolean;
+  /** Tied with someone and rolling again. */
+  tied: boolean;
+}
+
 /**
- * Each player's opening roll in play order, with their place. `dice` and `total` are the first roll everyone made;
- * `reRolls` lists the totals of any tie re-rolls that settled the player's place.
+ * Each player's opening roll, in place order once known. While players are still rolling, places are filled in
+ * only for players whose place is settled; tied players share a group and roll again.
  */
-export function openingOrder(pub: PublicView): { player: SeatId; dice: [number, number]; total: number; place: number; reRolls: number[] }[] {
+export function openingOrder(pub: PublicView): OpeningRow[] {
   const rolls = pub.openingRolls ?? [];
-  if (!rolls.length) return [];
-  return pub.order.flatMap((id, i) => {
-    const mine = rolls.filter((r) => r.player === id);
-    const first = mine[0];
-    if (!first) return [];
-    return [{ player: id, dice: first.dice, total: first.dice[0] + first.dice[1], place: i + 1, reRolls: mine.slice(1).map((r) => r.dice[0] + r.dice[1]) }];
+  const o = pub.opening;
+  if (!o && !rolls.length) return [];
+  const groups = o ? o.groups : pub.order.map((id) => [id]);
+  let at = 0;
+  return groups.flatMap((g) => {
+    const start = at + 1;
+    at += g.length;
+    const settled = g.length === 1 && !(o && o.round === 1 && o.waiting.length > 0);
+    return g.map((id) => {
+      const mine = rolls.filter((r) => r.player === id);
+      const first = mine[0];
+      return {
+        player: id,
+        dice: first ? first.dice : null,
+        total: first ? first.dice[0] + first.dice[1] : null,
+        place: settled ? start : null,
+        reRolls: mine.slice(1).map((r) => r.dice[0] + r.dice[1]),
+        waiting: !!o?.waiting.includes(id),
+        tied: g.length > 1 && !!o && o.round > 1,
+      };
+    });
   });
 }
 
-/** True from the start of the game until the first player has rolled. */
+/** True while players roll for the first turn, and after that until the first player has rolled to move. */
 export function beforeFirstRoll(pub: PublicView): boolean {
+  if (pub.phase !== "playing") return false;
+  if (pub.opening) return true;
   const t = pub.turn;
-  return pub.phase === "playing" && !!t && t.player === pub.order[0] && !t.rolled && pub.players.every((p) => p.position === 0);
+  return !!t && t.player === pub.order[0] && !t.rolled && pub.players.every((p) => p.position === 0);
 }
 
 /** A line for a player's phone saying where their opening roll put them, or null once play is under way. */
 export function openingLine(pub: PublicView, seat: SeatId): string | null {
-  if (!beforeFirstRoll(pub)) return null;
+  if (!beforeFirstRoll(pub) || pub.opening) return null;
   const rows = openingOrder(pub);
   const mine = rows.find((r) => r.player === seat);
-  if (!mine) return null;
+  if (!mine || mine.place === null) return null;
   const how = mine.reRolls.length ? `${mine.total}, tied and re-rolled ${mine.reRolls.join(" then ")}` : String(mine.total);
   if (mine.place === 1) return `You rolled ${how}, the highest, so you go first.`;
   return `You rolled ${how}, so you go ${ordinal(mine.place)}. ${nameOf(pub)(rows[0]!.player)} rolled highest and goes first.`;

@@ -1,13 +1,15 @@
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { CenterPanel } from "../src/board/BoardApp";
+import { ConfirmProvider } from "../src/components/ConfirmDialog";
 import { FullscreenButton } from "../src/components/FullscreenButton";
+import { OpeningRoll } from "../src/phone/OpeningRoll";
 import { beforeFirstRoll, openingLine } from "../src/lib/explain";
 import { describeEvent, nameOf } from "../src/lib/format";
-import { dice, lobby } from "./fixtures";
+import { dice, fakeAct, lobby } from "./fixtures";
 
 /** Ana, Ben, Carla join; the start rolls 1+1, 6+5, 3+3, so Ben goes first, then Carla, then Ana. */
-const rolledStart = () => lobby(3).do("s1", { type: "start" }, dice(1, 1, 6, 5, 3, 3));
+const rolledStart = () => lobby(3).do("s1", { type: "start" }).finishOpening(dice(1, 1, 6, 5, 3, 3));
 
 describe("who goes first (add-first-player-roll)", () => {
   it("the board shows everyone's roll, highest first, until the first roll of the game", () => {
@@ -34,7 +36,7 @@ describe("who goes first (add-first-player-roll)", () => {
 
   it("a tie shows the first roll and the re-roll that settled it", () => {
     // Ana 10, Ben 5, Carla 10; Ana and Carla re-roll 12 and 2.
-    const f = lobby(3).do("s1", { type: "start" }, dice(5, 5, 2, 3, 5, 5, 6, 6, 1, 1));
+    const f = lobby(3).do("s1", { type: "start" }).finishOpening(dice(5, 5, 2, 3, 5, 5, 6, 6, 1, 1));
     render(<CenterPanel pub={f.pub()} />);
     const rows = [...screen.getByLabelText("Who goes first").querySelectorAll("li")].map((li) =>
       ["place", "name", "total", "reroll"].map((k) => li.querySelector(`.opening-${k}`)?.textContent ?? "-").join(" "),
@@ -70,5 +72,58 @@ describe("full screen button", () => {
     expect(req).toHaveBeenCalled();
     expect(screen.getByRole("button", { name: "Exit full screen" }).getAttribute("aria-pressed")).toBe("true");
     Object.defineProperty(document, "fullscreenElement", { value: null, configurable: true });
+  });
+});
+
+describe("rolling for the first turn on the phone", () => {
+  const phone = (f: ReturnType<typeof lobby>, seat: string, send = fakeAct()) => {
+    render(
+      <ConfirmProvider>
+        <OpeningRoll pub={f.pub()} priv={f.priv(seat)} act={send} />
+      </ConfirmProvider>,
+    );
+    return send;
+  };
+
+  it("shows only the dice and a Roll button, and sends a roll", async () => {
+    const f = lobby(3).do("s1", { type: "start" });
+    const send = phone(f, "s2");
+    expect(screen.getByRole("status").textContent).toBe("Roll to see who goes first. Highest roll starts.");
+    expect(screen.queryByRole("navigation")).toBeNull();
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Roll" })));
+    await waitFor(() => expect(send).toHaveBeenCalledWith({ type: "roll" }));
+  });
+
+  it("after rolling, says the total and who the game is waiting for", () => {
+    const f = lobby(3).do("s1", { type: "start" }).do("s2", { type: "roll" }, dice(4, 5));
+    phone(f, "s2");
+    expect(screen.getByRole("status").textContent).toBe("You rolled 9. Waiting for Ana, Carla…");
+    expect(screen.queryByRole("button", { name: "Roll" })).toBeNull();
+    expect(screen.getByLabelText("Your roll: 4 and 5")).toBeTruthy();
+  });
+
+  it("a tied player is asked to roll again; the host can roll for everyone left", () => {
+    const f = lobby(3).do("s1", { type: "start" }).do("s1", { type: "roll" }, dice(4, 4)).do("s2", { type: "roll" }, dice(1, 2)).do("s3", { type: "roll" }, dice(5, 3));
+    phone(f, "s1");
+    expect(screen.getByRole("status").textContent).toBe("You tied! Roll again to settle who goes first.");
+    expect(screen.getByRole("button", { name: "Roll again" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Roll for everyone left" })).toBeTruthy();
+  });
+
+  it("the board shows who has rolled, who is still rolling and the auto-roll countdown", () => {
+    const f = lobby(3).do("s1", { type: "start" }).do("s2", { type: "roll" }, dice(4, 5));
+    render(<CenterPanel pub={f.pub()} />);
+    const rows = [...screen.getByLabelText("Who goes first").querySelectorAll("li")].map((li) => li.textContent?.replace(/\s+/g, " ").trim());
+    expect(rows.map((r) => r?.includes("Rolling…"))).toEqual([true, false, true]);
+    expect(screen.getByText(/Rolling for anyone left in 20 s/)).toBeTruthy();
+  });
+
+  it("history explains the opening roll", () => {
+    const f = lobby(3);
+    const n = nameOf(f.do("s1", { type: "start" }).pub());
+    expect(describeEvent({ type: "openingRolled", player: "s1", dice: [3, 4], round: 1, auto: true }, n)).toBe(
+      "Ana didn't roll in time, so the game rolled 3 and 4 for them",
+    );
+    expect(describeEvent({ type: "openingTied", players: ["s1", "s3"], round: 2 }, n)).toBe("Ana and Carla tied and roll again");
   });
 });

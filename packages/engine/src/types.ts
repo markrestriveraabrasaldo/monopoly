@@ -97,6 +97,8 @@ export interface GameState {
   order: SeatId[];
   /** The roll each player made at the start to decide who goes first (ties rolled again), or null before the start. */
   openingRolls?: OpeningRoll[] | null;
+  /** While players roll for the first turn: places so far (tied players share a group) and who still has to roll. */
+  opening?: OpeningState | null;
   properties: Record<number, PropertyState>;
   decks: Record<DeckId, string[]>;
   turn: TurnState | null;
@@ -116,6 +118,7 @@ export type Action =
   | { type: "rename"; seat: SeatId; nickname: string }
   | { type: "kick"; seat: SeatId; confirmed?: boolean }
   | { type: "start" }
+  | { type: "rollForRest"; confirmed?: boolean }
   // turn
   | { type: "roll" }
   | { type: "buy"; confirmed?: boolean }
@@ -166,6 +169,9 @@ export type GameEvent =
   | { type: "kicked"; player: SeatId }
   | { type: "settingsChanged"; settings: Settings }
   | { type: "started"; order: SeatId[]; rolls?: OpeningRoll[] }
+  | { type: "openingBegan" }
+  | { type: "openingRolled"; player: SeatId; dice: [number, number]; round: number; auto: boolean }
+  | { type: "openingTied"; players: SeatId[]; round: number }
   | { type: "turnStarted"; player: SeatId }
   | { type: "rolled"; player: SeatId; dice: [number, number] }
   /** `steps` is how many squares the token travelled; negative when it went backwards. */
@@ -255,4 +261,15 @@ export interface OpeningRoll {
   player: SeatId;
   dice: [number, number];
   round: number;
+}
+
+export interface OpeningState {
+  /** Groups in place order; a group of two or more is a tie still to settle. */
+  groups: SeatId[][];
+  /** Tie-break round, from 1. */
+  round: number;
+  /** This round's rolls so far. */
+  rolled: Record<SeatId, [number, number]>;
+  /** Time left before the server rolls for anyone who hasn't. */
+  remainingMs: number;
 }

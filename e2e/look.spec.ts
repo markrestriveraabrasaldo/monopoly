@@ -1,5 +1,5 @@
 import { expect, test, type Browser, type Page } from "@playwright/test";
-import { advance, join, openBoard, playOrder, setDice, tab } from "./helpers";
+import { advance, join, openBoard, playOrder, setDice, tab, startGame as hostStarts } from "./helpers";
 
 /** What the board shows: where each token is, who owns what, and buildings. */
 async function boardPicture(board: Page) {
@@ -92,7 +92,7 @@ async function startGame(browser: Browser, names: [string, RegExp][], opts: { tu
   for (const [n, t] of names) phones[n] = await join(browser, joinLink, n, t);
   const host = phones[names[0]![0]]!;
   await host.getByLabel("Turn timer").selectOption(opts.turnTimer ?? "0");
-  await host.getByRole("button", { name: /Start game/ }).click();
+  await hostStarts(host);
   const order = await playOrder(board);
   return { board, joinLink, roomId, phones, host, order, inOrder: order.map((n) => phones[n]!) };
 }
@@ -336,7 +336,7 @@ test("phones fit a 320 pixel screen with touch targets of at least 44 pixels", a
   await join(browser, joinLink, "Ben", /Tricycle/);
   await check(small, "lobby");
   await small.getByLabel("Turn timer").selectOption("0");
-  await small.getByRole("button", { name: /Start game/ }).click();
+  await hostStarts(small);
   await playOrder(board);
   await expect(small.getByLabel("Your cash")).toBeVisible();
   await check(small, "hand");

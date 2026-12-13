@@ -1,6 +1,6 @@
 import { clone } from "./clone";
 import { manilaContent as C } from "./content/manila";
-import { netWorth } from "./engine";
+import { netWorth, openingWaiting } from "./engine";
 import type { Creditor, GameState, OpeningRoll, SeatId, Settings, TradeOffer } from "./types";
 
 /** What the board and every phone may see. Never contains cash, held cards, offer contents or deck order. */
@@ -11,6 +11,8 @@ export interface PublicView {
   order: SeatId[];
   /** Each player's roll at the start to decide who goes first; empty before the start. */
   openingRolls: OpeningRoll[];
+  /** While players roll for the first turn: places so far (ties share a group), the round, who still has to roll, and time left. */
+  opening: { groups: SeatId[][]; round: number; waiting: SeatId[]; remainingMs: number } | null;
   paused: boolean;
   finalTurn: boolean;
   players: {
@@ -64,6 +66,14 @@ export function publicView(s: GameState): PublicView {
     host: s.host,
     order: [...s.order],
     openingRolls: (s.openingRolls ?? []).map((r) => ({ ...r, dice: [...r.dice] as [number, number] })),
+    opening: s.opening
+      ? {
+          groups: s.opening.groups.map((g) => [...g]),
+          round: s.opening.round,
+          waiting: openingWaiting(s),
+          remainingMs: s.opening.remainingMs,
+        }
+      : null,
     paused: s.paused,
     finalTurn: s.finalTurn,
     players: s.players.map((p) => ({

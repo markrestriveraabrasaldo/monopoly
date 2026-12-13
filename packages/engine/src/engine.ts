@@ -192,12 +192,16 @@ function turnTimerRunning(s: GameState): boolean {
 }
 
 function gameClockRunning(s: GameState): boolean {
-  return s.phase === "playing" && !s.paused && s.clocks.gameRemainingMs !== null;
+  return s.phase === "playing" && !s.paused && !s.opening && s.clocks.gameRemainingMs !== null;
+}
+
+function openingClockRunning(s: GameState): boolean {
+  return s.phase === "playing" && !s.paused && !!s.opening;
 }
 
 /** True while some clock is counting down, so the server needs to keep ticking. */
 export function clocksRunning(s: GameState): boolean {
-  return turnTimerRunning(s) || gameClockRunning(s);
+  return turnTimerRunning(s) || gameClockRunning(s) || openingClockRunning(s);
 }
 
 function resetTurnTimer(s: GameState): void {
@@ -209,6 +213,13 @@ function advanceClocks(s: GameState, now: number, events: GameEvent[], random: (
   if (!(delta > 0) || delta > OUTAGE_GAP_MS) delta = 0;
   if (turnTimerRunning(s)) s.clocks.turnRemainingMs = Math.max(0, s.clocks.turnRemainingMs! - delta);
   if (gameClockRunning(s)) s.clocks.gameRemainingMs = Math.max(0, s.clocks.gameRemainingMs! - delta);
+  if (openingClockRunning(s)) {
+    s.opening!.remainingMs = Math.max(0, s.opening!.remainingMs - delta);
+    if (s.opening!.remainingMs === 0) {
+      for (const id of openingWaiting(s)) openingRoll(s, id, true, events, random);
+      settleOpening(s, events);
+    }
+  }
   s.clocks.lastSeenAt = Math.max(s.clocks.lastSeenAt, now);
 
   const host = findPlayer(s, s.host);
@@ -604,6 +615,7 @@ function goOut(s: GameState, p: Player, reason: "bankrupt" | "removed" | "left",
 function endGame(s: GameState, winners: SeatId[], reason: "lastStanding" | "timeLimit", events: GameEvent[]): void {
   s.phase = "ended";
   s.turn = null;
+  s.opening = null;
   s.offer = null;
   s.winners = winners;
   s.endReason = reason;
@@ -723,6 +735,8 @@ export function apply(state: GameState, action: Action, ctx: Context): Result {
     if (s.phase === "ended" && !ALWAYS_ALLOWED.has(type)) refuse("game_over");
     if (s.paused && !ALLOWED_WHILE_PAUSED.has(type)) refuse("paused");
     (HANDLERS[type] as Handler<typeof action>)(s, action, ctx, events);
+    // Someone leaving or being removed can finish the opening roll.
+    if (s.opening) settleOpening(s, events);
     return { ok: true, state: s, events };
   } catch (e) {
     if (e instanceof Refusal) return { ok: false, reason: e.reason };
@@ -825,9 +839,11 @@ const HANDLERS: Handlers = {
     if (s.phase !== "lobby") refuse("wrong_phase");
     if (s.players.length < MIN_PLAYERS) refuse("not_enough_players");
     if (s.players.length > MAX_PLAYERS) refuse("room_full");
-    const { order, rolls } = rollForOrder(s.players.map((p) => p.id), ctx.random);
+    // Join order until the opening roll settles who goes first.
+    const order = [...s.players].sort((a, b) => a.joinOrder - b.joinOrder).map((p) => p.id);
     s.order = order;
-    s.openingRolls = rolls;
+    s.openingRolls = [];
+    s.opening = { groups: [order], round: 1, rolled: {}, remainingMs: OPENING_ROLL_MS };
     for (const p of s.players) {
       p.cash = C.startingCash;
       p.position = 0;
@@ -837,12 +853,24 @@ const HANDLERS: Handlers = {
     s.phase = "playing";
     s.clocks.gameRemainingMs = s.settings.timeLimitMinutes > 0 ? s.settings.timeLimitMinutes * 60_000 : null;
     s.clocks.lastSeenAt = ctx.now;
-    events.push({ type: "started", order: [...order], rolls: rolls.map((r) => ({ ...r, dice: [...r.dice] })) });
-    startTurn(s, order[0]!, events);
+    events.push({ type: "openingBegan" });
+  },
+  rollForRest(s, a, ctx, events) {
+    requireHost(s, ctx);
+    if (!s.opening) refuse("wrong_phase");
+    requireConfirmed(a);
+    for (const id of openingWaiting(s)) openingRoll(s, id, true, events, ctx.random);
+    settleOpening(s, events);
   },
 
   // ---- turn
   roll(s, _a, ctx, events) {
+    if (s.opening) {
+      if (!openingWaiting(s).includes(ctx.actor!)) refuse(openingNeeds(s, ctx.actor!) ? "already_rolled" : "not_your_turn");
+      openingRoll(s, ctx.actor!, false, events, ctx.random);
+      settleOpening(s, events);
+      return;
+    }
     const t = s.turn;
     requireTurn(s, ctx);
     requireNoDebt(s);
@@ -1068,9 +1096,61 @@ const HANDLERS: Handlers = {
 /** Rounds of re-rolls for a tie before tied players keep the order they joined in. */
 const MAX_ORDER_ROUNDS = 5;
 
+/** How long players have to roll for the first turn before the server rolls for them. */
+export const OPENING_ROLL_MS = 20_000;
+
+/** True if this player is in a group that still has to settle its places. */
+function openingNeeds(s: GameState, id: SeatId): boolean {
+  return !!s.opening?.groups.some((g) => g.length > 1 && g.includes(id));
+}
+
+/** Players who still have to roll in this round of the opening roll. */
+export function openingWaiting(s: GameState): SeatId[] {
+  const o = s.opening;
+  if (!o) return [];
+  return o.groups.filter((g) => g.length > 1).flat().filter((id) => !o.rolled[id] && findPlayer(s, id)?.inGame);
+}
+
+function openingRoll(s: GameState, id: SeatId, auto: boolean, events: GameEvent[], random: () => number): void {
+  const o = s.opening!;
+  const dice = rollDice(random);
+  o.rolled[id] = dice;
+  (s.openingRolls ??= []).push({ player: id, dice, round: o.round });
+  events.push({ type: "openingRolled", player: id, dice: [...dice], round: o.round, auto });
+}
+
+/** Once everyone in a tie has rolled, splits the ties by total; when no ties are left (or after the last round), play starts. */
+function settleOpening(s: GameState, events: GameEvent[]): void {
+  const o = s.opening;
+  if (!o || s.phase !== "playing") return;
+  o.groups = o.groups.map((g) => g.filter((id) => findPlayer(s, id)?.inGame)).filter((g) => g.length > 0);
+  if (openingWaiting(s).length > 0) return;
+  const total = (id: SeatId) => o.rolled[id]![0] + o.rolled[id]![1];
+  o.groups = o.groups.flatMap((g) => {
+    if (g.length < 2) return [g];
+    const totals = [...new Set(g.map(total))].sort((a, b) => b - a);
+    return totals.map((t) => g.filter((id) => total(id) === t));
+  });
+  const ties = o.groups.filter((g) => g.length > 1);
+  if (ties.length && o.round < MAX_ORDER_ROUNDS) {
+    o.round += 1;
+    o.rolled = {};
+    o.remainingMs = OPENING_ROLL_MS;
+    for (const g of ties) events.push({ type: "openingTied", players: [...g], round: o.round });
+    return;
+  }
+  // Out-of-game players keep no place; still-tied players keep their join order.
+  const order = o.groups.flat();
+  const out = s.order.filter((id) => !order.includes(id));
+  s.order = [...order, ...out];
+  s.opening = null;
+  events.push({ type: "started", order: [...order], rolls: (s.openingRolls ?? []).map((r) => ({ ...r, dice: [...r.dice] as [number, number] })) });
+  startTurn(s, order[0]!, events);
+}
+
 /**
  * Everyone rolls two dice; the highest total goes first, then the next highest, and so on.
- * Players who tie roll again among themselves to settle their places.
+ * Players who tie roll again among themselves to settle their places. Used by simulations and tests.
  */
 export function rollForOrder(players: SeatId[], random: () => number): { order: SeatId[]; rolls: OpeningRoll[] } {
   const rolls: OpeningRoll[] = [];

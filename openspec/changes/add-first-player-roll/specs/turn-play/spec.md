@@ -1,11 +1,23 @@
 ## MODIFIED Requirements
 
 ### Requirement: Turn order
-The system SHALL fix a turn order when the game starts from an opening roll of two server-decided dice per player, highest total first, and SHALL show each player's roll and place until the first roll of the game. The system SHALL allow only the player whose turn it is to roll, buy, decline, or end the turn. Players who are out of the game SHALL be skipped.
+The system SHALL fix a turn order when the game starts from an opening roll that each player makes from their phone (two server-decided dice), highest total first, rolling for any player who has not rolled within 20 seconds, and SHALL show each player's roll and place until the first roll of the game. The system SHALL allow only the player whose turn it is to roll, buy, decline, or end the turn. Players who are out of the game SHALL be skipped.
 
 #### Scenario: Highest opening roll goes first
-- **WHEN** the host starts a game and the players roll 2, 11 and 6
+- **WHEN** the host starts a game and the players tap Roll on their phones and roll 2, 11 and 6
 - **THEN** the player who rolled 11 goes first, then 6, then 2, and the board shows each player's dice and place while each phone says where the player's roll put them
+
+#### Scenario: The phone shows only the dice
+- **WHEN** the players are rolling for the first turn
+- **THEN** each phone shows two big dice, a Roll button and one line saying what to do, and the dice shake and land on the player's roll
+
+#### Scenario: A player who does not roll
+- **WHEN** a player has not rolled 20 seconds after the round began, or the host taps "Roll for everyone left"
+- **THEN** the server rolls for them, the history says so, and the board showed the countdown
+
+#### Scenario: Rolling twice
+- **WHEN** a player who has already rolled this round, or who is not in a tie, sends a roll
+- **THEN** the roll is refused and nothing changes
 
 #### Scenario: Tie re-rolled
 - **WHEN** two players tie on their opening roll

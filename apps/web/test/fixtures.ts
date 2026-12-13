@@ -24,7 +24,12 @@ export class Fixture {
     this.events = r.events;
     return this;
   }
-  pub(): PublicView {
+  /** The host rolls for everyone left until who goes first is settled (with keepOrder, ties keep join order). */
+  finishOpening(random: () => number = keepOrder): this {
+    while (this.state.opening) this.do(this.state.host, { type: "rollForRest", confirmed: true }, random);
+    return this;
+  }
+    pub(): PublicView {
     return publicView(this.state);
   }
   priv(seat: string): PrivateView {
@@ -45,7 +50,7 @@ export function lobby(n = 3): Fixture {
 
 /** s1 starts; play order is s1, s2, s3. */
 export function started(n = 3): Fixture {
-  return lobby(n).do("s1", { type: "start" });
+  return lobby(n).do("s1", { type: "start" }).finishOpening();
 }
 
 export function fakeAct(result: Ack = { ok: true }) {

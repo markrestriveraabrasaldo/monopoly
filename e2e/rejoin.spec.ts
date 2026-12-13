@@ -1,11 +1,11 @@
 import { expect, test } from "@playwright/test";
-import { join, openBoard, phone, playOrder } from "./helpers";
+import { join, openBoard, phone, playOrder, startGame } from "./helpers";
 
 test("a player on a new phone rescans the board and the host lets them back in", async ({ browser }) => {
   const { board, joinLink } = await openBoard(browser);
   const ana = await join(browser, joinLink, "Ana", /Jeepney/);
   const ben = await join(browser, joinLink, "Ben", /Tricycle/);
-  await ana.getByRole("button", { name: /Start game/ }).click();
+  await startGame(ana);
   await playOrder(board);
   await expect(ben.getByLabel("Your cash")).toHaveText("₱15,000");
   await expect(board.getByLabel("Rejoin QR code")).toBeVisible();

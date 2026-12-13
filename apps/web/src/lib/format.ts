@@ -38,6 +38,16 @@ export function describeEvent(e: GameEvent, name: (id: SeatId | "bank" | null) =
       };
       return `The game has started. Everyone rolled for the first turn: ${e.order.map(say).join(", ")}. ${name(e.order[0]!)} goes first`;
     }
+    case "openingBegan":
+      return "Everyone rolls for the first turn. Highest goes first";
+    case "openingRolled":
+      return e.auto
+        ? `${name(e.player)} didn't roll in time, so the game rolled ${e.dice[0]} and ${e.dice[1]} for them`
+        : `${name(e.player)} rolled ${e.dice[0]} and ${e.dice[1]} for the first turn`;
+    case "openingTied": {
+      const who = e.players.map((id) => name(id));
+      return `${who.slice(0, -1).join(", ")} and ${who[who.length - 1]} tied and roll again`;
+    }
     case "turnStarted":
       return `${name(e.player)}'s turn`;
     case "rolled":

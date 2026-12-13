@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { join, openBoard, phone, playOrder, setDice, tab } from "./helpers";
+import { join, openBoard, phone, playOrder, setDice, tab, startGame } from "./helpers";
 
 test("refuses a ninth player", async ({ browser }) => {
   const { joinLink } = await openBoard(browser);
@@ -14,7 +14,7 @@ test("refuses late joins, out-of-turn rolls, double-tap buys and non-host pauses
   const { board, joinLink, roomId } = await openBoard(browser);
   const ana = await join(browser, joinLink, "Ana", /Jeepney/);
   const ben = await join(browser, joinLink, "Ben", /Tricycle/);
-  await ana.getByRole("button", { name: /Start game/ }).click();
+  await startGame(ana);
   const [first] = await playOrder(board);
   const [now, other] = first === "Ana" ? [ana, ben] : [ben, ana];
 

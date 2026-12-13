@@ -157,6 +157,11 @@ export async function startedRoom(n = 3): Promise<{ room: CreatedRoom; players: 
   for (let i = 0; i < n; i++) players.push(await joinAs(room, names[i]!, tokens[i]!));
   const ack = await players[0]!.client.act({ type: "start" });
   if (!ack.ok) throw new Error(`start refused: ${ack.reason}`);
+  // Settle who goes first: with keepOrder every roll ties, so after the last tie round players keep join order.
+  for (let i = 0; i < 5; i++) {
+    const r = await players[0]!.client.act({ type: "rollForRest", confirmed: true });
+    if (!r.ok) break;
+  }
   await settle();
   return { room, players, t0 };
 }
