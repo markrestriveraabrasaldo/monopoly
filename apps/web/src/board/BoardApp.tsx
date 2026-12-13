@@ -122,6 +122,19 @@ export function LobbyBoard({ pub, link }: { pub: PublicView; link: string | null
 }
 
 /** Above the placards: a greeting and the clocks. */
+/** Each digit gets the same width, so a ticking clock never changes size and nothing around it moves. */
+function ClockTime({ text }: { text: string }) {
+  return (
+    <span className="clock-time">
+      {[...text].map((ch, i) => (
+        <span key={i} className={/\d/.test(ch) ? "digit" : "sep"}>
+          {ch}
+        </span>
+      ))}
+    </span>
+  );
+}
+
 export function SideHeader({ turnMs, gameMs }: { turnMs: number | null; gameMs: number | null }) {
   return (
     <div className="side-header">
@@ -129,12 +142,12 @@ export function SideHeader({ turnMs, gameMs }: { turnMs: number | null; gameMs: 
       <span className="clocks">
         {turnMs !== null && (
           <span className="clock" aria-label="Turn timer">
-            <span className="clock-label">Turn</span> <span className="clock-time">{formatClock(turnMs)}</span>
+            <span className="clock-label">Turn</span> <ClockTime text={formatClock(turnMs)} />
           </span>
         )}
         {gameMs !== null && (
           <span className="clock" aria-label="Game clock">
-            <span className="clock-label">Game ends in</span> <span className="clock-time">{formatClock(gameMs)}</span>
+            <span className="clock-label">Game ends in</span> <ClockTime text={formatClock(gameMs)} />
           </span>
         )}
       </span>

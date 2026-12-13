@@ -146,6 +146,13 @@ test("the TV board is readable at 1920 by 1080 and fits 1280 by 720", async ({ b
   for (const t of [...sizes.stage, ...sizes.placards]) expect(t.px, `text in .${t.cls}`).toBeGreaterThanOrEqual(20);
   expect(sizes.longestInside).toEqual([true, true]);
 
+  // The ticking clocks never change size, so the header and the placards below it stay still.
+  const header = () => g.board.evaluate(() => [".side-header", ".clocks", ".placards"].map((q) => JSON.stringify(document.querySelector(q)!.getBoundingClientRect())).join(" "));
+  const before = await header();
+  const tickedFrom = await g.board.getByLabel("Game clock").textContent();
+  await expect(g.board.getByLabel("Game clock")).not.toHaveText(tickedFrom!, { timeout: 3_000 });
+  expect(await header()).toBe(before);
+
   await g.board.setViewportSize({ width: 1280, height: 720 });
   await g.board.waitForTimeout(300);
   const fit = await g.board.evaluate(() => {
