@@ -153,4 +153,23 @@ describe("connection layer (11.1)", () => {
     expect(states).toEqual([{ phase: "lobby" }]);
     conn.close();
   });
+
+  it("marks only the first state after each connection as fresh (add-jeepney-look-and-feel 6.4)", async () => {
+    const conn = new RoomConnection("room", { board: "b" }, factory, "ws://x");
+    const fresh: boolean[] = [];
+    conn.subscribe({ state: (s) => fresh.push(s.fresh) });
+    const first = FakeSocket.all[0]!;
+    first.open();
+    first.receive({ t: "welcome", role: "board", roomId: "room" });
+    first.receive({ t: "state", public: { phase: "lobby" }, private: null, events: [], serverNow: 1 });
+    first.receive({ t: "state", public: { phase: "lobby" }, private: null, events: [], serverNow: 2 });
+    first.close();
+    await vi.advanceTimersByTimeAsync(1_000);
+    const second = FakeSocket.all[1]!;
+    second.open();
+    second.receive({ t: "welcome", role: "board", roomId: "room" });
+    second.receive({ t: "state", public: { phase: "lobby" }, private: null, events: [], serverNow: 3 });
+    expect(fresh).toEqual([true, false, true]);
+    conn.close();
+  });
 });

@@ -24,6 +24,8 @@ export interface RoomHandle {
   rejoinPending: { seat: SeatId; expiresAt: number } | null;
   /** On the host's phone: requests waiting for Allow or Deny. */
   rejoinRequests: RejoinRequest[];
+  /** Whether the board plays sound effects (the room's setting), once the server has said. */
+  sound: boolean | null;
 }
 
 /** Opens (and owns) one room connection for the lifetime of the component. */
@@ -39,6 +41,7 @@ export function useRoom(roomId: string, hello: Hello | null, factory?: SocketFac
   const [rejoinOptions, setRejoinOptions] = useState<RoomHandle["rejoinOptions"]>(null);
   const [rejoinPending, setRejoinPending] = useState<RoomHandle["rejoinPending"]>(null);
   const [rejoinRequests, setRejoinRequests] = useState<RejoinRequest[]>([]);
+  const [sound, setSound] = useState<boolean | null>(null);
   const helloRef = useRef(hello);
 
   useEffect(() => {
@@ -77,6 +80,9 @@ export function useRoom(roomId: string, hello: Hello | null, factory?: SocketFac
           case "rejoinRequest":
             setRejoinRequests((xs) => [...xs.filter((x) => x.requestId !== m.requestId), { requestId: m.requestId, seat: m.seat, expiresAt: m.expiresAt }]);
             return;
+          case "sound":
+            setSound(m.on);
+            return;
           case "rejoinClosed":
             setRejoinRequests((xs) => xs.filter((x) => x.requestId !== m.requestId));
             return;
@@ -92,5 +98,5 @@ export function useRoom(roomId: string, hello: Hello | null, factory?: SocketFac
     };
   }, [roomId, factory]);
 
-  return { conn, snap, status, role, seat, fatal, lastError, messages, rejoinOptions, rejoinPending, rejoinRequests };
+  return { conn, snap, status, role, seat, fatal, lastError, messages, rejoinOptions, rejoinPending, rejoinRequests, sound };
 }

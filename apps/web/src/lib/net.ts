@@ -13,6 +13,8 @@ export interface RoomSnapshot {
   events: GameEvent[];
   /** Local time when the state arrived, for counting clocks down between messages. */
   receivedAt: number;
+  /** The first state after a connection opened: show it as it is, replay nothing from before. */
+  fresh: boolean;
 }
 
 /** "unreachable": several tries in a row failed before the server answered; still retrying. */
@@ -70,6 +72,8 @@ export class RoomConnection {
   status: ConnectionStatus = "connecting";
   last: RoomSnapshot | null = null;
   authenticated = false;
+  /** Set when the server welcomes a connection; the next state is a fresh snapshot. */
+  private freshState = true;
 
   constructor(
     private roomId: string,
@@ -194,6 +198,7 @@ export class RoomConnection {
       case "welcome":
         if (m.role !== "joiner" || !this.authenticated) {
           this.authenticated = true;
+          this.freshState = true;
           this.retry = 0;
           this.failures = 0;
           this.setStatus("open");
@@ -201,7 +206,8 @@ export class RoomConnection {
         }
         return;
       case "state":
-        this.last = { public: m.public, private: m.private, events: m.events, receivedAt: Date.now() };
+        this.last = { public: m.public, private: m.private, events: m.events, receivedAt: Date.now(), fresh: this.freshState };
+        this.freshState = false;
         for (const l of this.listeners) l.state?.(this.last);
         return;
       case "ack": {

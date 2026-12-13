@@ -15,6 +15,8 @@ export type ClientMessage =
   | { t: "rejoin"; seat: SeatId }
   /** Host only: answer a rejoin request. */
   | { t: "rejoinAnswer"; requestId: string; allow: boolean }
+  /** Board or host only: turn the room's sound effects on or off. */
+  | { t: "sound"; on: boolean }
   | { t: "ping" };
 
 export type ServerError =
@@ -47,6 +49,8 @@ export type ServerMessage =
   | { t: "rejoinRequest"; requestId: string; seat: SeatId; expiresAt: number }
   /** To the host's phone: the request was answered, withdrawn or lapsed. */
   | { t: "rejoinClosed"; requestId: string }
+  /** To the board and every seat: whether the board plays sound effects. */
+  | { t: "sound"; on: boolean }
   | { t: "pong" };
 
 export interface CreatedRoom {

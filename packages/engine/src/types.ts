@@ -166,7 +166,8 @@ export type GameEvent =
   | { type: "started"; order: SeatId[] }
   | { type: "turnStarted"; player: SeatId }
   | { type: "rolled"; player: SeatId; dice: [number, number] }
-  | { type: "moved"; player: SeatId; to: number }
+  /** `steps` is how many squares the token travelled; negative when it went backwards. */
+  | { type: "moved"; player: SeatId; to: number; steps: number }
   | { type: "passedStart"; player: SeatId; amount: number }
   | { type: "bought"; player: SeatId; square: number; price: number }
   | { type: "declined"; player: SeatId; square: number }

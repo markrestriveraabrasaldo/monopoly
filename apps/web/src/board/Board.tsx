@@ -1,64 +1,123 @@
 import { manilaContent as C, type PublicView } from "@mte/engine";
+import type { CSSProperties, ReactNode } from "react";
+import { SignFilters, SquarePicture, TokenArt, signTilt } from "../art";
+import { textOn } from "../art/palette";
 import { money, setColor, tokenOf } from "../lib/format";
-import { cellOf } from "./geometry";
-import type { ReactNode } from "react";
+import { cellOf, tokenSpot } from "./geometry";
+
+const KIND_CLASS: Record<string, string> = { start: "corner", detention: "corner", rest: "corner", goToDetention: "corner" };
 
 /**
- * The flat game board. Everything it draws comes from the public view, so it can never show cash.
- * Kept as one component with this interface so a richer board can replace it later.
+ * The game board, drawn as painted jeepney route signs. Everything it draws comes from the public
+ * view it is given, so it can never show cash. Tokens sit on their own layer so they can travel.
  */
 export function Board({ pub, children }: { pub: PublicView; children?: ReactNode }) {
   return (
-    <div className="board" role="grid" aria-label="Game board">
-      {C.squares.map((sq) => {
-        const { row, col, side } = cellOf(sq.index);
-        const prop = pub.properties[sq.index];
-        const owner = prop?.owner ? pub.players.find((p) => p.id === prop.owner) : undefined;
-        const here = pub.players.filter((p) => p.inGame && p.position === sq.index);
-        const color = setColor(sq.index);
-        const price = "price" in sq ? sq.price : "amount" in sq ? sq.amount : null;
-        return (
-          <div
-            key={sq.index}
-            className={`square ${sq.kind} side-${side}${prop?.mortgaged ? " mortgaged" : ""}`}
-            style={{ gridRow: row, gridColumn: col }}
-            data-square={sq.index}
-            aria-label={`${sq.name}${owner ? `, owned by ${owner.nickname}` : ""}${prop?.mortgaged ? ", mortgaged" : ""}`}
-          >
-            {color && <div className="band" style={{ background: color }} />}
-            <div className="sq-name">{sq.name}</div>
-            {price !== null && !owner && <div className="sq-price">{money(price)}</div>}
-            {owner && (
-              <div className="owner" style={{ background: tokenOf(owner.token)?.color }} title={`Owner: ${owner.nickname}`} data-owner={owner.id}>
-                {owner.nickname.slice(0, 1).toUpperCase()}
-              </div>
-            )}
-            {prop && prop.level > 0 && (
-              <div className="buildings" aria-label={prop.level === 5 ? "tower" : `${prop.level} houses`}>
-                {prop.level === 5 ? "▲" : "■".repeat(prop.level)}
-              </div>
-            )}
-            {prop?.mortgaged && <div className="mortgage-mark">M</div>}
-            {here.length > 0 && (
-              <div className="tokens-here">
-                {here.map((p) => (
-                  <span
-                    key={p.id}
-                    className={`token${pub.turn?.player === p.id ? " current" : ""}${p.detained ? " detained" : ""}`}
-                    style={{ background: tokenOf(p.token)?.color }}
-                    title={`${p.nickname}${p.detained ? " (detained)" : ""}`}
-                    data-token={p.id}
-                    data-detained={p.detained || undefined}
-                  >
-                    {tokenOf(p.token)?.name.slice(0, 2)}
-                  </span>
-                ))}
-              </div>
-            )}
-          </div>
-        );
-      })}
-      <div className="center">{children ?? <h1>{C.title}</h1>}</div>
+    <div className="board" data-board>
+      <SignFilters />
+      <div className="board-grid" role="grid" aria-label="Game board">
+        {C.squares.map((sq) => (
+          <Square key={sq.index} index={sq.index} pub={pub} />
+        ))}
+        <div className="center" data-bank>
+          {children ?? <h1>{C.title}</h1>}
+        </div>
+      </div>
+      <TokenLayer pub={pub} />
+    </div>
+  );
+}
+
+function Square({ index, pub }: { index: number; pub: PublicView }) {
+  const sq = C.squares[index]!;
+  const { row, col, side } = cellOf(index);
+  const prop = pub.properties[index];
+  const owner = prop?.owner ? pub.players.find((p) => p.id === prop.owner) : undefined;
+  const color = setColor(index);
+  const price = "price" in sq ? sq.price : "amount" in sq ? sq.amount : null;
+  const ownerColor = owner ? (tokenOf(owner.token)?.color ?? "#555") : null;
+  const style = { gridRow: row, gridColumn: col, "--tilt": `${signTilt(index)}deg` } as CSSProperties;
+  return (
+    <div
+      className={`square ${sq.kind} ${KIND_CLASS[sq.kind] ?? ""} side-${side}${prop?.mortgaged ? " mortgaged" : ""}${owner ? " owned" : ""}`}
+      style={style}
+      data-square={index}
+      role="gridcell"
+      aria-label={`${sq.name}${owner ? `, owned by ${owner.nickname}` : ""}${prop?.mortgaged ? ", mortgaged" : ""}`}
+    >
+      <SignFace square={sq} color={color} price={owner ? null : price} mortgaged={!!prop?.mortgaged} />
+      {owner && ownerColor && (
+        <div className="owner" style={{ background: ownerColor, color: textOn(ownerColor) }} title={`Owner: ${owner.nickname}`} data-owner={owner.id} aria-hidden="true">
+          {owner.nickname.slice(0, 1).toUpperCase()}
+        </div>
+      )}
+      {prop && prop.level > 0 && (
+        <div className="houses" aria-label={prop.level === 5 ? "tower" : `${prop.level} house${prop.level > 1 ? "s" : ""}`}>
+          {prop.level === 5 ? <span className="house tower" /> : Array.from({ length: prop.level }, (_, i) => <span key={i} className="house" />)}
+        </div>
+      )}
+    </div>
+  );
+}
+
+const KNOWN_KINDS = new Set(["start", "district", "card", "tax", "transit", "detention", "utility", "rest", "goToDetention"]);
+
+/**
+ * One painted sign: colour band, name, picture and price. A square of a kind this board does not
+ * know still gets a plain sign with its name, so new content never leaves a blank square.
+ */
+export function SignFace({ square, color = null, price = null, mortgaged = false }: { square: { index: number; name: string; kind: string }; color?: string | null; price?: number | null; mortgaged?: boolean }) {
+  const known = KNOWN_KINDS.has(square.kind);
+  return (
+    <div className={`sign-face${known ? "" : " plain"}`}>
+      <div className="sign-bg" aria-hidden="true" />
+      {color && <div className="band" style={{ background: color }} aria-hidden="true" />}
+      <div className="sq-body">
+        <div className="sq-name">{square.name}</div>
+        {known && square.kind !== "district" && <SquarePicture index={square.index} />}
+        {price !== null && <div className="sq-price">{money(price)}</div>}
+      </div>
+      {mortgaged && (
+        <div className="mortgage-mark" aria-hidden="true">
+          Mortgaged
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** Tokens of players still in the game, fanned out where several share a square. */
+export function TokenLayer({ pub }: { pub: PublicView }) {
+  const here = new Map<number, string[]>();
+  for (const p of pub.players) if (p.inGame) here.set(p.position, [...(here.get(p.position) ?? []), p.id]);
+  return (
+    <div className="token-layer">
+      {pub.players
+        .filter((p) => p.inGame)
+        .map((p) => {
+          const group = here.get(p.position)!;
+          const k = group.indexOf(p.id);
+          const n = group.length;
+          const spot = tokenSpot(p.position, k, n);
+          const w = spot.w;
+          const h = (w * 90) / 140;
+          const t = tokenOf(p.token);
+          const current = pub.turn?.player === p.id;
+          return (
+            <div
+              key={p.id}
+              className={`token${current ? " current" : ""}${p.detained ? " detained" : ""}`}
+              style={{ left: `${spot.x - w / 2}%`, top: `${spot.y - h / 2}%`, width: `${w}%`, zIndex: current ? 3 : 2 }}
+              data-token={p.id}
+              data-at={p.position}
+              data-detained={p.detained || undefined}
+              title={`${p.nickname}${p.detained ? " (detained)" : ""}`}
+            >
+              <TokenArt id={p.token} color={t?.color ?? "#888"} label={`${p.nickname}'s ${t?.name ?? "token"}${p.detained ? ", detained" : ""}`} />
+              {p.detained && <span className="bars" aria-hidden="true" />}
+            </div>
+          );
+        })}
     </div>
   );
 }

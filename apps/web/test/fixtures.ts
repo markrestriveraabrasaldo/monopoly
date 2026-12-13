@@ -1,4 +1,4 @@
-import { apply, createGame, privateView, publicView, type Action, type GameState, type PrivateView, type PublicView } from "@mte/engine";
+import { apply, createGame, privateView, publicView, type Action, type GameEvent, type GameState, type PrivateView, type PublicView } from "@mte/engine";
 import { vi } from "vitest";
 import type { Ack } from "../src/lib/net";
 
@@ -15,10 +15,13 @@ export function dice(...faces: number[]): () => number {
 export class Fixture {
   state: GameState = createGame(1_000);
   now = 1_000;
+  /** Events from the last action. */
+  events: GameEvent[] = [];
   do(actor: string | null, action: Action, random: () => number = keepOrder): this {
     const r = apply(this.state, action, { actor, now: this.now, random });
     if (!r.ok) throw new Error(`refused ${action.type}: ${r.reason}`);
     this.state = r.state;
+    this.events = r.events;
     return this;
   }
   pub(): PublicView {

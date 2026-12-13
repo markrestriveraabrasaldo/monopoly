@@ -226,6 +226,7 @@ export class RoomObject extends DurableObject<Env> {
       this.send(ws, { t: "error", reason: "not_authenticated" });
       return;
     }
+    if (msg.t === "sound") return this.setSound(ws, att, msg.on);
     if (msg.t === "join") return this.join(ws, att, msg.nickname, msg.token);
     if (msg.t === "rejoin" && att.role === "joiner") return this.requestRejoin(ws, att, msg.seat);
     if (att.role === "board" || att.role === "joiner") {
@@ -256,6 +257,7 @@ export class RoomObject extends DurableObject<Env> {
       if (sameHash(await sha256(msg.board), this.meta("board_hash") ?? "")) {
         ws.serializeAttachment({ role: "board", client: att.client } satisfies Attachment);
         this.send(ws, { t: "welcome", role: "board", roomId });
+        this.send(ws, { t: "sound", on: this.soundOn() });
         this.sendState(ws, []);
         return;
       }
@@ -308,11 +310,34 @@ export class RoomObject extends DurableObject<Env> {
   private async authenticateSeat(ws: WebSocket, client: string, seat: SeatId): Promise<void> {
     ws.serializeAttachment({ role: "seat", client, seat } satisfies Attachment);
     this.send(ws, { t: "welcome", role: "seat", seat, roomId: this.roomId! });
+    this.send(ws, { t: "sound", on: this.soundOn() });
     const p = findPlayer(this.snap!.state, seat);
     // A reconnecting phone always gets the game, even if marking it connected could not be saved.
     if (!(p && !p.connected && p.inGame && (await this.system({ type: "connect", seat })))) this.sendState(ws, []);
     if (this.snap!.state.host === seat) {
       for (const r of this.openRejoins()) this.send(ws, { t: "rejoinRequest", requestId: r.id, seat: r.seat, expiresAt: r.expires_at });
+    }
+  }
+
+  // ------------------------------------------------------------ sound setting (a display preference, kept outside the game state)
+
+  /** Sound effects on the board are on until the board or the host turns them off. */
+  private soundOn(): boolean {
+    return this.meta("sound") !== "0";
+  }
+
+  /** Only the board screen and the current host's phone may change the room's sound setting. */
+  private setSound(ws: WebSocket, att: Attachment, on: boolean): void {
+    const allowed = att.role === "board" || (att.role === "seat" && this.snap!.state.host === att.seat);
+    if (!allowed) {
+      this.send(ws, { t: "error", reason: "not_host" });
+      return;
+    }
+    if (on === this.soundOn()) return;
+    this.ctx.storage.sql.exec("INSERT INTO meta (key, value) VALUES ('sound', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value", on ? "1" : "0");
+    for (const other of this.ctx.getWebSockets()) {
+      const a = other.deserializeAttachment() as Attachment;
+      if (a.role === "board" || a.role === "seat") this.send(other, { t: "sound", on });
     }
   }
 
@@ -437,6 +462,7 @@ export class RoomObject extends DurableObject<Env> {
     this.send(ws, { t: "seated", seat, seatSecret: secret });
     ws.serializeAttachment({ role: "seat", client: att.client, seat } satisfies Attachment);
     this.send(ws, { t: "welcome", role: "seat", seat, roomId: this.roomId! });
+    this.send(ws, { t: "sound", on: this.soundOn() });
     this.broadcast(r.events);
     await this.scheduleAlarm();
   }

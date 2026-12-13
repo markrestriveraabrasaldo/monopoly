@@ -36,7 +36,7 @@ describe("board page and lobby (12.1)", () => {
   });
 });
 
-describe("flat board (12.2)", () => {
+describe("board (12.2, restyled by add-jeepney-look-and-feel)", () => {
   it("draws ownership, buildings, mortgages and detention, and no cash", () => {
     const f = started(3);
     f.state.properties[7] = { owner: "s2", level: 2, mortgaged: false };
@@ -60,7 +60,7 @@ describe("flat board (12.2)", () => {
     expect(sampaloc.querySelector('[aria-label="2 houses"]')).toBeTruthy();
     expect(document.querySelector('[data-square="8"]')!.getAttribute("aria-label")).toContain("mortgaged");
     const carla = document.querySelector('[data-token="s3"]')!;
-    expect(carla.closest("[data-square]")!.getAttribute("data-square")).toBe("9");
+    expect(carla.getAttribute("data-at")).toBe("9");
     expect(carla.getAttribute("data-detained")).toBe("true");
     expect(screen.getByText("detained")).toBeTruthy();
     expect(screen.getByText(/Now playing/).textContent).toContain("Ana");
