@@ -1,10 +1,12 @@
 import { Die } from "../components/Die";
+import { Buildings } from "../components/Buildings";
 import { FullscreenButton } from "../components/FullscreenButton";
 import { NewGameButton } from "../components/NewGameButton";
+import { BoardMusic } from "./BoardMusic";
 import { startNewGame } from "../lib/newGame";
 import { beforeFirstRoll, boardHint, openingOrder, ordinal } from "../lib/explain";
 import { manilaContent as C, type PublicView } from "@mte/engine";
-import { useEffect, useMemo, useState, type CSSProperties } from "react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { SquareArt, TokenArt } from "../art";
 import { textOn } from "../art/palette";
 import { fromPublic, type MotionLevel, type Shown } from "../anim/plan";
@@ -25,6 +27,11 @@ export function BoardApp({ roomId, boardSecret, joinSecret, origin = location.or
   const room = useRoom(roomId, hello);
   const latestPub = room.snap?.public ?? null;
   const anim = useAnimatedBoard(room.snap, room.sound);
+  // The host's phone (or this board) set how much the board animates.
+  const { setLevel } = anim;
+  useEffect(() => {
+    if (room.motion) setLevel(room.motion);
+  }, [room.motion, setLevel]);
   const lines = useHistory(room.snap?.events, latestPub);
   const receivedAt = room.snap?.receivedAt ?? Date.now();
   const turnMs = useCountdown(latestPub?.clocks.turnRemainingMs ?? null, receivedAt, latestPub ? turnTimerRunning(latestPub) : false);
@@ -55,7 +62,22 @@ export function BoardApp({ roomId, boardSecret, joinSecret, origin = location.or
     );
 
   const link = joinSecret ? joinLink(origin, roomId, joinSecret) : null;
-  if (latestPub.phase === "lobby") return <LobbyBoard pub={latestPub} link={link} />;
+  const music = room.music ?? { on: true, playlist: null };
+  const musicCard = (
+    <BoardMusic on={music.on} playlist={music.playlist} command={room.musicCommand} onReport={(np) => room.conn?.send({ t: "nowPlaying", ...np })} />
+  );
+  const setMusic = (on: boolean) => room.conn?.send({ t: "music", on });
+  if (latestPub.phase === "lobby")
+    return (
+      <LobbyBoard pub={latestPub} link={link}>
+        <div className="lobby-music">
+          <button type="button" aria-pressed={music.on} onClick={() => setMusic(!music.on)}>
+            {music.on ? "Music on" : "Music off"}
+          </button>
+          {musicCard}
+        </div>
+      </LobbyBoard>
+    );
 
   const shown = anim.shown ?? fromPublic(latestPub);
   const pub = shown.pub;
@@ -64,10 +86,15 @@ export function BoardApp({ roomId, boardSecret, joinSecret, origin = location.or
       sound={room.sound !== false}
       onSound={(on) => room.conn?.send({ t: "sound", on })}
       level={anim.level}
-      onLevel={anim.setLevel}
+      onLevel={(l) => {
+        anim.setLevel(l);
+        room.conn?.send({ t: "motion", level: l });
+      }}
       soundBlocked={anim.soundBlocked && room.sound !== false}
       onUnlock={anim.unlockSound}
       onNewGame={() => room.conn?.send({ t: "closeForNewGame" })}
+      music={music.on}
+      onMusic={setMusic}
     />
   );
 
@@ -86,6 +113,7 @@ export function BoardApp({ roomId, boardSecret, joinSecret, origin = location.or
             <History lines={lines} pub={latestPub} />
             {link && pub.phase === "playing" && <RejoinQr link={link} />}
           </div>
+          {musicCard}
           {controls}
         </aside>
       </div>
@@ -103,32 +131,71 @@ export function BoardControls(props: {
   soundBlocked: boolean;
   onUnlock: () => void;
   onNewGame?: () => void;
+  music?: boolean;
+  onMusic?: (on: boolean) => void;
 }) {
+  // Everything but the sound prompt sits behind one Settings button, so the sidebar stays calm.
+  const [open, setOpen] = useState(false);
+  const wrap = useRef<HTMLDivElement | null>(null);
+  useEffect(() => {
+    if (!open) return;
+    const away = (e: PointerEvent) => {
+      if (wrap.current && !wrap.current.contains(e.target as Node)) setOpen(false);
+    };
+    const esc = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
+    document.addEventListener("pointerdown", away);
+    document.addEventListener("keydown", esc);
+    return () => {
+      document.removeEventListener("pointerdown", away);
+      document.removeEventListener("keydown", esc);
+    };
+  }, [open]);
   return (
-    <div className="board-controls" role="group" aria-label="Board settings">
+    <div className="board-controls" ref={wrap}>
       {props.soundBlocked && (
         <button type="button" className="primary" onClick={props.onUnlock}>
           Tap for sound
         </button>
       )}
-      <button type="button" aria-pressed={props.sound} onClick={() => props.onSound(!props.sound)}>
-        {props.sound ? "Sound on" : "Sound off"}
+      <button type="button" className="settings-btn" aria-expanded={open} onClick={() => setOpen(!open)}>
+        <span aria-hidden="true">⚙</span> Settings
       </button>
-      <FullscreenButton />
-      <label className="motion-pick">
-        Motion
-        <select value={props.level} onChange={(e) => props.onLevel(e.target.value as MotionLevel)} aria-label="Motion">
-          <option value="full">Full</option>
-          <option value="simple">Simple</option>
-          <option value="off">Off</option>
-        </select>
-      </label>
-      <NewGameButton confirmFirst onLeave={props.onNewGame} />
+      {open && (
+        <div className="settings-pop" role="group" aria-label="Board settings">
+          <div className="settings-grid">
+            <span className="settings-label">Sound effects</span>
+            <button type="button" aria-pressed={props.sound} onClick={() => props.onSound(!props.sound)}>
+              {props.sound ? "Sound on" : "Sound off"}
+            </button>
+            {props.onMusic && (
+              <>
+                <span className="settings-label">Music</span>
+                <button type="button" aria-pressed={props.music} onClick={() => props.onMusic!(!props.music)}>
+                  {props.music ? "Music on" : "Music off"}
+                </button>
+              </>
+            )}
+            <label className="settings-label" htmlFor="motion-pick">
+              Motion
+            </label>
+            <select id="motion-pick" value={props.level} onChange={(e) => props.onLevel(e.target.value as MotionLevel)} aria-label="Motion">
+              <option value="full">Full</option>
+              <option value="simple">Simple</option>
+              <option value="off">Off</option>
+            </select>
+            <span className="settings-label">Screen</span>
+            <FullscreenButton />
+          </div>
+          <div className="settings-new">
+            <NewGameButton confirmFirst onLeave={props.onNewGame} />
+          </div>
+        </div>
+      )}
     </div>
   );
 }
 
-export function LobbyBoard({ pub, link }: { pub: PublicView; link: string | null }) {
+export function LobbyBoard({ pub, link, children }: { pub: PublicView; link: string | null; children?: React.ReactNode }) {
   return (
     <main className="board-page lobby-board">
       <FullscreenButton className="lobby-fullscreen" />
@@ -148,6 +215,7 @@ export function LobbyBoard({ pub, link }: { pub: PublicView; link: string | null
           </p>
         </div>
       </div>
+      {children}
     </main>
   );
 }
@@ -328,7 +396,7 @@ function LandedSign({ index, pub, payment }: { index: number; pub: PublicView; p
   return (
     <div className="landed" data-landed aria-label={`Landed on ${sq.name}`} style={{ "--band": band } as CSSProperties}>
       <div className="landed-band" aria-hidden="true">
-        {level > 0 && (level === 5 ? <span className="house tower" /> : Array.from({ length: level }, (_, i) => <span key={i} className="house" />))}
+        <Buildings level={level} />
       </div>
       <div className="landed-name" style={{ fontSize: `clamp(14px, ${nameSize(sq.name)}cqw, 88px)` }}>
         {sq.name}
@@ -365,7 +433,7 @@ function OpeningRolls({ pub }: { pub: PublicView }) {
   const name = nameOf(pub);
   const tieRound = !!o && o.round > 1;
   return (
-    <section className="opening" aria-label="Who goes first">
+    <section className={`opening${rows.length > 4 ? " many" : ""}`} aria-label="Who goes first">
       <h2 className="opening-title">Who goes first</h2>
       <p className="opening-sub">
         {!o

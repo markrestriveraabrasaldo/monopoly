@@ -1,5 +1,7 @@
+import { HostMusic, type HostMusicProps } from "./HostMusic";
 import { useState } from "react";
-import { KICK_AFTER_AUTO_TURNS } from "@mte/engine";
+import { KICK_AFTER_AUTO_TURNS, type MotionLevel } from "@mte/engine";
+import { SettingRow, Toggle } from "../components/Toggle";
 import { useConfirm } from "../components/ConfirmDialog";
 import { Qr } from "../components/Qr";
 import { moveLink } from "../lib/routes";
@@ -15,14 +17,25 @@ export interface SessionProps extends PhoneProps {
   /** The room's sound setting, which the host may change. It only affects the board's speakers. */
   sound?: boolean | null;
   setSound?: (on: boolean) => void;
+  /** The board's music and the host's playlist. */
+  music?: HostMusicProps;
+  /** How much the board animates, which the host may change. */
+  motion?: MotionLevel | null;
+  setMotion?: (level: MotionLevel) => void;
 }
+
+const MOTION_CHOICES: { level: MotionLevel; label: string }[] = [
+  { level: "full", label: "Full" },
+  { level: "simple", label: "Simple" },
+  { level: "off", label: "Off" },
+];
 
 /** Host moderation plus everyone's own session actions (leave, bankruptcy). */
 /** What the host is told before closing the game for a new one. */
 export const NEWGAME_BODY =
   "Everyone's phone will say the host started a new game. The board shows a new QR code, and everyone joins again from it. This game can't be continued.";
 
-export function Session({ pub, priv, act, roomId, transfer, requestTransfer, origin = location.origin, sound = null, setSound }: SessionProps) {
+export function Session({ pub, priv, act, roomId, transfer, requestTransfer, origin = location.origin, sound = null, setSound, music, motion = null, setMotion }: SessionProps) {
   const confirm = useConfirm();
   const { run, busy, error } = useAction(act);
   const isHost = pub.host === priv.seat;
@@ -37,37 +50,67 @@ export function Session({ pub, priv, act, roomId, transfer, requestTransfer, ori
       {isHost && (
         <>
           <h2>Host controls</h2>
-          <div className="row wrap">
-            {pub.paused ? (
-              <button type="button" disabled={busy} onClick={() => run({ type: "resume" })}>
-                Resume game
-              </button>
-            ) : (
-              <button type="button" disabled={busy} onClick={() => run({ type: "pause" })}>
-                Pause game
-              </button>
-            )}
-            <button
-              type="button"
-              disabled={busy}
-              onClick={async () => {
-                if (await confirm("Start a new game?", { body: NEWGAME_BODY, confirmLabel: "Start a new game" })) await run({ type: "newGame", confirmed: true });
-              }}
-            >
-              New game
-            </button>
-            {setSound && sound !== null && (
-              <button type="button" aria-pressed={sound} onClick={() => setSound(!sound)}>
-                {sound ? "Board sound on" : "Board sound off"}
-              </button>
-            )}
+          <section className="settings-card" aria-label="Game">
+            <h3 className="settings-card-title">
+              <span aria-hidden="true">⏯</span> Game
+            </h3>
+            <SettingRow title={pub.paused ? "The game is paused" : "The game is running"} hint={pub.paused ? "Clocks are stopped." : "Pause stops every clock."}>
+              {pub.paused ? (
+                <button type="button" className="primary" disabled={busy} onClick={() => run({ type: "resume" })}>
+                  Resume game
+                </button>
+              ) : (
+                <button type="button" disabled={busy} onClick={() => run({ type: "pause" })}>
+                  Pause game
+                </button>
+              )}
+            </SettingRow>
             {current && !current.connected && (
-              <button type="button" disabled={busy} onClick={() => run({ type: "skipTurn" })}>
-                Skip {current.nickname}'s turn
-              </button>
+              <SettingRow title={`${current.nickname} is offline`} hint="Skip so the game goes on.">
+                <button type="button" disabled={busy} onClick={() => run({ type: "skipTurn" })}>
+                  Skip {current.nickname}'s turn
+                </button>
+              </SettingRow>
             )}
-          </div>
-          <ul className="players">
+            <SettingRow title="Start over" hint="Closes this game for everyone.">
+              <button
+                type="button"
+                className="danger"
+                disabled={busy}
+                onClick={async () => {
+                  if (await confirm("Start a new game?", { body: NEWGAME_BODY, confirmLabel: "Start a new game" })) await run({ type: "newGame", confirmed: true });
+                }}
+              >
+                New game
+              </button>
+            </SettingRow>
+          </section>
+          <section className="settings-card" aria-label="Board screen">
+            <h3 className="settings-card-title">
+              <span aria-hidden="true">📺</span> Board screen
+            </h3>
+            {setSound && sound !== null && (
+              <SettingRow title="Sound effects" hint="Dice, steps and coins on the board's speakers.">
+                <Toggle on={sound} label="Board sound" onChange={setSound} />
+              </SettingRow>
+            )}
+            {setMotion && (
+              <SettingRow title="Motion" hint="Less motion is easier on some eyes.">
+                <div className="segmented" role="radiogroup" aria-label="Board motion">
+                  {MOTION_CHOICES.map((c) => (
+                    <button key={c.level} type="button" role="radio" aria-checked={(motion ?? "full") === c.level} onClick={() => setMotion(c.level)}>
+                      {c.label}
+                    </button>
+                  ))}
+                </div>
+              </SettingRow>
+            )}
+          </section>
+          {music && <HostMusic {...music} />}
+          {others.length > 0 && (
+            <h3 className="settings-section-title">Players</h3>
+          )}
+          <ul className="players settings-card">
             {others.map((p) => (
               <li key={p.id}>
                 <span className="pl-name">
@@ -127,8 +170,16 @@ export function Session({ pub, priv, act, roomId, transfer, requestTransfer, ori
           )}
         </>
       )}
+      {!isHost && (
+        <section className="settings-card" aria-label="Board settings">
+          <h3 className="settings-card-title">
+            <span aria-hidden="true">📺</span> Board settings
+          </h3>
+          <p className="setting-hint">Only the host, {pub.players.find((p) => p.id === pub.host)?.nickname ?? "the host"}, can change the board's sound, music and motion, pause the game or start a new one.</p>
+        </section>
+      )}
       <h2>You</h2>
-      <div className="row wrap">
+      <div className="settings-card you-actions">
         {inDebt && (
           <button
             type="button"

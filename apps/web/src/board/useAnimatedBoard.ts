@@ -71,10 +71,12 @@ export function useAnimatedBoard(snap: RoomSnapshot | null, soundOn: boolean | n
 
   useEffect(() => {
     if (!snap) return;
+    // Joining, the start and the winner have no motion but get a sound (not on the first state after connecting).
+    if (!snap.fresh) for (const e of snap.events) sfx.forEvent(e);
     const a = animatorRef.current!;
     // Outside React's commit, so the animator may redraw synchronously before each step.
     queueMicrotask(() => a.receive(snap.public, snap.events, snap.fresh));
-  }, [snap]);
+  }, [snap, sfx]);
 
   useEffect(() => {
     const onVis = () => animatorRef.current?.setHidden(document.visibilityState === "hidden");

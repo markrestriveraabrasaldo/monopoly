@@ -284,12 +284,14 @@ test("the host mutes and unmutes the board, it survives a refresh, and other pho
     ["Ben", /Tricycle/],
   ]);
   const ben = g.phones["Ben"]!;
+  await g.board.getByRole("button", { name: "Settings" }).click();
   await expect(g.board.getByRole("button", { name: "Sound on" })).toBeVisible();
   await tab(g.host, /Options/).click();
   await g.host.getByRole("button", { name: "Board sound on" }).click();
   await expect(g.board.getByRole("button", { name: "Sound off" })).toBeVisible();
   await expect(g.host.getByRole("button", { name: "Board sound off" })).toBeVisible();
   await g.board.reload();
+  await g.board.getByRole("button", { name: "Settings" }).click();
   await expect(g.board.getByRole("button", { name: "Sound off" })).toBeVisible();
   await tab(ben, /Options/).click();
   await expect(ben.getByRole("button", { name: /Board sound/ })).toHaveCount(0);

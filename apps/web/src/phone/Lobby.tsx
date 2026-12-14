@@ -1,9 +1,10 @@
+import { HostMusic, type HostMusicProps } from "./HostMusic";
 import { useState } from "react";
 import { TIME_LIMIT_OPTIONS, type Action, type PublicView } from "@mte/engine";
 import { tokenOf } from "../lib/format";
 import type { Ack } from "../lib/net";
 
-export function Lobby({ pub, seat, act }: { pub: PublicView; seat: string; act: (a: Action) => Promise<Ack> }) {
+export function Lobby({ pub, seat, act, music }: { pub: PublicView; seat: string; act: (a: Action) => Promise<Ack>; music?: HostMusicProps }) {
   const isHost = pub.host === seat;
   const [renaming, setRenaming] = useState<string | null>(null);
   const [newName, setNewName] = useState("");
@@ -76,6 +77,7 @@ export function Lobby({ pub, seat, act }: { pub: PublicView; seat: string; act: 
           </select>
         </label>
       </div>
+      {isHost && music && <HostMusic {...music} />}
       {isHost && (
         <button className="primary big" type="button" disabled={pub.players.length < 2} onClick={() => act({ type: "start" })}>
           Start game ({pub.players.length} players)

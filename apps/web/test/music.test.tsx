@@ -1,0 +1,272 @@
+import { act, fireEvent, render, screen } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
+import { AUTOPLAY_WAIT_MS, BoardMusic, onLocalNetwork, referrerFor, MAX_SKIPS, PLAYLIST_TITLE, PLAYLIST_VOLUME } from "../src/board/BoardMusic";
+import { playlistId } from "../src/lib/playlist";
+import { HostMusic } from "../src/phone/HostMusic";
+import type { Music } from "../src/sound/music";
+
+const PL = "PLx0sYbCqOb8TBPRdmBHs5Iftvv9TPboYG";
+
+describe("what the board tells YouTube about itself", () => {
+  it("names the https site, and sends nothing from a laptop's Wi-Fi address", () => {
+    expect(referrerFor({ protocol: "https:", hostname: "manila-tycoon-exposed-preview.example.workers.dev" })).toBe("strict-origin-when-cross-origin");
+    expect(referrerFor({ protocol: "http:", hostname: "192.168.0.105" })).toBe("no-referrer");
+    expect(referrerFor({ protocol: "http:", hostname: "localhost" })).toBe("no-referrer");
+  });
+
+  it("knows when the board is opened from a laptop's Wi-Fi address", () => {
+    expect(onLocalNetwork({ protocol: "http:", hostname: "192.168.0.105" })).toBe(true);
+    expect(onLocalNetwork({ protocol: "http:", hostname: "localhost" })).toBe(false);
+    expect(onLocalNetwork({ protocol: "https:", hostname: "example.workers.dev" })).toBe(false);
+  });
+});
+
+describe("playlist links (add-cheerful-music)", () => {
+  it.each([
+    [`https://www.youtube.com/playlist?list=${PL}`, PL],
+    [`https://youtube.com/watch?v=dQw4w9WgXcQ&list=${PL}&index=2`, PL],
+    [`https://music.youtube.com/playlist?list=${PL}&si=abc`, PL],
+    [`https://youtu.be/dQw4w9WgXcQ?list=${PL}`, PL],
+    [`youtube.com/playlist?list=${PL}`, PL],
+    [`  ${PL}  `, PL],
+    ["https://youtube.com/playlist?list=RDFAJThNCIKkI&playnext=1&si=GsEQsNcGclXNWJhi", "RDFAJThNCIKkI"],
+    [`https://youtube.com/playlist?list=${PL}&amp;si=abc`, PL],
+    [`Check out this playlist on YouTube: https://youtube.com/playlist?list=${PL}&si=abc`, PL],
+    [`\u200Bhttps://youtube.com/playlist?list=${PL}\u200B`, PL],
+    ["https://youtu.be/5FiRcHM5wL4?si=77Ka1lZTwqrn6GZ9", "RD5FiRcHM5wL4"],
+    ["https://www.youtube.com/watch?v=dQw4w9WgXcQ", "RDdQw4w9WgXcQ"],
+    ["https://youtube.com/shorts/dQw4w9WgXcQ", "RDdQw4w9WgXcQ"],
+  ])("finds the playlist in %s", (input, id) => expect(playlistId(input)).toBe(id));
+
+  it.each([
+    "",
+    "https://www.youtube.com/watch?v=short",
+    "https://www.youtube.com/@somechannel",
+    `https://evil.example/playlist?list=${PL}`,
+    "https://open.spotify.com/playlist/37i9dQZF1DXcBWIGoYBM5M",
+    "https://www.youtube.com/playlist?list=<script>",
+    "not a link",
+  ])("refuses %s", (input) => expect(playlistId(input)).toBeNull());
+});
+
+describe("host's music controls on the phone (add-cheerful-music)", () => {
+  it("sends only the playlist id from a pasted link, and can switch back to the game's music", () => {
+    const send = vi.fn();
+    const { rerender } = render(<HostMusic music={{ on: true, playlist: null }} send={send} />);
+    expect(screen.getByText(/The game's own tune/)).toBeTruthy();
+    fireEvent.change(screen.getByLabelText("YouTube playlist link"), { target: { value: `https://www.youtube.com/playlist?list=${PL}` } });
+    fireEvent.click(screen.getByRole("button", { name: "Play on the board" }));
+    expect(send).toHaveBeenCalledWith({ playlist: PL, on: true });
+    rerender(<HostMusic music={{ on: true, playlist: PL }} send={send} />);
+    expect(screen.getByRole("status").textContent).toBe("The board is playing your YouTube playlist.");
+    fireEvent.click(screen.getByRole("button", { name: "Use the game's music instead" }));
+    expect(send).toHaveBeenLastCalledWith({ playlist: null });
+  });
+
+  it("plays a mix that starts with the song when the host pastes one song's link", () => {
+    const send = vi.fn();
+    render(<HostMusic music={{ on: true, playlist: null }} send={send} />);
+    fireEvent.change(screen.getByLabelText("YouTube playlist link"), { target: { value: "https://youtu.be/5FiRcHM5wL4?si=77Ka1lZTwqrn6GZ9" } });
+    fireEvent.click(screen.getByRole("button", { name: "Play on the board" }));
+    expect(send).toHaveBeenCalledWith({ playlist: "RD5FiRcHM5wL4", on: true });
+  });
+
+  it("shows the host what the board plays, with play, pause and next buttons", () => {
+    const control = vi.fn();
+    const np = { title: "Your Song", artist: "Parokya Ni Edgar", playing: true, needsTap: false };
+    const { rerender } = render(<HostMusic music={{ on: true, playlist: PL }} send={vi.fn()} nowPlaying={np} control={control} />);
+    const box = screen.getByLabelText("Now playing on the board");
+    expect(box.textContent).toContain("Marikina Medley");
+    expect(box.textContent).toContain("Your Song");
+    fireEvent.click(screen.getByRole("button", { name: "Pause" }));
+    expect(control).toHaveBeenLastCalledWith("pause");
+    fireEvent.click(screen.getByRole("button", { name: "Next song" }));
+    expect(control).toHaveBeenLastCalledWith("next");
+    fireEvent.click(screen.getByRole("button", { name: "Previous song" }));
+    expect(control).toHaveBeenLastCalledWith("previous");
+    rerender(<HostMusic music={{ on: true, playlist: PL }} send={vi.fn()} nowPlaying={{ ...np, playing: false, needsTap: true }} control={control} />);
+    expect(screen.getByLabelText("Now playing on the board").textContent).toContain("Tap the board once");
+    fireEvent.click(screen.getByRole("button", { name: "Play" }));
+    expect(control).toHaveBeenLastCalledWith("play");
+  });
+
+  it("says what it needs when the link has no playlist, and sends nothing", () => {
+    const send = vi.fn();
+    render(<HostMusic music={{ on: true, playlist: null }} send={send} />);
+    fireEvent.change(screen.getByLabelText("YouTube playlist link"), { target: { value: "https://www.youtube.com/@somechannel" } });
+    fireEvent.click(screen.getByRole("button", { name: "Play on the board" }));
+    expect(screen.getByRole("alert").textContent).toContain("No YouTube playlist or song found");
+    expect(send).not.toHaveBeenCalled();
+  });
+
+  it("turns the board's music off and on", () => {
+    const send = vi.fn();
+    render(<HostMusic music={{ on: true, playlist: null }} send={send} />);
+    fireEvent.click(screen.getByRole("button", { name: "Board music on" }));
+    expect(send).toHaveBeenCalledWith({ on: false });
+  });
+});
+
+describe("board music (add-cheerful-music)", () => {
+  const fakeMusic = () => ({ set: vi.fn() }) as unknown as Music & { set: ReturnType<typeof vi.fn> };
+  const fakeYouTube = () => {
+    const player = {
+      setVolume: vi.fn(),
+      setShuffle: vi.fn(),
+      setLoop: vi.fn(),
+      playVideo: vi.fn(),
+      pauseVideo: vi.fn(),
+      nextVideo: vi.fn(),
+      previousVideo: vi.fn(),
+      mute: vi.fn(),
+      unMute: vi.fn(),
+      getPlayerState: vi.fn(() => -1),
+      destroy: vi.fn(),
+      getVideoData: () => ({ title: "Tadhana", author: "Up Dharma Down" }),
+    };
+    let events: {
+      onReady?: (e: { target: typeof player }) => void;
+      onError?: (e: { data: number }) => void;
+      onStateChange?: (e: { data: number; target: typeof player }) => void;
+    } = {};
+    const opts: unknown[] = [];
+    const YT = {
+      Player: vi.fn(function (_el: HTMLElement, o: { events: typeof events }) {
+        opts.push(o);
+        events = o.events;
+        return player;
+      }),
+    };
+    return {
+      player,
+      opts,
+      load: () => Promise.resolve(YT as never),
+      ready: () => events.onReady?.({ target: player }),
+      state: (n: number) => events.onStateChange?.({ data: n, target: player }),
+      error: (n: number) => events.onError?.({ data: n }),
+    };
+  };
+
+  it("plays the game's own music with no mini player when no playlist is set, and stops it when music is off", () => {
+    const music = fakeMusic();
+    const { rerender } = render(<BoardMusic on playlist={null} music={music} />);
+    expect(music.set).toHaveBeenLastCalledWith(true);
+    expect(screen.queryByRole("region", { name: "Now playing" })).toBeNull();
+    rerender(<BoardMusic on={false} playlist={null} music={music} />);
+    expect(music.set).toHaveBeenLastCalledWith(false);
+    expect(screen.queryByRole("region", { name: "Now playing" })).toBeNull();
+  });
+
+  it("plays the host's playlist quietly in the mini player, with the song, artist, pause and next", async () => {
+    const music = fakeMusic();
+    const yt = fakeYouTube();
+    render(<BoardMusic on playlist={PL} music={music} load={yt.load} />);
+    expect(music.set).toHaveBeenLastCalledWith(false);
+    expect(screen.getByRole("region", { name: "Now playing" })).toBeTruthy();
+    await act(async () => {});
+    expect(yt.opts[0]).toMatchObject({ host: "https://www.youtube-nocookie.com", playerVars: { listType: "playlist", list: PL } });
+    act(() => yt.ready());
+    expect(yt.player.setVolume).toHaveBeenCalledWith(PLAYLIST_VOLUME);
+    expect(yt.player.playVideo).toHaveBeenCalled();
+    act(() => yt.state(1));
+    const np = screen.getByRole("region", { name: "Now playing" });
+    expect(np.textContent).toContain("Tadhana");
+    expect(np.textContent).toContain("Up Dharma Down");
+    fireEvent.click(screen.getByRole("button", { name: "Pause" }));
+    expect(yt.player.pauseVideo).toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Next song" }));
+    expect(yt.player.nextVideo).toHaveBeenCalled();
+  });
+
+  it("skips a song that can't play on the board and keeps the playlist going", async () => {
+    const music = fakeMusic();
+    const yt = fakeYouTube();
+    render(<BoardMusic on playlist={PL} music={music} load={yt.load} />);
+    await act(async () => {});
+    act(() => yt.ready());
+    act(() => void yt.error(150));
+    expect(yt.player.nextVideo).toHaveBeenCalledTimes(1);
+    expect(yt.player.destroy).not.toHaveBeenCalled();
+    expect(screen.getByRole("region", { name: "Now playing" })).toBeTruthy();
+  });
+
+  it("gives way to the game's music, and hides the mini player, when several songs in a row can't play", async () => {
+    const music = fakeMusic();
+    const yt = fakeYouTube();
+    render(<BoardMusic on playlist={PL} music={music} load={yt.load} />);
+    await act(async () => {});
+    act(() => yt.ready());
+    for (let i = 0; i < MAX_SKIPS; i++) act(() => void yt.error(150));
+    expect(screen.queryByRole("region", { name: "Now playing" })).toBeNull();
+    expect(music.set).toHaveBeenLastCalledWith(true);
+    expect(yt.player.destroy).toHaveBeenCalled();
+  });
+
+  it("titles the mini player Marikina Medley and tells the host's phone what plays", async () => {
+    const yt = fakeYouTube();
+    const onReport = vi.fn();
+    render(<BoardMusic on playlist={PL} music={fakeMusic()} load={yt.load} onReport={onReport} />);
+    await act(async () => {});
+    act(() => yt.ready());
+    act(() => yt.state(1));
+    expect(screen.getByRole("region", { name: "Now playing" }).textContent).toContain(PLAYLIST_TITLE);
+    expect(onReport).toHaveBeenLastCalledWith({ title: "Tadhana", artist: "Up Dharma Down", playing: true, needsTap: false });
+  });
+
+  it("does what the host's phone asks: pause, play, next and previous", async () => {
+    const yt = fakeYouTube();
+    const { rerender } = render(<BoardMusic on playlist={PL} music={fakeMusic()} load={yt.load} command={null} />);
+    await act(async () => {});
+    act(() => yt.ready());
+    rerender(<BoardMusic on playlist={PL} music={fakeMusic()} load={yt.load} command={{ cmd: "pause", n: 1 }} />);
+    expect(yt.player.pauseVideo).toHaveBeenCalledTimes(1);
+    rerender(<BoardMusic on playlist={PL} music={fakeMusic()} load={yt.load} command={{ cmd: "next", n: 2 }} />);
+    expect(yt.player.nextVideo).toHaveBeenCalledTimes(1);
+    rerender(<BoardMusic on playlist={PL} music={fakeMusic()} load={yt.load} command={{ cmd: "next", n: 2 }} />);
+    expect(yt.player.nextVideo).toHaveBeenCalledTimes(1);
+    rerender(<BoardMusic on playlist={PL} music={fakeMusic()} load={yt.load} command={{ cmd: "previous", n: 3 }} />);
+    expect(yt.player.previousVideo).toHaveBeenCalledTimes(1);
+  });
+
+  it("starts muted when the browser blocks sound, says to tap the board, and a tap turns the sound on", async () => {
+    vi.useFakeTimers();
+    try {
+      const yt = fakeYouTube();
+      const onReport = vi.fn();
+      render(<BoardMusic on playlist={PL} music={fakeMusic()} load={yt.load} onReport={onReport} />);
+      await act(async () => {});
+      act(() => yt.ready());
+      act(() => void vi.advanceTimersByTime(AUTOPLAY_WAIT_MS));
+      expect(yt.player.mute).toHaveBeenCalled();
+      expect(screen.getByRole("status").textContent).toContain("Tap the board");
+      expect(onReport).toHaveBeenLastCalledWith(expect.objectContaining({ needsTap: true }));
+      act(() => void window.dispatchEvent(new Event("pointerdown")));
+      expect(yt.player.unMute).toHaveBeenCalled();
+      expect(screen.queryByText(/Tap the board/)).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("does not mute when the playlist started with sound", async () => {
+    vi.useFakeTimers();
+    try {
+      const yt = fakeYouTube();
+      render(<BoardMusic on playlist={PL} music={fakeMusic()} load={yt.load} />);
+      await act(async () => {});
+      act(() => yt.ready());
+      yt.player.getPlayerState.mockReturnValue(1);
+      act(() => void vi.advanceTimersByTime(AUTOPLAY_WAIT_MS));
+      expect(yt.player.mute).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("falls back when YouTube can't be reached at all", async () => {
+    const music = fakeMusic();
+    render(<BoardMusic on playlist={PL} music={music} load={() => Promise.reject(new Error("offline"))} />);
+    await act(async () => {});
+    expect(music.set).toHaveBeenLastCalledWith(true);
+  });
+});

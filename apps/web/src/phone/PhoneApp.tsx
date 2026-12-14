@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import type { MusicCommand } from "@mte/engine";
 import { ConfirmProvider } from "../components/ConfirmDialog";
 import { formatClock, useCountdown } from "../components/Countdown";
 import { gameClockRunning, turnTimerRunning } from "../lib/clocks";
@@ -99,6 +100,12 @@ export function PhoneApp({ roomId, joinSecret, moveCode }: { roomId: string; joi
     return <Message text={room.conn && room.conn.attempts > 1 ? `Connecting… (try ${room.conn.attempts})` : "Connecting…"} />;
 
   const act = room.conn.act.bind(room.conn);
+  const hostMusic = {
+    music: room.music,
+    send: (m: { on?: boolean; playlist?: string | null }) => room.conn!.send({ t: "music", ...m }),
+    nowPlaying: room.nowPlaying,
+    control: (cmd: MusicCommand) => room.conn!.send({ t: "musicControl", cmd }),
+  };
   const name = nameOf(pub);
 
   if (room.role === "joiner" || !priv) {
@@ -113,7 +120,7 @@ export function PhoneApp({ roomId, joinSecret, moveCode }: { roomId: string; joi
     return (
       <main className="phone">
         <ConnectionBar status={room.status} />
-        <Lobby pub={pub} seat={priv.seat} act={act} />
+        <Lobby pub={pub} seat={priv.seat} act={act} music={hostMusic} />
       </main>
     );
   }
@@ -168,6 +175,9 @@ export function PhoneApp({ roomId, joinSecret, moveCode }: { roomId: string; joi
                 requestTransfer={(seat) => room.conn!.send({ t: "transfer", seat })}
                 sound={room.sound}
                 setSound={(on) => room.conn!.send({ t: "sound", on })}
+                motion={room.motion}
+                setMotion={(level) => room.conn!.send({ t: "motion", level })}
+                music={hostMusic}
               />
             )}
             <nav className="tabs" aria-label="Phone sections">

@@ -2,7 +2,7 @@
  * Bump when the messages or views change shape. A screen still running an older page (opened before a
  * deploy) is told to reload, so it never shows a game it doesn't understand.
  */
-export const PROTOCOL_VERSION = 2;
+export const PROTOCOL_VERSION = 6;
 
 import type { Action, GameEvent, Reason, SeatId } from "./types";
 import type { PrivateView, PublicView } from "./views";
@@ -22,7 +22,15 @@ export type ClientMessage =
   /** Host only: answer a rejoin request. */
   | { t: "rejoinAnswer"; requestId: string; allow: boolean }
   /** Board or host only: turn the room's sound effects on or off. */
+  /** Board or host: turn the room's music on or off. Host only: set or clear the YouTube playlist id. */
+  | { t: "music"; on?: boolean; playlist?: string | null }
+  /** Host only: play, pause, skip or go back on the board's playlist. */
+  | { t: "musicControl"; cmd: MusicCommand }
+  /** Board only: what the playlist is playing now, for the host's phone. */
+  | ({ t: "nowPlaying" } & NowPlaying)
   | { t: "sound"; on: boolean }
+  /** Board or host: how much the board animates. */
+  | { t: "motion"; level: MotionLevel }
   /** From the board: close this game because the screen is starting a new one. */
   | { t: "closeForNewGame" }
   | { t: "ping" };
@@ -58,8 +66,29 @@ export type ServerMessage =
   /** To the host's phone: the request was answered, withdrawn or lapsed. */
   | { t: "rejoinClosed"; requestId: string }
   /** To the board and every seat: whether the board plays sound effects. */
+  /** The room's music: on or off, and the host's YouTube playlist id (null for the game's own music). */
+  | { t: "music"; on: boolean; playlist: string | null }
+  /** To the board: the host pressed play, pause or next song. */
+  | { t: "musicControl"; cmd: MusicCommand }
+  /** To the host's phone: what the board's playlist is playing. */
+  | ({ t: "nowPlaying" } & NowPlaying)
   | { t: "sound"; on: boolean }
+  /** To the board and every seat: how much the board animates (null: the board's own choice). */
+  | { t: "motion"; level: MotionLevel | null }
   | { t: "pong" };
+
+/** How much the board animates: everything, a simpler version, or nothing. */
+export type MotionLevel = "full" | "simple" | "off";
+
+export type MusicCommand = "play" | "pause" | "next" | "previous";
+
+/** The board's playlist right now. needsTap: the browser won't play sound until someone taps the board. */
+export interface NowPlaying {
+  title: string;
+  artist: string;
+  playing: boolean;
+  needsTap: boolean;
+}
 
 export interface CreatedRoom {
   roomId: string;
@@ -73,3 +102,6 @@ export const TRANSFER_TTL_MS = 2 * 60 * 1000;
 export const REJOIN_TTL_MS = 2 * 60 * 1000;
 export const ROOM_TTL_MS = 24 * 60 * 60 * 1000;
 export const TICK_MS = 10_000;
+
+/** A YouTube playlist id: what the host's playlist link is reduced to before it is sent. */
+export const PLAYLIST_ID = /^[A-Za-z0-9_-]{10,64}$/;
