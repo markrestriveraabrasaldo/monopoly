@@ -16,7 +16,7 @@ export function HostMusic({ music, send }: HostMusicProps) {
     const id = playlistId(link);
     if (!id) {
       const shown = link.trim().length > 80 ? `${link.trim().slice(0, 80)}…` : link.trim();
-      return setError(`No YouTube playlist found in "${shown}". Paste a link with list= in it, like youtube.com/playlist?list=…`);
+      return setError(`No YouTube playlist or song found in "${shown}". Paste a YouTube playlist or song link.`);
     }
     setError(null);
     setLink("");
@@ -40,7 +40,7 @@ export function HostMusic({ music, send }: HostMusicProps) {
           </button>
         </>
       ) : (
-        <p className="muted">The board plays the game's own music. Paste a YouTube playlist link to play your own songs instead. Only you, the host, can change it.</p>
+        <p className="muted">The board plays the game's own music. Paste a YouTube playlist link to play your own songs instead, or a song's link to play a mix that starts with it. Only you, the host, can change it.</p>
       )}
       <form className="row wrap" onSubmit={submit}>
         <label className="sr-only" htmlFor="playlist-link">

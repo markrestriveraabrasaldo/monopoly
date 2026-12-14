@@ -19,11 +19,15 @@ describe("playlist links (add-cheerful-music)", () => {
     [`https://youtube.com/playlist?list=${PL}&amp;si=abc`, PL],
     [`Check out this playlist on YouTube: https://youtube.com/playlist?list=${PL}&si=abc`, PL],
     [`\u200Bhttps://youtube.com/playlist?list=${PL}\u200B`, PL],
+    ["https://youtu.be/5FiRcHM5wL4?si=77Ka1lZTwqrn6GZ9", "RD5FiRcHM5wL4"],
+    ["https://www.youtube.com/watch?v=dQw4w9WgXcQ", "RDdQw4w9WgXcQ"],
+    ["https://youtube.com/shorts/dQw4w9WgXcQ", "RDdQw4w9WgXcQ"],
   ])("finds the playlist in %s", (input, id) => expect(playlistId(input)).toBe(id));
 
   it.each([
     "",
-    "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+    "https://www.youtube.com/watch?v=short",
+    "https://www.youtube.com/@somechannel",
     `https://evil.example/playlist?list=${PL}`,
     "https://open.spotify.com/playlist/37i9dQZF1DXcBWIGoYBM5M",
     "https://www.youtube.com/playlist?list=<script>",
@@ -45,12 +49,20 @@ describe("host's music controls on the phone (add-cheerful-music)", () => {
     expect(send).toHaveBeenLastCalledWith({ playlist: null });
   });
 
+  it("plays a mix that starts with the song when the host pastes one song's link", () => {
+    const send = vi.fn();
+    render(<HostMusic music={{ on: true, playlist: null }} send={send} />);
+    fireEvent.change(screen.getByLabelText("YouTube playlist link"), { target: { value: "https://youtu.be/5FiRcHM5wL4?si=77Ka1lZTwqrn6GZ9" } });
+    fireEvent.click(screen.getByRole("button", { name: "Play on the board" }));
+    expect(send).toHaveBeenCalledWith({ playlist: "RD5FiRcHM5wL4", on: true });
+  });
+
   it("says what it needs when the link has no playlist, and sends nothing", () => {
     const send = vi.fn();
     render(<HostMusic music={{ on: true, playlist: null }} send={send} />);
-    fireEvent.change(screen.getByLabelText("YouTube playlist link"), { target: { value: "https://www.youtube.com/watch?v=dQw4w9WgXcQ" } });
+    fireEvent.change(screen.getByLabelText("YouTube playlist link"), { target: { value: "https://www.youtube.com/@somechannel" } });
     fireEvent.click(screen.getByRole("button", { name: "Play on the board" }));
-    expect(screen.getByRole("alert").textContent).toContain("No YouTube playlist found");
+    expect(screen.getByRole("alert").textContent).toContain("No YouTube playlist or song found");
     expect(send).not.toHaveBeenCalled();
   });
 
