@@ -15,6 +15,7 @@ import {
   TRANSFER_TTL_MS,
   type Action,
   type ClientMessage,
+  type MusicCommand,
   type GameEvent,
   type GameState,
   type SeatId,
@@ -56,6 +57,8 @@ export class RoomObject extends DurableObject<Env> {
   random: () => number = secureRandom;
 
   private snap: Snapshot | null = null;
+  /** What the board's playlist plays now, as the board last said. Not saved: the board says it again after a restart. */
+  private nowPlaying: Extract<ServerMessage, { t: "nowPlaying" }> | null = null;
   private roomId: string | null = null;
   private alarmAt: number | null = null;
 
@@ -229,6 +232,8 @@ export class RoomObject extends DurableObject<Env> {
     }
     if (msg.t === "sound") return this.setSound(ws, att, msg.on);
     if (msg.t === "music") return this.setMusic(ws, att, msg);
+    if (msg.t === "musicControl") return this.musicControl(ws, att, msg.cmd);
+    if (msg.t === "nowPlaying") return this.reportNowPlaying(ws, att, msg);
     if (msg.t === "closeForNewGame") {
       if (att.role !== "board") return this.send(ws, { t: "error", reason: "not_allowed" });
       // Only a game in progress needs closing; a lobby or finished game is simply left behind.
@@ -326,6 +331,7 @@ export class RoomObject extends DurableObject<Env> {
     this.send(ws, { t: "welcome", role: "seat", seat, roomId: this.roomId! });
     this.send(ws, { t: "sound", on: this.soundOn() });
     this.send(ws, this.musicMessage());
+    this.sendNowPlaying(ws, seat);
     const p = findPlayer(this.snap!.state, seat);
     // A reconnecting phone always gets the game, even if marking it connected could not be saved.
     if (!(p && !p.connected && p.inGame && (await this.system({ type: "connect", seat })))) this.sendState(ws, []);
@@ -380,6 +386,36 @@ export class RoomObject extends DurableObject<Env> {
       const a = other.deserializeAttachment() as Attachment;
       if (a.role === "board" || a.role === "seat") this.send(other, after);
     }
+  }
+
+  /** Host only: play, pause or skip on the board. The board does it and reports back with nowPlaying. */
+  private musicControl(ws: WebSocket, att: Attachment, cmd: MusicCommand): void {
+    if (!(att.role === "seat" && this.snap!.state.host === att.seat)) {
+      this.send(ws, { t: "error", reason: "not_host" });
+      return;
+    }
+    for (const other of this.ctx.getWebSockets()) {
+      if ((other.deserializeAttachment() as Attachment).role === "board") this.send(other, { t: "musicControl", cmd });
+    }
+  }
+
+  /** Board only: what its playlist plays now. Kept in memory (it is not game state) and passed to the host's phone. */
+  private reportNowPlaying(ws: WebSocket, att: Attachment, msg: Extract<ClientMessage, { t: "nowPlaying" }>): void {
+    if (att.role !== "board") {
+      this.send(ws, { t: "error", reason: "not_allowed" });
+      return;
+    }
+    this.nowPlaying = { t: "nowPlaying", title: msg.title, artist: msg.artist, playing: msg.playing, needsTap: msg.needsTap };
+    const host = this.snap?.state.host;
+    for (const other of this.ctx.getWebSockets()) {
+      const a = other.deserializeAttachment() as Attachment;
+      if (a.role === "seat" && a.seat === host) this.send(other, this.nowPlaying);
+    }
+  }
+
+  /** Sends what the board is playing to a phone that just connected, if it is the host's. */
+  private sendNowPlaying(ws: WebSocket, seat: SeatId): void {
+    if (this.nowPlaying && this.snap?.state.host === seat) this.send(ws, this.nowPlaying);
   }
 
   // ------------------------------------------------------------ rejoin requests (after the start, approved by the host)

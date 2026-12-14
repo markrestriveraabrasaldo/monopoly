@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import type { SeatId, ServerError, ServerMessage } from "@mte/engine";
+import type { MusicCommand, NowPlaying, SeatId, ServerError, ServerMessage } from "@mte/engine";
 import { RoomConnection, type ConnectionStatus, type Hello, type RoomSnapshot, type SocketFactory } from "./net";
 
 export interface RejoinRequest {
@@ -28,6 +28,10 @@ export interface RoomHandle {
   sound: boolean | null;
   /** The room's music: on or off, and the host's YouTube playlist id (null for the game's own music). */
   music: { on: boolean; playlist: string | null } | null;
+  /** On the board: the host's last play, pause or next, numbered so the same command twice is seen twice. */
+  musicCommand: { cmd: MusicCommand; n: number } | null;
+  /** On the host's phone: what the board's playlist plays now. */
+  nowPlaying: NowPlaying | null;
 }
 
 /** Opens (and owns) one room connection for the lifetime of the component. */
@@ -45,6 +49,8 @@ export function useRoom(roomId: string, hello: Hello | null, factory?: SocketFac
   const [rejoinRequests, setRejoinRequests] = useState<RejoinRequest[]>([]);
   const [sound, setSound] = useState<boolean | null>(null);
   const [music, setMusic] = useState<{ on: boolean; playlist: string | null } | null>(null);
+  const [musicCommand, setMusicCommand] = useState<RoomHandle["musicCommand"]>(null);
+  const [nowPlaying, setNowPlaying] = useState<NowPlaying | null>(null);
   const helloRef = useRef(hello);
 
   useEffect(() => {
@@ -89,6 +95,12 @@ export function useRoom(roomId: string, hello: Hello | null, factory?: SocketFac
           case "music":
             setMusic({ on: m.on, playlist: m.playlist });
             return;
+          case "musicControl":
+            setMusicCommand((c) => ({ cmd: m.cmd, n: (c?.n ?? 0) + 1 }));
+            return;
+          case "nowPlaying":
+            setNowPlaying({ title: m.title, artist: m.artist, playing: m.playing, needsTap: m.needsTap });
+            return;
           case "rejoinClosed":
             setRejoinRequests((xs) => xs.filter((x) => x.requestId !== m.requestId));
             return;
@@ -104,5 +116,5 @@ export function useRoom(roomId: string, hello: Hello | null, factory?: SocketFac
     };
   }, [roomId, factory]);
 
-  return { conn, snap, status, role, seat, fatal, lastError, messages, rejoinOptions, rejoinPending, rejoinRequests, sound, music };
+  return { conn, snap, status, role, seat, fatal, lastError, messages, rejoinOptions, rejoinPending, rejoinRequests, sound, music, musicCommand, nowPlaying };
 }

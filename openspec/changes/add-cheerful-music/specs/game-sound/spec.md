@@ -66,9 +66,13 @@ The system SHALL accept a playlist change only from the current host's phone, an
 - **WHEN** the board sends a playlist
 - **THEN** the server refuses it
 
-#### Scenario: Not a playlist link
-- **WHEN** the host pastes a link that has no YouTube playlist in it
-- **THEN** the phone says it needs a YouTube playlist link and nothing is sent
+#### Scenario: A song link instead of a playlist
+- **WHEN** the host pastes a link to one YouTube song
+- **THEN** the board plays YouTube's mix for that song
+
+#### Scenario: Not a playlist or song link
+- **WHEN** the host pastes text with no YouTube playlist or song link in it
+- **THEN** the phone quotes what it received, says it needs a YouTube playlist or song link, and nothing is sent
 
 #### Scenario: Malformed id reaches the server
 - **WHEN** a music message carries a playlist that does not match a YouTube playlist id
@@ -77,3 +81,26 @@ The system SHALL accept a playlist change only from the current host's phone, an
 #### Scenario: Same value sent again
 - **WHEN** a request sets music or the playlist to the value it already has
 - **THEN** nothing changes and nobody is notified
+
+### Requirement: The host controls the playlist from the phone
+The board SHALL start the host's playlist by itself, under the title "Marikina Medley". When the browser blocks sound, it SHALL play muted and say that a tap on the board turns the sound on. The host's phone SHALL show the song and artist the board plays, with Play, Pause and Next song buttons that act on the board. Only the host may send these commands, and only the board may report what plays.
+
+#### Scenario: Host skips a song
+- **WHEN** the host taps Next song on the phone
+- **THEN** the board plays the next song and the phone shows its title and artist
+
+#### Scenario: Browser blocks sound on the board
+- **WHEN** the board's browser won't start the playlist with sound
+- **THEN** the board plays it muted and says "Tap the board to hear it", the host's phone says the same, and a tap on the board turns the sound on
+
+#### Scenario: Another player sends a music command
+- **WHEN** a player who is not the host sends play, pause or next
+- **THEN** the server refuses it and the board does nothing
+
+#### Scenario: A phone pretends to be the board
+- **WHEN** a phone sends what is playing
+- **THEN** the server refuses it
+
+#### Scenario: Too-long song title
+- **WHEN** a now-playing report carries a title or artist over 200 characters
+- **THEN** the server refuses it

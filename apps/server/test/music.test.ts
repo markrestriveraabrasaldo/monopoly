@@ -69,3 +69,42 @@ describe("room music setting (add-cheerful-music)", () => {
     expect(musics(b)).toHaveLength(0);
   });
 });
+
+describe("host music controls and now playing", () => {
+  const np = { title: "Your Song", artist: "Parokya Ni Edgar", playing: true, needsTap: false };
+
+  it("the host's play, pause and next reach the board; other players and the board itself are refused", async () => {
+    const { room, players } = await startedRoom(2);
+    const [ana, ben] = players;
+    const b = await board(room);
+    await b.next("music");
+    ana!.client.send({ t: "musicControl", cmd: "pause" });
+    expect(await b.next("musicControl")).toEqual({ t: "musicControl", cmd: "pause" });
+    ana!.client.send({ t: "musicControl", cmd: "next" });
+    expect((await b.next("musicControl")).cmd).toBe("next");
+    ben!.client.send({ t: "musicControl", cmd: "pause" });
+    expect((await ben!.client.next("error")).reason).toBe("not_host");
+    b.clear();
+    b.send({ t: "musicControl", cmd: "play" });
+    expect((await b.next("error")).reason).toBe("not_host");
+  });
+
+  it("what the board plays goes to the host's phone only", async () => {
+    const { room, players } = await startedRoom(2);
+    const [ana, ben] = players;
+    const b = await board(room);
+    await b.next("music");
+    ben!.client.clear();
+    b.send({ t: "nowPlaying", ...np });
+    expect(await ana!.client.next("nowPlaying")).toEqual({ t: "nowPlaying", ...np });
+    await settle();
+    expect(ben!.client.msgs.filter((m) => m.t === "nowPlaying")).toHaveLength(0);
+    ben!.client.send({ t: "nowPlaying", ...np });
+    expect((await ben!.client.next("error")).reason).toBe("not_allowed");
+  });
+
+  it("refuses a now-playing title that is too long", () => {
+    expect(parseClientMessage(JSON.stringify({ t: "nowPlaying", ...np, title: "x".repeat(201) }))).toBeNull();
+    expect(parseClientMessage(JSON.stringify({ t: "musicControl", cmd: "stop" }))).toBeNull();
+  });
+});

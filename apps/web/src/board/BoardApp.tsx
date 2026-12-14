@@ -58,7 +58,9 @@ export function BoardApp({ roomId, boardSecret, joinSecret, origin = location.or
 
   const link = joinSecret ? joinLink(origin, roomId, joinSecret) : null;
   const music = room.music ?? { on: true, playlist: null };
-  const musicCard = <BoardMusic on={music.on} playlist={music.playlist} />;
+  const musicCard = (
+    <BoardMusic on={music.on} playlist={music.playlist} command={room.musicCommand} onReport={(np) => room.conn?.send({ t: "nowPlaying", ...np })} />
+  );
   const setMusic = (on: boolean) => room.conn?.send({ t: "music", on });
   if (latestPub.phase === "lobby")
     return (

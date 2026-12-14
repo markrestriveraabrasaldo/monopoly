@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import type { MusicCommand, NowPlaying } from "@mte/engine";
 import { sharedMusic, type Music } from "../sound/music";
 
 /** The parts of YouTube's IFrame API player this screen uses. */
@@ -10,6 +11,9 @@ interface YtPlayer {
   setShuffle(on: boolean): void;
   setLoop(on: boolean): void;
   playVideo(): void;
+  mute(): void;
+  unMute(): void;
+  getPlayerState?(): number;
   destroy(): void;
 }
 interface YtApi {
@@ -58,12 +62,30 @@ export const PLAYLIST_VOLUME = 35;
 /** Songs in a row that may refuse to play on the board before the playlist gives way to the game's own tune. */
 export const MAX_SKIPS = 5;
 
+/** The mini player's title. */
+export const PLAYLIST_TITLE = "Marikina Medley";
+
+/** How long the board waits for the playlist to start with sound before it plays muted and asks for a tap. */
+export const AUTOPLAY_WAIT_MS = 2500;
+
+export interface BoardMusicProps {
+  on: boolean;
+  playlist: string | null;
+  /** The host's last play, pause or next. */
+  command?: { cmd: MusicCommand; n: number } | null;
+  /** Tells the host's phone what is playing. */
+  onReport?: (np: NowPlaying) => void;
+  music?: Music;
+  load?: () => Promise<YtApi>;
+}
+
 /**
- * The board's music as a mini player in the sidebar: song and artist, with pause and next for the host's
- * YouTube playlist. YouTube asks that its player stays visible at 200 by 200 or more, so the playlist's video
- * sits small at the left of the mini player. If the playlist can't play here, the game's own tune comes back.
+ * The board's music. With the host's YouTube playlist: a mini player in the sidebar with the song, the artist,
+ * pause and next (the host's phone has the same buttons). YouTube asks that its player stays visible at 200 by
+ * 200 or more, so the video sits small at its left. Without a playlist, the game's own tune plays and nothing
+ * shows. If the playlist can't play here, the game's own tune comes back.
  */
-export function BoardMusic({ on, playlist, music = sharedMusic(), load = loadYouTube }: { on: boolean; playlist: string | null; music?: Music; load?: () => Promise<YtApi> }) {
+export function BoardMusic({ on, playlist, command = null, onReport, music = sharedMusic(), load = loadYouTube }: BoardMusicProps) {
   const [failedFor, setFailedFor] = useState<string | null>(null);
   const failed = !!playlist && failedFor === playlist;
   const youtube = on && !!playlist && !failed;
@@ -72,22 +94,41 @@ export function BoardMusic({ on, playlist, music = sharedMusic(), load = loadYou
     music.set(on && !youtube);
   }, [on, youtube, music]);
 
-  // The mini player shows only while the host's playlist plays; otherwise its space goes to the player cards.
   if (!youtube) return null;
-  return <YouTubeCard playlist={playlist!} load={load} onFail={() => setFailedFor(playlist)} />;
+  return <YouTubeCard playlist={playlist!} load={load} command={command} onReport={onReport} onFail={() => setFailedFor(playlist)} />;
 }
 
-function YouTubeCard({ playlist, load, onFail }: { playlist: string; load: () => Promise<YtApi>; onFail: () => void }) {
+function YouTubeCard({
+  playlist,
+  load,
+  command,
+  onReport,
+  onFail,
+}: {
+  playlist: string;
+  load: () => Promise<YtApi>;
+  command: { cmd: MusicCommand; n: number } | null;
+  onReport?: (np: NowPlaying) => void;
+  onFail: () => void;
+}) {
   const slot = useRef<HTMLDivElement | null>(null);
   const fail = useRef(onFail);
   fail.current = onFail;
+  const report = useRef(onReport);
+  report.current = onReport;
   const playerRef = useRef<YtPlayer | null>(null);
   const [song, setSong] = useState<{ title: string; artist: string } | null>(null);
   const [playing, setPlaying] = useState(false);
+  // The browser wouldn't start it with sound: it plays muted until someone taps the board.
+  const [needsTap, setNeedsTap] = useState(false);
+  const needsTapRef = useRef(false);
+  needsTapRef.current = needsTap;
+
   useEffect(() => {
     let player: YtPlayer | null = null;
     let live = true;
     let misses = 0;
+    let wait: ReturnType<typeof setTimeout> | undefined;
     const readSong = (p: YtPlayer) => {
       const d = p.getVideoData?.();
       if (d?.title) setSong({ title: d.title, artist: d.author ?? "" });
@@ -109,8 +150,15 @@ function YouTubeCard({ playlist, load, onFail }: { playlist: string; load: () =>
               e.target.setShuffle(true);
               e.target.setLoop(true);
               e.target.playVideo();
+              // Browsers block sound until someone has touched the page. Muted playback is always allowed.
+              wait = setTimeout(() => {
+                if (!live || e.target.getPlayerState?.() === 1) return;
+                e.target.mute();
+                e.target.playVideo();
+                setNeedsTap(true);
+              }, AUTOPLAY_WAIT_MS);
             },
-            // 1 playing, 2 paused: keep the song name and the pause button in step.
+            // 1 playing, 2 paused: keep the song name and the buttons in step.
             onStateChange: (e) => {
               if (!live) return;
               setPlaying(e.data === 1);
@@ -134,26 +182,67 @@ function YouTubeCard({ playlist, load, onFail }: { playlist: string; load: () =>
     );
     return () => {
       live = false;
+      clearTimeout(wait);
       playerRef.current = null;
       player?.destroy();
     };
   }, [playlist, load]);
+
+  // Any tap or key on the board turns the sound on.
+  useEffect(() => {
+    if (!needsTap) return;
+    const unlock = () => {
+      playerRef.current?.unMute();
+      playerRef.current?.playVideo();
+      setNeedsTap(false);
+    };
+    window.addEventListener("pointerdown", unlock, { once: true });
+    window.addEventListener("keydown", unlock, { once: true });
+    return () => {
+      window.removeEventListener("pointerdown", unlock);
+      window.removeEventListener("keydown", unlock);
+    };
+  }, [needsTap]);
+
+  // The host's buttons.
+  const seen = useRef(command?.n ?? 0);
+  useEffect(() => {
+    if (!command || command.n === seen.current) return;
+    seen.current = command.n;
+    const p = playerRef.current;
+    if (!p) return;
+    if (command.cmd === "pause") p.pauseVideo();
+    else if (command.cmd === "play") p.playVideo();
+    else p.nextVideo();
+  }, [command]);
+
+  // Tell the host's phone what is playing.
+  useEffect(() => {
+    report.current?.({ title: song?.title ?? "", artist: song?.artist ?? "", playing, needsTap });
+  }, [song, playing, needsTap]);
+
   const p = playerRef.current;
   return (
     <section className="now-playing" aria-label="Now playing">
       <div ref={slot} className="now-playing-player" />
       <div className="np-text">
-        <span className="np-label">Host's playlist</span>
+        <span className="np-label">{PLAYLIST_TITLE}</span>
         <span className="np-title">{song?.title ?? "Loading the playlist…"}</span>
         {song?.artist && <span className="np-artist">{song.artist}</span>}
-        <span className="np-buttons">
-          <button type="button" disabled={!p} onClick={() => (playing ? p?.pauseVideo() : p?.playVideo())}>
-            {playing ? "Pause" : "Play"}
-          </button>
-          <button type="button" disabled={!p} onClick={() => p?.nextVideo()}>
-            Next song
-          </button>
-        </span>
+        {needsTap ? (
+          <span className="np-tap" role="status">
+            Playing muted. Tap the board to hear it.
+          </span>
+        ) : (
+          <span className="np-buttons">
+            <button type="button" disabled={!p} onClick={() => (playing ? p?.pauseVideo() : p?.playVideo())}>
+              {playing ? "Pause" : "Play"}
+            </button>
+            <button type="button" disabled={!p} onClick={() => p?.nextVideo()}>
+              Next song
+            </button>
+          </span>
+        )}
       </div>
     </section>
   );

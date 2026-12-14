@@ -2,7 +2,7 @@
  * Bump when the messages or views change shape. A screen still running an older page (opened before a
  * deploy) is told to reload, so it never shows a game it doesn't understand.
  */
-export const PROTOCOL_VERSION = 3;
+export const PROTOCOL_VERSION = 4;
 
 import type { Action, GameEvent, Reason, SeatId } from "./types";
 import type { PrivateView, PublicView } from "./views";
@@ -24,6 +24,10 @@ export type ClientMessage =
   /** Board or host only: turn the room's sound effects on or off. */
   /** Board or host: turn the room's music on or off. Host only: set or clear the YouTube playlist id. */
   | { t: "music"; on?: boolean; playlist?: string | null }
+  /** Host only: play, pause or skip the playlist on the board. */
+  | { t: "musicControl"; cmd: MusicCommand }
+  /** Board only: what the playlist is playing now, for the host's phone. */
+  | ({ t: "nowPlaying" } & NowPlaying)
   | { t: "sound"; on: boolean }
   /** From the board: close this game because the screen is starting a new one. */
   | { t: "closeForNewGame" }
@@ -62,8 +66,22 @@ export type ServerMessage =
   /** To the board and every seat: whether the board plays sound effects. */
   /** The room's music: on or off, and the host's YouTube playlist id (null for the game's own music). */
   | { t: "music"; on: boolean; playlist: string | null }
+  /** To the board: the host pressed play, pause or next song. */
+  | { t: "musicControl"; cmd: MusicCommand }
+  /** To the host's phone: what the board's playlist is playing. */
+  | ({ t: "nowPlaying" } & NowPlaying)
   | { t: "sound"; on: boolean }
   | { t: "pong" };
+
+export type MusicCommand = "play" | "pause" | "next";
+
+/** The board's playlist right now. needsTap: the browser won't play sound until someone taps the board. */
+export interface NowPlaying {
+  title: string;
+  artist: string;
+  playing: boolean;
+  needsTap: boolean;
+}
 
 export interface CreatedRoom {
   roomId: string;

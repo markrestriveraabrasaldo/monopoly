@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
-import { BoardMusic, MAX_SKIPS, PLAYLIST_VOLUME } from "../src/board/BoardMusic";
+import { AUTOPLAY_WAIT_MS, BoardMusic, MAX_SKIPS, PLAYLIST_TITLE, PLAYLIST_VOLUME } from "../src/board/BoardMusic";
 import { playlistId } from "../src/lib/playlist";
 import { HostMusic } from "../src/phone/HostMusic";
 import type { Music } from "../src/sound/music";
@@ -57,6 +57,23 @@ describe("host's music controls on the phone (add-cheerful-music)", () => {
     expect(send).toHaveBeenCalledWith({ playlist: "RD5FiRcHM5wL4", on: true });
   });
 
+  it("shows the host what the board plays, with play, pause and next buttons", () => {
+    const control = vi.fn();
+    const np = { title: "Your Song", artist: "Parokya Ni Edgar", playing: true, needsTap: false };
+    const { rerender } = render(<HostMusic music={{ on: true, playlist: PL }} send={vi.fn()} nowPlaying={np} control={control} />);
+    const box = screen.getByLabelText("Now playing on the board");
+    expect(box.textContent).toContain("Marikina Medley");
+    expect(box.textContent).toContain("Your Song");
+    fireEvent.click(screen.getByRole("button", { name: "Pause" }));
+    expect(control).toHaveBeenLastCalledWith("pause");
+    fireEvent.click(screen.getByRole("button", { name: "Next song" }));
+    expect(control).toHaveBeenLastCalledWith("next");
+    rerender(<HostMusic music={{ on: true, playlist: PL }} send={vi.fn()} nowPlaying={{ ...np, playing: false, needsTap: true }} control={control} />);
+    expect(screen.getByLabelText("Now playing on the board").textContent).toContain("Tap the board once");
+    fireEvent.click(screen.getByRole("button", { name: "Play" }));
+    expect(control).toHaveBeenLastCalledWith("play");
+  });
+
   it("says what it needs when the link has no playlist, and sends nothing", () => {
     const send = vi.fn();
     render(<HostMusic music={{ on: true, playlist: null }} send={send} />);
@@ -84,6 +101,9 @@ describe("board music (add-cheerful-music)", () => {
       playVideo: vi.fn(),
       pauseVideo: vi.fn(),
       nextVideo: vi.fn(),
+      mute: vi.fn(),
+      unMute: vi.fn(),
+      getPlayerState: vi.fn(() => -1),
       destroy: vi.fn(),
       getVideoData: () => ({ title: "Tadhana", author: "Up Dharma Down" }),
     };
@@ -163,6 +183,65 @@ describe("board music (add-cheerful-music)", () => {
     expect(screen.queryByRole("region", { name: "Now playing" })).toBeNull();
     expect(music.set).toHaveBeenLastCalledWith(true);
     expect(yt.player.destroy).toHaveBeenCalled();
+  });
+
+  it("titles the mini player Marikina Medley and tells the host's phone what plays", async () => {
+    const yt = fakeYouTube();
+    const onReport = vi.fn();
+    render(<BoardMusic on playlist={PL} music={fakeMusic()} load={yt.load} onReport={onReport} />);
+    await act(async () => {});
+    act(() => yt.ready());
+    act(() => yt.state(1));
+    expect(screen.getByRole("region", { name: "Now playing" }).textContent).toContain(PLAYLIST_TITLE);
+    expect(onReport).toHaveBeenLastCalledWith({ title: "Tadhana", artist: "Up Dharma Down", playing: true, needsTap: false });
+  });
+
+  it("does what the host's phone asks: pause, play and next", async () => {
+    const yt = fakeYouTube();
+    const { rerender } = render(<BoardMusic on playlist={PL} music={fakeMusic()} load={yt.load} command={null} />);
+    await act(async () => {});
+    act(() => yt.ready());
+    rerender(<BoardMusic on playlist={PL} music={fakeMusic()} load={yt.load} command={{ cmd: "pause", n: 1 }} />);
+    expect(yt.player.pauseVideo).toHaveBeenCalledTimes(1);
+    rerender(<BoardMusic on playlist={PL} music={fakeMusic()} load={yt.load} command={{ cmd: "next", n: 2 }} />);
+    expect(yt.player.nextVideo).toHaveBeenCalledTimes(1);
+    rerender(<BoardMusic on playlist={PL} music={fakeMusic()} load={yt.load} command={{ cmd: "next", n: 2 }} />);
+    expect(yt.player.nextVideo).toHaveBeenCalledTimes(1);
+  });
+
+  it("starts muted when the browser blocks sound, says to tap the board, and a tap turns the sound on", async () => {
+    vi.useFakeTimers();
+    try {
+      const yt = fakeYouTube();
+      const onReport = vi.fn();
+      render(<BoardMusic on playlist={PL} music={fakeMusic()} load={yt.load} onReport={onReport} />);
+      await act(async () => {});
+      act(() => yt.ready());
+      act(() => void vi.advanceTimersByTime(AUTOPLAY_WAIT_MS));
+      expect(yt.player.mute).toHaveBeenCalled();
+      expect(screen.getByRole("status").textContent).toContain("Tap the board");
+      expect(onReport).toHaveBeenLastCalledWith(expect.objectContaining({ needsTap: true }));
+      act(() => void window.dispatchEvent(new Event("pointerdown")));
+      expect(yt.player.unMute).toHaveBeenCalled();
+      expect(screen.queryByText(/Tap the board/)).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("does not mute when the playlist started with sound", async () => {
+    vi.useFakeTimers();
+    try {
+      const yt = fakeYouTube();
+      render(<BoardMusic on playlist={PL} music={fakeMusic()} load={yt.load} />);
+      await act(async () => {});
+      act(() => yt.ready());
+      yt.player.getPlayerState.mockReturnValue(1);
+      act(() => void vi.advanceTimersByTime(AUTOPLAY_WAIT_MS));
+      expect(yt.player.mute).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("falls back when YouTube can't be reached at all", async () => {

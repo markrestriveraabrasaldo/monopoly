@@ -1,13 +1,19 @@
 import { useState } from "react";
+import type { MusicCommand, NowPlaying } from "@mte/engine";
+import { PLAYLIST_TITLE } from "../board/BoardMusic";
 import { playlistId } from "../lib/playlist";
 
 export interface HostMusicProps {
   music: { on: boolean; playlist: string | null } | null;
   send: (m: { on?: boolean; playlist?: string | null }) => void;
+  /** What the board's playlist plays now, as the board says. */
+  nowPlaying?: NowPlaying | null;
+  /** Play, pause or skip on the board. */
+  control?: (cmd: MusicCommand) => void;
 }
 
 /** Host only: the board's music switch and the YouTube playlist the board plays instead of the game's own music. */
-export function HostMusic({ music, send }: HostMusicProps) {
+export function HostMusic({ music, send, nowPlaying = null, control }: HostMusicProps) {
   const [link, setLink] = useState("");
   const [error, setError] = useState<string | null>(null);
   if (!music) return null;
@@ -35,6 +41,24 @@ export function HostMusic({ music, send }: HostMusicProps) {
           <p className="muted" role="status">
             The board is playing your YouTube playlist.
           </p>
+          {music.on && (
+            <div className="host-now-playing" aria-label="Now playing on the board">
+              <span className="np-label">{PLAYLIST_TITLE}</span>
+              <span className="np-title">{nowPlaying?.title || "Starting on the board…"}</span>
+              {nowPlaying?.artist && <span className="np-artist">{nowPlaying.artist}</span>}
+              {nowPlaying?.needsTap && <p className="note">The board's browser started it muted. Tap the board once to hear it.</p>}
+              {control && (
+                <div className="row wrap">
+                  <button type="button" onClick={() => control(nowPlaying?.playing ? "pause" : "play")}>
+                    {nowPlaying?.playing ? "Pause" : "Play"}
+                  </button>
+                  <button type="button" onClick={() => control("next")}>
+                    Next song
+                  </button>
+                </div>
+              )}
+            </div>
+          )}
           <button type="button" onClick={() => send({ playlist: null })}>
             Use the game's music instead
           </button>
