@@ -3,6 +3,8 @@ import { render } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { DISTRICT_LANDMARKS, Landmark, missingArt, missingTokens, SQUARE_PICTURES, SquareArt, TokenArt } from "../src/art";
 import { iconArt, landmarkArt, tokenArt } from "../src/art/drawings";
+import { MOMENT_DRAWINGS, banknote, crown, medal } from "../src/art/moments";
+import { Drawn } from "../src/art";
 
 describe("every square and token has a drawing (board-presentation)", () => {
   it("no square is missing its picture or landmark", () => {
@@ -66,5 +68,31 @@ describe("art components", () => {
   it("draws nothing for a square with no art rather than failing", () => {
     const { container } = render(<Landmark index={999} />);
     expect(container.querySelector("svg")).toBeNull();
+  });
+});
+
+describe("moment drawings (finish-look-and-feel)", () => {
+  it("draws the crown, medals, coin, banknote, tow truck, smoke, sign and bunting as plain SVG", () => {
+    expect(MOMENT_DRAWINGS).toHaveLength(10);
+    for (const d of MOMENT_DRAWINGS) {
+      expect(d.art).not.toMatch(/<script|<image|<foreignObject|href=|on\w+=|url\(http/i);
+      expect(d.label.length).toBeGreaterThan(2);
+      const { container, unmount } = render(<Drawn d={d} />);
+      const svg = container.querySelector("svg")!;
+      expect(svg.getAttribute("viewBox")).toBe(d.vb);
+      expect(svg.children.length).toBeGreaterThan(0);
+      unmount();
+    }
+  });
+
+  it("numbers each medal by place", () => {
+    expect(medal(1).art).toContain(">1<");
+    expect(medal(3).label).toBe("Bronze medal");
+  });
+
+  it("never puts an amount on the banknote", () => {
+    // Its only text is the peso sign: no number ever.
+    expect(banknote.art.replace(/<[^>]+>/g, "")).toBe("₱");
+    expect(crown.label).toBe("Crown");
   });
 });

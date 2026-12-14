@@ -1,5 +1,6 @@
 import { manilaContent as C, type GameContent } from "@mte/engine";
 import { fallbackToken, iconArt, landmarkArt, tokenArt } from "./drawings";
+import type { Drawing } from "./moments";
 
 /**
  * The game's art in one place. Everything is keyed by ids that already exist in the engine content
@@ -82,6 +83,11 @@ function Svg({ viewBox, markup, label, className, width }: { viewBox: string; ma
       dangerouslySetInnerHTML={{ __html: markup }}
     />
   );
+}
+
+/** One of the moment drawings (crown, medal, coin, banknote, tow truck and so on). Decorative unless labelled. */
+export function Drawn({ d, label, className, width }: { d: Drawing; label?: boolean; className?: string; width?: number | string }) {
+  return <Svg viewBox={d.vb} markup={d.art} label={label ? d.label : undefined} className={`drawn${className ? ` ${className}` : ""}`} width={width} />;
 }
 
 /** A player's vehicle in their token's colour. Unknown ids get a plain round marker. */
