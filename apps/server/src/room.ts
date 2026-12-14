@@ -15,8 +15,11 @@ import {
   REJOIN_TTL_MS,
   ROOM_TTL_MS,
   TICK_MS,
+  TIP_IDS,
   TRANSFER_TTL_MS,
   upgradeState,
+  TUTORIAL_CHAPTER_STEPS,
+  TUTORIAL_DEFAULT,
   type Action,
   type ClientMessage,
   type MotionLevel,
@@ -26,6 +29,9 @@ import {
   type SeatId,
   type ServerError,
   type ServerMessage,
+  type TipId,
+  type TutorialCommand,
+  type TutorialState,
 } from "@mte/engine";
 import { randomId, randomSecret, sameHash, secureRandom, sha256 } from "./crypto";
 import { logError, logWarn } from "./log";
@@ -269,6 +275,11 @@ export class RoomObject extends DurableObject<Env> {
     if (msg.t === "music") return this.setMusic(ws, att, msg);
     if (msg.t === "musicControl") return this.musicControl(ws, att, msg.cmd);
     if (msg.t === "nowPlaying") return this.reportNowPlaying(ws, att, msg);
+    if (msg.t === "tutorial") return this.tutorialCommand(ws, att, msg.cmd);
+    if (msg.t === "tutorialLang") return this.tutorialHostSet(ws, att, { lang: msg.lang });
+    if (msg.t === "tutorialTips") return this.tutorialHostSet(ws, att, { tips: msg.on });
+    if (msg.t === "tutorialStep") return this.tutorialStep(ws, att, msg.chapter, msg.step);
+    if (msg.t === "tutorialTipPlayed") return this.tutorialTipPlayed(ws, att, msg.tip);
     if (msg.t === "closeForNewGame") {
       if (att.role !== "board") return this.send(ws, { t: "error", reason: "not_allowed" });
       // Only a game in progress needs closing; a lobby or finished game is simply left behind.
@@ -314,6 +325,7 @@ export class RoomObject extends DurableObject<Env> {
         this.send(ws, { t: "sound", on: this.soundOn() });
     this.send(ws, this.musicMessage());
     this.send(ws, this.motionMessage());
+        this.send(ws, this.tutorialMessage());
         this.sendState(ws, []);
         return;
       }
@@ -369,6 +381,7 @@ export class RoomObject extends DurableObject<Env> {
     this.send(ws, { t: "sound", on: this.soundOn() });
     this.send(ws, this.musicMessage());
     this.send(ws, this.motionMessage());
+    this.send(ws, this.tutorialMessage());
     this.sendNowPlaying(ws, seat);
     const p = findPlayer(this.snap!.state, seat);
     // A reconnecting phone always gets the game, even if marking it connected could not be saved.
@@ -441,6 +454,100 @@ export class RoomObject extends DurableObject<Env> {
       const a = other.deserializeAttachment() as Attachment;
       if (a.role === "board" || a.role === "seat") this.send(other, this.motionMessage());
     }
+  }
+
+  // ------------------------------------------------------------ voice tutorial (outside the game state, kept in the room)
+
+  private tutorialState(): TutorialState {
+    try {
+      const v = JSON.parse(this.meta("tutorial") ?? "null") as Partial<TutorialState> | null;
+      if (!v) return { ...TUTORIAL_DEFAULT, tipsPlayed: [] };
+      const chapter = Number.isInteger(v.chapter) && v.chapter! >= 0 && v.chapter! < TUTORIAL_CHAPTER_STEPS.length ? v.chapter! : 0;
+      const step = Number.isInteger(v.step) && v.step! >= 0 && v.step! < TUTORIAL_CHAPTER_STEPS[chapter]! ? v.step! : 0;
+      return {
+        playing: v.playing === true,
+        paused: v.paused === true,
+        chapter,
+        step,
+        lang: v.lang === "tl" ? "tl" : "en",
+        tips: v.tips !== false,
+        tipsPlayed: Array.isArray(v.tipsPlayed) ? v.tipsPlayed.filter((t): t is TipId => (TIP_IDS as readonly string[]).includes(t)) : [],
+      };
+    } catch {
+      return { ...TUTORIAL_DEFAULT, tipsPlayed: [] };
+    }
+  }
+
+  private tutorialMessage(): Extract<ServerMessage, { t: "tutorial" }> {
+    return { t: "tutorial", state: this.tutorialState() };
+  }
+
+  /** Saves the tutorial state and tells the board and every seat, if anything changed. */
+  private setTutorial(next: TutorialState): void {
+    if (JSON.stringify(next) === JSON.stringify(this.tutorialState())) return;
+    this.ctx.storage.sql.exec("INSERT INTO meta (key, value) VALUES ('tutorial', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value", JSON.stringify(next));
+    const msg = this.tutorialMessage();
+    for (const other of this.ctx.getWebSockets()) {
+      const a = other.deserializeAttachment() as Attachment;
+      if (a.role === "board" || a.role === "seat") this.send(other, msg);
+    }
+  }
+
+  private isHost(att: Attachment): boolean {
+    return att.role === "seat" && this.snap!.state.host === att.seat;
+  }
+
+  /** Host only: start (in the lobby), pause, resume, next or previous chapter, stop. */
+  private tutorialCommand(ws: WebSocket, att: Attachment, cmd: TutorialCommand): void {
+    if (!this.isHost(att)) return this.send(ws, { t: "error", reason: "not_host" });
+    const t = this.tutorialState();
+    const last = TUTORIAL_CHAPTER_STEPS.length - 1;
+    if (cmd === "start") {
+      if (this.snap!.state.phase !== "lobby") return this.send(ws, { t: "error", reason: "wrong_phase" });
+      return this.setTutorial({ ...t, playing: true, paused: false, chapter: 0, step: 0 });
+    }
+    if (!t.playing) return;
+    if (cmd === "pause") return this.setTutorial({ ...t, paused: true });
+    if (cmd === "resume") return this.setTutorial({ ...t, paused: false });
+    if (cmd === "stop") return this.setTutorial({ ...t, playing: false, paused: false, chapter: 0, step: 0 });
+    if (cmd === "next") return this.setTutorial(t.chapter >= last ? { ...t, playing: false, paused: false, chapter: 0, step: 0 } : { ...t, chapter: t.chapter + 1, step: 0 });
+    return this.setTutorial({ ...t, chapter: Math.max(0, t.chapter - 1), step: 0 });
+  }
+
+  private tutorialHostSet(ws: WebSocket, att: Attachment, change: Partial<Pick<TutorialState, "lang" | "tips">>): void {
+    if (!this.isHost(att)) return this.send(ws, { t: "error", reason: "not_host" });
+    this.setTutorial({ ...this.tutorialState(), ...change });
+  }
+
+  /**
+   * Board only: the line it was playing ended. Accepted only for the step right after the current one, so
+   * two boards on one room move the tour on once. The step after the last line ends the tour.
+   */
+  private tutorialStep(ws: WebSocket, att: Attachment, chapter: number, step: number): void {
+    if (att.role !== "board") return this.send(ws, { t: "error", reason: "not_allowed" });
+    const t = this.tutorialState();
+    if (!t.playing || t.paused) return this.send(ws, { t: "error", reason: "not_allowed" });
+    const next = t.step + 1 < TUTORIAL_CHAPTER_STEPS[t.chapter]! ? { chapter: t.chapter, step: t.step + 1 } : { chapter: t.chapter + 1, step: 0 };
+    if (chapter !== next.chapter || step !== next.step) return this.send(ws, { t: "error", reason: "not_allowed" });
+    if (next.chapter >= TUTORIAL_CHAPTER_STEPS.length) return this.setTutorial({ ...t, playing: false, paused: false, chapter: 0, step: 0 });
+    this.setTutorial({ ...t, ...next });
+  }
+
+  /** Board only: a first-time tip has played; it will not play again this game. */
+  private tutorialTipPlayed(ws: WebSocket, att: Attachment, tip: TipId): void {
+    if (att.role !== "board") return this.send(ws, { t: "error", reason: "not_allowed" });
+    const t = this.tutorialState();
+    if (this.snap!.state.phase !== "playing" || !t.tips || t.tipsPlayed.includes(tip)) return;
+    this.setTutorial({ ...t, tipsPlayed: [...t.tipsPlayed, tip] });
+  }
+
+  /** The tour ends when the game starts (and tips start fresh), and stops when the host changes in the lobby. */
+  private tutorialAfter(events: GameEvent[]): void {
+    let t = this.tutorialState();
+    // The opening roll comes before "started"; the tour ends as soon as the lobby closes.
+    if (t.playing && (this.snap!.state.phase !== "lobby" || events.some((e) => e.type === "hostChanged"))) t = { ...t, playing: false, paused: false, chapter: 0, step: 0 };
+    if (events.some((e) => e.type === "started")) t = { ...t, tipsPlayed: [] };
+    this.setTutorial(t);
   }
 
   // ------------------------------------------------------------ music setting and the host's playlist (also outside the game state)
@@ -623,6 +730,7 @@ export class RoomObject extends DurableObject<Env> {
     this.send(ws, { t: "sound", on: this.soundOn() });
     this.send(ws, this.musicMessage());
     this.send(ws, this.motionMessage());
+    this.send(ws, this.tutorialMessage());
     this.broadcast(r.events);
     await this.scheduleAlarm();
   }
@@ -799,6 +907,7 @@ export class RoomObject extends DurableObject<Env> {
 
   private broadcast(events: GameEvent[]): void {
     for (const ws of this.ctx.getWebSockets()) this.sendState(ws, events);
+    this.tutorialAfter(events);
     if (events.some((e) => e.type === "hostChanged")) {
       const open = this.openRejoins();
       for (const h of this.hostSockets()) for (const r of open) this.send(h, { t: "rejoinRequest", requestId: r.id, seat: r.seat, expiresAt: r.expires_at });
