@@ -13,6 +13,7 @@ import {
   ROOM_TTL_MS,
   TICK_MS,
   TRANSFER_TTL_MS,
+  upgradeState,
   type Action,
   type ClientMessage,
   type MotionLevel,
@@ -74,7 +75,7 @@ export class RoomObject extends DurableObject<Env> {
       CREATE TABLE IF NOT EXISTS rejoins (id TEXT PRIMARY KEY, seat TEXT NOT NULL, expires_at INTEGER NOT NULL);
     `);
     const row = ctx.storage.sql.exec<{ state: string; last_activity: number }>("SELECT state, last_activity FROM snapshot WHERE id = 1").toArray()[0];
-    if (row) this.snap = { state: JSON.parse(row.state) as GameState, lastActivity: row.last_activity };
+    if (row) this.snap = { state: upgradeState(JSON.parse(row.state) as GameState), lastActivity: row.last_activity };
     this.roomId = this.meta("room_id");
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('{"t":"ping"}', '{"t":"pong"}'));
   }

@@ -220,7 +220,7 @@ describe("detention", () => {
     for (const id of ["p2", "p3"]) {
       g.do(id, { type: "roll" }, () => 0.5);
       if (g.state.turn!.pendingBuy !== null) g.do(id, { type: "decline" });
-      if (g.state.turn!.debt) g.state.turn!.debt = null;
+      if (g.p(id).debt) g.p(id).debt = null;
       while (g.turnPlayer === id) {
         if (g.state.turn!.pendingBuy !== null) g.do(id, { type: "decline" });
         if (g.state.turn!.rollOwed) g.do(id, { type: "roll" }, () => 0.3);

@@ -50,7 +50,7 @@ The public `traded` event gains `aCash: boolean` and `bCash: boolean`. Amounts s
 ### 7. Inherited-mortgage fee in the engine
 In `goOut`, after cash and properties pass to a player creditor, sum `ceil(mortgageValue / 10)` over the mortgaged properties received and charge it with a `paidBank` event (`reason: "inheritFee"`). If the creditor's cash cannot cover it, they get a debt owed to the bank.
 
-Debt settlement today hangs off the current turn. The creditor is usually not the current player, so debt moves to the player: `Player.debt: Debt | null`, with `turn.debt` replaced by a lookup on the current player. Rules for a non-current player in debt: they may sell buildings and mortgage at any time (as anyone may), the debt is paid automatically once their cash covers it, they cannot roll or end a turn while it is open, and when their turn starts in debt the existing timer liquidation applies. They cannot trade away cash while in debt.
+Debt settlement today hangs off the current turn. The creditor is usually not the current player, so debt moves to the player: `Player.debt: Debt | null`, with `turn.debt` replaced by a lookup on the current player. Rules for a non-current player in debt: they may sell buildings and mortgage at any time (as anyone may), the debt is paid automatically once their cash covers it, they cannot roll or end a turn while it is open, and when their turn starts in debt the existing timer liquidation applies.
 - *Why:* this is the smallest change that makes "normal debt settlement" true for someone who is not on turn.
 - *Risk:* moving debt from turn to player touches every debt test. The existing tests must still pass unchanged in meaning; new tests cover the creditor case.
 

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { manilaContent as C } from "../src/content/manila";
-import { netWorth } from "../src/engine";
-import { started, types } from "./helpers";
+import { netWorth, upgradeState } from "../src/engine";
+import { diceSeq, started, types } from "./helpers";
 
 const START = C.startingCash;
 
@@ -21,7 +21,7 @@ describe("debt settlement", () => {
     const g = inDebtToP2(1200);
     g.give("p1", 31, 34); // mortgage values 1600 each
     g.do("p1", { type: "mortgage", square: 31, confirmed: true });
-    expect(g.state.turn!.debt).not.toBeNull();
+    expect(g.p("p1").debt).not.toBeNull();
     const ev = g.do("p1", { type: "mortgage", square: 34, confirmed: true });
     expect(ev).toContainEqual({ type: "debtPaid", player: "p1", creditor: "p2", amount: 4340 });
     expect(g.p("p1").cash).toBe(1200 + 3200 - 4340);
@@ -70,7 +70,9 @@ describe("bankruptcy", () => {
     expect(ev).toContainEqual({ type: "out", player: "p1", reason: "bankrupt", creditor: "p2" });
     expect(g.prop(1)).toMatchObject({ owner: "p2", level: 0 });
     expect(g.prop(6)).toMatchObject({ owner: "p2", mortgaged: true });
-    expect(g.p("p2").cash).toBe(START + 1000 + 750);
+    // Classic rule: p2 pays the bank 10% of the mortgage value of square 6, which stays mortgaged.
+    expect(ev).toContainEqual({ type: "paidBank", player: "p2", amount: 100, reason: "inheritFee" });
+    expect(g.p("p2").cash).toBe(START + 1000 + 750 - 100);
     expect(g.p("p2").releaseCards).toEqual(["s8"]);
     expect(g.p("p1").cash).toBe(0);
     expect(g.turnPlayer).toBe("p2");
@@ -153,5 +155,138 @@ describe("time limit", () => {
     const ev = g.do("p1", { type: "endTurn" });
     expect(ev.at(-1)).toEqual({ type: "ended", winners: ["p1", "p2"], reason: "timeLimit" });
     expect(types(ev)).toContain("ended");
+  });
+});
+
+/** p1 (on turn) owes rent to p3, who is not next: order is p1, p2, p3, p4. */
+function inDebtToP3() {
+  const g = started(4);
+  g.give("p3", 7, 8, 10);
+  for (const i of [7, 8, 10]) g.prop(i).level = 5;
+  g.p("p1").cash = 0;
+  g.roll(3, 4); // owes 4340 to p3
+  return g;
+}
+
+describe("inherited mortgages (classic rule)", () => {
+  it("charges the creditor 10% of each inherited mortgage value, after the bankrupt player's cash arrives", () => {
+    const g = inDebtToP3();
+    g.give("p1", 15, 16); // Ermita (mortgage 800) mortgaged, Malate not
+    g.prop(15).mortgaged = true;
+    g.p("p1").cash = 50;
+    const before = g.p("p3").cash;
+    const ev = g.do("p1", { type: "declareBankruptcy", confirmed: true });
+    expect(ev).toContainEqual({ type: "paidBank", player: "p3", amount: 80, reason: "inheritFee" });
+    expect(g.prop(15)).toMatchObject({ owner: "p3", mortgaged: true });
+    expect(g.prop(16)).toMatchObject({ owner: "p3", mortgaged: false });
+    expect(g.p("p3").cash).toBe(before + 50 - 80);
+    expect(g.p("p3").debt).toBeNull();
+  });
+
+  it("charges nothing when no inherited property is mortgaged", () => {
+    const g = inDebtToP3();
+    g.give("p1", 16);
+    const ev = g.do("p1", { type: "declareBankruptcy", confirmed: true });
+    expect(types(ev)).not.toContain("paidBank");
+  });
+
+  it("charges nothing when the bank is the creditor", () => {
+    const g = started(3);
+    g.give("p1", 15);
+    g.prop(15).mortgaged = true;
+    g.p("p1").cash = 100;
+    const ev = g.roll(2, 3); // tax 2000, more than p1 has
+    expect(ev).toContainEqual(expect.objectContaining({ type: "inDebt", player: "p1", creditor: "bank" }));
+    const out = g.do("p1", { type: "declareBankruptcy", confirmed: true });
+    expect(out.filter((e) => e.type === "paidBank")).toEqual([]);
+    expect(g.prop(15)).toMatchObject({ owner: null, mortgaged: false });
+  });
+
+  it("puts a creditor who cannot pay the fee into debt settlement owing the bank, off their turn", () => {
+    const g = inDebtToP3();
+    g.give("p1", 31, 34); // mortgage values 1600 each: fees 160 + 160
+    g.prop(31).mortgaged = true;
+    g.prop(34).mortgaged = true;
+    g.p("p3").cash = 100;
+    g.give("p3", 16); // something p3 can mortgage (Malate, mortgage value 900)
+    const ev = g.do("p1", { type: "declareBankruptcy", confirmed: true });
+    expect(ev).toContainEqual({ type: "inDebt", player: "p3", creditor: "bank", amount: 320 });
+    expect(g.p("p3").debt).toMatchObject({ creditor: "bank", amount: 320 });
+    expect(g.turnPlayer).toBe("p2");
+    expect(g.state.turn!.player).not.toBe("p3");
+
+    // Other devices cannot settle, mortgage for, or declare bankruptcy on p3's behalf.
+    g.refuse("p2", { type: "mortgage", square: 16, confirmed: true }, "not_owner");
+    g.refuse("p4", { type: "declareBankruptcy", confirmed: true }, "not_your_turn");
+
+    // p3 mortgages off-turn; the debt is paid automatically once cash covers it.
+    const paid = g.do("p3", { type: "mortgage", square: 16, confirmed: true });
+    expect(paid).toContainEqual({ type: "debtPaid", player: "p3", creditor: "bank", amount: 320 });
+    expect(g.p("p3").debt).toBeNull();
+    expect(g.turnPlayer).toBe("p2");
+  });
+
+  it("keeps a creditor in fee debt from rolling on their turn until it is paid", () => {
+    const g = inDebtToP3();
+    g.give("p1", 31, 34);
+    g.prop(31).mortgaged = true;
+    g.prop(34).mortgaged = true;
+    g.p("p3").cash = 0;
+    g.do("p1", { type: "declareBankruptcy", confirmed: true });
+    g.do("p2", { type: "roll" }, diceSeq(1, 2));
+    while (g.turnPlayer === "p2") {
+      if (g.state.turn!.pendingBuy !== null) g.do("p2", { type: "decline" });
+      else g.do("p2", { type: "endTurn" });
+    }
+    expect(g.turnPlayer).toBe("p3");
+    expect(g.p("p3").debt).toMatchObject({ creditor: "bank", amount: 320 });
+    g.refuse("p3", { type: "roll" }, "in_debt");
+    g.refuse("p3", { type: "endTurn" }, "in_debt");
+  });
+
+  it("lets the turn timer settle the fee, or make the creditor bankrupt to the bank", () => {
+    const g = started(4, { turnSeconds: 60 });
+    g.give("p3", 7, 8, 10);
+    for (const i of [7, 8, 10]) g.prop(i).level = 5;
+    g.p("p1").cash = 0;
+    g.roll(3, 4);
+    g.give("p1", 31, 34);
+    g.prop(31).mortgaged = true;
+    g.prop(34).mortgaged = true;
+    g.p("p3").cash = 0;
+    g.do("p1", { type: "declareBankruptcy", confirmed: true });
+    // p3 owns 31, 34 (already mortgaged) and 7, 8, 10 with buildings: selling raises plenty.
+    g.tick(60_000); // p2's turn runs out
+    expect(g.turnPlayer).toBe("p3");
+    g.tick(60_000); // p3's turn runs out: liquidation pays the fee
+    expect(g.p("p3").debt).toBeNull();
+    expect(g.p("p3").inGame).toBe(true);
+  });
+
+  it("does not charge the fee when the bankruptcy ends the game", () => {
+    const g = started(2);
+    g.give("p2", 7, 8, 10);
+    for (const i of [7, 8, 10]) g.prop(i).level = 5;
+    g.p("p1").cash = 0;
+    g.give("p1", 15);
+    g.prop(15).mortgaged = true;
+    g.roll(3, 4);
+    const ev = g.do("p1", { type: "declareBankruptcy", confirmed: true });
+    expect(types(ev)).toContain("ended");
+    expect(ev.filter((e) => e.type === "paidBank")).toEqual([]);
+  });
+});
+
+describe("saved games from before debt moved to the player", () => {
+  it("moves a turn's debt onto the current player", () => {
+    const g = inDebtToP3();
+    const old = JSON.parse(JSON.stringify(g.state));
+    const debt = old.players[0].debt;
+    for (const p of old.players) delete p.debt;
+    old.turn.debt = debt;
+    const s = upgradeState(old);
+    expect(s.players[0]!.debt).toEqual(debt);
+    expect(s.players[1]!.debt).toBeNull();
+    expect("debt" in s.turn!).toBe(false);
   });
 });

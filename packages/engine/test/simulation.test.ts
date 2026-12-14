@@ -44,7 +44,7 @@ function candidateActions(s: GameState, rnd: () => number): { actor: string; act
   const p = s.players.find((x) => x.id === me)!;
   const mine = Object.entries(s.properties).filter(([, v]) => v.owner === me).map(([k]) => Number(k));
   const out: { actor: string; action: Action }[] = [];
-  if (t.debt) {
+  if (p.debt) {
     for (const i of mine) out.push({ actor: me, action: { type: "sellBuilding", square: i } }, { actor: me, action: { type: "mortgage", square: i, confirmed: true } });
     out.push({ actor: me, action: { type: "declareBankruptcy", confirmed: true } });
     return out;

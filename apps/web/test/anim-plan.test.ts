@@ -132,7 +132,7 @@ describe("planner: money, property and card moments (5.2)", () => {
   it("shows which properties a trade moved, with no coins and no amount", () => {
     const f = started(3);
     const before = fromPublic(f.pub());
-    const events: GameEvent[] = [{ type: "traded", a: "s1", b: "s2", aGave: { properties: [7], releaseCards: 0 }, bGave: { properties: [1, 3], releaseCards: 1 } }];
+    const events: GameEvent[] = [{ type: "traded", a: "s1", b: "s2", aGave: { properties: [7], releaseCards: 0, cash: false }, bGave: { properties: [1, 3], releaseCards: 1, cash: false } }];
     const { steps } = planTimeline(events, before);
     expect(steps.some((s) => s.kind === "coins")).toBe(false);
     expect(steps.map((s) => (s.kind === "stamp" ? [s.square, s.owner] : null))).toEqual([

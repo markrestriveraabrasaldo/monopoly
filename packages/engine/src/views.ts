@@ -27,6 +27,8 @@ export interface PublicView {
     detentionTries: number | null;
     connected: boolean;
     autoPlayedTurns: number;
+    /** What the player owes, already public through the inDebt event; can be off-turn for inherited-mortgage fees. */
+    debt: { creditor: Creditor; amount: number } | null;
   }[];
   properties: GameState["properties"];
   turn: {
@@ -88,6 +90,7 @@ export function publicView(s: GameState): PublicView {
       detentionTries: p.detention,
       connected: p.connected,
       autoPlayedTurns: p.autoPlayedTurns,
+      debt: p.debt ? { creditor: p.debt.creditor, amount: p.debt.amount } : null,
     })),
     properties: clone(s.properties),
     turn: s.turn
@@ -98,7 +101,7 @@ export function publicView(s: GameState): PublicView {
           doubles: s.turn.doubles,
           lastDice: s.turn.lastDice ? [...s.turn.lastDice] : null,
           pendingBuy: s.turn.pendingBuy,
-          debt: s.turn.debt ? { creditor: s.turn.debt.creditor, amount: s.turn.debt.amount } : null,
+          debt: debtOfCurrent(s),
         }
       : null,
     clocks: { turnRemainingMs: s.clocks.turnRemainingMs, gameRemainingMs: s.clocks.gameRemainingMs },
@@ -123,4 +126,9 @@ export function privateView(s: GameState, seat: SeatId): PrivateView | null {
     releaseCards: p.releaseCards.map((id) => ({ id, text: CARD_TEXT[id] ?? "" })),
     offer,
   };
+}
+
+function debtOfCurrent(s: GameState): { creditor: Creditor; amount: number } | null {
+  const d = s.players.find((p) => p.id === s.turn?.player)?.debt;
+  return d ? { creditor: d.creditor, amount: d.amount } : null;
 }

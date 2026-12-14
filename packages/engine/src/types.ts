@@ -31,6 +31,8 @@ export interface Player {
   position: number;
   inGame: boolean;
   outReason: "bankrupt" | "removed" | "left" | null;
+  /** What this player owes and must raise before rolling or ending a turn. Can be set off-turn (inherited-mortgage fees). */
+  debt: Debt | null;
   /** Number of failed release attempts so far, or null when not detained. */
   detention: number | null;
   releaseCards: string[];
@@ -63,7 +65,6 @@ export interface TurnState {
   doubles: number;
   lastDice: [number, number] | null;
   pendingBuy: number | null;
-  debt: Debt | null;
 }
 
 export interface Bundle {
@@ -185,7 +186,7 @@ export type GameEvent =
   | { type: "declined"; player: SeatId; square: number }
   | { type: "rentPaid"; from: SeatId; to: SeatId; square: number; amount: number }
   | { type: "taxPaid"; player: SeatId; square: number; amount: number }
-  | { type: "paidBank"; player: SeatId; amount: number; reason: "card" | "releaseFee" | "tradeFee" | "liftMortgage" }
+  | { type: "paidBank"; player: SeatId; amount: number; reason: "card" | "releaseFee" | "tradeFee" | "liftMortgage" | "inheritFee" }
   | { type: "gotFromBank"; player: SeatId; amount: number }
   | { type: "cardDrawn"; player: SeatId; deck: DeckId; card: string; text: string }
   | { type: "detained"; player: SeatId; reason?: "threeDoubles" | "square" | "card" }
@@ -199,7 +200,7 @@ export type GameEvent =
   | { type: "unmortgaged"; player: SeatId; square: number }
   | { type: "offerOpened"; from: SeatId; to: SeatId }
   | { type: "offerClosed"; from: SeatId; to: SeatId; outcome: "declined" | "withdrawn" | "cancelled" | "countered" | "failed" }
-  | { type: "traded"; a: SeatId; b: SeatId; aGave: { properties: number[]; releaseCards: number }; bGave: { properties: number[]; releaseCards: number } }
+  | { type: "traded"; a: SeatId; b: SeatId; aGave: { properties: number[]; releaseCards: number; cash: boolean }; bGave: { properties: number[]; releaseCards: number; cash: boolean } }
   | { type: "autoPlayed"; player: SeatId; by: "timer" | "host" }
   | { type: "waiting"; player: SeatId }
   | { type: "paused" }
