@@ -7,6 +7,7 @@ import { Qr } from "../components/Qr";
 import { moveLink } from "../lib/routes";
 import type { PhoneProps } from "./types";
 import { useAction } from "./useAction";
+import { Icon } from "../components/Icon";
 
 export interface SessionProps extends PhoneProps {
   roomId: string;
@@ -52,7 +53,7 @@ export function Session({ pub, priv, act, roomId, transfer, requestTransfer, ori
           <h2>Host controls</h2>
           <section className="settings-card" aria-label="Game">
             <h3 className="settings-card-title">
-              <span aria-hidden="true">⏯</span> Game
+              <Icon name="dice" /> Game
             </h3>
             <SettingRow title={pub.paused ? "The game is paused" : "The game is running"} hint={pub.paused ? "Clocks are stopped." : "Pause stops every clock."}>
               {pub.paused ? (
@@ -87,7 +88,7 @@ export function Session({ pub, priv, act, roomId, transfer, requestTransfer, ori
           </section>
           <section className="settings-card" aria-label="Board screen">
             <h3 className="settings-card-title">
-              <span aria-hidden="true">📺</span> Board screen
+              <Icon name="tv" /> Board screen
             </h3>
             {setSound && sound !== null && (
               <SettingRow title="Sound effects" hint="Dice, steps and coins on the board's speakers.">
@@ -173,7 +174,7 @@ export function Session({ pub, priv, act, roomId, transfer, requestTransfer, ori
       {!isHost && (
         <section className="settings-card" aria-label="Board settings">
           <h3 className="settings-card-title">
-            <span aria-hidden="true">📺</span> Board settings
+            <Icon name="tv" /> Board settings
           </h3>
           <p className="setting-hint">Only the host, {pub.players.find((p) => p.id === pub.host)?.nickname ?? "the host"}, can change the board's sound, music and motion, pause the game or start a new one.</p>
         </section>

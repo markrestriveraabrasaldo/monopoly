@@ -3,6 +3,7 @@ import type { MusicCommand, NowPlaying } from "@mte/engine";
 import { PLAYLIST_TITLE } from "../board/BoardMusic";
 import { playlistId } from "../lib/playlist";
 import { SettingRow, Toggle } from "../components/Toggle";
+import { Icon } from "../components/Icon";
 
 export interface HostMusicProps {
   music: { on: boolean; playlist: string | null } | null;
@@ -32,7 +33,7 @@ export function HostMusic({ music, send, nowPlaying = null, control }: HostMusic
   return (
     <section className="settings-card host-music" aria-label="Board music">
       <h3 className="settings-card-title">
-        <span aria-hidden="true">♪</span> Music
+        <Icon name="music" /> Music
       </h3>
       <SettingRow title="Music on the board" hint={music.playlist ? "Your YouTube songs" : "The game's own tune"}>
         <Toggle on={music.on} label="Board music" onChange={(on) => send({ on })} />
@@ -46,13 +47,21 @@ export function HostMusic({ music, send, nowPlaying = null, control }: HostMusic
           {control && (
             <div className="np-controls">
               <button type="button" aria-label="Previous song" onClick={() => control("previous")}>
-                ⏮ Back
+                <Icon name="previous" /> Back
               </button>
               <button type="button" aria-label={nowPlaying?.playing ? "Pause" : "Play"} onClick={() => control(nowPlaying?.playing ? "pause" : "play")}>
-                {nowPlaying?.playing ? "⏸ Pause" : "▶ Play"}
+                {nowPlaying?.playing ? (
+                  <>
+                    <Icon name="pause" /> Pause
+                  </>
+                ) : (
+                  <>
+                    <Icon name="play" /> Play
+                  </>
+                )}
               </button>
               <button type="button" aria-label="Next song" onClick={() => control("next")}>
-                Next ⏭
+                Next <Icon name="next" />
               </button>
             </div>
           )}

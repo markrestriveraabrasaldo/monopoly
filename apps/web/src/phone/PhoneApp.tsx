@@ -20,6 +20,7 @@ import { Results } from "./Results";
 import { Session } from "./Session";
 import { Trade } from "./Trade";
 import { useTurnPulse } from "./useTurnPulse";
+import { Icon } from "../components/Icon";
 
 type Tab = "hand" | "manage" | "trade" | "options";
 
@@ -136,7 +137,7 @@ export function PhoneApp({ roomId, joinSecret, moveCode }: { roomId: string; joi
         )}
         <header className="phone-top">
           <span>{me?.nickname}</span>
-          {turnMs !== null && pub.phase === "playing" && <span aria-label="Turn timer">⏱ {formatClock(turnMs)}</span>}
+          {turnMs !== null && pub.phase === "playing" && <span aria-label="Turn timer"><Icon name="timer" /> {formatClock(turnMs)}</span>}
           {gameMs !== null && pub.phase === "playing" && <span aria-label="Game clock">{formatClock(gameMs)} left</span>}
         </header>
         {pub.paused && <p className="banner">The host paused the game.</p>}
