@@ -1,5 +1,5 @@
 import type { GameEvent, PublicView } from "@mte/engine";
-import { applySteps, fromPublic, planTimeline, totalMs, type MotionLevel, type Shown, type Step } from "./plan";
+import { applySteps, behindMs, fromPublic, isMoment, planTimeline, prioritize, totalMs, type MotionLevel, type Shown, type Step } from "./plan";
 
 /** Where the motion happens. The real one drives the page; tests use a fake. */
 export interface Stage {
@@ -66,8 +66,10 @@ export class Animator {
       return;
     }
     this.queue.push(...plan.steps);
+    // The celebration plays first: anything still queued before it is cut short.
+    if (plan.steps.some((st) => st.kind === "celebrate")) this.queue = prioritize(this.queue);
     this.projected = applySteps(base, plan.steps);
-    if (this.queuedMs > MAX_BEHIND_MS) return this.snapTo(pub);
+    if (behindMs(this.queue) > MAX_BEHIND_MS) return this.snapTo(pub);
     if (!this.running) void this.run();
   }
 
@@ -112,8 +114,9 @@ export class Animator {
     const gen = this.generation;
     while (this.queue.length) {
       const step = this.queue.shift()!;
-      const remaining = step.ms + totalMs(this.queue);
-      const rate = remaining > NORMAL_SPEED_MS ? Math.min(4, Math.max(2, remaining / 2000)) : 1;
+      // Big moments keep their own pace; only ordinary motion speeds up to catch up.
+      const remaining = behindMs([step, ...this.queue]);
+      const rate = isMoment(step) || remaining <= NORMAL_SPEED_MS ? 1 : Math.min(4, Math.max(2, remaining / 2000));
       this.shown = applySteps(this.shown!, [step]);
       this.emit(this.shown);
       this.opts.onStep?.(step);
