@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import type { MotionLevel, MusicCommand, NowPlaying, PointAt, SeatId, ServerError, ServerMessage } from "@mte/engine";
+import type { MotionLevel, MusicCommand, NowPlaying, PointAt, SeatId, ServerError, ServerMessage, TutorialState } from "@mte/engine";
 import { RoomConnection, type ConnectionStatus, type Hello, type RoomSnapshot, type SocketFactory } from "./net";
 
 export interface RejoinRequest {
@@ -32,6 +32,8 @@ export interface RoomHandle {
   motion: MotionLevel | null;
   /** Counts the times someone chose a level while this screen was connected, even the level it already had. */
   motionChosen: number;
+  /** Where the voice tutorial is, its language and whether tips are on (null until the room says). */
+  tutorial: TutorialState | null;
   /** On the board: the host's last play, pause or next, numbered so the same command twice is seen twice. */
   musicCommand: { cmd: MusicCommand; n: number } | null;
   /** On the host's phone: what the board's playlist plays now. */
@@ -59,6 +61,7 @@ export function useRoom(roomId: string, hello: Hello | null, factory?: SocketFac
   const [motionChosen, setMotionChosen] = useState(0);
   // The first motion message after each welcome is the saved level. It is only news if it changed while we were away.
   const motionSaved = useRef<{ next: boolean; known: MotionLevel | null | undefined }>({ next: false, known: undefined });
+  const [tutorial, setTutorial] = useState<TutorialState | null>(null);
   const [musicCommand, setMusicCommand] = useState<RoomHandle["musicCommand"]>(null);
   const [nowPlaying, setNowPlaying] = useState<NowPlaying | null>(null);
   const [pointed, setPointed] = useState<RoomHandle["pointed"]>(null);
@@ -115,6 +118,9 @@ export function useRoom(roomId: string, hello: Hello | null, factory?: SocketFac
             }
             setMotion(m.level);
             return;
+          case "tutorial":
+            setTutorial(m.state);
+            return;
           case "musicControl":
             setMusicCommand((c) => ({ cmd: m.cmd, n: (c?.n ?? 0) + 1 }));
             return;
@@ -139,5 +145,5 @@ export function useRoom(roomId: string, hello: Hello | null, factory?: SocketFac
     };
   }, [roomId, factory]);
 
-  return { conn, snap, status, role, seat, fatal, lastError, messages, rejoinOptions, rejoinPending, rejoinRequests, sound, music, motion, motionChosen, musicCommand, nowPlaying, pointed };
+  return { conn, snap, status, role, seat, fatal, lastError, messages, rejoinOptions, rejoinPending, rejoinRequests, sound, music, motion, motionChosen, tutorial, musicCommand, nowPlaying, pointed };
 }
