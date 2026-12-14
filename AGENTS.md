@@ -9,6 +9,8 @@ Shared rules for every AI coding agent (Claude Code, Codex, Cursor, Copilot and 
 - **Commands** (run from the repo root):
   - `install`: `pnpm install`
   - `dev`: `pnpm dev` (builds the web app, then serves everything on http://localhost:8787)
+  - `dev with test shortcuts`: `pnpm dev:test` (http://localhost:8790, with the test-only dice and clock hooks on; never deploy with them)
+  - `all checks`: `pnpm check` (test, lint and typecheck)
   - `test`: `pnpm test`
   - `lint`: `pnpm lint`
   - `typecheck`: `pnpm typecheck`
