@@ -441,3 +441,5 @@ aside:not(:has(.now-playing)) .history { max-height: 30vh; }
 .host-now-playing .np-title { font-size: 1rem; }
 .host-now-playing .np-artist { font-size: 0.9rem; }
 .host-now-playing .note { margin: 0.2rem 0; color: var(--yellow); font-weight: 700; }
+.np-controls { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.5rem; margin-top: 0.3rem; }
+.np-controls button { padding: 0.55rem 0.3rem; font-size: 0.95rem; white-space: nowrap; }

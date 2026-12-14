@@ -48,15 +48,15 @@ export function HostMusic({ music, send, nowPlaying = null, control }: HostMusic
               {nowPlaying?.artist && <span className="np-artist">{nowPlaying.artist}</span>}
               {nowPlaying?.needsTap && <p className="note">The board's browser started it muted. Tap the board once to hear it.</p>}
               {control && (
-                <div className="row wrap">
-                  <button type="button" onClick={() => control("previous")}>
-                    Previous song
+                <div className="np-controls">
+                  <button type="button" aria-label="Previous song" onClick={() => control("previous")}>
+                    ⏮ Back
                   </button>
-                  <button type="button" onClick={() => control(nowPlaying?.playing ? "pause" : "play")}>
-                    {nowPlaying?.playing ? "Pause" : "Play"}
+                  <button type="button" aria-label={nowPlaying?.playing ? "Pause" : "Play"} onClick={() => control(nowPlaying?.playing ? "pause" : "play")}>
+                    {nowPlaying?.playing ? "⏸ Pause" : "▶ Play"}
                   </button>
-                  <button type="button" onClick={() => control("next")}>
-                    Next song
+                  <button type="button" aria-label="Next song" onClick={() => control("next")}>
+                    Next ⏭
                   </button>
                 </div>
               )}
