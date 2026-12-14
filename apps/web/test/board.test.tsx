@@ -84,14 +84,14 @@ describe("history, banners and results (12.3)", () => {
   it("describes a completed trade with properties and no cash amount", () => {
     const f = started(3);
     const events: GameEvent[] = [
-      { type: "traded", a: "s1", b: "s2", aGave: { properties: [7], releaseCards: 0, cash: false }, bGave: { properties: [1, 3], releaseCards: 1, cash: false } },
+      { type: "traded", a: "s1", b: "s2", aGave: { properties: [7], releaseCards: 0, cash: false }, bGave: { properties: [1, 3], releaseCards: 1, cash: true } },
       { type: "rentPaid", from: "s3", to: "s1", square: 7, amount: 70 },
     ];
     const pub = f.pub();
     const { result } = renderHook(() => useHistory(events, pub));
     render(<History lines={result.current} />);
     const text = screen.getByLabelText("Game history").textContent ?? "";
-    expect(text).toContain("Ana and Ben traded: Ana gave Sampaloc, Ben gave Tondo, Paco and a release card");
+    expect(text).toContain("Ana and Ben traded: Ana gave Sampaloc · Ben gave Tondo, Paco, a release card + cash");
     expect(text).toContain("Carla paid ₱70 rent to Ana for Sampaloc");
     expect(text.split("traded")[1]!.split("Carla")[0]).not.toMatch(/₱/);
   });

@@ -569,6 +569,8 @@ function goOut(s: GameState, p: Player, reason: "bankrupt" | "removed" | "left",
   if (!p.inGame) return;
   const wasCurrent = s.turn?.player === p.id;
   const inherited: number[] = [];
+  const owned = Object.entries(s.properties).filter(([, prop]) => prop.owner === p.id).map(([k]) => Number(k));
+  const owed = reason === "bankrupt" && p.debt ? { amount: p.debt.amount, for: p.debt.for, ...(p.debt.square !== undefined ? { square: p.debt.square } : {}) } : null;
   for (const [k, prop] of Object.entries(s.properties)) {
     if (prop.owner !== p.id) continue;
     const i = Number(k);
@@ -597,7 +599,8 @@ function goOut(s: GameState, p: Player, reason: "bankrupt" | "removed" | "left",
   p.outOrder = s.players.filter((x) => x.outOrder !== null && x.outOrder !== undefined).length + 1;
   p.detention = null;
   p.debt = null;
-  events.push({ type: "out", player: p.id, reason, creditor: reason === "bankrupt" ? creditor : null });
+  p.outDetail = { creditor: reason === "bankrupt" ? creditor : null, properties: owned, owed };
+  events.push({ type: "out", player: p.id, reason, creditor: reason === "bankrupt" ? creditor : null, properties: owned, owed });
   if (creditor !== "bank") chargeInheritFee(s, player(s, creditor), inherited, events);
   if (s.offer && (s.offer.from === p.id || s.offer.to === p.id)) cancelOffer(s, "cancelled", events);
   handOffHost(s, p.id, events);
@@ -743,6 +746,7 @@ export function upgradeState(state: GameState): GameState {
   for (const p of s.players) {
     if (p.debt === undefined) p.debt = null;
     if (p.outOrder === undefined) p.outOrder = null;
+    if (p.outDetail === undefined) p.outDetail = null;
   }
   if (s.turn && "debt" in s.turn) {
     const old = s.turn.debt ?? null;
@@ -836,6 +840,7 @@ const HANDLERS: Handlers = {
       inGame: true,
       outReason: null,
       outOrder: null,
+      outDetail: null,
       debt: null,
       detention: null,
       releaseCards: [],
@@ -1100,7 +1105,7 @@ const HANDLERS: Handlers = {
     if (s.phase === "lobby") {
       handOffHost(s, p.id, events);
       s.players = s.players.filter((x) => x.id !== p.id);
-      events.push({ type: "out", player: p.id, reason: "left", creditor: null });
+      events.push({ type: "out", player: p.id, reason: "left", creditor: null, properties: [], owed: null });
       return;
     }
     handOffHost(s, p.id, events);

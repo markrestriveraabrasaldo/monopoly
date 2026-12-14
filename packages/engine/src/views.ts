@@ -1,7 +1,7 @@
 import { clone } from "./clone";
 import { manilaContent as C } from "./content/manila";
 import { netWorth, openingWaiting } from "./engine";
-import type { Creditor, Debt, DebtFor, GameState, OpeningRoll, SeatId, Settings, TradeOffer } from "./types";
+import type { Creditor, Debt, DebtFor, OutDetail, GameState, OpeningRoll, SeatId, Settings, TradeOffer } from "./types";
 
 /** What the board and every phone may see. Never contains cash, held cards, offer contents or deck order. */
 export interface PublicView {
@@ -31,6 +31,8 @@ export interface PublicView {
     debt: { creditor: Creditor; amount: number; for: DebtFor; square?: number } | null;
     /** 1 for the first player out of this game, and so on; null while still in. */
     outOrder: number | null;
+    /** Who received their things, what they owned and what they could not pay; null while still in. */
+    outDetail: OutDetail | null;
   }[];
   properties: GameState["properties"];
   turn: {
@@ -94,6 +96,7 @@ export function publicView(s: GameState): PublicView {
       autoPlayedTurns: p.autoPlayedTurns,
       debt: p.debt ? publicDebt(p.debt) : null,
       outOrder: p.outOrder ?? null,
+      outDetail: p.outDetail ? clone(p.outDetail) : null,
     })),
     properties: clone(s.properties),
     turn: s.turn

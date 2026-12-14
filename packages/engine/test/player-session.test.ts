@@ -64,7 +64,7 @@ describe("removing and kicking", () => {
     g.do(null, { type: "disconnect", seat: "p2" });
     g.refuse("p1", { type: "remove", seat: "p2" }, "needs_confirmation");
     const ev = g.do("p1", { type: "remove", seat: "p2", confirmed: true });
-    expect(ev).toContainEqual({ type: "out", player: "p2", reason: "removed", creditor: null });
+    expect(ev).toContainEqual(expect.objectContaining({ type: "out", player: "p2", reason: "removed", creditor: null, owed: null }));
     expect(g.prop(7).owner).toBeNull();
     expect(g.prop(8)).toEqual({ owner: null, level: 0, mortgaged: false });
     expect(g.p("p2").inGame).toBe(false);

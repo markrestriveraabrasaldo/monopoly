@@ -34,6 +34,8 @@ export function nextStep(pub: PublicView, seat: SeatId, releaseCards = 0): strin
   if (pub.openOffer?.to === seat) return `${name(pub.openOffer.from)} sent you a trade offer. Answer it in Trade.`;
   const t = pub.turn;
   if (!t) return null;
+  if (me.debt && t.player !== seat)
+    return `You owe ${money(me.debt.amount)} to ${name(me.debt.creditor)}${me.debt.for === "inheritFee" ? " for the mortgaged properties you received" : ""}. Sell buildings or mortgage in Properties to raise it now; it is paid as soon as you have enough. You can't roll until it is paid.`;
   if (t.player !== seat)
     return `While you wait, you can manage your properties or offer ${name(t.player)} a trade.`;
 

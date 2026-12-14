@@ -68,7 +68,8 @@ describe("bankruptcy", () => {
     g.p("p1").releaseCards = ["s8"];
     g.refuse("p1", { type: "declareBankruptcy" }, "needs_confirmation");
     const ev = g.do("p1", { type: "declareBankruptcy", confirmed: true });
-    expect(ev).toContainEqual({ type: "out", player: "p1", reason: "bankrupt", creditor: "p2" });
+    expect(ev).toContainEqual({ type: "out", player: "p1", reason: "bankrupt", creditor: "p2", properties: [1, 3, 4, 6], owed: { amount: 4340, for: "rent", square: 7 } });
+    expect(g.p("p1").outDetail).toEqual({ creditor: "p2", properties: [1, 3, 4, 6], owed: { amount: 4340, for: "rent", square: 7 } });
     expect(g.prop(1)).toMatchObject({ owner: "p2", level: 0 });
     expect(g.prop(6)).toMatchObject({ owner: "p2", mortgaged: true });
     // Classic rule: p2 pays the bank 10% of the mortgage value of square 6, which stays mortgaged.

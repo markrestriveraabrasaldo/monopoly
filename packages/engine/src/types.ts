@@ -33,6 +33,7 @@ export interface Player {
   outReason: "bankrupt" | "removed" | "left" | null;
   /** 1 for the first player to go out of this game, 2 for the second, and so on. Public, like the out event. */
   outOrder: number | null;
+  outDetail: OutDetail | null;
   /** What this player owes and must raise before rolling or ending a turn. Can be set off-turn (inherited-mortgage fees). */
   debt: Debt | null;
   /** Number of failed release attempts so far, or null when not detained. */
@@ -49,6 +50,21 @@ export interface PropertyState {
   /** 0-4 houses, 5 = tower. */
   level: number;
   mortgaged: boolean;
+}
+
+/** What a bankrupt player could not pay, for the screens. */
+export interface OwedNote {
+  amount: number;
+  for: DebtFor;
+  square?: number;
+}
+
+/** How a player went out: public, so a phone that reconnects can still explain it. */
+export interface OutDetail {
+  creditor: Creditor | null;
+  /** The squares they owned when they went out. */
+  properties: number[];
+  owed: OwedNote | null;
 }
 
 /** What a debt is for, so the screens can explain it. */
@@ -216,7 +232,7 @@ export type GameEvent =
   | { type: "hostChanged"; host: SeatId }
   | { type: "connected"; player: SeatId }
   | { type: "disconnected"; player: SeatId }
-  | { type: "out"; player: SeatId; reason: "bankrupt" | "removed" | "left"; creditor: Creditor | null }
+  | { type: "out"; player: SeatId; reason: "bankrupt" | "removed" | "left"; creditor: Creditor | null; properties: number[]; owed: OwedNote | null }
   | { type: "finalTurn" }
   | { type: "ended"; winners: SeatId[]; reason: "lastStanding" | "timeLimit" | "newGame"; by?: SeatId | "board" };
 
