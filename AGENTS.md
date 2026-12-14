@@ -8,8 +8,8 @@ Shared rules for every AI coding agent (Claude Code, Codex, Cursor, Copilot and 
 - **Stack:** TypeScript everywhere, pnpm workspaces. `packages/engine` is the pure rules engine (no I/O). `apps/server` is a Cloudflare Worker with one SQLite-backed Durable Object per room (WebSockets, alarms). `apps/web` is a React + Vite single-page app with a board view and a phone view. Tests use Vitest (`@cloudflare/vitest-plugin` for the server) and Playwright for end-to-end.
 - **Commands** (run from the repo root):
   - `install`: `pnpm install`
-  - `dev`: `pnpm dev` (builds the web app, then serves everything on http://localhost:8787)
-  - `dev with test shortcuts`: `pnpm dev:test` (http://localhost:8790, with the test-only dice and clock hooks on; never deploy with them)
+  - `dev`: `pnpm dev` (builds the web app, then serves everything on port 8787 to this machine and the local Wi-Fi; open the board at http://<laptop's Wi-Fi IP>:8787 so the QR points phones there)
+  - `dev with test shortcuts`: `pnpm dev:test` (port 8790, also on the local Wi-Fi, with the test-only dice and clock hooks on; never deploy with them)
   - `all checks`: `pnpm check` (test, lint and typecheck)
   - `test`: `pnpm test`
   - `lint`: `pnpm lint`
