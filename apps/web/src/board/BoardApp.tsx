@@ -16,11 +16,12 @@ import { gameClockRunning, turnTimerRunning } from "../lib/clocks";
 import { money, nameOf, reasonText, setColor, tokenOf } from "../lib/format";
 import { joinLink } from "../lib/routes";
 import { useRoom } from "../lib/useRoom";
-import { Results } from "../phone/Results";
+import { MomentLayer, ResultsBoard } from "./Moments";
 import { Board } from "./Board";
 import { History, useHistory } from "./History";
 import { PlayerList } from "./PlayerList";
 import { useAnimatedBoard } from "./useAnimatedBoard";
+import { useNudge } from "./useNudge";
 import { Icon } from "../components/Icon";
 
 export function BoardApp({ roomId, boardSecret, joinSecret, origin = location.origin }: { roomId: string; boardSecret: string; joinSecret: string | null; origin?: string }) {
@@ -34,6 +35,7 @@ export function BoardApp({ roomId, boardSecret, joinSecret, origin = location.or
     if (room.motion) setLevel(room.motion);
   }, [room.motion, setLevel]);
   const lines = useHistory(room.snap?.events, latestPub);
+  const nudge = useNudge(latestPub);
   const receivedAt = room.snap?.receivedAt ?? Date.now();
   const turnMs = useCountdown(latestPub?.clocks.turnRemainingMs ?? null, receivedAt, latestPub ? turnTimerRunning(latestPub) : false);
   const gameMs = useCountdown(latestPub?.clocks.gameRemainingMs ?? null, receivedAt, latestPub ? gameClockRunning(latestPub) : false);
@@ -100,16 +102,28 @@ export function BoardApp({ roomId, boardSecret, joinSecret, origin = location.or
   );
 
   return (
-    <main className={`board-page${latestPub.paused ? " paused" : ""}`} ref={(el) => void (anim.rootRef.current = el)}>
+    <main className={`board-page motion-${anim.level}${latestPub.paused ? " paused" : ""}`} ref={(el) => void (anim.rootRef.current = el)}>
       {room.status !== "open" && <p className="banner warn">Reconnecting…</p>}
       {anim.slowNotice && <p className="banner">This screen was struggling, so the board switched to simple motion.</p>}
       <div className="board-layout">
-        <Board pub={pub}>
+        <Board
+          pub={pub}
+          overlay={
+            <>
+              <MomentLayer shown={shown} level={anim.level} />
+              {nudge && !shown.moment && (
+                <p className="nudge" role="status" data-nudge>
+                  {nudge}
+                </p>
+              )}
+            </>
+          }
+        >
           <CenterPanel pub={latestPub} shown={shown} latest={lines[0] ?? null} />
         </Board>
         <aside className="sidebar">
           <SideHeader turnMs={turnMs} gameMs={gameMs} />
-          <PlayerList pub={pub} />
+          <PlayerList pub={pub} latest={latestPub} />
           <div className="side-row">
             <History lines={lines} pub={latestPub} />
             {link && pub.phase === "playing" && <RejoinQr link={link} />}
@@ -280,10 +294,12 @@ export function CenterPanel({ pub, shown, latest = null }: { pub: PublicView; sh
   const stagePub = view.pub;
   const name = nameOf(pub);
   const current = stagePub.players.find((p) => p.id === stagePub.turn?.player);
+  // The celebration draws over the whole board; the results follow once it is done.
+  if (pub.phase === "ended" && (view.moment || view.pub.phase !== "ended")) return <div className="center-panel" />;
   if (pub.phase === "ended")
     return (
       <div className="results-wrap">
-        <Results pub={pub} />
+        <ResultsBoard pub={pub} />
         <NewGameButton confirmFirst={false} className="primary big" />
       </div>
     );

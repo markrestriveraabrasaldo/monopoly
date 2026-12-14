@@ -20,8 +20,6 @@ export function nameOf(pub: PublicView): (id: SeatId | "bank" | null) => string 
   };
 }
 
-const list = (squares: number[]) => (squares.length ? squares.map(squareName).join(", ") : "nothing");
-
 /** One line of public history. Never includes cash balances or trade cash. */
 export function describeEvent(e: GameEvent, name: (id: SeatId | "bank" | null) => string): string | null {
   switch (e.type) {

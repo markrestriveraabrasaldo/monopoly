@@ -486,3 +486,105 @@ p.setting-hint { margin: 0.2rem 0 0.5rem; }
 /* Drawn icons (components/Icon.tsx) sit on the text line, a little larger than the letters. */
 .icon { width: 1.25em; height: 1.25em; vertical-align: -0.28em; flex: none; display: inline-block; }
 .np-controls .icon, .settings-card-title .icon { width: 1.35em; height: 1.35em; }
+
+/* ---- Big moments (finish-look-and-feel): drawn over the board, words always readable. */
+.moment-layer { position: absolute; inset: 0; pointer-events: none; z-index: 8; container-type: inline-size; }
+.moment-layer .parade { position: absolute; inset: 0; z-index: 1; overflow: hidden; }
+.moment-layer .confetti { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 2; }
+.board.parading .token-layer { opacity: 0; }
+.drawn { display: block; }
+.parade-car, .broke-car, .tow-truck, .smoke-puff, .trade-card, .trade-note, .coin, .plus-one, .rent-tag, .amount-pill { position: absolute; pointer-events: none; }
+.parade-car svg, .broke-car svg, .tow-truck svg, .smoke-puff svg, .trade-note svg { display: block; width: 100%; height: auto; }
+.parade-car { filter: drop-shadow(0 0.4cqw 0.2cqw rgba(0, 0, 0, 0.45)); }
+.parade-crown { position: absolute; left: 30%; top: -42%; width: 40%; }
+.broke-car { z-index: 2; }
+.sira-sign { position: absolute; left: 50%; top: -55%; width: 70%; transform: translateX(-50%) rotate(-7deg); }
+.tow-truck { z-index: 3; }
+.plus-one { font-family: var(--display); font-size: clamp(12px, 1.9cqw, 40px); color: var(--ink); background: var(--yellow); border: 0.3cqw solid var(--ink); border-radius: 999px; padding: 0.1em 0.55em; white-space: nowrap; }
+
+/* The bankruptcy strip across the middle of the board. */
+.out-strip { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 4; width: 78%; background: var(--ink); color: var(--cream); border: 0.5cqw solid var(--red); border-radius: 1cqw; padding: 1.4cqw 2cqw; text-align: center; box-shadow: 0 0.8cqw 0 rgba(0, 0, 0, 0.35); }
+.strip-head { font-family: var(--display); font-size: clamp(18px, 5cqw, 110px); color: var(--yellow); letter-spacing: 0.02em; line-height: 1.05; overflow-wrap: anywhere; }
+.strip-why { font-size: clamp(13px, 2.2cqw, 48px); margin-top: 0.4em; }
+.strip-where { font-size: clamp(13px, 2.2cqw, 48px); margin-top: 0.4em; color: var(--yellow); font-weight: 800; animation: strip-where-in 400ms ease-out both; animation-delay: calc(var(--strip-ms, 6000ms) * 0.82); }
+.level-simple .strip-where, .level-off .strip-where { animation-delay: 0ms; }
+@keyframes strip-where-in { from { opacity: 0; transform: translateY(20%); } to { opacity: 1; transform: none; } }
+
+/* The trade plate. */
+.trade-plate { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 4; width: 70%; background: var(--cream); color: var(--ink); border: 0.5cqw solid var(--ink); border-radius: 1.2cqw; box-shadow: 0 0.8cqw 0 var(--ink); padding: 1.4cqw 2cqw; text-align: center; }
+.plate-title { font-family: var(--display); font-size: clamp(20px, 5.4cqw, 120px); color: var(--red); line-height: 1; }
+.trade-sides { display: flex; justify-content: space-between; align-items: center; gap: 2cqw; margin: 1cqw 0; }
+.trade-side { display: flex; flex-direction: column; align-items: center; gap: 0.4cqw; width: 40%; }
+.trade-vehicle { width: 70%; height: auto; }
+.trade-name { font-family: var(--display); font-size: clamp(13px, 2.4cqw, 52px); overflow-wrap: anywhere; }
+.trade-cash { width: 40%; height: auto; }
+.trade-summary { font-size: clamp(13px, 2.2cqw, 48px); font-weight: 800; margin: 0.4em 0 0; }
+.trade-fee { font-size: clamp(12px, 1.8cqw, 40px); margin: 0.3em 0 0; color: var(--muted); }
+.trade-card { width: 9cqw; min-height: 5cqw; background: var(--cream); border: 0.3cqw solid var(--ink); border-radius: 0.6cqw; font-family: var(--sign); font-size: clamp(10px, 1.3cqw, 28px); text-align: center; overflow: hidden; z-index: 5; }
+.trade-card .tc-band { display: block; height: 1.2cqw; background: var(--band, #5b5346); border-bottom: 0.3cqw solid var(--ink); }
+.trade-card .tc-name { display: block; padding: 0.3cqw; line-height: 1.1; }
+.trade-note { width: 9cqw; z-index: 5; }
+
+/* Rent: the square glows in the owner's colour; amounts ride on the placards. */
+.square.rent-glow { box-shadow: 0 0 0 0.5cqw var(--glow, var(--yellow)), 0 0 2.4cqw 0.6cqw var(--glow, var(--yellow)); z-index: 4; }
+.rent-tag { font-family: var(--display); font-size: clamp(12px, 1.3vw, 34px); background: var(--ink); color: var(--yellow); border-radius: 999px; padding: 0.15em 0.6em; white-space: nowrap; z-index: 6; }
+.amount-pill { font-family: var(--display); font-size: clamp(12px, 1.1vw, 30px); border: 2px solid var(--ink); border-radius: 999px; padding: 0.1em 0.55em; white-space: nowrap; z-index: 6; background: var(--cream); }
+.amount-pill.minus { color: var(--red); }
+.amount-pill.plus { color: var(--green); }
+.fx-layer .coin { width: 2.4vw; min-width: 24px; height: auto; margin: -1.2vw 0 0 -1.2vw; background: none; border: 0; border-radius: 0; }
+.fx-layer .coin svg { display: block; width: 100%; height: auto; }
+
+/* The winner celebration. The plate sits above the parade. */
+.celebration { position: absolute; inset: 0; z-index: 4; }
+.celebration .bunting { position: absolute; left: 0; top: 0; width: 100%; height: auto; }
+.level-full .celebration .bunting { animation: bunting-drop 900ms cubic-bezier(.2, 1.4, .4, 1) both; }
+@keyframes bunting-drop { from { transform: translateY(-100%); } to { transform: none; } }
+.winner-plate { background: var(--cream); color: var(--ink); border: 0.6cqw solid var(--ink); border-radius: 1.4cqw; box-shadow: 0 1cqw 0 var(--ink); padding: 1.6cqw 2.4cqw; text-align: center; }
+.celebration .winner-plate { position: absolute; left: 50%; top: 30%; transform: translate(-50%, -50%); width: 56%; z-index: 3; }
+.level-full .celebration .winner-plate { animation: plate-in 600ms cubic-bezier(.2, 1.5, .4, 1) both; animation-delay: 300ms; }
+@keyframes plate-in { from { transform: translate(-50%, -50%) scale(0.3); opacity: 0; } to { transform: translate(-50%, -50%) scale(1); opacity: 1; } }
+.plate-crowns { display: flex; justify-content: center; gap: 1cqw; }
+.plate-crown { width: 9cqw; height: auto; }
+.plate-headline { font-family: var(--display); font-size: clamp(22px, 6cqw, 130px); color: var(--red); line-height: 1.05; overflow-wrap: anywhere; }
+.plate-names { font-family: var(--display); font-size: clamp(14px, 3cqw, 64px); }
+.plate-reason { display: inline-block; margin-top: 0.6cqw; background: var(--yellow); border: 0.3cqw solid var(--ink); border-radius: 999px; padding: 0.2em 0.9em; font-weight: 800; font-size: clamp(13px, 2.2cqw, 48px); }
+.celebration .podium { position: absolute; left: 50%; bottom: 13%; transform: translateX(-50%); width: 70%; z-index: 3; }
+.level-full .celebration .podium { animation: podium-in 500ms ease-out both; animation-delay: 7.4s; }
+.level-simple .celebration .podium { animation: podium-in 300ms ease-out both; animation-delay: 1.2s; }
+@keyframes podium-in { from { opacity: 0; transform: translate(-50%, 30%); } to { opacity: 1; transform: translateX(-50%); } }
+.podium { list-style: none; margin: 0; padding: 0; display: flex; justify-content: center; align-items: flex-end; gap: 1.2cqw; }
+.podium-card { background: var(--cream); color: var(--ink); border: 0.4cqw solid var(--ink); border-radius: 1cqw; box-shadow: 0 0.6cqw 0 var(--ink); padding: 1cqw; display: flex; flex-direction: column; align-items: center; gap: 0.3cqw; width: 30%; text-align: center; }
+.podium-card.place-1 { order: 2; padding-bottom: 2.4cqw; }
+.podium-card.place-2 { order: 1; }
+.podium-card.place-3 { order: 3; }
+.podium-medal { width: 5cqw; height: auto; }
+.podium-name { font-family: var(--display); font-size: clamp(13px, 2.4cqw, 52px); overflow-wrap: anywhere; }
+.podium-why { font-size: clamp(11px, 1.5cqw, 32px); }
+.podium-worth { font-family: var(--display); font-size: clamp(12px, 1.8cqw, 40px); }
+
+/* The results after the game, in the board's centre. */
+.results-board { display: flex; flex-direction: column; align-items: center; gap: 1.2cqw; width: 100%; color: var(--ink); }
+.results-board .standings { width: 100%; background: var(--cream); border: 0.3cqw solid var(--ink); border-radius: 0.8cqw; border-collapse: separate; border-spacing: 0; font-size: clamp(12px, 1.6cqw, 34px); }
+.results-board .standings th, .results-board .standings td { padding: 0.3em 0.6em; text-align: left; }
+.results-board .standings tr.winner { background: var(--yellow); font-weight: 800; }
+.results-board .results-note { color: var(--cream); margin: 0; font-size: clamp(12px, 1.4cqw, 30px); }
+
+/* The out player's placard: grey, stamped and at the bottom of the list. */
+.placard.out { order: 99; }
+.placard .stamp-out { position: absolute; right: 8%; top: 50%; transform: translateY(-50%) rotate(-10deg); font-family: var(--display); color: var(--red); border: 0.25vw solid var(--red); border-radius: 0.4vw; padding: 0 0.4em; font-size: clamp(12px, 1.1vw, 30px); letter-spacing: 0.05em; background: rgba(251, 246, 230, 0.7); }
+
+/* Idle motion: the current vehicle idles and has a ring; the placard says what they are deciding. */
+.token.current::before { content: ""; position: absolute; left: 50%; top: 55%; width: 125%; aspect-ratio: 1; transform: translate(-50%, -50%); border-radius: 50%; border: 0.35cqw solid var(--ink); box-shadow: 0 0 0 0.35cqw var(--yellow); animation: idle-ring 1.6s ease-in-out infinite; pointer-events: none; }
+.token.current .token-art { animation: idle-engine 420ms ease-in-out infinite alternate; }
+@keyframes idle-ring { 0%, 100% { transform: translate(-50%, -50%) scale(0.92); } 50% { transform: translate(-50%, -50%) scale(1.05); } }
+@keyframes idle-engine { from { transform: translateY(0); } to { transform: translateY(-1.5%); } }
+.paused .token.current::before, .paused .token.current .token-art, .board-page.motion-off .token.current::before, .board-page.motion-off .token.current .token-art { animation: none; }
+.board-page.motion-simple .token.current .token-art { animation: none; }
+.placard .deciding { display: block; font-size: clamp(11px, 0.85vw, 24px); font-weight: 700; color: var(--ink); line-height: 1.2; }
+.nudge { position: absolute; left: 50%; bottom: 14%; transform: translateX(-50%); z-index: 6; width: 70%; background: var(--yellow); color: var(--ink); border: 0.4cqw solid var(--ink); border-radius: 1cqw; box-shadow: 0 0.6cqw 0 var(--ink); padding: 1cqw 1.6cqw; text-align: center; font-weight: 800; font-size: clamp(13px, 2.2cqw, 48px); }
+.board-page.motion-full .nudge { animation: nudge-in 400ms cubic-bezier(.2, 1.5, .4, 1) both; }
+@keyframes nudge-in { from { opacity: 0; transform: translate(-50%, 30%); } to { opacity: 1; transform: translateX(-50%); } }
+@media (prefers-reduced-motion: reduce) {
+  .token.current::before, .token.current .token-art { animation: none !important; }
+}
+.moment-layer .fly { position: absolute; inset: 0; z-index: 6; }

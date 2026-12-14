@@ -111,6 +111,7 @@ describe("history, banners and results (12.3)", () => {
     const f = started(2).do("s2", { type: "leave", confirmed: true });
     render(<CenterPanel pub={f.pub()} />);
     expect(screen.getByLabelText("Results").textContent).toContain("Ana");
-    expect(screen.getByText("Last player standing.")).toBeTruthy();
+    expect(screen.getByText("Ana wins!")).toBeTruthy();
+    expect(screen.getAllByText("Last one standing").length).toBeGreaterThan(0);
   });
 });

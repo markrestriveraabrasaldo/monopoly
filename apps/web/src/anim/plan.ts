@@ -26,7 +26,7 @@ export const DUR = {
   turn: 400,
   out: 300,
   /** The big moments, at Full. Simple keeps only their words and state changes. */
-  celebrate: 12000,
+  celebrate: 11000,
   celebrateSimple: 4000,
   bankrupt: 6500,
   bankruptSimple: 2200,
@@ -172,7 +172,7 @@ export function applyStep(s: Shown, step: Step): Shown {
         if (!prop) continue;
         props[i] = step.creditor === "bank" ? { owner: null, level: 0, mortgaged: false } : { ...prop, owner: step.creditor, level: 0 };
       }
-      return { ...s, moment: step, pub: { ...pub, properties: props, players: pub.players.map((p) => (p.id === step.player ? { ...p, inGame: false, debt: null } : p)) } };
+      return { ...s, moment: step, pub: { ...pub, properties: props, players: pub.players.map((p) => (p.id === step.player ? { ...p, inGame: false, debt: null, outReason: "bankrupt" as const } : p)) } };
     }
     case "trade": {
       const props = { ...pub.properties };

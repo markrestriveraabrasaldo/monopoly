@@ -154,6 +154,35 @@ export class RoomObject extends DurableObject<Env> {
     };
   }
 
+  /**
+   * Local end-to-end tests only: sets players' cash (by nickname) and who owns which squares, so a
+   * test can reach a bankruptcy or a mortgaged trade without playing for an hour.
+   */
+  setupForTest(setup: { cash?: Record<string, number>; owners?: Record<string, string | null>; levels?: Record<string, number>; mortgaged?: number[] }): void {
+    if (!this.snap) return;
+    const state = structuredClone(this.snap.state);
+    const byName = (n: string) => state.players.find((p) => p.nickname === n);
+    for (const [n, cash] of Object.entries(setup.cash ?? {})) {
+      const p = byName(n);
+      if (p) p.cash = cash;
+    }
+    for (const [sq, n] of Object.entries(setup.owners ?? {})) {
+      const prop = state.properties[Number(sq)];
+      if (prop) prop.owner = n === null ? null : (byName(n)?.id ?? null);
+    }
+    for (const [sq, level] of Object.entries(setup.levels ?? {})) {
+      const prop = state.properties[Number(sq)];
+      if (prop) prop.level = level;
+    }
+    for (const sq of setup.mortgaged ?? []) {
+      const prop = state.properties[sq];
+      if (prop) prop.mortgaged = true;
+    }
+    this.snap = { state, lastActivity: this.snap.lastActivity };
+    this.persist(this.snap);
+    this.broadcast([]);
+  }
+
   /** Upgrades a request to a room WebSocket. */
   override async fetch(request: Request): Promise<Response> {
     if (request.headers.get("Upgrade") !== "websocket") return new Response("Expected WebSocket", { status: 426 });

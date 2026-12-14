@@ -118,6 +118,8 @@ export class Animator {
       const remaining = behindMs([step, ...this.queue]);
       const rate = isMoment(step) || remaining <= NORMAL_SPEED_MS ? 1 : Math.min(4, Math.max(2, remaining / 2000));
       this.shown = applySteps(this.shown!, [step]);
+      // The celebration is the last thing: from here the board shows the final state (standings included).
+      if (step.kind === "celebrate" && this.latest?.phase === "ended") this.shown = { ...this.shown, pub: this.latest };
       this.emit(this.shown);
       this.opts.onStep?.(step);
       try {

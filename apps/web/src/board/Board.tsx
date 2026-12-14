@@ -12,7 +12,7 @@ const KIND_CLASS: Record<string, string> = { start: "corner", detention: "corner
  * The game board, drawn as painted jeepney route signs. Everything it draws comes from the public
  * view it is given, so it can never show cash. Tokens sit on their own layer so they can travel.
  */
-export function Board({ pub, children }: { pub: PublicView; children?: ReactNode }) {
+export function Board({ pub, children, overlay }: { pub: PublicView; children?: ReactNode; overlay?: ReactNode }) {
   return (
     <div className="board" data-board>
       <div className="board-grid" role="grid" aria-label="Game board">
@@ -24,6 +24,7 @@ export function Board({ pub, children }: { pub: PublicView; children?: ReactNode
         </div>
       </div>
       <TokenLayer pub={pub} />
+      {overlay}
     </div>
   );
 }
