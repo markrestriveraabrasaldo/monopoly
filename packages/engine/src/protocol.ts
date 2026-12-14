@@ -2,7 +2,7 @@
  * Bump when the messages or views change shape. A screen still running an older page (opened before a
  * deploy) is told to reload, so it never shows a game it doesn't understand.
  */
-export const PROTOCOL_VERSION = 6;
+export const PROTOCOL_VERSION = 7;
 
 import type { Action, GameEvent, Reason, SeatId } from "./types";
 import type { PrivateView, PublicView } from "./views";
@@ -33,6 +33,16 @@ export type ClientMessage =
   | { t: "motion"; level: MotionLevel }
   /** From the board: close this game because the screen is starting a new one. */
   | { t: "closeForNewGame" }
+  /** Host only: control the voice tutorial. Start only in the lobby. */
+  | { t: "tutorial"; cmd: TutorialCommand }
+  /** Host only: the tutorial's and the tips' language. */
+  | { t: "tutorialLang"; lang: TutorialLang }
+  /** Host only: first-time tips during a game on or off. */
+  | { t: "tutorialTips"; on: boolean }
+  /** Board only: the line for this step finished, move to the next one (chapter = number of chapters: the tour is over). */
+  | { t: "tutorialStep"; chapter: number; step: number }
+  /** Board only: a first-time tip was played, so it is not played again this game. */
+  | { t: "tutorialTipPlayed"; tip: TipId }
   | { t: "ping" };
 
 export type ServerError =
@@ -75,7 +85,33 @@ export type ServerMessage =
   | { t: "sound"; on: boolean }
   /** To the board and every seat: how much the board animates (null: the board's own choice). */
   | { t: "motion"; level: MotionLevel | null }
+  /** To the board and every seat: where the voice tutorial is, its language and whether tips are on. */
+  | { t: "tutorial"; state: TutorialState }
   | { t: "pong" };
+
+export type TutorialCommand = "start" | "pause" | "resume" | "next" | "prev" | "stop";
+export type TutorialLang = "en" | "tl";
+export type TipId = "doubles" | "presinto" | "build" | "debt" | "offer";
+export const TIP_IDS: readonly TipId[] = ["doubles", "presinto", "build", "debt", "offer"];
+
+/**
+ * How many lines each tutorial chapter has, in order. The words live in the web app's script, which a
+ * test keeps in step with this; the room only needs the shape to check which step comes next.
+ */
+export const TUTORIAL_CHAPTER_STEPS: readonly number[] = [3, 5, 4, 4, 5, 3, 3, 3];
+
+export interface TutorialState {
+  playing: boolean;
+  paused: boolean;
+  chapter: number;
+  step: number;
+  lang: TutorialLang;
+  tips: boolean;
+  /** Tips already played in the current game. */
+  tipsPlayed: TipId[];
+}
+
+export const TUTORIAL_DEFAULT: TutorialState = { playing: false, paused: false, chapter: 0, step: 0, lang: "en", tips: true, tipsPlayed: [] };
 
 /** How much the board animates: everything, a simpler version, or nothing. */
 export type MotionLevel = "full" | "simple" | "off";

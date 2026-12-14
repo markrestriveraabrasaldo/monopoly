@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { PLAYLIST_ID, type ClientMessage } from "@mte/engine";
+import { PLAYLIST_ID, TUTORIAL_CHAPTER_STEPS, type ClientMessage } from "@mte/engine";
 
 const secret = z.string().min(10).max(200);
 const seat = z.string().min(1).max(64);
@@ -55,6 +55,11 @@ const message = z.discriminatedUnion("t", [
   z.object({ t: z.literal("musicControl"), cmd: z.enum(["play", "pause", "next", "previous"]) }),
   z.object({ t: z.literal("nowPlaying"), title: z.string().max(200), artist: z.string().max(200), playing: z.boolean(), needsTap: z.boolean() }),
   z.object({ t: z.literal("motion"), level: z.enum(["full", "simple", "off"]) }),
+  z.object({ t: z.literal("tutorial"), cmd: z.enum(["start", "pause", "resume", "next", "prev", "stop"]) }),
+  z.object({ t: z.literal("tutorialLang"), lang: z.enum(["en", "tl"]) }),
+  z.object({ t: z.literal("tutorialTips"), on: z.boolean() }),
+  z.object({ t: z.literal("tutorialStep"), chapter: z.number().int().min(0).max(TUTORIAL_CHAPTER_STEPS.length), step: z.number().int().min(0).max(20) }),
+  z.object({ t: z.literal("tutorialTipPlayed"), tip: z.enum(["doubles", "presinto", "build", "debt", "offer"]) }),
   z.object({ t: z.literal("ping") }),
 ]);
 
