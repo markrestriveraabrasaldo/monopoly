@@ -15,6 +15,9 @@ describe("playlist links (add-cheerful-music)", () => {
     [`https://youtu.be/dQw4w9WgXcQ?list=${PL}`, PL],
     [`youtube.com/playlist?list=${PL}`, PL],
     [`  ${PL}  `, PL],
+    ["https://youtube.com/playlist?list=RDFAJThNCIKkI&playnext=1&si=GsEQsNcGclXNWJhi", "RDFAJThNCIKkI"],
+    [`https://youtube.com/playlist?list=${PL}&amp;si=abc`, PL],
+    [`Check out this playlist on YouTube: https://youtube.com/playlist?list=${PL}&si=abc`, PL],
   ])("finds the playlist in %s", (input, id) => expect(playlistId(input)).toBe(id));
 
   it.each([

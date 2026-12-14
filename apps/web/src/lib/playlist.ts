@@ -7,9 +7,12 @@ const YOUTUBE_HOSTS = new Set(["youtube.com", "www.youtube.com", "m.youtube.com"
  * Returns null for anything else, so only a playlist id ever leaves the phone.
  */
 export function playlistId(input: string): string | null {
-  const text = input.trim();
+  const text = input.trim().replace(/&amp;/g, "&");
   if (!text) return null;
   if (PLAYLIST_ID.test(text)) return text;
+  // Share sheets can add words around the link ("Check out this playlist: https://…"): use the link itself.
+  const found = text.match(/(?:https?:\/\/)?(?:[a-z0-9-]+\.)*(?:youtube\.com|youtu\.be|youtube-nocookie\.com)\/\S*/i);
+  if (found && found[0] !== text) return playlistId(found[0]);
   let url: URL;
   try {
     url = new URL(/^https?:\/\//i.test(text) ? text : `https://${text}`);
