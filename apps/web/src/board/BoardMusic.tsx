@@ -33,10 +33,25 @@ interface YtApi {
   ) => YtPlayer;
 }
 
+/**
+ * YouTube wants to know which site embeds its player. On the https site the page says its address (only the
+ * address; the secrets after # are never sent). A laptop's Wi-Fi address (http://192.168…) is refused by YouTube
+ * when it is sent, so there the page keeps sending nothing, as before.
+ */
+export function referrerFor(loc: Pick<Location, "protocol" | "hostname">): "strict-origin-when-cross-origin" | "no-referrer" {
+  return loc.protocol === "https:" ? "strict-origin-when-cross-origin" : "no-referrer";
+}
+
+function setReferrerPolicy(): void {
+  const meta = document.querySelector('meta[name="referrer"]');
+  if (meta) meta.setAttribute("content", referrerFor(location));
+}
+
 let api: Promise<YtApi> | null = null;
 /** Loads YouTube's IFrame API once, only when a host has set a playlist. */
 export function loadYouTube(): Promise<YtApi> {
   const w = window as unknown as { YT?: YtApi & { loaded?: number }; onYouTubeIframeAPIReady?: () => void };
+  setReferrerPolicy();
   if (w.YT?.Player) return Promise.resolve(w.YT);
   api ??= new Promise<YtApi>((resolve, reject) => {
     const prev = w.onYouTubeIframeAPIReady;
@@ -64,6 +79,14 @@ export const MAX_SKIPS = 5;
 
 /** The mini player's title. */
 export const PLAYLIST_TITLE = "Marikina Medley";
+
+/** How long the board waits for a first song before it says YouTube may not play on a Wi-Fi address. */
+export const NO_SONG_HINT_MS = 10_000;
+
+/** A board opened from a laptop's address on the Wi-Fi (not localhost, not https), where YouTube often won't play. */
+export function onLocalNetwork(loc: Pick<Location, "protocol" | "hostname">): boolean {
+  return loc.protocol === "http:" && loc.hostname !== "localhost" && loc.hostname !== "127.0.0.1";
+}
 
 /** How long the board waits for the playlist to start with sound before it plays muted and asks for a tap. */
 export const AUTOPLAY_WAIT_MS = 2500;
@@ -121,8 +144,7 @@ function YouTubeCard({
   const [playing, setPlaying] = useState(false);
   // The browser wouldn't start it with sound: it plays muted until someone taps the board.
   const [needsTap, setNeedsTap] = useState(false);
-  const needsTapRef = useRef(false);
-  needsTapRef.current = needsTap;
+  const [noSong, setNoSong] = useState(false);
 
   useEffect(() => {
     let player: YtPlayer | null = null;
@@ -188,6 +210,13 @@ function YouTubeCard({
     };
   }, [playlist, load]);
 
+  // Nothing has played for a while on a Wi-Fi address: say why, since YouTube often refuses those.
+  useEffect(() => {
+    if (song || !onLocalNetwork(location)) return;
+    const t = setTimeout(() => setNoSong(true), NO_SONG_HINT_MS);
+    return () => clearTimeout(t);
+  }, [song]);
+
   // Any tap or key on the board turns the sound on.
   useEffect(() => {
     if (!needsTap) return;
@@ -229,6 +258,11 @@ function YouTubeCard({
         <span className="np-label">{PLAYLIST_TITLE}</span>
         <span className="np-title">{song?.title ?? "Loading the playlist…"}</span>
         {song?.artist && <span className="np-artist">{song.artist}</span>}
+        {noSong && !song && (
+          <span className="np-tap" role="note">
+            YouTube often won't play on a board opened from a Wi-Fi address like this one. Open the board from the online link to hear your playlist.
+          </span>
+        )}
         {needsTap ? (
           <span className="np-tap" role="status">
             Playing muted. Tap the board to hear it.

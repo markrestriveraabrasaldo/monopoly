@@ -1,11 +1,25 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
-import { AUTOPLAY_WAIT_MS, BoardMusic, MAX_SKIPS, PLAYLIST_TITLE, PLAYLIST_VOLUME } from "../src/board/BoardMusic";
+import { AUTOPLAY_WAIT_MS, BoardMusic, onLocalNetwork, referrerFor, MAX_SKIPS, PLAYLIST_TITLE, PLAYLIST_VOLUME } from "../src/board/BoardMusic";
 import { playlistId } from "../src/lib/playlist";
 import { HostMusic } from "../src/phone/HostMusic";
 import type { Music } from "../src/sound/music";
 
 const PL = "PLx0sYbCqOb8TBPRdmBHs5Iftvv9TPboYG";
+
+describe("what the board tells YouTube about itself", () => {
+  it("names the https site, and sends nothing from a laptop's Wi-Fi address", () => {
+    expect(referrerFor({ protocol: "https:", hostname: "manila-tycoon-exposed-preview.example.workers.dev" })).toBe("strict-origin-when-cross-origin");
+    expect(referrerFor({ protocol: "http:", hostname: "192.168.0.105" })).toBe("no-referrer");
+    expect(referrerFor({ protocol: "http:", hostname: "localhost" })).toBe("no-referrer");
+  });
+
+  it("knows when the board is opened from a laptop's Wi-Fi address", () => {
+    expect(onLocalNetwork({ protocol: "http:", hostname: "192.168.0.105" })).toBe(true);
+    expect(onLocalNetwork({ protocol: "http:", hostname: "localhost" })).toBe(false);
+    expect(onLocalNetwork({ protocol: "https:", hostname: "example.workers.dev" })).toBe(false);
+  });
+});
 
 describe("playlist links (add-cheerful-music)", () => {
   it.each([
