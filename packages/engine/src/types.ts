@@ -31,6 +31,8 @@ export interface Player {
   position: number;
   inGame: boolean;
   outReason: "bankrupt" | "removed" | "left" | null;
+  /** 1 for the first player to go out of this game, 2 for the second, and so on. Public, like the out event. */
+  outOrder: number | null;
   /** What this player owes and must raise before rolling or ending a turn. Can be set off-turn (inherited-mortgage fees). */
   debt: Debt | null;
   /** Number of failed release attempts so far, or null when not detained. */
@@ -49,9 +51,15 @@ export interface PropertyState {
   mortgaged: boolean;
 }
 
+/** What a debt is for, so the screens can explain it. */
+export type DebtFor = "rent" | "tax" | "card" | "releaseFee" | "tradeFee" | "liftMortgage" | "inheritFee";
+
 export interface Debt {
   creditor: Creditor;
   amount: number;
+  for: DebtFor;
+  /** The square the rent or tax was for, when there is one. */
+  square?: number;
   /** Movement still owed after paying, e.g. the forced release fee. */
   thenMoveBy?: number;
 }
@@ -192,7 +200,7 @@ export type GameEvent =
   | { type: "detained"; player: SeatId; reason?: "threeDoubles" | "square" | "card" }
   | { type: "released"; player: SeatId; how: "doubles" | "fee" | "card" | "forced" }
   | { type: "stayedDetained"; player: SeatId; tries?: number }
-  | { type: "inDebt"; player: SeatId; creditor: Creditor; amount: number }
+  | { type: "inDebt"; player: SeatId; creditor: Creditor; amount: number; for: DebtFor; square?: number }
   | { type: "debtPaid"; player: SeatId; creditor: Creditor; amount: number }
   | { type: "built"; player: SeatId; square: number; level: number }
   | { type: "soldBuilding"; player: SeatId; square: number; level: number }

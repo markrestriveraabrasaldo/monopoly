@@ -5,7 +5,7 @@
 - [ ] 1.1 Move debt from the turn to the player (`Player.debt`), keeping every current debt behaviour; verify all existing engine debt and bankruptcy tests pass, and add a test that an older saved state with `turn.debt` loads with the debt on the current player
 - [ ] 1.2 Charge the creditor 10 percent of the mortgage value, rounded up, for each mortgaged property inherited, after the bankrupt player's cash arrives, with a public `paidBank` event (`inheritFee`); verify tests for the Ermita example (fee 80, stays mortgaged), no fee for unmortgaged properties, and no fee when bankrupt to the bank
 - [ ] 1.3 Put a creditor who cannot pay the fee into debt settlement owing the bank, whether or not it is their turn; verify tests that they can mortgage to pay it, cannot roll or end a turn while it is open, are liquidated by the turn timer on their turn, go bankrupt to the bank if it still cannot be covered, and that another device cannot settle or cancel it
-- [ ] 1.4 Add `aCash` and `bCash` (yes/no) to the public `traded` event; verify a test that the board view and a non-trader's messages never contain the trade's cash amounts, and that a trade without cash has both false
+- [ ] 1.4 Add a yes/no `cash` to each side of the public `traded` event; verify a test that the board view and a non-trader's messages never contain the trade's cash amounts, and that a trade without cash has both false
 
 ## 2. Art
 

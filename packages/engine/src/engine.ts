@@ -17,6 +17,7 @@ import {
   type Bundle,
   type Context,
   type Creditor,
+  type DebtFor,
   type GameEvent,
   type GameState,
   type OpeningRoll,
@@ -486,8 +487,10 @@ function charge(
     events.push(paidEvent);
     return true;
   }
-  p.debt = { creditor, amount, ...(thenMoveBy !== undefined ? { thenMoveBy } : {}) };
-  events.push({ type: "inDebt", player: p.id, creditor, amount });
+  const why: { for: DebtFor; square?: number } =
+    paidEvent.type === "rentPaid" ? { for: "rent", square: paidEvent.square } : paidEvent.type === "taxPaid" ? { for: "tax", square: paidEvent.square } : { for: paidEvent.type === "paidBank" ? paidEvent.reason : "card" };
+  p.debt = { creditor, amount, ...why, ...(thenMoveBy !== undefined ? { thenMoveBy } : {}) };
+  events.push({ type: "inDebt", player: p.id, creditor, amount, ...why });
   return false;
 }
 
@@ -591,6 +594,7 @@ function goOut(s: GameState, p: Player, reason: "bankrupt" | "removed" | "left",
   p.cash = 0;
   p.inGame = false;
   p.outReason = reason;
+  p.outOrder = s.players.filter((x) => x.outOrder !== null && x.outOrder !== undefined).length + 1;
   p.detention = null;
   p.debt = null;
   events.push({ type: "out", player: p.id, reason, creditor: reason === "bankrupt" ? creditor : null });
@@ -621,7 +625,7 @@ function chargeInheritFee(s: GameState, c: Player, inherited: number[], events: 
     // Already settling a debt: add the fee only when it is owed to the bank too, so nothing is lost.
     if (c.debt.creditor === "bank") {
       c.debt.amount += fee;
-      events.push({ type: "inDebt", player: c.id, creditor: "bank", amount: c.debt.amount });
+      events.push({ type: "inDebt", player: c.id, creditor: "bank", amount: c.debt.amount, for: c.debt.for });
       return;
     }
   }
@@ -736,12 +740,15 @@ function executeOffer(s: GameState, events: GameEvent[], random: () => number): 
  */
 export function upgradeState(state: GameState): GameState {
   const s = state as GameState & { turn: (GameState["turn"] & { debt?: Player["debt"] }) | null };
-  for (const p of s.players) if (p.debt === undefined) p.debt = null;
+  for (const p of s.players) {
+    if (p.debt === undefined) p.debt = null;
+    if (p.outOrder === undefined) p.outOrder = null;
+  }
   if (s.turn && "debt" in s.turn) {
     const old = s.turn.debt ?? null;
     delete s.turn.debt;
     const p = s.players.find((x) => x.id === s.turn!.player);
-    if (old && p && !p.debt) p.debt = old;
+    if (old && p && !p.debt) p.debt = { ...old, for: old.for ?? (old.creditor === "bank" ? "tax" : "rent") };
   }
   return s;
 }
@@ -828,6 +835,7 @@ const HANDLERS: Handlers = {
       position: 0,
       inGame: true,
       outReason: null,
+      outOrder: null,
       debt: null,
       detention: null,
       releaseCards: [],

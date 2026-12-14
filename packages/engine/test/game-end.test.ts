@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { manilaContent as C } from "../src/content/manila";
 import { netWorth, upgradeState } from "../src/engine";
+import { publicView } from "../src/views";
 import { diceSeq, started, types } from "./helpers";
 
 const START = C.startingCash;
@@ -210,7 +211,7 @@ describe("inherited mortgages (classic rule)", () => {
     g.p("p3").cash = 100;
     g.give("p3", 16); // something p3 can mortgage (Malate, mortgage value 900)
     const ev = g.do("p1", { type: "declareBankruptcy", confirmed: true });
-    expect(ev).toContainEqual({ type: "inDebt", player: "p3", creditor: "bank", amount: 320 });
+    expect(ev).toContainEqual({ type: "inDebt", player: "p3", creditor: "bank", amount: 320, for: "inheritFee" });
     expect(g.p("p3").debt).toMatchObject({ creditor: "bank", amount: 320 });
     expect(g.turnPlayer).toBe("p2");
     expect(g.state.turn!.player).not.toBe("p3");
@@ -288,5 +289,19 @@ describe("saved games from before debt moved to the player", () => {
     expect(s.players[0]!.debt).toEqual(debt);
     expect(s.players[1]!.debt).toBeNull();
     expect("debt" in s.turn!).toBe(false);
+  });
+});
+
+describe("order of going out (for the result screens)", () => {
+  it("numbers players in the order they went out, publicly", () => {
+    const g = inDebtToP3();
+    expect(g.p("p1").outOrder).toBeNull();
+    g.do("p1", { type: "declareBankruptcy", confirmed: true });
+    expect(g.p("p1").outOrder).toBe(1);
+    g.p("p2").cash = 0;
+    g.do("p2", { type: "roll" }, diceSeq(3, 4)); // p2 lands on a p3 tower
+    g.do("p2", { type: "declareBankruptcy", confirmed: true });
+    expect(g.p("p2").outOrder).toBe(2);
+    expect(publicView(g.state).players.find((p) => p.id === "p2")!.outOrder).toBe(2);
   });
 });

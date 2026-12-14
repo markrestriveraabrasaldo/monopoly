@@ -44,7 +44,7 @@ The parade route uses the square centres the token layer already computes; parki
 `Results.tsx` is split: the board keeps a results panel for after the celebration, and phones get `ResultScreen` with the winner's and the others' versions. The phone works out "why" from public data it already has: the reason the game ended, `out` events in order (bankrupt order gives "third to go bankrupt"), and net worth, which is public once the game has ended. A `GoingOut` screen shows on a bankrupt player's phone; its "where it went" comes from the public `out` event and the badge changes.
 
 ### 6. Trade announcements: cash as a yes/no
-The public `traded` event gains `aCash: boolean` and `bCash: boolean`. Amounts stay private: each trader's phone already received the offer's full contents while it was open, so it keeps the accepted offer and shows it in the "KASUNDUAN!" card. A test asserts the board view and non-traders' messages never contain the cash amounts.
+The public `traded` event gains `cash: boolean` on each side (`aGave.cash`, `bGave.cash`). Amounts stay private: each trader's phone already received the offer's full contents while it was open, so it keeps the accepted offer and shows it in the "KASUNDUAN!" card. A test asserts the board view and non-traders' messages never contain the cash amounts.
 - *Alternative:* a private "tradeResult" message per trader. Not needed while the phone keeps the accepted offer; it can be added if a phone that reconnects should still see the card (it does not have to: the card is a passing confirmation, and the properties are already on their Properties tab).
 
 ### 7. Inherited-mortgage fee in the engine
