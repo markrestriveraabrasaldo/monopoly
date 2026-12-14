@@ -21,6 +21,7 @@ import { Board } from "./Board";
 import { History, useHistory } from "./History";
 import { PlayerList } from "./PlayerList";
 import { useAnimatedBoard } from "./useAnimatedBoard";
+import { Icon } from "../components/Icon";
 
 export function BoardApp({ roomId, boardSecret, joinSecret, origin = location.origin }: { roomId: string; boardSecret: string; joinSecret: string | null; origin?: string }) {
   const hello = useMemo(() => ({ board: boardSecret }), [boardSecret]);
@@ -158,7 +159,7 @@ export function BoardControls(props: {
         </button>
       )}
       <button type="button" className="settings-btn" aria-expanded={open} onClick={() => setOpen(!open)}>
-        <span aria-hidden="true">⚙</span> Settings
+        <Icon name="gear" /> Settings
       </button>
       {open && (
         <div className="settings-pop" role="group" aria-label="Board settings">
