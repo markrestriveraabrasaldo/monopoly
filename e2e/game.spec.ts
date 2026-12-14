@@ -59,7 +59,7 @@ test("one board and three phones play a game to a time-limit result", async ({ b
   await expect(b.getByLabel("Incoming offer")).toContainText(`${A} offers you Sampaloc for ₱1,500.`);
   await b.getByRole("button", { name: "Accept" }).click();
   await b.getByRole("dialog").getByRole("button", { name: "Accept" }).click();
-  await expect(board.getByLabel("Game history")).toContainText(`${A} and ${B} traded: ${A} gave Sampaloc, ${B} gave nothing`);
+  await expect(board.getByLabel("Game history")).toContainText(`${A} and ${B} traded: ${A} gave Sampaloc · ${B} gave cash`);
   await expect(board.getByLabel("Game history")).not.toContainText("1,500");
   await expect(board.locator('[data-square="7"]')).toHaveAttribute("aria-label", `Sampaloc, owned by ${B}`);
   await tab(a, /Hand/).click();
@@ -83,7 +83,8 @@ test("one board and three phones play a game to a time-limit result", async ({ b
   await a.getByRole("button", { name: "Roll dice" }).click();
   await a.getByRole("button", { name: "Don't buy" }).click();
   await a.getByRole("button", { name: "End turn" }).click();
-  await expect(board.getByLabel("Results")).toContainText("Time ran out");
+  // The winner's celebration plays first (about 11 seconds), then the results stay up.
+  await expect(board.getByLabel("Results")).toContainText("when time ran out", { timeout: 15_000 });
   await expect(board.getByLabel("Results")).toContainText(A);
   await expect(b.getByLabel("Results")).toBeVisible();
   // Totals are revealed to everyone only now.

@@ -580,7 +580,7 @@ p.setting-hint { margin: 0.2rem 0 0.5rem; }
 @keyframes idle-engine { from { transform: translateY(0); } to { transform: translateY(-1.5%); } }
 .paused .token.current::before, .paused .token.current .token-art, .board-page.motion-off .token.current::before, .board-page.motion-off .token.current .token-art { animation: none; }
 .board-page.motion-simple .token.current .token-art { animation: none; }
-.placard .deciding { display: block; font-size: clamp(11px, 0.85vw, 24px); font-weight: 700; color: var(--ink); line-height: 1.2; }
+.placard .deciding { display: block; font-size: clamp(12px, 1.06vw, 28px); font-weight: 700; color: var(--ink); line-height: 1.2; }
 .nudge { position: absolute; left: 50%; bottom: 14%; transform: translateX(-50%); z-index: 6; width: 70%; background: var(--yellow); color: var(--ink); border: 0.4cqw solid var(--ink); border-radius: 1cqw; box-shadow: 0 0.6cqw 0 var(--ink); padding: 1cqw 1.6cqw; text-align: center; font-weight: 800; font-size: clamp(13px, 2.2cqw, 48px); }
 .board-page.motion-full .nudge { animation: nudge-in 400ms cubic-bezier(.2, 1.5, .4, 1) both; }
 @keyframes nudge-in { from { opacity: 0; transform: translate(-50%, 30%); } to { opacity: 1; transform: translateX(-50%); } }
