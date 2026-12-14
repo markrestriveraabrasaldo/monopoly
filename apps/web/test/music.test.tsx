@@ -18,6 +18,7 @@ describe("playlist links (add-cheerful-music)", () => {
     ["https://youtube.com/playlist?list=RDFAJThNCIKkI&playnext=1&si=GsEQsNcGclXNWJhi", "RDFAJThNCIKkI"],
     [`https://youtube.com/playlist?list=${PL}&amp;si=abc`, PL],
     [`Check out this playlist on YouTube: https://youtube.com/playlist?list=${PL}&si=abc`, PL],
+    [`\u200Bhttps://youtube.com/playlist?list=${PL}\u200B`, PL],
   ])("finds the playlist in %s", (input, id) => expect(playlistId(input)).toBe(id));
 
   it.each([
@@ -49,7 +50,7 @@ describe("host's music controls on the phone (add-cheerful-music)", () => {
     render(<HostMusic music={{ on: true, playlist: null }} send={send} />);
     fireEvent.change(screen.getByLabelText("YouTube playlist link"), { target: { value: "https://www.youtube.com/watch?v=dQw4w9WgXcQ" } });
     fireEvent.click(screen.getByRole("button", { name: "Play on the board" }));
-    expect(screen.getByRole("alert").textContent).toContain("Paste a YouTube playlist link");
+    expect(screen.getByRole("alert").textContent).toContain("No YouTube playlist found");
     expect(send).not.toHaveBeenCalled();
   });
 

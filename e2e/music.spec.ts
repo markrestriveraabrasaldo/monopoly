@@ -10,7 +10,7 @@ test("the host sets a YouTube playlist from the lobby; only the host sees the fi
 
   await ana.getByLabel("YouTube playlist link").fill("https://www.youtube.com/watch?v=dQw4w9WgXcQ");
   await ana.getByRole("button", { name: "Play on the board" }).click();
-  await expect(ana.getByRole("alert")).toContainText("Paste a YouTube playlist link");
+  await expect(ana.getByRole("alert")).toContainText("No YouTube playlist found");
 
   await ana.getByLabel("YouTube playlist link").fill("https://www.youtube.com/playlist?list=PLx0sYbCqOb8TBPRdmBHs5Iftvv9TPboYG");
   await ana.getByRole("button", { name: "Play on the board" }).click();

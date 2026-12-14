@@ -14,7 +14,10 @@ export function HostMusic({ music, send }: HostMusicProps) {
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
     const id = playlistId(link);
-    if (!id) return setError("Paste a YouTube playlist link. It has list= in it, like youtube.com/playlist?list=…");
+    if (!id) {
+      const shown = link.trim().length > 80 ? `${link.trim().slice(0, 80)}…` : link.trim();
+      return setError(`No YouTube playlist found in "${shown}". Paste a link with list= in it, like youtube.com/playlist?list=…`);
+    }
     setError(null);
     setLink("");
     send({ playlist: id, on: true });

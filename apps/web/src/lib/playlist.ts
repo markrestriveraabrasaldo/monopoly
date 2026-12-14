@@ -7,7 +7,11 @@ const YOUTUBE_HOSTS = new Set(["youtube.com", "www.youtube.com", "m.youtube.com"
  * Returns null for anything else, so only a playlist id ever leaves the phone.
  */
 export function playlistId(input: string): string | null {
-  const text = input.trim().replace(/&amp;/g, "&");
+  // Drop invisible characters some keyboards and share sheets add, and the HTML form of "&".
+  const text = input
+    .replace(/[\u200B-\u200D\u2060\uFEFF]/g, "")
+    .trim()
+    .replace(/&amp;/gi, "&");
   if (!text) return null;
   if (PLAYLIST_ID.test(text)) return text;
   // Share sheets can add words around the link ("Check out this playlist: https://…"): use the link itself.
@@ -20,6 +24,6 @@ export function playlistId(input: string): string | null {
     return null;
   }
   if (!YOUTUBE_HOSTS.has(url.hostname.toLowerCase())) return null;
-  const list = url.searchParams.get("list");
+  const list = url.searchParams.get("list") ?? text.match(/[?&]list=([A-Za-z0-9_-]{10,64})/)?.[1] ?? null;
   return list && PLAYLIST_ID.test(list) ? list : null;
 }
