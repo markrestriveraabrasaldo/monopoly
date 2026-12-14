@@ -23,6 +23,17 @@ try {
   console.error(`check-size: cannot read ${dir}`);
   process.exit(2);
 }
+// The tutorial's voice files load only when the tutorial or a tip plays, so they have their own budget.
+const TUTORIAL = /[\\/]tutorial[\\/]/;
+const TUTORIAL_LIMIT_KB = 5 * 1024;
+const voice = files.filter((p) => TUTORIAL.test(p));
+const voiceBytes = voice.reduce((n, p) => n + statSync(p).size, 0);
+if (voice.length) process.stdout.write(`check-size: tutorial voice ${((voiceBytes / 1024) | 0)} KB in ${voice.length} files (limit ${TUTORIAL_LIMIT_KB} KB)\n`);
+if (voiceBytes > TUTORIAL_LIMIT_KB * 1024) {
+  console.error("check-size: the tutorial voice files are over their 5 MB budget");
+  process.exit(1);
+}
+files = files.filter((p) => !TUTORIAL.test(p));
 const rows = files.map((p) => ({ p, bytes: PRECOMPRESSED.test(p) ? statSync(p).size : gzipSync(readFileSync(p)).length }));
 const total = rows.reduce((n, r) => n + r.bytes, 0);
 const kb = (n) => (n / 1024).toFixed(1);
