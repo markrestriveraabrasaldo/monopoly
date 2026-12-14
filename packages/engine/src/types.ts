@@ -95,6 +95,10 @@ export interface GameState {
   players: Player[];
   host: SeatId | null;
   order: SeatId[];
+  /** The roll each player made at the start to decide who goes first (ties rolled again), or null before the start. */
+  openingRolls?: OpeningRoll[] | null;
+  /** While players roll for the first turn: places so far (tied players share a group) and who still has to roll. */
+  opening?: OpeningState | null;
   properties: Record<number, PropertyState>;
   decks: Record<DeckId, string[]>;
   turn: TurnState | null;
@@ -104,7 +108,9 @@ export interface GameState {
   nextOfferId: number;
   clocks: Clocks;
   winners: SeatId[];
-  endReason: "lastStanding" | "timeLimit" | null;
+  endReason: "lastStanding" | "timeLimit" | "newGame" | null;
+  /** Who closed this game to start a new one: a seat for the host, "board" for the shared screen. */
+  closedBy?: SeatId | "board" | null;
 }
 
 export type Action =
@@ -114,6 +120,9 @@ export type Action =
   | { type: "rename"; seat: SeatId; nickname: string }
   | { type: "kick"; seat: SeatId; confirmed?: boolean }
   | { type: "start" }
+  | { type: "rollForRest"; confirmed?: boolean }
+  /** Host (or the board, as a system action) closes this game so everyone can start a new one. */
+  | { type: "newGame"; confirmed?: boolean }
   // turn
   | { type: "roll" }
   | { type: "buy"; confirmed?: boolean }
@@ -163,7 +172,10 @@ export type GameEvent =
   | { type: "renamed"; player: SeatId; nickname: string }
   | { type: "kicked"; player: SeatId }
   | { type: "settingsChanged"; settings: Settings }
-  | { type: "started"; order: SeatId[] }
+  | { type: "started"; order: SeatId[]; rolls?: OpeningRoll[] }
+  | { type: "openingBegan" }
+  | { type: "openingRolled"; player: SeatId; dice: [number, number]; round: number; auto: boolean }
+  | { type: "openingTied"; players: SeatId[]; round: number }
   | { type: "turnStarted"; player: SeatId }
   | { type: "rolled"; player: SeatId; dice: [number, number] }
   /** `steps` is how many squares the token travelled; negative when it went backwards. */
@@ -197,7 +209,7 @@ export type GameEvent =
   | { type: "disconnected"; player: SeatId }
   | { type: "out"; player: SeatId; reason: "bankrupt" | "removed" | "left"; creditor: Creditor | null }
   | { type: "finalTurn" }
-  | { type: "ended"; winners: SeatId[]; reason: "lastStanding" | "timeLimit" };
+  | { type: "ended"; winners: SeatId[]; reason: "lastStanding" | "timeLimit" | "newGame"; by?: SeatId | "board" };
 
 export type Reason =
   | "unknown_action"
@@ -247,3 +259,19 @@ export type Reason =
 export type Result =
   | { ok: true; state: GameState; events: GameEvent[] }
   | { ok: false; reason: Reason };
+
+/** One player's roll for the first turn; `round` counts re-rolls after a tie, from 1. */
+export interface OpeningRoll {
+  player: SeatId;
+  dice: [number, number];
+  round: number;
+}
+
+export interface OpeningState {
+  /** Groups in place order; a group of two or more is a tie still to settle. */
+  groups: SeatId[][];
+  /** Tie-break round, from 1. */
+  round: number;
+  /** This round's rolls so far. */
+  rolled: Record<SeatId, [number, number]>;
+}

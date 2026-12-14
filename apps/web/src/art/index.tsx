@@ -111,18 +111,6 @@ export function SquareArt({ index, className }: { index: number; className?: str
   return C.squares[index]?.kind === "district" ? <Landmark index={index} className={className} /> : <SquarePicture index={index} className={className} />;
 }
 
-/** Hand-painted edge for sign backgrounds. Applied to backgrounds only, never to text or moving elements. */
-export function SignFilters() {
-  return (
-    <svg width="0" height="0" style={{ position: "absolute" }} aria-hidden="true" focusable="false">
-      <filter id="sign-rough" x="-5%" y="-5%" width="110%" height="110%">
-        <feTurbulence type="fractalNoise" baseFrequency="0.035" numOctaves="2" seed="7" />
-        <feDisplacementMap in="SourceGraphic" scale="3" />
-      </filter>
-    </svg>
-  );
-}
-
 /** A small fixed tilt for each sign, so the board looks hand-hung. Degrees, between -1.2 and 1.2. */
 export function signTilt(index: number): number {
   return (((index * 37) % 9) - 4) * 0.3;

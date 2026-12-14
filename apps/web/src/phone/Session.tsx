@@ -18,6 +18,10 @@ export interface SessionProps extends PhoneProps {
 }
 
 /** Host moderation plus everyone's own session actions (leave, bankruptcy). */
+/** What the host is told before closing the game for a new one. */
+export const NEWGAME_BODY =
+  "Everyone's phone will say the host started a new game. The board shows a new QR code, and everyone joins again from it. This game can't be continued.";
+
 export function Session({ pub, priv, act, roomId, transfer, requestTransfer, origin = location.origin, sound = null, setSound }: SessionProps) {
   const confirm = useConfirm();
   const { run, busy, error } = useAction(act);
@@ -43,6 +47,15 @@ export function Session({ pub, priv, act, roomId, transfer, requestTransfer, ori
                 Pause game
               </button>
             )}
+            <button
+              type="button"
+              disabled={busy}
+              onClick={async () => {
+                if (await confirm("Start a new game?", { body: NEWGAME_BODY, confirmLabel: "Start a new game" })) await run({ type: "newGame", confirmed: true });
+              }}
+            >
+              New game
+            </button>
             {setSound && sound !== null && (
               <button type="button" aria-pressed={sound} onClick={() => setSound(!sound)}>
                 {sound ? "Board sound on" : "Board sound off"}

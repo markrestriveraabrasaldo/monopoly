@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { join, openBoard, playOrder, setDice } from "./helpers";
+import { join, openBoard, playOrder, setDice, startGame } from "./helpers";
 
 const hint = (p: Page) => p.getByLabel("What you can do now");
 
@@ -15,7 +15,7 @@ test("phones and the board explain doubles and the ways out of Presinto", async 
     Ben: await join(browser, joinLink, "Ben", /Tricycle/),
   };
   await phones.Ana!.getByLabel("Turn timer").selectOption("0");
-  await phones.Ana!.getByRole("button", { name: /Start game/ }).click();
+  await startGame(phones.Ana!, phones.Ben!);
   const order = await playOrder(board);
   const [first, second] = order.map((n) => phones[n]!);
   const firstName = order[0]!;

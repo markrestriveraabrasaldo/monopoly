@@ -2,7 +2,7 @@ import { manilaContent as C, isOwnable, MAX_DETENTION_ATTEMPTS } from "@mte/engi
 import { useEffect, useRef, useState } from "react";
 import { SquareArt } from "../art";
 import { useConfirm } from "../components/ConfirmDialog";
-import { detentionTry, nextStep } from "../lib/explain";
+import { detentionTry, nextStep, openingLine } from "../lib/explain";
 import { money, nameOf, setColor, squareName } from "../lib/format";
 import { useReducedMotion } from "../lib/useReducedMotion";
 import { CashCounter } from "./CashCounter";
@@ -56,12 +56,14 @@ export function Hand({ pub, priv, act }: PhoneProps) {
   );
 
   const hint = nextStep(pub, priv.seat, priv.releaseCards.length);
+  const opening = openingLine(pub, priv.seat);
   const tryNo = detentionTry(pub, priv.seat);
 
   return (
     <section className="panel hand" aria-label="Your hand">
       <CashCounter value={priv.cash} />
       <p className={`turn-line${myTurn ? " mine" : ""}`}>{myTurn ? "It's your turn." : turn ? `${name(turn.player)}'s turn` : ""}</p>
+      {opening && <p className="opening-line">{opening}</p>}
       {hint && (
         <p className={`next-step${myTurn ? " mine" : ""}`} role="status" aria-label="What you can do now">
           {hint}

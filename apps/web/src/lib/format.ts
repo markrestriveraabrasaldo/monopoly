@@ -29,8 +29,25 @@ export function describeEvent(e: GameEvent, name: (id: SeatId | "bank" | null) =
       return `${name(e.player)} joined`;
     case "kicked":
       return `${name(e.player)} was removed by the host`;
-    case "started":
-      return "The game has started";
+    case "started": {
+      const rolls = e.rolls ?? [];
+      if (!rolls.length) return "The game has started";
+      const say = (id: SeatId) => {
+        const t = rolls.filter((r) => r.player === id).map((r) => r.dice[0] + r.dice[1]);
+        return `${name(id)} ${t[0]}${t.length > 1 ? ` (tied, re-rolled ${t.slice(1).join(", then ")})` : ""}`;
+      };
+      return `The game has started. Everyone rolled for the first turn: ${e.order.map(say).join(", ")}. ${name(e.order[0]!)} goes first`;
+    }
+    case "openingBegan":
+      return "Everyone rolls for the first turn. Highest goes first";
+    case "openingRolled":
+      return e.auto
+        ? `${name(e.player)} hadn't rolled, so the host rolled ${e.dice[0]} and ${e.dice[1]} for them`
+        : `${name(e.player)} rolled ${e.dice[0]} and ${e.dice[1]} for the first turn`;
+    case "openingTied": {
+      const who = e.players.map((id) => name(id));
+      return `${who.slice(0, -1).join(", ")} and ${who[who.length - 1]} tied and roll again`;
+    }
     case "turnStarted":
       return `${name(e.player)}'s turn`;
     case "rolled":
@@ -108,6 +125,7 @@ export function describeEvent(e: GameEvent, name: (id: SeatId | "bank" | null) =
     case "finalTurn":
       return "Time is up: this is the final turn";
     case "ended":
+      if (e.reason === "newGame") return e.by === "board" ? "The board started a new game" : `${name(e.by ?? null)} (host) started a new game`;
       return `Game over. Winner${e.winners.length > 1 ? "s" : ""}: ${e.winners.map((w) => name(w)).join(" and ")}`;
     case "renamed":
       return `A player was renamed to ${e.nickname}`;
@@ -139,13 +157,16 @@ export const REASON_TEXT: Record<string, string> = {
   offer_open: "Another offer is already open.",
   kick_not_allowed: "You can only kick a player after 3 timed-out turns.",
   player_connected: "That player is still connected.",
-  game_over: "The game is over.",
+  game_over: "This game is over. Scan the QR code on the board to join the new one.",
   room_not_found: "This room doesn't exist any more.",
   game_in_progress: "This game has already started.",
   too_many_attempts: "Too many attempts. Wait a few minutes and try again.",
   seat_invalid: "This phone is no longer linked to a seat.",
   transfer_invalid: "That code has expired or was already used.",
   try_again: "Something went wrong. Try again.",
+  old_version: "This page was updated. Refresh the page to continue.",
+  not_authenticated: "Still connecting. Try again in a moment.",
+  bad_message: "Something went wrong. Refresh the page and try again.",
 };
 
 export const reasonText = (r: string | undefined): string => (r && REASON_TEXT[r]) || "That didn't work.";

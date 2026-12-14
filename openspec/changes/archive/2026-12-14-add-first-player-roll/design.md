@@ -1,0 +1,8 @@
+## Decisions
+- After `start`, the state holds `opening`: place groups (a group of two or more is an unsettled tie), the round, and this round's rolls. During it the `roll` action means "roll for the first turn". When everyone waiting has rolled, ties split by total; remaining ties start a new round (max 5); otherwise `started` is emitted and the first turn begins. Nothing rolls on its own; `rollForRest` (host, confirmed) rolls for anyone left, offered on the host's phone after 15 s. `newGame` (host confirmed, or the board via `closeForNewGame`) ends the game with reason `newGame` and `closedBy`; the board then creates a fresh room. The client hello carries `PROTOCOL_VERSION`; a mismatch gets a fatal `old_version` and the page reloads once. Rolls are kept in `state.openingRolls`.
+- The game clock waits during the opening roll; the server keeps ticking because the opening clock counts as running.
+- The phone swaps its tabs for a dice-only screen while `opening` is set; the shake runs for at least the usual reveal time, and reduced motion skips it.
+- The board shows the "Who goes first" sign in the empty slot of the centre stage while `beforeFirstRoll` holds (first player, not rolled, everyone on the start square).
+- Sign edges: the SVG displacement filter is removed because displaced edges are not anti-aliased and look pixelated when scaled up; uneven border radii keep the hand-cut feel.
+- Full screen uses the Fullscreen API on the document element; the button hides when the API is missing.
+- Selects use `appearance: none` with an inline SVG chevron positioned at the right, centred vertically.

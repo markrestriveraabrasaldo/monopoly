@@ -46,6 +46,8 @@ button.refused { animation: no-wiggle 360ms ease-in-out; background: #f4c7c3; }
 @keyframes no-wiggle { 0%, 100% { transform: translateX(0); } 20% { transform: translateX(-7px) rotate(-2deg); } 40% { transform: translateX(6px) rotate(2deg); } 60% { transform: translateX(-4px); } 80% { transform: translateX(3px); } }
 
 input, select { font: inherit; padding: 0.5rem; border-radius: 10px; border: 3px solid var(--ink); background: #fff; width: 100%; min-height: 44px; }
+/* Our own arrow, so every phone draws it in the same place: centred on the right, clear of the text. */
+select { appearance: none; -webkit-appearance: none; padding-right: 2.4rem; text-overflow: ellipsis; background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%231b1b1b' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat right 0.85rem center / 0.85rem auto; cursor: pointer; }
 label { display: block; margin: 0.5rem 0; }
 label.check { display: flex; gap: 0.5rem; align-items: center; }
 label.check input { width: auto; min-height: auto; }
@@ -165,7 +167,8 @@ tr.winner { font-weight: 800; color: var(--green); }
 /* Squares: painted signs, each a little crooked. */
 .square { position: relative; min-width: 0; min-height: 0; }
 .sign-face { position: absolute; inset: 0.22cqw; transform: rotate(var(--tilt, 0deg)); display: flex; flex-direction: column; }
-.sign-bg { position: absolute; inset: 0; background: var(--cream); border: 0.3cqw solid var(--ink); border-radius: 0.5cqw; filter: url(#sign-rough); }
+/* A crisp vector edge at any size; the slightly uneven corners keep the hand-cut look. */
+.sign-bg { position: absolute; inset: 0; background: var(--cream); border: 0.3cqw solid var(--ink); border-radius: 0.6cqw 0.35cqw 0.55cqw 0.4cqw / 0.45cqw 0.6cqw 0.4cqw 0.55cqw; }
 .square.corner .sign-bg { border-width: 0.36cqw; }
 .square.transit .sign-bg { background: var(--blue); }
 .square.tax .sign-bg, .square.goToDetention .sign-bg { background: var(--red); }
@@ -226,6 +229,50 @@ tr.winner { font-weight: 800; color: var(--green); }
 .die circle { fill: var(--red); }
 .die:nth-child(2) circle { fill: var(--blue); }
 .dice-total { font-family: var(--display); font-size: clamp(32px, 10.7cqw, 200px); line-height: 1; color: var(--yellow); text-shadow: 0.6cqw 0.6cqw 0 var(--red); min-width: 7cqw; margin-left: 1cqw; }
+/* Who goes first, shown on the board until the first roll. */
+.opening { flex: 0 0 44%; align-self: center; background: var(--cream); color: var(--ink); border: 0.45cqw solid var(--ink); border-radius: 0.7cqw; box-shadow: 0 0.9cqw 0 rgba(0, 0, 0, 0.3); transform: rotate(-1.5deg); padding: 1.4cqw 1.6cqw; display: flex; flex-direction: column; gap: 0.6cqw; min-width: 0; }
+.opening-title { margin: 0; font-family: var(--display); text-transform: uppercase; color: var(--red); font-size: clamp(16px, 3cqw, 60px); line-height: 1; text-shadow: 0.25cqw 0.25cqw 0 var(--yellow); }
+.opening-sub { margin: 0; font-weight: 800; font-size: clamp(12px, 1.5cqw, 30px); }
+.opening-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.5cqw; }
+.opening-list li { display: grid; grid-template-columns: auto auto minmax(0, 1fr) auto; align-items: center; gap: 0.5cqw; padding: 0.4cqw 0.6cqw; border-radius: 0.5cqw; font-size: clamp(12px, 1.7cqw, 34px); font-weight: 800; }
+.opening-list li.first { background: var(--yellow); outline: 0.25cqw solid var(--ink); }
+.opening-place { font-family: var(--display); text-transform: uppercase; min-width: 2em; }
+.opening-token { width: 2.8cqw; height: auto; }
+.opening-name { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.opening-dice { display: inline-flex; align-items: center; gap: 0.3cqw; }
+.opening-dice .die { width: 2cqw; height: 2cqw; filter: none; }
+.opening-total { font-family: var(--display); min-width: 1.6em; text-align: right; }
+.opening-reroll { grid-column: 3 / -1; justify-self: end; font-size: 0.75em; font-weight: 800; color: var(--muted); margin-top: -0.3em; }
+.opening-line { margin: 0.2rem 0 0.4rem; font-weight: 800; text-align: center; }
+.opening-list li.tied { background: #ffe1d6; }
+.opening-wait { font-weight: 800; color: var(--muted); font-style: italic; }
+.opening-timer { margin: 0.2cqw 0 0; font-weight: 800; font-size: clamp(11px, 1.3cqw, 26px); color: var(--red); }
+/* Phone: only the dice while everyone rolls for the first turn. */
+.opening-phone { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1.1rem; padding: 1.5rem 1rem 2rem; text-align: center; color: var(--cream); min-height: 70vh; }
+.opening-dice-big { all: unset; display: flex; gap: 6vw; justify-content: center; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.opening-dice-big[aria-disabled] { cursor: default; opacity: 1; box-shadow: none; }
+.opening-dice-big::after { display: none; }
+.big-die { width: min(34vw, 170px); height: min(34vw, 170px); filter: drop-shadow(0 7px 0 rgba(0, 0, 0, 0.35)); }
+.big-die rect { fill: var(--cream); stroke: var(--ink); stroke-width: 5; }
+.big-die circle { fill: var(--red); }
+.opening-dice-big.ready .big-die { animation: dice-ready 1.6s ease-in-out infinite; }
+.opening-dice-big.ready .big-die + .big-die { animation-delay: 0.2s; }
+.opening-dice-big.tumbling .big-die { animation: dice-tumble 0.45s linear infinite; }
+.opening-dice-big.tumbling .big-die + .big-die { animation-duration: 0.38s; animation-direction: reverse; }
+@keyframes dice-ready { 0%, 100% { transform: translateY(0) rotate(-3deg); } 50% { transform: translateY(-8px) rotate(3deg); } }
+@keyframes dice-tumble { 0% { transform: translate(0, 0) rotate(0); } 25% { transform: translate(-6px, -18px) rotate(90deg); } 50% { transform: translate(5px, 0) rotate(180deg); } 75% { transform: translate(-3px, -10px) rotate(270deg); } 100% { transform: translate(0, 0) rotate(360deg); } }
+.opening-roll-btn { width: min(80vw, 340px); }
+.turn-order-me { margin: 0; font-family: var(--display); font-size: 2.4rem; line-height: 1.05; }
+.turn-order-list { list-style: none; margin: 0; padding: 0; width: min(88vw, 360px); display: grid; gap: 0.45rem; }
+.turn-order-list li { display: grid; grid-template-columns: 3rem minmax(0, 1fr) auto; gap: 0.5rem; align-items: center; background: var(--cream); color: var(--ink); border: 3px solid var(--ink); border-radius: 10px; padding: 0.5rem 0.7rem; font-weight: 800; text-align: left; }
+.turn-order-list li.me { background: var(--yellow); }
+.turn-order-place { font-family: var(--display); font-size: 1.2rem; }
+.turn-order-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.turn-order-roll { font-size: 0.85rem; font-weight: 700; }
+.opening-help { margin: 0; font-weight: 800; font-size: 1.1rem; line-height: 1.35; max-width: 22rem; text-wrap: balance; }
+.opening-countdown { margin: 0; font-weight: 700; opacity: 0.85; }
+.link-btn { background: none; border: none; box-shadow: none; color: var(--cream); text-decoration: underline; font-weight: 800; min-height: 44px; }
+@media (prefers-reduced-motion: reduce) { .opening-dice-big .big-die { animation: none !important; } }
 .turn-hint { margin: 0; font-family: var(--sign); text-transform: uppercase; letter-spacing: 0.04em; font-size: clamp(14px, 2.2cqw, 44px); line-height: 1.15; color: var(--yellow); text-align: center; text-wrap: balance; }
 .dice-wait { font-family: var(--sign); font-size: clamp(16px, 3cqw, 60px); letter-spacing: 0.05em; text-transform: uppercase; color: var(--cream); }
 .landed { position: relative; flex: 0 0 36%; align-self: stretch; max-height: 38cqw; display: flex; flex-direction: column; align-items: center; background: var(--cream); color: var(--ink); border: 0.45cqw solid var(--ink); border-radius: 0.7cqw; box-shadow: 0 0.9cqw 0 rgba(0, 0, 0, 0.3); overflow: hidden; transform: rotate(-2.5deg); padding-bottom: 1.2cqw; }
@@ -299,8 +346,17 @@ tr.winner { font-weight: 800; color: var(--green); }
 .rejoin-qr .scan { font-family: var(--sign); text-transform: uppercase; color: var(--red); font-size: clamp(13px, 1.3vw, 34px); line-height: 1.1; display: block; margin-top: 0.3vw; }
 .board-controls { display: flex; gap: 0.6rem; align-items: center; flex-wrap: wrap; color: var(--cream); }
 .board-controls button { font-size: clamp(13px, 0.9vw, 24px); }
+.board-controls button.armed { background: var(--red); color: #fff; }
+.new-game-note { flex-basis: 100%; font-weight: 800; font-size: clamp(12px, 0.85vw, 22px); }
+.play-again { margin: 0.8rem 0.5rem; font-weight: 800; text-align: center; color: var(--cream); }
+.closed-game { text-align: center; }
+.closed-game h2 { margin-top: 0; }
+.host-choice { display: flex; flex-direction: column; gap: 0.6rem; width: min(86vw, 360px); background: var(--cream); color: var(--ink); border: 3px solid var(--ink); border-radius: 12px; padding: 0.9rem; }
+.host-choice p { margin: 0; font-weight: 800; }
+.results-wrap { display: flex; flex-direction: column; align-items: center; gap: 1rem; }
 .motion-pick { display: flex; gap: 0.4rem; align-items: center; margin: 0; font-family: var(--sign); letter-spacing: 0.04em; text-transform: uppercase; font-size: clamp(13px, 0.9vw, 24px); }
 .motion-pick select { width: auto; }
+.lobby-fullscreen { position: absolute; top: 1rem; right: 1rem; }
 .fx-layer { position: absolute; inset: 0; pointer-events: none; z-index: 20; }
 .coin { position: absolute; width: 1.6vw; min-width: 18px; height: 1.6vw; min-height: 18px; margin: -0.8vw 0 0 -0.8vw; border-radius: 50%; background: radial-gradient(circle at 35% 35%, #fff3b0, var(--yellow) 55%, #c99a1a); border: 2px solid var(--ink); }
 

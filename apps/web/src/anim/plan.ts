@@ -261,6 +261,9 @@ export function planTimeline(events: readonly GameEvent[], shown: Shown, level: 
       case "kicked":
       case "settingsChanged":
       case "started":
+      case "openingBegan":
+      case "openingRolled":
+      case "openingTied":
       case "declined":
       case "released":
       case "stayedDetained":

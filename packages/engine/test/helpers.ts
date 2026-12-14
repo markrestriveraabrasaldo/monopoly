@@ -23,6 +23,12 @@ export class Game {
   constructor(state?: GameState) {
     this.state = state ?? createGame(T0);
   }
+  /** The host rolls for everyone left until the opening roll settles (all ties keep join order with keepOrder). */
+  finishOpening(random: () => number = keepOrder): GameEvent[] {
+    const all: GameEvent[] = [];
+    while (this.state.opening) all.push(...this.do(this.state.host, { type: "rollForRest", confirmed: true }, random));
+    return all;
+  }
   do(actor: SeatId | null, action: Action, random: () => number = keepOrder): GameEvent[] {
     const r = apply(this.state, action, { actor, now: this.now, random });
     if (!r.ok) throw new Error(`refused ${action.type} by ${actor}: ${r.reason}`);
@@ -84,6 +90,7 @@ export function started(n = 3, settings?: { turnSeconds?: number; timeLimitMinut
   const g = lobby(n);
   if (settings) g.do("p1", { type: "setSettings", ...settings });
   g.do("p1", { type: "start" });
+  g.finishOpening();
   return g;
 }
 

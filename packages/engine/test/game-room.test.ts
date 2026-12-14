@@ -83,7 +83,7 @@ describe("lobby settings and moderation", () => {
 describe("starting and locking", () => {
   it("starts a 4-player game with a turn order and starting cash", () => {
     const g = lobby(4);
-    const ev = g.do("p1", { type: "start" }, Math.random);
+    const ev = [...g.do("p1", { type: "start" }, Math.random), ...g.finishOpening(Math.random)];
     expect(g.state.phase).toBe("playing");
     expect([...g.state.order].sort()).toEqual(["p1", "p2", "p3", "p4"]);
     expect(g.state.players.every((p) => p.cash === manilaContent.startingCash)).toBe(true);

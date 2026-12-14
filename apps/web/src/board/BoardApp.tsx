@@ -1,6 +1,10 @@
-import { boardHint } from "../lib/explain";
+import { Die } from "../components/Die";
+import { FullscreenButton } from "../components/FullscreenButton";
+import { NewGameButton } from "../components/NewGameButton";
+import { startNewGame } from "../lib/newGame";
+import { beforeFirstRoll, boardHint, openingOrder, ordinal } from "../lib/explain";
 import { manilaContent as C, type PublicView } from "@mte/engine";
-import { useMemo, type CSSProperties } from "react";
+import { useEffect, useMemo, useState, type CSSProperties } from "react";
 import { SquareArt, TokenArt } from "../art";
 import { textOn } from "../art/palette";
 import { fromPublic, type MotionLevel, type Shown } from "../anim/plan";
@@ -25,9 +29,30 @@ export function BoardApp({ roomId, boardSecret, joinSecret, origin = location.or
   const receivedAt = room.snap?.receivedAt ?? Date.now();
   const turnMs = useCountdown(latestPub?.clocks.turnRemainingMs ?? null, receivedAt, latestPub ? turnTimerRunning(latestPub) : false);
   const gameMs = useCountdown(latestPub?.clocks.gameRemainingMs ?? null, receivedAt, latestPub ? gameClockRunning(latestPub) : false);
+  // The host closed this game from their phone: this screen opens the new game and shows its QR code.
+  const hostClosed = latestPub?.endReason === "newGame" && latestPub.closedBy !== "board";
+  const [followFailed, setFollowFailed] = useState(false);
+  useEffect(() => {
+    if (!hostClosed) return;
+    let live = true;
+    startNewGame().catch(() => live && setFollowFailed(true));
+    return () => {
+      live = false;
+    };
+  }, [hostClosed]);
 
   if (room.fatal) return <main className="board-page"><p className="panel center">{reasonText(room.fatal)}</p></main>;
   if (!latestPub) return <main className="board-page"><p className="panel center">Connecting…</p></main>;
+
+  if (latestPub.endReason === "newGame")
+    return (
+      <main className="board-page">
+        <div className="panel center closed-game">
+          <h2>{latestPub.closedBy === "board" ? "Starting a new game…" : `${nameOf(latestPub)(latestPub.closedBy)} (host) started a new game`}</h2>
+          {followFailed ? <NewGameButton confirmFirst={false} className="primary big" /> : <p>Opening the new game's QR code…</p>}
+        </div>
+      </main>
+    );
 
   const link = joinSecret ? joinLink(origin, roomId, joinSecret) : null;
   if (latestPub.phase === "lobby") return <LobbyBoard pub={latestPub} link={link} />;
@@ -42,6 +67,7 @@ export function BoardApp({ roomId, boardSecret, joinSecret, origin = location.or
       onLevel={anim.setLevel}
       soundBlocked={anim.soundBlocked && room.sound !== false}
       onUnlock={anim.unlockSound}
+      onNewGame={() => room.conn?.send({ t: "closeForNewGame" })}
     />
   );
 
@@ -76,6 +102,7 @@ export function BoardControls(props: {
   onLevel: (l: MotionLevel) => void;
   soundBlocked: boolean;
   onUnlock: () => void;
+  onNewGame?: () => void;
 }) {
   return (
     <div className="board-controls" role="group" aria-label="Board settings">
@@ -87,6 +114,7 @@ export function BoardControls(props: {
       <button type="button" aria-pressed={props.sound} onClick={() => props.onSound(!props.sound)}>
         {props.sound ? "Sound on" : "Sound off"}
       </button>
+      <FullscreenButton />
       <label className="motion-pick">
         Motion
         <select value={props.level} onChange={(e) => props.onLevel(e.target.value as MotionLevel)} aria-label="Motion">
@@ -95,6 +123,7 @@ export function BoardControls(props: {
           <option value="off">Off</option>
         </select>
       </label>
+      <NewGameButton confirmFirst onLeave={props.onNewGame} />
     </div>
   );
 }
@@ -102,6 +131,7 @@ export function BoardControls(props: {
 export function LobbyBoard({ pub, link }: { pub: PublicView; link: string | null }) {
   return (
     <main className="board-page lobby-board">
+      <FullscreenButton className="lobby-fullscreen" />
       <h1 className="script-title">{C.title}</h1>
       <div className="lobby-cols">
         <div className="panel center">
@@ -181,7 +211,13 @@ export function CenterPanel({ pub, shown, latest = null }: { pub: PublicView; sh
   const stagePub = view.pub;
   const name = nameOf(pub);
   const current = stagePub.players.find((p) => p.id === stagePub.turn?.player);
-  if (pub.phase === "ended") return <Results pub={pub} />;
+  if (pub.phase === "ended")
+    return (
+      <div className="results-wrap">
+        <Results pub={pub} />
+        <NewGameButton confirmFirst={false} className="primary big" />
+      </div>
+    );
   const dice = stagePub.turn?.lastDice ?? null;
   const tok = current ? tokenOf(current.token) : undefined;
   const hint = boardHint(stagePub);
@@ -194,8 +230,10 @@ export function CenterPanel({ pub, shown, latest = null }: { pub: PublicView; sh
       <div className="stage-row">
         {view.landed !== null ? (
           <LandedSign index={view.landed} pub={stagePub} payment={view.payment} />
+        ) : view.card ? (
+          <CardFace card={view.card} />
         ) : (
-          view.card && <CardFace card={view.card} />
+          beforeFirstRoll(stagePub) && <OpeningRolls pub={stagePub} />
         )}
         <div className="stage-right">
           {current && (
@@ -221,7 +259,7 @@ export function CenterPanel({ pub, shown, latest = null }: { pub: PublicView; sh
                 </span>
               </>
             ) : (
-              <span className="dice-wait">Ready to roll</span>
+              <span className="dice-wait">{stagePub.opening ? "Roll on your phones" : "Ready to roll"}</span>
             )}
           </div>
         </div>
@@ -318,25 +356,54 @@ function LandedSign({ index, pub, payment }: { index: number; pub: PublicView; p
   );
 }
 
-const PIPS: Record<number, [number, number][]> = {
-  1: [[50, 50]],
-  2: [[28, 28], [72, 72]],
-  3: [[25, 25], [50, 50], [75, 75]],
-  4: [[28, 28], [72, 28], [28, 72], [72, 72]],
-  5: [[26, 26], [74, 26], [50, 50], [26, 74], [74, 74]],
-  6: [[28, 24], [72, 24], [28, 50], [72, 50], [28, 76], [72, 76]],
-};
 
-function Die({ n }: { n: number }) {
+/** Who goes first: each player's roll at the start, live while players roll, then highest first until the first move. */
+function OpeningRolls({ pub }: { pub: PublicView }) {
+  const rows = openingOrder(pub);
+  const o = pub.opening;
+  if (!rows.length && !o) return null;
+  const name = nameOf(pub);
+  const tieRound = !!o && o.round > 1;
   return (
-    <svg className="die" viewBox="0 0 100 100" role="img" aria-label={String(n)}>
-      <rect x="4" y="4" width="92" height="92" rx="18" />
-      {(PIPS[n] ?? []).map(([x, y], i) => (
-        <circle key={i} cx={x} cy={y} r="9" />
-      ))}
-    </svg>
+    <section className="opening" aria-label="Who goes first">
+      <h2 className="opening-title">Who goes first</h2>
+      <p className="opening-sub">
+        {!o
+          ? "Everyone rolled. Highest goes first."
+          : tieRound
+            ? "A tie! Tied players roll again on their phones."
+            : "Everyone rolls on their phone. Highest goes first."}
+      </p>
+      <ol className="opening-list">
+        {(rows.length ? rows : pub.order.map((id) => ({ player: id, dice: null, total: null, place: null, reRolls: [], waiting: true, tied: false }))).map((r) => {
+          const p = pub.players.find((q) => q.id === r.player);
+          const tok = p ? tokenOf(p.token) : undefined;
+          return (
+            <li key={r.player} className={`${r.place === 1 && !o ? "first" : ""}${r.tied ? " tied" : ""}`.trim() || undefined}>
+              <span className="opening-place">{r.place !== null ? ordinal(r.place) : r.tied ? "Tie" : "–"}</span>
+              {p && <TokenArt id={p.token} color={tok?.color ?? "#888"} className="opening-token" />}
+              <span className="opening-name">{name(r.player)}</span>
+              {r.dice ? (
+                <span className="opening-dice" aria-label={`rolled ${r.dice[0]} and ${r.dice[1]}`}>
+                  <Die n={r.dice[0]} />
+                  <Die n={r.dice[1]} />
+                  <span className="opening-total">{r.total}</span>
+                </span>
+              ) : (
+                <span className="opening-wait">Rolling…</span>
+              )}
+              {(r.reRolls.length > 0 || (r.tied && r.waiting)) && (
+                <span className="opening-reroll">{r.reRolls.length ? `Tied, re-rolled ${r.reRolls.join(", then ")}` : "Tied, rolling again…"}</span>
+              )}
+            </li>
+          );
+        })}
+      </ol>
+      {o && o.waiting.length > 0 && <p className="opening-timer">Waiting for {o.waiting.map((id) => name(id)).join(", ")} to roll</p>}
+    </section>
   );
 }
+
 
 /** During the game the join code only lets original players ask the host to let them back in. */
 export function RejoinQr({ link }: { link: string }) {

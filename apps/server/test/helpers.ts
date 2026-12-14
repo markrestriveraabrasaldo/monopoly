@@ -1,6 +1,6 @@
 import { env, exports } from "cloudflare:workers";
 import { runInDurableObject } from "cloudflare:test";
-import type { Action, ClientMessage, CreatedRoom, ServerMessage } from "@mte/engine";
+import { PROTOCOL_VERSION, type Action, type ClientMessage, type CreatedRoom, type ServerMessage } from "@mte/engine";
 import type { RoomObject } from "../src/room";
 
 export async function createRoom(): Promise<CreatedRoom> {
@@ -48,8 +48,10 @@ export class Client {
     return new Client(res.webSocket);
   }
 
+  /** Sends a message; a hello carries the current protocol version unless the test sets its own. */
   send(msg: ClientMessage | Record<string, unknown>): void {
-    this.ws.send(JSON.stringify(msg));
+    const m = msg as Record<string, unknown>;
+    this.ws.send(JSON.stringify(m.t === "hello" && !("v" in m) ? { ...m, v: PROTOCOL_VERSION } : m));
   }
   raw(text: string): void {
     this.ws.send(text);
@@ -157,6 +159,11 @@ export async function startedRoom(n = 3): Promise<{ room: CreatedRoom; players: 
   for (let i = 0; i < n; i++) players.push(await joinAs(room, names[i]!, tokens[i]!));
   const ack = await players[0]!.client.act({ type: "start" });
   if (!ack.ok) throw new Error(`start refused: ${ack.reason}`);
+  // Settle who goes first: with keepOrder every roll ties, so after the last tie round players keep join order.
+  for (let i = 0; i < 5; i++) {
+    const r = await players[0]!.client.act({ type: "rollForRest", confirmed: true });
+    if (!r.ok) break;
+  }
   await settle();
   return { room, players, t0 };
 }

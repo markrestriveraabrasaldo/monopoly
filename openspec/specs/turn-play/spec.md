@@ -7,7 +7,43 @@ Defines how a turn is played: whose turn it is, dice decided by the server, movi
 ## Requirements
 
 ### Requirement: Turn order
-The system SHALL fix a turn order when the game starts and SHALL allow only the player whose turn it is to roll, buy, decline, or end the turn. Players who are out of the game SHALL be skipped.
+The system SHALL fix a turn order when the game starts from an opening roll that each player makes from their phone (two server-decided dice), highest total first, never rolling for a player unless the host chooses to, and SHALL show each player's roll and place until the first roll of the game. The system SHALL allow only the player whose turn it is to roll, buy, decline, or end the turn. Players who are out of the game SHALL be skipped.
+
+#### Scenario: Highest opening roll goes first
+- **WHEN** the host starts a game and the players tap Roll on their phones and roll 2, 11 and 6
+- **THEN** the player who rolled 11 goes first, then 6, then 2, and the board shows each player's dice and place while each phone says where the player's roll put them
+
+#### Scenario: The phone shows only the dice
+- **WHEN** the players are rolling for the first turn
+- **THEN** each phone shows two big dice, a Roll button and one line saying what to do, and the dice shake and land on the player's roll
+
+#### Scenario: The last roll and the turn order
+- **WHEN** the last player rolls and that settles who goes first
+- **THEN** their dice finish rolling and land first, then every phone shows "You go first!" or "You go 2nd" (and so on) with everyone's place and roll, and goes on to the game when the player taps "Let's play" or after 8 seconds
+
+#### Scenario: A player who does not roll
+- **WHEN** a player has not rolled, however long it has been
+- **THEN** nothing is rolled for them, the board says who it is waiting for, and after 15 seconds the host's phone says who hasn't rolled and offers "Roll for them and continue" or "Start a new game"
+
+#### Scenario: The host rolls for them
+- **WHEN** the host chooses "Roll for them and continue" and confirms
+- **THEN** the server rolls for everyone still waiting and the history says the host rolled for them
+
+#### Scenario: Only the host chooses
+- **WHEN** a player who is not the host waits for others to roll
+- **THEN** their phone never offers to roll for others or start a new game, and the server refuses such a request from them
+
+#### Scenario: Rolling twice
+- **WHEN** a player who has already rolled this round, or who is not in a tie, sends a roll
+- **THEN** the roll is refused and nothing changes
+
+#### Scenario: Tie re-rolled
+- **WHEN** two players tie on their opening roll
+- **THEN** only those two roll again, and the higher re-roll takes the earlier place
+
+#### Scenario: Tie that never breaks
+- **WHEN** tied players keep tying for 5 rounds
+- **THEN** they keep the order they joined in and the game starts without waiting
 
 #### Scenario: Play passes to the next player
 - **WHEN** a player ends their turn
@@ -171,3 +207,45 @@ The system SHALL let the host, and only the host, pause and resume a game in pro
 #### Scenario: Non-host cannot pause
 - **WHEN** a player who is not the host sends a pause or resume
 - **THEN** the request is refused
+
+### Requirement: Telling players what is happening
+The system SHALL show, on the current player's phone, one plain line saying what they can do right now, and on every other phone what they may do while waiting. After doubles the phone and board SHALL say the player rolls again; in detention they SHALL list the ways out and number each try for doubles out of the maximum. History lines SHALL say why a player rolls again, went to detention, stayed there or got out.
+
+#### Scenario: Doubles explained
+- **WHEN** the current player rolls doubles and still owes a roll
+- **THEN** their phone says "Doubles! Roll again" and warns when one more double sends them to detention, and the board shows the same under the turn banner
+
+#### Scenario: Detention choices explained
+- **WHEN** a detained player's turn starts and they have not rolled
+- **THEN** their phone lists paying the release fee, using a release card if they hold one, and rolling for doubles, and the roll button shows the try number such as "try 2 of 3"
+
+#### Scenario: Waiting player told what they may do
+- **WHEN** it is another player's turn
+- **THEN** the phone says whose turn it is and that the player may manage properties or offer the current player a trade
+
+#### Scenario: Why history lines
+- **WHEN** a player rolls doubles three times, misses a try in detention, or gets out of detention
+- **THEN** the history says so in words, with the try number or how they got out
+
+#### Scenario: No hint that contradicts the server
+- **WHEN** a player cannot act (game paused, not in the game, or another trade is waiting on them)
+- **THEN** the phone shows that state instead of an action hint, and no hint ever names an action the server would refuse at that moment
+
+### Requirement: Start a new game
+The system SHALL let the board, or the host from their phone, end a game in progress so everyone can start a new one, SHALL confirm first, and SHALL tell every phone who started the new game and to scan the new QR code.
+
+#### Scenario: The host starts a new game from the phone
+- **WHEN** the host taps New game in Host controls (or "Start a new game" while waiting for rolls) and confirms
+- **THEN** the game ends without a winner, every phone says "<host> (host) started a new game" and to scan the new QR code, and the board opens a new game with its QR code
+
+#### Scenario: The board starts a new game
+- **WHEN** someone taps New game on the board twice during a game
+- **THEN** the game ends without a winner, every phone says the board started a new game, and the board shows the new game's QR code
+
+#### Scenario: A screen left open from before an update
+- **WHEN** a phone or board still running an older version of the page connects
+- **THEN** the server tells it to reload, and it reloads once and rejoins its seat
+
+#### Scenario: A player who is not the host asks for a new game
+- **WHEN** a player who is not the host sends a new-game request
+- **THEN** it is refused and the game carries on

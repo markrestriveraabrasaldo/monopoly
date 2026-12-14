@@ -1,7 +1,7 @@
 import { runDurableObjectAlarm, runInDurableObject } from "cloudflare:test";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { RoomObject } from "../src/room";
-import { Client, board, control, createRoom, diceRandom, joinAs, settle, startedRoom, stub } from "./helpers";
+import { Client, board, control, createRoom, diceRandom, joinAs, keepOrder, settle, startedRoom, stub } from "./helpers";
 
 describe("saving after every action (9.3)", () => {
   it("keeps the game after the room object restarts", async () => {
@@ -81,6 +81,36 @@ describe("timers, handover and expiry (9.5)", () => {
     const st = await ana!.client.latestState();
     expect(st.public.turn!.player).not.toBe(ana!.seat);
     expect(st.public.players.find((p) => p.id === ana!.seat)!.autoPlayedTurns).toBe(1);
+  });
+
+  it("waits for every player to roll for the first turn, however long it takes (add-first-player-roll)", async () => {
+    const room = await createRoom();
+    const t0 = 1_800_000_000_000;
+    await control(room.roomId, { now: t0, random: keepOrder });
+    const ana = await joinAs(room, "Ana", "jeepney");
+    const ben = await joinAs(room, "Ben", "bangka");
+    await ana.client.act({ type: "start" });
+    expect((await ana.client.act({ type: "roll" })).ok).toBe(true);
+    await control(room.roomId, { now: t0 + 10 * 60_000 });
+    await runDurableObjectAlarm(stub(room.roomId));
+    expect((await ana.client.latestState()).public.opening).toMatchObject({ waiting: [ben.seat] });
+  });
+
+  it("the board can close the game for a new one; every phone is told", async () => {
+    const { room, players } = await startedRoom(2);
+    const b = await board(room);
+    await b.next("state");
+    b.send({ t: "closeForNewGame" });
+    await settle();
+    const st = await players[1]!.client.latestState();
+    expect(st.public).toMatchObject({ phase: "ended", endReason: "newGame", closedBy: "board" });
+    players[0]!.client.send({ t: "closeForNewGame" });
+    expect((await players[0]!.client.next("error")).reason).toBe("not_allowed");
+
+    // Scanning the old QR code no longer gets anyone in: they're pointed to the new game.
+    const late = await Client.open(room.roomId);
+    late.send({ t: "hello", join: room.joinSecret });
+    expect(await late.next("error")).toMatchObject({ reason: "game_over", fatal: true });
   });
 
   it("does not charge an outage to the clocks", async () => {
