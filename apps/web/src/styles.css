@@ -588,3 +588,31 @@ p.setting-hint { margin: 0.2rem 0 0.5rem; }
   .token.current::before, .token.current .token-art { animation: none !important; }
 }
 .moment-layer .fly { position: absolute; inset: 0; z-index: 6; }
+
+/* Phone: big moments (finish-look-and-feel) */
+.phone-moment { border-color: var(--ink); }
+.phone-moment h2 { margin: 0 0 0.3rem; }
+.kasunduan-title { font-family: var(--display, inherit); color: var(--red); letter-spacing: 0.04em; font-size: 1.8rem; }
+.kasunduan-list { display: grid; grid-template-columns: auto 1fr; gap: 0.2rem 0.7rem; margin: 0.5rem 0; }
+.kasunduan-list dt { font-weight: 800; }
+.kasunduan-list dd { margin: 0; }
+.kasunduan-fee { font-size: 0.92rem; background: var(--cream); border: 2px dashed var(--ink); border-radius: 10px; padding: 0.45rem 0.6rem; }
+.trade-note-phone { margin: 0.4rem 0; padding: 0.5rem 0.75rem; border-radius: 12px; border: 3px solid var(--ink); background: var(--cream); font-weight: 700; }
+.going-out h2 { color: var(--red); margin-top: 0; }
+.result-screen { position: relative; overflow: hidden; text-align: center; }
+.result-screen.won { background: #fff6d6; }
+.result-vehicle { position: relative; width: 9rem; margin: 0.4rem auto 0; }
+.result-vehicle .result-crown { position: absolute; left: 50%; top: -1.6rem; width: 3.4rem; transform: translateX(-50%) rotate(-8deg); }
+.result-title { font-size: 1.7rem; color: var(--red); margin: 0.6rem 0 0.2rem; }
+.result-place { font-weight: 800; font-size: 1.15rem; display: flex; justify-content: center; align-items: center; gap: 0.4rem; margin: 0.2rem 0; }
+.result-medal { width: 2.2rem; }
+.result-why { margin: 0.3rem 0 0.8rem; }
+.result-standings { list-style: none; padding: 0; margin: 0 0 0.6rem; text-align: left; }
+.result-standings li { display: grid; grid-template-columns: 2.6rem 1fr auto; gap: 0.4rem; padding: 0.4rem 0.55rem; border-bottom: 2px solid #0002; }
+.result-standings li.mine { background: var(--yellow); border: 3px solid var(--ink); border-radius: 10px; font-weight: 800; }
+.rs-place { font-weight: 800; }
+.rs-why { font-size: 0.88rem; text-align: right; }
+.phone-confetti { position: absolute; inset: 0; pointer-events: none; }
+.phone-confetti i { position: absolute; top: -10%; width: 8px; height: 14px; border: 1.5px solid var(--ink); animation: phone-confetti 2.6s ease-in 3 both; }
+@keyframes phone-confetti { to { transform: translateY(80vh) rotate(540deg); } }
+@media (prefers-reduced-motion: reduce) { .phone-confetti { display: none; } }

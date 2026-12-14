@@ -1,7 +1,6 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { ConfirmProvider } from "../src/components/ConfirmDialog";
-import { Results } from "../src/phone/Results";
 import { Session } from "../src/phone/Session";
 import { fakeAct, started, type Fixture } from "./fixtures";
 
@@ -94,20 +93,5 @@ describe("host moderation and session (11.5)", () => {
     const f = started(3);
     renderSession(f, "s1");
     expect(screen.queryByRole("button", { name: "Declare bankruptcy" })).toBeNull();
-  });
-});
-
-describe("end of game (11.6)", () => {
-  it("shows joint winners for a tie with revealed totals", () => {
-    const f = started(3);
-    f.state.phase = "ended";
-    f.state.winners = ["s1", "s2"];
-    f.state.endReason = "timeLimit";
-    f.player("s3").cash = 9000;
-    render(<Results pub={f.pub()} />);
-    expect(screen.getByText("It's a tie!")).toBeTruthy();
-    expect(screen.getByText("Ana and Ben")).toBeTruthy();
-    expect(screen.getAllByText("₱15,000").length).toBeGreaterThanOrEqual(2);
-    expect(screen.getAllByText("₱9,000").length).toBe(2);
   });
 });

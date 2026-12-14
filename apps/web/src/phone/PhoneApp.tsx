@@ -16,7 +16,7 @@ import { Lobby } from "./Lobby";
 import { Manage } from "./Manage";
 import { RejoinPrompt } from "./RejoinPrompt";
 import { RejoinScreen } from "./RejoinScreen";
-import { Results } from "./Results";
+import { GoingOut, PhoneMomentCard, ResultScreen, usePhoneMoment } from "./Moments";
 import { Session } from "./Session";
 import { Trade } from "./Trade";
 import { useTurnPulse } from "./useTurnPulse";
@@ -66,6 +66,12 @@ export function PhoneApp({ roomId, joinSecret, moveCode }: { roomId: string; joi
   const reduce = useReducedMotion();
   const myTurn = !!pub && !!priv && pub.phase === "playing" && pub.turn?.player === priv.seat;
   const pulse = useTurnPulse(myTurn, reduce);
+  const [moment, closeMoment] = usePhoneMoment(room.snap);
+  // Confetti on the result screen only for a phone that saw the game end live, not one opened afterwards.
+  const phase = pub?.phase;
+  const [sawEnd, setSawEnd] = useState<"live" | "late" | null>(null);
+  if (phase === "ended" && sawEnd === null) setSawEnd(room.snap?.fresh ? "late" : "live");
+  if (phase && phase !== "ended" && sawEnd !== null) setSawEnd(null);
 
   // When the last opening roll settles who goes first, this phone keeps the dice up until they land, then shows
   // the turn order before the game screen. Tracked during render so the dice screen is never unmounted mid-roll.
@@ -142,6 +148,7 @@ export function PhoneApp({ roomId, joinSecret, moveCode }: { roomId: string; joi
         </header>
         {pub.paused && <p className="banner">The host paused the game.</p>}
         {pub.finalTurn && pub.phase === "playing" && <p className="banner">Time's up: this is the final turn.</p>}
+        {moment && pub.phase === "playing" && <PhoneMomentCard moment={moment} onClose={closeMoment} />}
         {room.snap?.events
           .filter((e) => e.type === "cardDrawn" && e.player === priv.seat)
           .map((e, i) => (
@@ -156,11 +163,11 @@ export function PhoneApp({ roomId, joinSecret, moveCode }: { roomId: string; joi
           </section>
         ) : pub.phase === "ended" ? (
           <>
-            <Results pub={pub} />
+            <ResultScreen pub={pub} seat={priv.seat} celebrate={sawEnd === "live"} reduce={reduce} />
             <p className="play-again">Want another round? The host can tap New game, or tap it on the board, then everyone scans the new QR code.</p>
           </>
         ) : me && !me.inGame ? (
-          <Message text="You're out of the game. You can keep watching the board." />
+          <GoingOut pub={pub} seat={priv.seat} />
         ) : pub.opening || showOrder ? (
           <OpeningRoll {...props} onDone={() => setShowOrder(false)} />
         ) : (
