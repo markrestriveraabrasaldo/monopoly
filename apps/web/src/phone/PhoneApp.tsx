@@ -18,11 +18,14 @@ import { RejoinPrompt } from "./RejoinPrompt";
 import { RejoinScreen } from "./RejoinScreen";
 import { Results } from "./Results";
 import { Session } from "./Session";
+import { PHONE_TABS } from "./tabs";
+import { TutorialCard } from "./TutorialCard";
 import { Trade } from "./Trade";
 import { useTurnPulse } from "./useTurnPulse";
 import { Icon } from "../components/Icon";
+import type { PhoneTab } from "../tutorial/script";
 
-type Tab = "hand" | "manage" | "trade" | "options";
+type Tab = PhoneTab;
 
 export function PhoneApp({ roomId, joinSecret, moveCode }: { roomId: string; joinSecret?: string; moveCode?: string }) {
   const hello: Hello | null = useMemo(() => {
@@ -122,6 +125,7 @@ export function PhoneApp({ roomId, joinSecret, moveCode }: { roomId: string; joi
       <main className="phone">
         <ConnectionBar status={room.status} />
         <Lobby pub={pub} seat={priv.seat} act={act} music={hostMusic} />
+        {room.tutorial && <TutorialCard t={room.tutorial} isHost={pub.host === priv.seat} send={(m) => room.conn!.send(m)} />}
       </main>
     );
   }
@@ -182,16 +186,9 @@ export function PhoneApp({ roomId, joinSecret, moveCode }: { roomId: string; joi
               />
             )}
             <nav className="tabs" aria-label="Phone sections">
-              {(
-                [
-                  ["hand", "Hand"],
-                  ["manage", "Properties"],
-                  ["trade", priv.offer?.to === priv.seat ? "Trade •" : "Trade"],
-                  ["options", "Options"],
-                ] as [Tab, string][]
-              ).map(([id, label]) => (
+              {PHONE_TABS.map(([id, label]) => (
                 <button key={id} type="button" aria-current={tab === id} onClick={() => setTab(id)}>
-                  {label}
+                  {id === "trade" && priv.offer?.to === priv.seat ? `${label} •` : label}
                 </button>
               ))}
             </nav>

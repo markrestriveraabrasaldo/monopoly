@@ -1,4 +1,5 @@
 import { sharedAudio, type AudioLike } from "./audio";
+import { DUCK_SHARE, isDucked, onDuck } from "./duck";
 
 /**
  * The game's own background music: a cheerful, original 8-bar loop made in the browser (no recordings, nothing
@@ -93,7 +94,7 @@ export class Music {
         this.bus = a.createGain();
         this.bus.connect(a.destination);
       }
-      this.fade(a, MUSIC_LEVEL, 1.2);
+      this.fade(a, this.level(), 1.2);
       this.step = 0;
       this.nextAt = 0;
       if (!this.timer) this.timer = this.clock.set(() => this.schedule(), TICK_MS);
@@ -105,6 +106,20 @@ export class Music {
         this.timer = null;
       }
     }
+  }
+
+  private ducked = isDucked();
+  private offDuck = onDuck((on) => this.duck(on));
+
+  private level(): number {
+    return this.ducked ? MUSIC_LEVEL * DUCK_SHARE : MUSIC_LEVEL;
+  }
+
+  /** Quieter while the narrator speaks; back to normal after. Does nothing while the music is off. */
+  duck(on: boolean): void {
+    this.ducked = on;
+    const a = this.wanted ? this.audio() : null;
+    if (a && this.bus) this.fade(a, this.level(), 0.3);
   }
 
   private fade(a: AudioLike, to: number, s: number): void {

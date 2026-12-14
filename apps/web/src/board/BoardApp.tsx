@@ -21,6 +21,8 @@ import { Board } from "./Board";
 import { History, useHistory } from "./History";
 import { PlayerList } from "./PlayerList";
 import { useAnimatedBoard } from "./useAnimatedBoard";
+import { TutorialBoard } from "./Tutorial";
+import { useTips } from "./useTips";
 import { Icon } from "../components/Icon";
 
 export function BoardApp({ roomId, boardSecret, joinSecret, origin = location.origin }: { roomId: string; boardSecret: string; joinSecret: string | null; origin?: string }) {
@@ -34,6 +36,7 @@ export function BoardApp({ roomId, boardSecret, joinSecret, origin = location.or
     if (room.motion) setLevel(room.motion);
   }, [room.motion, setLevel]);
   const lines = useHistory(room.snap?.events, latestPub);
+  const tip = useTips(room.snap, room.tutorial, room.sound !== false, (t) => room.conn?.send({ t: "tutorialTipPlayed", tip: t }));
   const receivedAt = room.snap?.receivedAt ?? Date.now();
   const turnMs = useCountdown(latestPub?.clocks.turnRemainingMs ?? null, receivedAt, latestPub ? turnTimerRunning(latestPub) : false);
   const gameMs = useCountdown(latestPub?.clocks.gameRemainingMs ?? null, receivedAt, latestPub ? gameClockRunning(latestPub) : false);
@@ -68,6 +71,16 @@ export function BoardApp({ roomId, boardSecret, joinSecret, origin = location.or
     <BoardMusic on={music.on} playlist={music.playlist} command={room.musicCommand} onReport={(np) => room.conn?.send({ t: "nowPlaying", ...np })} />
   );
   const setMusic = (on: boolean) => room.conn?.send({ t: "music", on });
+  if (latestPub.phase === "lobby" && room.tutorial?.playing)
+    return (
+      <TutorialBoard
+        t={room.tutorial}
+        sound={room.sound !== false}
+        onStep={(n) => room.conn?.send({ t: "tutorialStep", ...n })}
+        onUnlockSound={anim.unlockSound}
+        side={musicCard}
+      />
+    );
   if (latestPub.phase === "lobby")
     return (
       <LobbyBoard pub={latestPub} link={link}>
@@ -118,6 +131,11 @@ export function BoardApp({ roomId, boardSecret, joinSecret, origin = location.or
           {controls}
         </aside>
       </div>
+      {tip && (
+        <div className="tip-caption" role="status" aria-label="Tip">
+          <span className="tip-label">{room.tutorial?.lang === "tl" ? "Paalala" : "Tip"}</span> {tip[room.tutorial?.lang ?? "en"]}
+        </div>
+      )}
       <div className="route-stripe" aria-hidden="true" />
       <div className="fx-layer" data-fx aria-hidden="true" />
     </main>
