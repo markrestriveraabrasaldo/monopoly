@@ -53,7 +53,7 @@ describe("host's music controls on the phone (add-cheerful-music)", () => {
   it("sends only the playlist id from a pasted link, and can switch back to the game's music", () => {
     const send = vi.fn();
     const { rerender } = render(<HostMusic music={{ on: true, playlist: null }} send={send} />);
-    expect(screen.getByText(/The board plays the game's own music/)).toBeTruthy();
+    expect(screen.getByText(/The game's own tune/)).toBeTruthy();
     fireEvent.change(screen.getByLabelText("YouTube playlist link"), { target: { value: `https://www.youtube.com/playlist?list=${PL}` } });
     fireEvent.click(screen.getByRole("button", { name: "Play on the board" }));
     expect(send).toHaveBeenCalledWith({ playlist: PL, on: true });

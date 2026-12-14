@@ -110,3 +110,30 @@ describe("host music controls and now playing", () => {
     expect(parseClientMessage(JSON.stringify({ t: "musicControl", cmd: "stop" }))).toBeNull();
   });
 });
+
+describe("board motion setting", () => {
+  it("is the board's own choice until set; the board or host sets it and everyone is told", async () => {
+    const { room, players } = await startedRoom(2);
+    const [ana, ben] = players;
+    const b = await board(room);
+    expect(await b.next("motion")).toEqual({ t: "motion", level: null });
+    ben!.client.clear();
+    ana!.client.send({ t: "motion", level: "simple" });
+    expect(await b.next("motion")).toEqual({ t: "motion", level: "simple" });
+    expect((await ben!.client.next("motion")).level).toBe("simple");
+    ana!.client.clear();
+    b.send({ t: "motion", level: "off" });
+    expect((await ana!.client.next("motion", (m) => m.level === "off")).level).toBe("off");
+    const again = await board(room);
+    expect((await again.next("motion")).level).toBe("off");
+  });
+
+  it("refuses a player who isn't the host, and anything that isn't a motion level", async () => {
+    const { room, players } = await startedRoom(2);
+    const b = await board(room);
+    await b.next("motion");
+    players[1]!.client.send({ t: "motion", level: "off" });
+    expect((await players[1]!.client.next("error")).reason).toBe("not_host");
+    expect(parseClientMessage(JSON.stringify({ t: "motion", level: "wild" }))).toBeNull();
+  });
+});

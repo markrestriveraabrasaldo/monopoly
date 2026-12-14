@@ -2,6 +2,7 @@ import { useState } from "react";
 import type { MusicCommand, NowPlaying } from "@mte/engine";
 import { PLAYLIST_TITLE } from "../board/BoardMusic";
 import { playlistId } from "../lib/playlist";
+import { SettingRow, Toggle } from "../components/Toggle";
 
 export interface HostMusicProps {
   music: { on: boolean; playlist: string | null } | null;
@@ -29,52 +30,47 @@ export function HostMusic({ music, send, nowPlaying = null, control }: HostMusic
     send({ playlist: id, on: true });
   };
   return (
-    <section className="host-music" aria-label="Board music">
-      <h3>Board music</h3>
-      <div className="row wrap">
-        <button type="button" aria-pressed={music.on} onClick={() => send({ on: !music.on })}>
-          {music.on ? "Board music on" : "Board music off"}
-        </button>
-      </div>
-      {music.playlist ? (
-        <>
-          <p className="muted" role="status">
-            The board is playing your YouTube playlist.
-          </p>
-          {music.on && (
-            <div className="host-now-playing" aria-label="Now playing on the board">
-              <span className="np-label">{PLAYLIST_TITLE}</span>
-              <span className="np-title">{nowPlaying?.title || "Starting on the board…"}</span>
-              {nowPlaying?.artist && <span className="np-artist">{nowPlaying.artist}</span>}
-              {nowPlaying?.needsTap && <p className="note">The board's browser started it muted. Tap the board once to hear it.</p>}
-              {control && (
-                <div className="np-controls">
-                  <button type="button" aria-label="Previous song" onClick={() => control("previous")}>
-                    ⏮ Back
-                  </button>
-                  <button type="button" aria-label={nowPlaying?.playing ? "Pause" : "Play"} onClick={() => control(nowPlaying?.playing ? "pause" : "play")}>
-                    {nowPlaying?.playing ? "⏸ Pause" : "▶ Play"}
-                  </button>
-                  <button type="button" aria-label="Next song" onClick={() => control("next")}>
-                    Next ⏭
-                  </button>
-                </div>
-              )}
+    <section className="settings-card host-music" aria-label="Board music">
+      <h3 className="settings-card-title">
+        <span aria-hidden="true">♪</span> Music
+      </h3>
+      <SettingRow title="Music on the board" hint={music.playlist ? "Your YouTube songs" : "The game's own tune"}>
+        <Toggle on={music.on} label="Board music" onChange={(on) => send({ on })} />
+      </SettingRow>
+      {music.playlist && music.on && (
+        <div className="host-now-playing" aria-label="Now playing on the board">
+          <span className="np-label">{PLAYLIST_TITLE}</span>
+          <span className="np-title">{nowPlaying?.title || "Starting on the board…"}</span>
+          {nowPlaying?.artist && <span className="np-artist">{nowPlaying.artist}</span>}
+          {nowPlaying?.needsTap && <p className="note">The board's browser started it muted. Tap the board once to hear it.</p>}
+          {control && (
+            <div className="np-controls">
+              <button type="button" aria-label="Previous song" onClick={() => control("previous")}>
+                ⏮ Back
+              </button>
+              <button type="button" aria-label={nowPlaying?.playing ? "Pause" : "Play"} onClick={() => control(nowPlaying?.playing ? "pause" : "play")}>
+                {nowPlaying?.playing ? "⏸ Pause" : "▶ Play"}
+              </button>
+              <button type="button" aria-label="Next song" onClick={() => control("next")}>
+                Next ⏭
+              </button>
             </div>
           )}
-          <button type="button" onClick={() => send({ playlist: null })}>
-            Use the game's music instead
-          </button>
-        </>
-      ) : (
-        <p className="muted">The board plays the game's own music. Paste a YouTube playlist link to play your own songs instead, or a song's link to play a mix that starts with it. Only you, the host, can change it.</p>
+        </div>
       )}
-      <form className="row wrap" onSubmit={submit}>
+      {music.playlist ? (
+        <p className="setting-hint" role="status">
+          The board is playing your YouTube playlist.
+        </p>
+      ) : (
+        <p className="setting-hint">Paste a YouTube playlist link, or one song's link for a mix that starts with it. Only you, the host, can change it.</p>
+      )}
+      <form className="playlist-form" onSubmit={submit}>
         <label className="sr-only" htmlFor="playlist-link">
           YouTube playlist link
         </label>
-        <input id="playlist-link" type="url" inputMode="url" placeholder="YouTube playlist link" value={link} onChange={(e) => setLink(e.target.value)} />
-        <button type="submit" disabled={!link.trim()}>
+        <input id="playlist-link" type="url" inputMode="url" placeholder="Paste a YouTube link" value={link} onChange={(e) => setLink(e.target.value)} />
+        <button type="submit" className="primary" disabled={!link.trim()}>
           {music.playlist ? "Change playlist" : "Play on the board"}
         </button>
       </form>
@@ -82,6 +78,11 @@ export function HostMusic({ music, send, nowPlaying = null, control }: HostMusic
         <p className="error" role="alert">
           {error}
         </p>
+      )}
+      {music.playlist && (
+        <button type="button" className="link-button" onClick={() => send({ playlist: null })}>
+          Use the game's music instead
+        </button>
       )}
     </section>
   );

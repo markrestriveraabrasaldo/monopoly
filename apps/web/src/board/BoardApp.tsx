@@ -27,6 +27,11 @@ export function BoardApp({ roomId, boardSecret, joinSecret, origin = location.or
   const room = useRoom(roomId, hello);
   const latestPub = room.snap?.public ?? null;
   const anim = useAnimatedBoard(room.snap, room.sound);
+  // The host's phone (or this board) set how much the board animates.
+  const { setLevel } = anim;
+  useEffect(() => {
+    if (room.motion) setLevel(room.motion);
+  }, [room.motion, setLevel]);
   const lines = useHistory(room.snap?.events, latestPub);
   const receivedAt = room.snap?.receivedAt ?? Date.now();
   const turnMs = useCountdown(latestPub?.clocks.turnRemainingMs ?? null, receivedAt, latestPub ? turnTimerRunning(latestPub) : false);
@@ -81,7 +86,10 @@ export function BoardApp({ roomId, boardSecret, joinSecret, origin = location.or
       sound={room.sound !== false}
       onSound={(on) => room.conn?.send({ t: "sound", on })}
       level={anim.level}
-      onLevel={anim.setLevel}
+      onLevel={(l) => {
+        anim.setLevel(l);
+        room.conn?.send({ t: "motion", level: l });
+      }}
       soundBlocked={anim.soundBlocked && room.sound !== false}
       onUnlock={anim.unlockSound}
       onNewGame={() => room.conn?.send({ t: "closeForNewGame" })}

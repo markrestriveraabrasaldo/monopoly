@@ -15,6 +15,7 @@ import {
   TRANSFER_TTL_MS,
   type Action,
   type ClientMessage,
+  type MotionLevel,
   type MusicCommand,
   type GameEvent,
   type GameState,
@@ -231,6 +232,7 @@ export class RoomObject extends DurableObject<Env> {
       return;
     }
     if (msg.t === "sound") return this.setSound(ws, att, msg.on);
+    if (msg.t === "motion") return this.setMotion(ws, att, msg.level);
     if (msg.t === "music") return this.setMusic(ws, att, msg);
     if (msg.t === "musicControl") return this.musicControl(ws, att, msg.cmd);
     if (msg.t === "nowPlaying") return this.reportNowPlaying(ws, att, msg);
@@ -277,6 +279,7 @@ export class RoomObject extends DurableObject<Env> {
         this.send(ws, { t: "welcome", role: "board", roomId });
         this.send(ws, { t: "sound", on: this.soundOn() });
     this.send(ws, this.musicMessage());
+    this.send(ws, this.motionMessage());
         this.sendState(ws, []);
         return;
       }
@@ -331,6 +334,7 @@ export class RoomObject extends DurableObject<Env> {
     this.send(ws, { t: "welcome", role: "seat", seat, roomId: this.roomId! });
     this.send(ws, { t: "sound", on: this.soundOn() });
     this.send(ws, this.musicMessage());
+    this.send(ws, this.motionMessage());
     this.sendNowPlaying(ws, seat);
     const p = findPlayer(this.snap!.state, seat);
     // A reconnecting phone always gets the game, even if marking it connected could not be saved.
@@ -359,6 +363,28 @@ export class RoomObject extends DurableObject<Env> {
     for (const other of this.ctx.getWebSockets()) {
       const a = other.deserializeAttachment() as Attachment;
       if (a.role === "board" || a.role === "seat") this.send(other, { t: "sound", on });
+    }
+  }
+
+  // ------------------------------------------------------------ board motion (a display preference, outside the game state)
+
+  private motionMessage(): Extract<ServerMessage, { t: "motion" }> {
+    const v = this.meta("motion");
+    return { t: "motion", level: v === "full" || v === "simple" || v === "off" ? v : null };
+  }
+
+  /** The board or the host may change how much the board animates; everyone is told. */
+  private setMotion(ws: WebSocket, att: Attachment, level: MotionLevel): void {
+    const allowed = att.role === "board" || (att.role === "seat" && this.snap!.state.host === att.seat);
+    if (!allowed) {
+      this.send(ws, { t: "error", reason: "not_host" });
+      return;
+    }
+    if (this.motionMessage().level === level) return;
+    this.ctx.storage.sql.exec("INSERT INTO meta (key, value) VALUES ('motion', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value", level);
+    for (const other of this.ctx.getWebSockets()) {
+      const a = other.deserializeAttachment() as Attachment;
+      if (a.role === "board" || a.role === "seat") this.send(other, this.motionMessage());
     }
   }
 
@@ -541,6 +567,7 @@ export class RoomObject extends DurableObject<Env> {
     this.send(ws, { t: "welcome", role: "seat", seat, roomId: this.roomId! });
     this.send(ws, { t: "sound", on: this.soundOn() });
     this.send(ws, this.musicMessage());
+    this.send(ws, this.motionMessage());
     this.broadcast(r.events);
     await this.scheduleAlarm();
   }

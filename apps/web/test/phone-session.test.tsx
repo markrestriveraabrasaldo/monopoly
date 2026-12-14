@@ -50,6 +50,23 @@ describe("host moderation and session (11.5)", () => {
     renderSession(started(3), "s2");
     expect(screen.queryByText("Host controls")).toBeNull();
     expect(screen.queryByRole("button", { name: /Pause/ })).toBeNull();
+    expect(screen.getByRole("region", { name: "Board settings" }).textContent).toContain("Only the host");
+  });
+
+  it("lets the host set the board's motion and sound from the phone", () => {
+    const f = started(3);
+    const setMotion = vi.fn();
+    const setSound = vi.fn();
+    render(
+      <ConfirmProvider>
+        <Session pub={f.pub()} priv={f.priv(f.pub().host!)} act={fakeAct()} roomId="r" transfer={null} requestTransfer={vi.fn()} sound setSound={setSound} motion="full" setMotion={setMotion} />
+      </ConfirmProvider>,
+    );
+    expect(screen.getByRole("radio", { name: "Full" }).getAttribute("aria-checked")).toBe("true");
+    fireEvent.click(screen.getByRole("radio", { name: "Off" }));
+    expect(setMotion).toHaveBeenCalledWith("off");
+    fireEvent.click(screen.getByRole("button", { name: "Board sound on" }));
+    expect(setSound).toHaveBeenCalledWith(false);
   });
 
   it("offers pause, skip and remove for an offline player", async () => {

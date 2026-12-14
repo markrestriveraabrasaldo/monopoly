@@ -104,3 +104,18 @@ The board SHALL start the host's playlist by itself, under the title "Marikina M
 #### Scenario: Too-long song title
 - **WHEN** a now-playing report carries a title or artist over 200 characters
 - **THEN** the server refuses it
+
+### Requirement: The host sets the board from the phone
+The host's phone SHALL group its options into cards (Game, Board screen, Music, Players, You) and SHALL offer every board setting the board's own menu offers except full screen: sound effects, music and motion (Full, Simple or Off). A change made on either the phone or the board SHALL show on both. Other players' phones SHALL say that only the host can change these.
+
+#### Scenario: Host turns motion down
+- **WHEN** the host picks Simple motion on the phone
+- **THEN** the board animates in its simple way and its own menu shows Simple
+
+#### Scenario: A player who is not the host sends a motion change
+- **WHEN** a player who is not the host sends a motion level
+- **THEN** the server refuses it and the board is unchanged
+
+#### Scenario: Not a motion level
+- **WHEN** a motion message carries anything other than Full, Simple or Off
+- **THEN** the server refuses it

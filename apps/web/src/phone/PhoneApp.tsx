@@ -175,6 +175,8 @@ export function PhoneApp({ roomId, joinSecret, moveCode }: { roomId: string; joi
                 requestTransfer={(seat) => room.conn!.send({ t: "transfer", seat })}
                 sound={room.sound}
                 setSound={(on) => room.conn!.send({ t: "sound", on })}
+                motion={room.motion}
+                setMotion={(level) => room.conn!.send({ t: "motion", level })}
                 music={hostMusic}
               />
             )}

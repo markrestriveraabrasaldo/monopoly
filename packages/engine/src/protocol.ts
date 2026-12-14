@@ -2,7 +2,7 @@
  * Bump when the messages or views change shape. A screen still running an older page (opened before a
  * deploy) is told to reload, so it never shows a game it doesn't understand.
  */
-export const PROTOCOL_VERSION = 5;
+export const PROTOCOL_VERSION = 6;
 
 import type { Action, GameEvent, Reason, SeatId } from "./types";
 import type { PrivateView, PublicView } from "./views";
@@ -29,6 +29,8 @@ export type ClientMessage =
   /** Board only: what the playlist is playing now, for the host's phone. */
   | ({ t: "nowPlaying" } & NowPlaying)
   | { t: "sound"; on: boolean }
+  /** Board or host: how much the board animates. */
+  | { t: "motion"; level: MotionLevel }
   /** From the board: close this game because the screen is starting a new one. */
   | { t: "closeForNewGame" }
   | { t: "ping" };
@@ -71,7 +73,12 @@ export type ServerMessage =
   /** To the host's phone: what the board's playlist is playing. */
   | ({ t: "nowPlaying" } & NowPlaying)
   | { t: "sound"; on: boolean }
+  /** To the board and every seat: how much the board animates (null: the board's own choice). */
+  | { t: "motion"; level: MotionLevel | null }
   | { t: "pong" };
+
+/** How much the board animates: everything, a simpler version, or nothing. */
+export type MotionLevel = "full" | "simple" | "off";
 
 export type MusicCommand = "play" | "pause" | "next" | "previous";
 
