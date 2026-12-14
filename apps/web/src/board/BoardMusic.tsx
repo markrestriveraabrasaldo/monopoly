@@ -7,6 +7,7 @@ interface YtPlayer {
   setVolume(v: number): void;
   pauseVideo(): void;
   nextVideo(): void;
+  previousVideo(): void;
   getVideoData?(): { title?: string; author?: string };
   setShuffle(on: boolean): void;
   setLoop(on: boolean): void;
@@ -242,6 +243,7 @@ function YouTubeCard({
     if (!p) return;
     if (command.cmd === "pause") p.pauseVideo();
     else if (command.cmd === "play") p.playVideo();
+    else if (command.cmd === "previous") p.previousVideo();
     else p.nextVideo();
   }, [command]);
 
@@ -269,6 +271,9 @@ function YouTubeCard({
           </span>
         ) : (
           <span className="np-buttons">
+            <button type="button" disabled={!p} onClick={() => p?.previousVideo()}>
+              Previous song
+            </button>
             <button type="button" disabled={!p} onClick={() => (playing ? p?.pauseVideo() : p?.playVideo())}>
               {playing ? "Pause" : "Play"}
             </button>

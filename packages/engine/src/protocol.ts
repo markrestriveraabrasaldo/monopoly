@@ -2,7 +2,7 @@
  * Bump when the messages or views change shape. A screen still running an older page (opened before a
  * deploy) is told to reload, so it never shows a game it doesn't understand.
  */
-export const PROTOCOL_VERSION = 4;
+export const PROTOCOL_VERSION = 5;
 
 import type { Action, GameEvent, Reason, SeatId } from "./types";
 import type { PrivateView, PublicView } from "./views";
@@ -24,7 +24,7 @@ export type ClientMessage =
   /** Board or host only: turn the room's sound effects on or off. */
   /** Board or host: turn the room's music on or off. Host only: set or clear the YouTube playlist id. */
   | { t: "music"; on?: boolean; playlist?: string | null }
-  /** Host only: play, pause or skip the playlist on the board. */
+  /** Host only: play, pause, skip or go back on the board's playlist. */
   | { t: "musicControl"; cmd: MusicCommand }
   /** Board only: what the playlist is playing now, for the host's phone. */
   | ({ t: "nowPlaying" } & NowPlaying)
@@ -73,7 +73,7 @@ export type ServerMessage =
   | { t: "sound"; on: boolean }
   | { t: "pong" };
 
-export type MusicCommand = "play" | "pause" | "next";
+export type MusicCommand = "play" | "pause" | "next" | "previous";
 
 /** The board's playlist right now. needsTap: the browser won't play sound until someone taps the board. */
 export interface NowPlaying {

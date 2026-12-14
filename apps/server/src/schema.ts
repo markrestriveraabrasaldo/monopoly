@@ -52,7 +52,7 @@ const message = z.discriminatedUnion("t", [
   z.object({ t: z.literal("sound"), on: z.boolean() }),
   z.object({ t: z.literal("closeForNewGame") }),
   z.object({ t: z.literal("music"), on: z.boolean().optional(), playlist: z.string().regex(PLAYLIST_ID).nullable().optional() }),
-  z.object({ t: z.literal("musicControl"), cmd: z.enum(["play", "pause", "next"]) }),
+  z.object({ t: z.literal("musicControl"), cmd: z.enum(["play", "pause", "next", "previous"]) }),
   z.object({ t: z.literal("nowPlaying"), title: z.string().max(200), artist: z.string().max(200), playing: z.boolean(), needsTap: z.boolean() }),
   z.object({ t: z.literal("ping") }),
 ]);

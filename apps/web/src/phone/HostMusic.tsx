@@ -49,6 +49,9 @@ export function HostMusic({ music, send, nowPlaying = null, control }: HostMusic
               {nowPlaying?.needsTap && <p className="note">The board's browser started it muted. Tap the board once to hear it.</p>}
               {control && (
                 <div className="row wrap">
+                  <button type="button" onClick={() => control("previous")}>
+                    Previous song
+                  </button>
                   <button type="button" onClick={() => control(nowPlaying?.playing ? "pause" : "play")}>
                     {nowPlaying?.playing ? "Pause" : "Play"}
                   </button>

@@ -83,7 +83,7 @@ The system SHALL accept a playlist change only from the current host's phone, an
 - **THEN** nothing changes and nobody is notified
 
 ### Requirement: The host controls the playlist from the phone
-The board SHALL start the host's playlist by itself, under the title "Marikina Medley". When the browser blocks sound, it SHALL play muted and say that a tap on the board turns the sound on. The host's phone SHALL show the song and artist the board plays, with Play, Pause and Next song buttons that act on the board. Only the host may send these commands, and only the board may report what plays.
+The board SHALL start the host's playlist by itself, under the title "Marikina Medley". When the browser blocks sound, it SHALL play muted and say that a tap on the board turns the sound on. The host's phone SHALL show the song and artist the board plays, with Previous song, Play, Pause and Next song buttons that act on the board. Only the host may send these commands, and only the board may report what plays.
 
 #### Scenario: Host skips a song
 - **WHEN** the host taps Next song on the phone

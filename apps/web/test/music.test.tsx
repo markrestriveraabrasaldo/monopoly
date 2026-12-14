@@ -82,6 +82,8 @@ describe("host's music controls on the phone (add-cheerful-music)", () => {
     expect(control).toHaveBeenLastCalledWith("pause");
     fireEvent.click(screen.getByRole("button", { name: "Next song" }));
     expect(control).toHaveBeenLastCalledWith("next");
+    fireEvent.click(screen.getByRole("button", { name: "Previous song" }));
+    expect(control).toHaveBeenLastCalledWith("previous");
     rerender(<HostMusic music={{ on: true, playlist: PL }} send={vi.fn()} nowPlaying={{ ...np, playing: false, needsTap: true }} control={control} />);
     expect(screen.getByLabelText("Now playing on the board").textContent).toContain("Tap the board once");
     fireEvent.click(screen.getByRole("button", { name: "Play" }));
@@ -115,6 +117,7 @@ describe("board music (add-cheerful-music)", () => {
       playVideo: vi.fn(),
       pauseVideo: vi.fn(),
       nextVideo: vi.fn(),
+      previousVideo: vi.fn(),
       mute: vi.fn(),
       unMute: vi.fn(),
       getPlayerState: vi.fn(() => -1),
@@ -210,7 +213,7 @@ describe("board music (add-cheerful-music)", () => {
     expect(onReport).toHaveBeenLastCalledWith({ title: "Tadhana", artist: "Up Dharma Down", playing: true, needsTap: false });
   });
 
-  it("does what the host's phone asks: pause, play and next", async () => {
+  it("does what the host's phone asks: pause, play, next and previous", async () => {
     const yt = fakeYouTube();
     const { rerender } = render(<BoardMusic on playlist={PL} music={fakeMusic()} load={yt.load} command={null} />);
     await act(async () => {});
@@ -221,6 +224,8 @@ describe("board music (add-cheerful-music)", () => {
     expect(yt.player.nextVideo).toHaveBeenCalledTimes(1);
     rerender(<BoardMusic on playlist={PL} music={fakeMusic()} load={yt.load} command={{ cmd: "next", n: 2 }} />);
     expect(yt.player.nextVideo).toHaveBeenCalledTimes(1);
+    rerender(<BoardMusic on playlist={PL} music={fakeMusic()} load={yt.load} command={{ cmd: "previous", n: 3 }} />);
+    expect(yt.player.previousVideo).toHaveBeenCalledTimes(1);
   });
 
   it("starts muted when the browser blocks sound, says to tap the board, and a tap turns the sound on", async () => {

@@ -82,6 +82,8 @@ describe("host music controls and now playing", () => {
     expect(await b.next("musicControl")).toEqual({ t: "musicControl", cmd: "pause" });
     ana!.client.send({ t: "musicControl", cmd: "next" });
     expect((await b.next("musicControl")).cmd).toBe("next");
+    ana!.client.send({ t: "musicControl", cmd: "previous" });
+    expect((await b.next("musicControl")).cmd).toBe("previous");
     ben!.client.send({ t: "musicControl", cmd: "pause" });
     expect((await ben!.client.next("error")).reason).toBe("not_host");
     b.clear();
