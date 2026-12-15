@@ -1,15 +1,15 @@
 import { TUTORIAL_CHAPTER_STEPS, type TutorialState } from "@mte/engine";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { Die } from "../components/Die";
-import { PHONE_TABS } from "../phone/tabs";
-import { CHAPTERS, type Lang, type Line, type PhoneTab, type PhoneView, type Target } from "../tutorial/script";
-import { DEMO_HISTORY, demoView } from "../tutorial/demo";
+import { CHAPTERS, type Line, type Target } from "../tutorial/script";
+import { DEMO_HISTORY, sceneFor } from "../tutorial/demo";
 import { Narrator, type VoiceStatus } from "../tutorial/narrator";
 import { Board } from "./Board";
-import { SideHeader, TitleSign } from "./BoardApp";
+import { CenterPanel, SideHeader } from "./BoardApp";
 import { History } from "./History";
+import { TopFlags } from "./Moments";
 import { PingLayer } from "./PingLayer";
 import { PlayerList } from "./PlayerList";
+import { TutorialPhone } from "./TutorialPhone";
 
 /** The step after this one: the next line, the next chapter's first line, or past the end (the tour is over). */
 export function nextStep(chapter: number, step: number): { chapter: number; step: number } {
@@ -62,7 +62,7 @@ export function targetSelectors(target: Target): string[] {
     case "placard":
       return ['[aria-label="Players"]'];
     case "dice":
-      return ["[data-tutorial-dice]"];
+      return ["[data-dice]"];
     case "center":
       return ["[data-bank]"];
     case "clock":
@@ -79,6 +79,11 @@ export function targetSelectors(target: Target): string[] {
   }
 }
 
+/** Everything a line lights up: its target, and the sign or card in the middle when the line is about it too. */
+export function lineSelectors(line: Line): string[] {
+  return [...targetSelectors(line.target), ...(line.center ? ["[data-landed]", "[data-card]"] : [])];
+}
+
 interface Hole {
   x: number;
   y: number;
@@ -87,15 +92,16 @@ interface Hole {
 }
 
 /** Where the lit parts are on screen; measured after each step and when the window changes size. */
-function useHoles(root: HTMLElement | null, target: Target | null): Hole[] {
+function useHoles(root: HTMLElement | null, line: Line): Hole[] {
   const [holes, setHoles] = useState<Hole[]>([]);
-  const key = target ? JSON.stringify(target) : "";
+  const key = lineSelectors(line).join("|");
   useLayoutEffect(() => {
-    if (!root || !target) return setHoles([]);
+    if (!root) return setHoles([]);
     const measure = () => {
       const pad = 8;
       setHoles(
-        targetSelectors(target)
+        key
+          .split("|")
           .flatMap((sel) => [...root.querySelectorAll(sel)])
           .map((el) => el.getBoundingClientRect())
           .map((r) => ({ x: r.left - pad, y: r.top - pad, w: r.width + pad * 2, h: r.height + pad * 2 })),
@@ -108,8 +114,7 @@ function useHoles(root: HTMLElement | null, target: Target | null): Hole[] {
       cancelAnimationFrame(f);
       window.removeEventListener("resize", measure);
     };
-    // The key stands for the target.
-  }, [root, key]);
+  }, [root, key, line.id]);
   return holes;
 }
 
@@ -131,82 +136,6 @@ export function captionSpot(holes: Hole[], caption: { w: number; h: number }, sc
   return best[0];
 }
 
-/** What the drawn phone shows on each tab, so the tour looks like the phone in the player's hand. */
-function PhoneScreen({ tab, view }: { tab: PhoneTab | null; view?: PhoneView }) {
-  if (view)
-    return (
-      <>
-        <p className="dp-head">Rent to pay</p>
-        <p className="dp-sum">
-          You have <b>{view === "short" ? "₱500" : "₱1,350"}</b>
-        </p>
-        <p className={`dp-sum${view === "short" ? " gap" : ""}`}>
-          {view === "short" ? "Still needed" : "Left after paying"} <b>{view === "short" ? "₱700" : "₱150"}</b>
-        </p>
-        <span className="dp-btn primary">{view === "short" ? "Sell or mortgage" : "Pay rent ₱1,200"}</span>
-        {view === "short" && <span className="dp-btn">Offer a trade</span>}
-      </>
-    );
-  if (tab === "manage")
-    return (
-      <>
-        <p className="dp-head">Manage properties</p>
-        {["Sampaloc", "Quiapo"].map((n) => (
-          <span key={n} className="dp-prop">
-            <i />
-            {n}
-            <em>Details</em>
-          </span>
-        ))}
-        <span className="dp-btn">Build</span>
-        <span className="dp-btn">Mortgage</span>
-      </>
-    );
-  if (tab === "trade")
-    return (
-      <>
-        <p className="dp-head">Trades</p>
-        <span className="dp-btn">Trade with Nena</span>
-        <span className="dp-btn primary">Send offer</span>
-      </>
-    );
-  if (tab === "options")
-    return (
-      <>
-        <p className="dp-head">Options</p>
-        <span className="dp-btn">Pause game</span>
-        <span className="dp-btn">Leave game</span>
-      </>
-    );
-  return (
-    <>
-      <p className="dp-cash">₱15,000</p>
-      <p className="dp-turn">It's your turn.</p>
-      <span className="dp-btn primary">Roll dice</span>
-      <span className="dp-btn">End turn</span>
-      <span className="dp-btn">Find my token</span>
-    </>
-  );
-}
-
-/** The phone as the board draws it in the phone chapter: the real tab labels, one of them lit. */
-export function DrawnPhone({ tab, view, lang }: { tab: PhoneTab | null; view?: PhoneView; lang: Lang }) {
-  return (
-    <div className="drawn-phone" data-tutorial-phone aria-label={lang === "tl" ? "Halimbawang telepono" : "Example phone"}>
-      <div className="dp-screen">
-        <PhoneScreen tab={tab} view={view} />
-      </div>
-      <nav className="dp-tabs">
-        {PHONE_TABS.map(([id, label]) => (
-          <span key={id} data-tab={id} className={`dp-tab${tab === id ? " lit" : ""}`}>
-            {label}
-          </span>
-        ))}
-      </nav>
-    </div>
-  );
-}
-
 export function TutorialLayer({
   t,
   line,
@@ -220,7 +149,7 @@ export function TutorialLayer({
   root: HTMLElement | null;
   onUnlock: () => void;
 }) {
-  const holes = useHoles(root, line.target);
+  const holes = useHoles(root, line);
   const chapter = CHAPTERS[t.chapter]!;
   const box = useRef<HTMLDivElement | null>(null);
   const [spot, setSpot] = useState<CaptionSpot>("bottom");
@@ -245,11 +174,11 @@ export function TutorialLayer({
       ))}
       <div ref={box} className={`tutorial-caption at-${spot}`} role="status" aria-live="polite">
         <p className="tutorial-chapter">
-          {t.lang === "tl" ? "Kabanata" : "Chapter"} {t.chapter + 1} / {CHAPTERS.length}: {chapter.title[t.lang]}
+          {t.lang === "tl" ? "Part" : "Chapter"} {t.chapter + 1} / {CHAPTERS.length}: {chapter.title[t.lang]}
         </p>
         <p className="tutorial-line">{line[t.lang]}</p>
-        {t.paused && <p className="tutorial-note">{t.lang === "tl" ? "Naka-pause ang tutorial. Maaari itong ituloy ng host sa kanyang telepono." : "The tutorial is paused. The host can resume it from their phone."}</p>}
-        {status === "failed" && <p className="tutorial-note">{t.lang === "tl" ? "Hindi mai-load ang boses, kaya mga caption lamang ang ipakikita." : "The voice could not load, so the tutorial shows captions only."}</p>}
+        {t.paused && <p className="tutorial-note">{t.lang === "tl" ? "Naka-pause muna ang tutorial. Puwede itong ituloy ng host sa phone niya." : "The tutorial is paused. The host can resume it from their phone."}</p>}
+        {status === "failed" && <p className="tutorial-note">{t.lang === "tl" ? "Hindi ma-load ang boses, kaya captions muna." : "The voice could not load, so the tutorial shows captions only."}</p>}
       </div>
       {status === "blocked" && (
         <button type="button" className="primary big tutorial-tap" onClick={onUnlock}>
@@ -282,9 +211,10 @@ export function TutorialBoard({
   const [root, setRoot] = useState<HTMLElement | null>(null);
   const { status, unlock } = useNarration(t, sound, onStep, narrator);
   const line = currentLine(t);
-  // The line about buying needs a place nobody owns yet, with its price showing.
-  const buying = line?.id === "property-1";
-  const pub = useMemo(() => demoView(buying), [buying]);
+  // Each line has the example game set up to show exactly what it talks about.
+  const id = line?.id ?? null;
+  const scene = useMemo(() => sceneFor(id), [id]);
+  const { pub } = scene;
   const phone = line?.target.kind === "phone" ? line.target : null;
   // Any tap on the board turns the sound on when the browser held it back.
   useEffect(() => {
@@ -297,23 +227,18 @@ export function TutorialBoard({
     return () => window.removeEventListener("pointerdown", go);
   }, [status, unlock, onUnlockSound]);
   return (
-    <main className="board-page tutorial-page" ref={setRoot}>
+    <main className="board-page tutorial-page has-flags" ref={setRoot}>
+      <TopFlags />
       <div className="board-layout">
         <Board pub={pub} overlay={line?.target.kind === "ping" && <PingLayer ping={EXAMPLE_PING} pub={pub} hold />}>
           {phone ? (
-            <DrawnPhone tab={phone.tab} view={phone.view} lang={t.lang} />
+            <TutorialPhone scene={scene} tab={phone.tab} press={phone.press} drafting={id === "trade-1"} label={t.lang === "tl" ? "Sample na phone" : "Example phone"} />
           ) : (
-            <div className="tutorial-center">
-              <TitleSign />
-              <div className="dice-big" aria-label="Dice" data-tutorial-dice>
-                <Die n={3} />
-                <Die n={4} />
-              </div>
-            </div>
+            <CenterPanel pub={pub} shown={scene.shown} />
           )}
         </Board>
         <aside className="sidebar">
-          <SideHeader turnMs={90_000} gameMs={90 * 60_000} />
+          <SideHeader turnMs={90_000} gameMs={scene.gameMs} />
           <PlayerList pub={pub} />
           <div className="side-row">
             <History lines={DEMO_HISTORY} pub={pub} />
@@ -321,6 +246,7 @@ export function TutorialBoard({
           {side}
         </aside>
       </div>
+      <div className="route-stripe" aria-hidden="true" />
       {line && <TutorialLayer t={t} line={line} status={status} root={root} onUnlock={() => (onUnlockSound?.(), unlock())} />}
     </main>
   );

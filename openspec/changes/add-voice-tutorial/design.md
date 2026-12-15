@@ -63,3 +63,9 @@ New meta fields default to `{ playing: false, lang: "en", tips: true }`. `PROTOC
 ## Open Questions
 
 None. The owner approved the script on 2026-12-15 and asked for the latest changes to be in it: rolling for who goes first, the rent on each square, property details, the ping and Pay rent.
+
+## Changes after the owner's first listen (2026-12-15)
+
+- **Taglish with moods.** Each line can carry a `mood` (happy, excited or sad; friendly otherwise). It is sent as a tag before the text, with the `eleven_v4` model, and never shows in the caption. English lines stay on the multilingual model, so their recordings are kept.
+- **Real screens instead of copies.** The drawn phone and the simplified middle of the board were copies that fell behind the game. The tour now draws the game's own phone screens and centre panel with the example game, set up per line by `sceneFor`. The phone is inert, so nothing on it can be pressed, and the button the voice names has a ring.
+- **Two English lines corrected.** Options said every player can change sound and motion, and trading said any player can trade at any time. Both now match the rules.

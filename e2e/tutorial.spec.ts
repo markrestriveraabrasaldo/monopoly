@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { findSecrets } from "../scripts/check-secrets.mjs";
 import { join as joinRoom, openBoard } from "./helpers";
 
-test("the host plays the tutorial: the board spotlights and captions, phones follow, Tagalog, and Start game ends it", async ({ browser }) => {
+test("the host plays the tutorial: the board spotlights and captions, phones follow, Taglish, and Start game ends it", async ({ browser }) => {
   const { board, joinLink } = await openBoard(browser);
   await board.setViewportSize({ width: 1920, height: 1080 });
   const host = await joinRoom(browser, joinLink, "Ana", /Jeepney/);
@@ -25,10 +25,10 @@ test("the host plays the tutorial: the board spotlights and captions, phones fol
   await expect(other.getByRole("navigation", { name: "Phone sections in the tutorial" })).toBeVisible();
 
   await host.getByLabel("Language").selectOption("tl");
-  await expect(caption).toContainText("Ang inyong telepono ang inyong hawak na baraha.");
+  await expect(caption).toContainText("Ang phone mo ang hawak mong baraha.");
 
   await host.getByRole("button", { name: "Pause" }).click();
-  await expect(caption).toContainText("Naka-pause ang tutorial");
+  await expect(caption).toContainText("Naka-pause muna ang tutorial");
   await host.getByRole("button", { name: "Resume" }).click();
   await expect(caption).not.toContainText("Naka-pause");
 

@@ -1,34 +1,163 @@
-import { apply, createGame, publicView, type Action, type GameState, type PublicView } from "@mte/engine";
+import { apply, createGame, manilaContent as C, privateView, publicView, type Action, type GameState, type PrivateView, type PublicView } from "@mte/engine";
+import type { Shown } from "../anim/plan";
 
 /**
- * The made-up game the tutorial shows on the board: two example players, Lito and Nena, a few places owned,
- * houses on the sky-blue set, and the clock running. Built with the real rules engine, so it looks exactly like
- * a game, but it is never sent anywhere and holds no real player's data.
+ * The made-up game the tutorial shows: two example players, Lito and Nena, with a few places, houses and the
+ * clock running. Built with the real rules engine and drawn by the game's own screens, so it always looks like
+ * the game does today, but it is never sent anywhere and holds no real player's data.
  */
-export function demoView(skyBlueUnowned = false): PublicView {
-  let s: GameState = createGame(0);
-  const act = (actor: string | null, action: Action, random = () => 0.9999) => {
-    const r = apply(s, action, { actor, now: 0, random });
-    if (r.ok) s = r.state;
-  };
-  act(null, { type: "join", seat: "d1", nickname: "Lito", token: "jeepney" });
-  act(null, { type: "join", seat: "d2", nickname: "Nena", token: "bangka" });
-  act("d1", { type: "start" });
-  for (let i = 0; i < 6 && s.opening; i++) act("d1", { type: "rollForRest", confirmed: true });
-  const own = (seat: string, squares: number[], level = 0) => {
-    for (const i of squares) s.properties[i] = { owner: seat, level, mortgaged: false };
-  };
-  if (!skyBlueUnowned) own("d2", [7, 8, 10], 2);
-  own("d1", [1, 6, 16]);
-  own("d2", [11]);
-  s.properties[15] = { owner: "d1", level: 0, mortgaged: true };
-  const lito = s.players.find((p) => p.id === "d1")!;
-  const nena = s.players.find((p) => p.id === "d2")!;
-  lito.position = 4;
-  nena.position = 12;
-  if (s.turn) s.turn = { ...s.turn, player: "d1", lastDice: [3, 4] };
-  return publicView(s);
+export interface Scene {
+  pub: PublicView;
+  /** What the middle of the board shows: the sign landed on, a drawn card, a payment. */
+  shown: Shown;
+  /** The example phone's own view. */
+  priv: PrivateView;
+  gameMs: number;
 }
 
+const LITO = "d1";
+const NENA = "d2";
+const TSISMIS = C.squares.findIndex((s) => s.kind === "card" && s.deck === "tsismis");
+const at = (name: string) => C.squares.findIndex((s) => s.name === name);
+const SKY = ["Sampaloc", "Santa Mesa", "Quiapo"].map(at);
+const MANGO = ["Malate", "Pasay", "Cubao"].map(at);
+
+function baseGame(): GameState {
+  let s: GameState = createGame(0);
+  const act = (actor: string | null, action: Action) => {
+    const r = apply(s, action, { actor, now: 0, random: () => 0.5 });
+    if (r.ok) s = r.state;
+  };
+  act(null, { type: "join", seat: LITO, nickname: "Lito", token: "jeepney" });
+  act(null, { type: "join", seat: NENA, nickname: "Nena", token: "bangka" });
+  act(LITO, { type: "start" });
+  s.opening = null;
+  s.order = [LITO, NENA];
+  s.openingRolls = [
+    { player: LITO, dice: [5, 4], round: 1 },
+    { player: NENA, dice: [3, 2], round: 1 },
+  ];
+  s.turn = { player: LITO, rolled: false, rollOwed: true, doubles: 0, lastDice: null, pendingBuy: null };
+  return s;
+}
+
+const own = (s: GameState, seat: string, squares: number[], level = 0, mortgaged = false) => {
+  for (const i of squares) s.properties[i] = { owner: seat, level, mortgaged };
+};
+
+/** The example game as it should look while the line with this id is spoken. */
+export function sceneFor(id: string | null): Scene {
+  const s = baseGame();
+  const lito = s.players.find((p) => p.id === LITO)!;
+  const nena = s.players.find((p) => p.id === NENA)!;
+  const turn = s.turn!;
+  let show: Partial<Pick<Shown, "landed" | "card" | "payment">> = {};
+  let seat = LITO;
+  let gameMs = 90 * 60_000;
+
+  // Before the first roll nobody has moved or bought anything yet.
+  if (id !== "turn-1") {
+    own(s, LITO, SKY, 2);
+    own(s, LITO, [at("LRT-1 Carriedo")]);
+    own(s, LITO, [at("Ermita")], 0, true);
+    own(s, NENA, MANGO, 1);
+    own(s, NENA, [at("Tondo"), at("Kuryente Co-op")]);
+    lito.position = at("Pandacan");
+    nena.position = at("Binondo");
+  }
+  /** Lito has rolled and stopped here. */
+  const land = (square: number) => {
+    lito.position = square;
+    Object.assign(turn, { rolled: true, rollOwed: false, lastDice: [3, 4] });
+    show = { landed: square };
+  };
+  const owes = (cash: number) => {
+    land(MANGO[0]!);
+    lito.cash = cash;
+    lito.debt = { creditor: NENA, amount: 650, for: "rent", square: MANGO[0]! };
+  };
+
+  switch (id) {
+    case "turn-2":
+      Object.assign(turn, { rolled: true, rollOwed: true, doubles: 1, lastDice: [4, 4] });
+      break;
+    case "turn-3":
+      land(0);
+      show = { landed: 0, payment: { from: "bank", to: LITO, amount: C.startPay } };
+      break;
+    case "turn-4":
+      Object.assign(turn, { rolled: true, rollOwed: false, lastDice: [3, 4] });
+      break;
+    case "property-1":
+      for (const i of SKY) delete s.properties[i];
+      land(SKY[0]!);
+      turn.pendingBuy = SKY[0]!;
+      break;
+    case "property-2":
+      for (const i of SKY) delete s.properties[i];
+      own(s, LITO, [SKY[0]!]);
+      land(SKY[0]!);
+      lito.position = at("Pandacan");
+      // Nena has just paid; her vehicle is drawn elsewhere so it does not cover the badge and the rent.
+      turn.player = NENA;
+      show = { landed: SKY[0]!, payment: { from: NENA, to: LITO, amount: 70, square: SKY[0]! } };
+      break;
+    case "special-1":
+      land(TSISMIS);
+      show = { landed: TSISMIS, card: { deck: "tsismis", text: C.decks.tsismis.cards[0]!.text } };
+      break;
+    case "special-2":
+      land(at("Traffic Fine"));
+      show = { landed: at("Traffic Fine"), payment: { from: LITO, to: "bank", amount: 1000 } };
+      break;
+    case "special-3":
+      land(at("Huli Ka!"));
+      break;
+    case "special-4":
+      lito.position = at("Presinto");
+      lito.detention = 0;
+      break;
+    case "special-5":
+      land(at("Luneta Rest Stop"));
+      break;
+    case "money-1":
+    case "money-2":
+      owes(500);
+      break;
+    case "money-4":
+      owes(1350);
+      break;
+    case "money-3":
+      for (const p of Object.values(s.properties)) if (p.owner === LITO) p.owner = NENA;
+      Object.assign(lito, { inGame: false, outReason: "bankrupt", cash: 0, outOrder: 1 });
+      turn.player = NENA;
+      break;
+    case "trade-2":
+      // Nena's phone, answering the offer Lito just sent.
+      seat = NENA;
+      s.offer = {
+        id: 1,
+        from: LITO,
+        to: NENA,
+        give: { properties: [at("LRT-1 Carriedo")], cash: 500, releaseCards: [] },
+        get: { properties: [at("Kuryente Co-op")], cash: 0, releaseCards: [] },
+      };
+      break;
+    case "end-1":
+      gameMs = 60_000;
+      break;
+  }
+  const pub = publicView(s);
+  return { pub, shown: { pub, landed: null, card: null, payment: null, moment: null, ...show }, priv: privateView(s, seat)!, gameMs };
+}
+
+/** The offer Lito is putting together while the trading line is spoken. */
+export const DEMO_DRAFT = {
+  to: NENA,
+  give: { properties: [at("LRT-1 Carriedo")], cash: 500, releaseCards: [] },
+  get: { properties: [at("Kuryente Co-op")], cash: 0, releaseCards: [] },
+  counter: false,
+};
+
 /** History lines for the example game, newest first. */
-export const DEMO_HISTORY = ["Lito rolled 3 and 4", "Nena paid ₱250 rent to Lito for LRT-1 Carriedo", "Nena built a house on Quiapo", "Lito's turn"];
+export const DEMO_HISTORY = ["Lito rolled 3 and 4", "Nena paid ₱250 rent to Lito for LRT-1 Carriedo", "Lito built a house on Quiapo", "Lito's turn"];

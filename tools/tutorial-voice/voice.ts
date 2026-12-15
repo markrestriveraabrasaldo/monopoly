@@ -11,11 +11,21 @@ export const OUTPUT_FORMAT = "mp3_22050_32";
 const KBPS = 32;
 const API = "https://api.elevenlabs.io/v1/text-to-speech";
 
+/** The Tagalog lines use the model that can be told how to sound: a tag such as [excited] at the start of the text. */
+export const TL_MODEL_ID = "eleven_v4";
+
 export type Lang = "en" | "tl";
+export type Mood = "happy" | "excited" | "sad";
 export interface ScriptLine {
   id: string;
   en: string;
   tl: string;
+  mood?: Mood;
+}
+
+/** What is sent for one line. The tag is only a direction: it is not spoken and never shows in the caption. */
+export function request(lang: Lang, line: ScriptLine): { text: string; model_id: string } {
+  return lang === "en" ? { text: line.en, model_id: MODEL_ID } : { text: `[${line.mood ?? "friendly"}] ${line.tl}`, model_id: TL_MODEL_ID };
 }
 
 export interface ManifestEntry {
@@ -36,7 +46,10 @@ export interface Deps {
   say(text: string): void;
 }
 
-export const hashOf = (lang: Lang, text: string) => createHash("sha256").update(`${VOICE_ID}|${MODEL_ID}|${OUTPUT_FORMAT}|${lang}|${text}`).digest("hex").slice(0, 16);
+export const hashOf = (lang: Lang, line: ScriptLine) => {
+  const { text, model_id } = request(lang, line);
+  return createHash("sha256").update(`${VOICE_ID}|${model_id}|${OUTPUT_FORMAT}|${lang}|${text}`).digest("hex").slice(0, 16);
+};
 
 /** The lines whose audio is missing or out of date. */
 export function plan(lines: ScriptLine[], manifest: Manifest): { lang: Lang; line: ScriptLine; key: string; hash: string }[] {
@@ -44,7 +57,7 @@ export function plan(lines: ScriptLine[], manifest: Manifest): { lang: Lang; lin
   for (const lang of ["en", "tl"] as const)
     for (const line of lines) {
       const key = `${lang}/${line.id}`;
-      const hash = hashOf(lang, line[lang]);
+      const hash = hashOf(lang, line);
       if (manifest[key]?.hash !== hash) out.push({ lang, line, key, hash });
     }
   return out;
@@ -59,13 +72,13 @@ export async function generate(lines: ScriptLine[], key: string, deps: Deps): Pr
   for (const k of gone) delete manifest[k];
   if (gone.length) await deps.writeManifest(manifest);
   const todo = plan(lines, manifest);
-  const chars = todo.reduce((n, t) => n + t.line[t.lang].length, 0);
+  const chars = todo.reduce((n, t) => n + request(t.lang, t.line).text.length, 0);
   deps.say(`${todo.length} of ${wanted.size} lines to make (${chars} characters); ${wanted.size - todo.length} unchanged.`);
   let made = 0;
   for (const t of todo) {
     let bytes: Uint8Array;
     try {
-      bytes = await deps.post(`${API}/${VOICE_ID}?output_format=${OUTPUT_FORMAT}`, { "xi-api-key": key, "Content-Type": "application/json", Accept: "audio/mpeg" }, JSON.stringify({ text: t.line[t.lang], model_id: MODEL_ID }));
+      bytes = await deps.post(`${API}/${VOICE_ID}?output_format=${OUTPUT_FORMAT}`, { "xi-api-key": key, "Content-Type": "application/json", Accept: "audio/mpeg" }, JSON.stringify(request(t.lang, t.line)));
     } catch (err) {
       // The error never carries the key: only our own message and the status. No cause, since it could hold the key.
       // eslint-disable-next-line preserve-caught-error

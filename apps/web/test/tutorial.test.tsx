@@ -1,8 +1,8 @@
 import { TIP_IDS, TUTORIAL_CHAPTER_STEPS, TUTORIAL_DEFAULT, type ClientMessage, type GameEvent, type TutorialState } from "@mte/engine";
 import { act, fireEvent, render, renderHook, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { captionSpot, DrawnPhone, nextStep, targetSelectors, TutorialBoard } from "../src/board/Tutorial";
-import { demoView } from "../src/tutorial/demo";
+import { captionSpot, lineSelectors, nextStep, TutorialBoard } from "../src/board/Tutorial";
+import { sceneFor } from "../src/tutorial/demo";
 import { TIP_LATE_MS, tipsFor, useTips } from "../src/board/useTips";
 import type { RoomSnapshot } from "../src/lib/net";
 import { TutorialCard } from "../src/phone/TutorialCard";
@@ -74,14 +74,22 @@ describe("the script (add-voice-tutorial 2.1)", () => {
     for (const l of allLines()) for (const w of words) if (l.en.includes(w)) expect(l.tl, `${l.id}: ${w}`).toContain(w);
   });
 
-  it("every target is on the tutorial board, and the phone tabs are on the drawn phone", () => {
-    const { container } = render(<TutorialBoard t={playing()} sound={false} onStep={() => {}} />);
-    const phone = render(<DrawnPhone tab={null} lang="en" />).container;
-    const ping = render(<TutorialBoard t={stepOf("turn-5")} sound={false} onStep={() => {}} />).container;
-    for (const l of allLines()) {
-      const root = l.target.kind === "phone" ? phone : l.target.kind === "ping" ? ping : container;
-      for (const sel of targetSelectors(l.target)) expect(root.querySelector(sel), `${l.id}: ${sel}`).not.toBeNull();
+  it("everything a line lights is on the board at that line, and so is the button it names on the phone", () => {
+    for (const l of CHAPTERS.flatMap((c) => c.steps)) {
+      const { container, unmount } = render(<TutorialBoard t={stepOf(l.id)} sound={false} onStep={() => {}} />);
+      const sels = lineSelectors(l).filter((s) => s !== "[data-landed]" && s !== "[data-card]");
+      for (const sel of sels) expect(container.querySelector(sel), `${l.id}: ${sel}`).not.toBeNull();
+      if (l.center) expect(container.querySelector("[data-landed], [data-card]"), l.id).not.toBeNull();
+      if (l.target.kind === "phone" && l.target.press) expect(container.querySelector("[data-press]")?.textContent, l.id).toContain(l.target.press);
+      unmount();
     }
+  });
+
+  it("the phone on the board is the game's own, cannot be pressed, and shows whose it is", () => {
+    const { container } = render(<TutorialBoard t={stepOf("trade-2")} sound={false} onStep={() => {}} />);
+    expect(container.querySelector(".dp-screen")?.hasAttribute("inert")).toBe(true);
+    expect(container.querySelector(".dp-screen .phone-top")?.textContent).toContain("Nena");
+    expect(container.querySelector('[aria-label="Incoming offer"]')).not.toBeNull();
   });
 
   it("the ping line shows the example player's ping, and it stays while the voice explains it", () => {
@@ -95,11 +103,11 @@ describe("the script (add-voice-tutorial 2.1)", () => {
   it("the rent lines show the phone short of the rent, then ready to pay it", () => {
     const { rerender } = render(<TutorialBoard t={stepOf("money-1")} sound={false} onStep={() => {}} />);
     const phone = () => document.querySelector("[data-tutorial-phone]")!;
-    expect(phone().textContent).toContain("Still needed ₱700");
-    expect(phone().textContent).not.toContain("Pay rent");
+    expect(phone().textContent).toContain("Still needed₱150");
+    expect(phone().querySelector("[data-press]")?.textContent).toBe("Sell or mortgage");
     rerender(<TutorialBoard t={stepOf("money-4")} sound={false} onStep={() => {}} />);
-    expect(phone().textContent).toContain("Left after paying ₱150");
-    expect(phone().textContent).toContain("Pay rent ₱1,200");
+    expect(phone().textContent).toContain("Left after paying₱700");
+    expect(phone().textContent).toContain("Pay rent ₱650");
   });
 
   it("works out the next step, across chapters and past the end", () => {
@@ -231,7 +239,7 @@ describe("the narrator (3.2, 3.3)", () => {
 describe("the tutorial on the board (3.1, 3.2, 3.5)", () => {
   it("lights the target, dims the rest, and shows the caption of the line being spoken", () => {
     render(<TutorialBoard t={playing({ chapter: 4, step: 3 })} sound={false} onStep={() => {}} />);
-    expect(screen.getByRole("status").textContent).toContain("In Presinto, you get three tries to roll doubles.");
+    expect(document.querySelector(".tutorial-caption")!.textContent).toContain("In Presinto, you get three tries to roll doubles.");
     expect(screen.getByText(/Chapter 5 \/ 8: Special squares/)).toBeTruthy();
     expect(document.querySelector("[data-tutorial] mask rect[fill='black']")).not.toBeNull();
     expect(document.querySelectorAll("[data-lit]").length).toBe(1);
@@ -239,8 +247,8 @@ describe("the tutorial on the board (3.1, 3.2, 3.5)", () => {
 
   it("in Tagalog the caption is the Tagalog line", () => {
     render(<TutorialBoard t={playing({ chapter: 4, step: 3, lang: "tl" })} sound={false} onStep={() => {}} />);
-    expect(screen.getByRole("status").textContent).toContain("Sa Presinto, may tatlo kayong pagkakataong");
-    expect(screen.getByText(/Kabanata 5 \/ 8/)).toBeTruthy();
+    expect(document.querySelector(".tutorial-caption")!.textContent).toContain("Paano lumabas sa Presinto?");
+    expect(screen.getByText(/Part 5 \/ 8/)).toBeTruthy();
   });
 
   it("the phone chapter draws the phone on the board with the named tab lit", () => {
@@ -291,7 +299,7 @@ describe("the tutorial on the board (3.1, 3.2, 3.5)", () => {
     render(<TutorialBoard t={playing({ chapter: 3, step: 1 })} sound onStep={() => {}} onUnlockSound={unlockSound} narrator={new Narrator({ makeAudio: v.make })} />);
     await act(async () => void (await vi.advanceTimersByTimeAsync(0)));
     const tap = screen.getByRole("button", { name: "Tap the board to turn on sound" });
-    expect(screen.getByRole("status").textContent).toContain("Once it is yours");
+    expect(document.querySelector(".tutorial-caption")!.textContent).toContain("Once it is yours");
     fireEvent.pointerDown(window);
     await act(async () => void (await vi.advanceTimersByTimeAsync(0)));
     expect(unlockSound).toHaveBeenCalled();
@@ -460,12 +468,20 @@ describe("where the caption sits", () => {
 });
 
 describe("the example board matches what the line says", () => {
-  it("shows Sampaloc for sale while the tour explains buying, and owned afterwards", () => {
-    expect(demoView(true).properties[7]!.owner).toBeNull();
-    expect(demoView().properties[7]!.owner).toBe("d2");
+  const owner = (id: string) => sceneFor(id).pub.properties[7]?.owner ?? null;
+  it("shows Sampaloc for sale while the tour explains buying, then Lito's with Nena paying its rent", () => {
+    expect(owner("property-1")).toBeNull();
+    expect(sceneFor("property-1").pub.turn?.pendingBuy).toBe(7);
+    expect(owner("property-2")).toBe("d1");
+    expect(sceneFor("property-2").shown.payment).toMatchObject({ from: "d2", to: "d1", amount: 70 });
   });
-  it("draws the Properties screen when that tab is lit", () => {
-    const { container } = render(<DrawnPhone tab="manage" lang="en" />);
-    expect(container.textContent).toContain("Manage properties");
+  it("shows who goes first, doubles, and a bankrupt player when the line is about them", () => {
+    expect(sceneFor("turn-1").pub.players.every((p) => p.position === 0)).toBe(true);
+    expect(sceneFor("turn-2").pub.turn?.lastDice).toEqual([4, 4]);
+    expect(sceneFor("money-3").pub.players.find((p) => p.id === "d1")?.outReason).toBe("bankrupt");
+  });
+  it("an unknown or finished line still gives a complete example game", () => {
+    expect(sceneFor(null).pub.players).toHaveLength(2);
+    expect(sceneFor("no-such-line").pub.phase).toBe("playing");
   });
 });

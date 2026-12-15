@@ -154,7 +154,7 @@ export function BoardApp({ roomId, boardSecret, joinSecret, origin = location.or
       </div>
       {tip && (
         <div className="tip-caption" role="status" aria-label="Tip">
-          <span className="tip-label">{room.tutorial?.lang === "tl" ? "Paalala" : "Tip"}</span> {tip[room.tutorial?.lang ?? "en"]}
+          <span className="tip-label">Tip</span> {tip[room.tutorial?.lang ?? "en"]}
         </div>
       )}
       <div className="route-stripe" aria-hidden="true" />

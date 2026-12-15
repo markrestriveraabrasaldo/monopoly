@@ -9,7 +9,7 @@
 
 ## 2. Script and audio
 
-- [x] 2.1 Write `tutorial/script.ts` with the 8 chapters and the 5 tips, each line in English and formal Tagalog with game words as on screen; verify a test that every step has both languages and a known target, and that no line contains emoji
+- [x] 2.1 Write `tutorial/script.ts` with the 8 chapters and the 5 tips, each line in English and Tagalog with game words as on screen; verify a test that every step has both languages and a known target, and that no line contains emoji
 - [x] 2.2 Show the owner the full script in both languages for approval before generating audio; record the approval in the PR
 - [x] 2.3 Write `tools/tutorial-voice/generate.ts` (Bella, multilingual model, regenerate changed lines only, key read from `~/.elevenlabs-key` and never printed); verify a unit test with a fake HTTP client that unchanged lines are skipped and the key never appears in output or files
 - [x] 2.4 Generate the audio and manifest and commit them; verify the manifest lists every line in both languages and the total size is under 5 MB
@@ -31,3 +31,10 @@
 
 - [x] 5.1 Check that no ElevenLabs address or key appears in the web build; verify a test over the built files
 - [x] 5.2 Run `pnpm check` and `pnpm e2e` locally (never against preview or live) and record the output in the PR, plus samples of the tour in both languages for the owner (pictures with playable voice)
+
+## 6. After the owner's first listen
+
+- [x] 6.1 Rewrite the Tagalog lines in friendly Taglish and give happy, exciting and sad lines a mood; verify that a changed mood remakes only the Taglish line
+- [x] 6.2 Show the game's own phone and centre screens in the tour, set up for each line; verify for every step that what it lights, and the button it names, are on screen
+- [ ] 6.3 The owner approves the new script
+- [ ] 6.4 Record the changed lines, play the whole tour in both languages, then `pnpm check` and `pnpm e2e`

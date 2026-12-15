@@ -61,7 +61,7 @@ export function TutorialCard({ t, isHost, send }: { t: TutorialState; isHost: bo
               Language
               <select value={t.lang} onChange={(e) => send({ t: "tutorialLang", lang: e.target.value === "tl" ? "tl" : "en" })}>
                 <option value="en">English</option>
-                <option value="tl">Tagalog (pormal)</option>
+                <option value="tl">Taglish</option>
               </select>
             </label>
             <label className="check">

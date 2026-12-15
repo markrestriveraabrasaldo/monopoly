@@ -9,7 +9,7 @@ import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { allLines } from "../../apps/web/src/tutorial/script.ts";
-import { generate, plan, type Manifest } from "./voice.ts";
+import { generate, plan, request, type Manifest } from "./voice.ts";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const OUT = join(here, "../../apps/web/public/tutorial");
@@ -24,10 +24,10 @@ async function readManifest(): Promise<Manifest> {
 }
 
 async function main() {
-  const lines = allLines().map(({ id, en, tl }) => ({ id, en, tl }));
+  const lines = allLines().map(({ id, en, tl, mood }) => ({ id, en, tl, mood }));
   if (process.argv.includes("--dry-run")) {
     const todo = plan(lines, await readManifest());
-    process.stdout.write(`${todo.length} lines would be made, ${todo.reduce((n, t) => n + t.line[t.lang].length, 0)} characters:\n`);
+    process.stdout.write(`${todo.length} lines would be made, ${todo.reduce((n, t) => n + request(t.lang, t.line).text.length, 0)} characters:\n`);
     for (const t of todo) process.stdout.write(`  ${t.key}\n`);
     return;
   }
