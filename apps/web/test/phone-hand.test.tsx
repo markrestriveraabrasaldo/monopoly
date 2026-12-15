@@ -76,6 +76,6 @@ describe("hand and turn actions (11.3)", () => {
     );
     expect(btn(/Pay ₱500 to get out/)).toBeTruthy();
     expect(btn("Use release card")).toBeTruthy();
-    expect(screen.getByText("Cards you hold")).toBeTruthy();
+    expect(screen.getByRole("group", { name: "Release card you hold" })).toBeTruthy();
   });
 });

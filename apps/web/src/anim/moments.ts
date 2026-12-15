@@ -1,9 +1,9 @@
 import { manilaContent as C, type PublicView } from "@mte/engine";
 import { textOn } from "../art/palette";
 import { tokenArt, fallbackToken } from "../art/drawings";
-import { banknote, coin, crown, FIESTA, towTruck, type Drawing } from "../art/moments";
+import { banknote, coin, crown, FIESTA, releaseKey, towTruck, type Drawing } from "../art/moments";
 import { CORNER, TRACK } from "../board/geometry";
-import { money, nameOf, setColor, squareName, tokenOf } from "../lib/format";
+import { money, nameOf, releaseCardText, setColor, squareName, tokenOf } from "../lib/format";
 import { bankruptFlipMs, coinCount, DUR, type Step } from "./plan";
 
 /**
@@ -306,7 +306,7 @@ export async function tradeEffect(root: HTMLElement, step: Extract<Step, { kind:
       const extras: HTMLElement[] = [];
       // A banknote with no amount on it: everyone may know cash was included, never how much.
       if (side.gave.cash) extras.push(make(fx, "trade-note", svg(banknote)));
-      if (side.gave.releaseCards) extras.push(make(fx, "trade-card release", `<div class="tc-name">${side.gave.releaseCards > 1 ? `${side.gave.releaseCards} release cards` : "Release card"}</div>`));
+      if (side.gave.releaseCards) extras.push(make(fx, "trade-card release", `${svg(releaseKey)}<div class="tc-name">${releaseCardText(side.gave.releaseCards)}</div>`));
       extras.forEach((el, i) => {
         const y = side.from === step.a ? yV + (150 + i * 55) * u : yV - (115 + i * 55) * u;
         fly(el, side.x0, side.x1, y, 1250 + i * 80, 40 * u);

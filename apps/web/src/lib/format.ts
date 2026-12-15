@@ -246,6 +246,9 @@ export function boardTradeFee(who: string, amount: number, mortgaged: number[]):
 /** The 10% fee for each mortgaged square in the list. */
 export const mortgageFee = (squares: number[], mortgaged: (i: number) => boolean): number => squares.filter(mortgaged).reduce((t, i) => t + transferFee(i), 0);
 
+/** "Release card" or "2 release cards". */
+export const releaseCardText = (n: number): string => (n === 1 ? "Release card" : `${n} release cards`);
+
 type Gave = { properties: number[]; releaseCards: number; cash: boolean };
 export function gaveText(g: Gave): string {
   const parts = g.properties.map(squareName);

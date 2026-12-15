@@ -169,6 +169,7 @@ export function sceneFor(id: string | null): Scene {
     case "special-4":
       lito.position = at("Presinto");
       lito.detention = 0;
+      lito.releaseCards = ["t6"];
       break;
     case "special-5":
       land(at("Luneta Rest Stop"));
@@ -184,6 +185,10 @@ export function sceneFor(id: string | null): Scene {
       for (const p of Object.values(s.properties)) if (p.owner === LITO) p.owner = NENA;
       Object.assign(lito, { inGame: false, outReason: "bankrupt", cash: 0, outOrder: 1 });
       turn.player = NENA;
+      break;
+    case "phone-4":
+      // The line says a release card can be offered too, so Lito has one to offer.
+      lito.releaseCards = ["t6"];
       break;
     case "trade-1":
       // The line is about offering when it is not your turn: Nena is on turn and Lito sends her an offer.

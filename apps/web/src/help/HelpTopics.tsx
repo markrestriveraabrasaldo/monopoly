@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import recorded from "../../public/tutorial/manifest.json";
+import { ReleaseLogo } from "../components/ReleaseCard";
 import { Die } from "../components/Die";
 import { helpLangStore } from "../lib/storage";
 import { Narrator, type VoiceStatus } from "../tutorial/narrator";
@@ -218,6 +219,7 @@ function BlockView({ block, lang }: { block: Block; lang: Lang }) {
         <div>
           <b>{s.title[lang]}</b>
           <p>{s.text[lang]}</p>
+          {s.release && <ReleaseLogo className="help-release" />}
           {s.dice?.map((d, j) => <Dice key={j} example={d} lang={lang} />)}
         </div>
       </div>
