@@ -102,7 +102,7 @@ export function BoardApp({ roomId, boardSecret, joinSecret, origin = location.or
   );
 
   return (
-    <main className={`board-page motion-${anim.level}${latestPub.paused ? " paused" : ""}`} ref={(el) => void (anim.rootRef.current = el)}>
+    <main className={`board-page motion-${anim.level}${anim.level === "full" ? " has-flags" : ""}${latestPub.paused ? " paused" : ""}`} ref={(el) => void (anim.rootRef.current = el)}>
       {room.status !== "open" && <p className="banner warn">Reconnecting…</p>}
       {anim.slowNotice && <p className="banner">This screen was struggling, so the board switched to simple motion.</p>}
       {anim.level === "full" && pub.phase === "playing" && <TopFlags />}
@@ -397,7 +397,7 @@ function PaymentRibbon({ payment, pub }: { payment: NonNullable<Shown["payment"]
 /** Big enough to read from the couch, small enough that the longest word fits on the sign. */
 function nameSize(name: string): number {
   const longest = Math.max(...name.split(/\s+/).map((w) => w.length));
-  return Math.min(4.4, 20 / (longest * 0.8));
+  return Math.min(4.4, 20.8 / (longest * 0.8));
 }
 
 const KIND_BAND: Record<string, string> = { transit: "#14378a", utility: "#16a085", tax: "#c81e1e", card: "#e8518d", start: "#f2c230", detention: "#cfd6da", rest: "#7fc08a", goToDetention: "#c81e1e" };

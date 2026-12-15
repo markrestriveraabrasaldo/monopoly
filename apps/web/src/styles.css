@@ -158,9 +158,11 @@ tr.winner { font-weight: 800; color: var(--green); }
 .lobby-cols .muted { font-size: clamp(1rem, 1.2vw, 1.5rem); }
 .qr svg { width: min(320px, 70vw); height: auto; }
 
-.board-page { padding: 1rem 1rem calc(1rem + 10px); }
+/* --top is the space above the board: a plain margin, or a strip for the fiesta flags so they never cover the game. */
+.board-page { --top: 1rem; --board-h: calc(100vh - var(--top) - 1rem - 10px); padding: var(--top) 1rem calc(1rem + 10px); }
+.board-page.has-flags { --top: max(1rem, 4.6vh); }
 .route-stripe { position: absolute; left: 0; right: 0; bottom: 0; height: 10px; background: repeating-linear-gradient(90deg, var(--red) 0 40px, var(--yellow) 40px 80px, var(--blue) 80px 120px); }
-.board-layout { display: grid; grid-template-columns: min(calc(100vh - 2rem - 10px), 58vw) minmax(0, 1fr); gap: 1.6vw; align-items: stretch; height: calc(100vh - 2rem - 10px); }
+.board-layout { display: grid; grid-template-columns: min(var(--board-h), 58vw) minmax(0, 1fr); gap: 1.6vw; align-items: stretch; height: var(--board-h); }
 .board { position: relative; width: 100%; aspect-ratio: 1; container-type: inline-size; align-self: start; }
 .board-grid { display: grid; grid-template-columns: 1.4fr repeat(8, 1fr) 1.4fr; grid-template-rows: 1.4fr repeat(8, 1fr) 1.4fr; width: 100%; height: 100%; }
 
@@ -417,7 +419,7 @@ aside:not(:has(.now-playing)) .history { max-height: 30vh; }
 @media (max-aspect-ratio: 1/1) {
   .board-layout { grid-template-columns: minmax(0, 1fr); height: auto; }
   .placards { max-height: none; }
-  .board { max-width: min(100%, calc(100vh - 2rem)); margin: 0 auto; }
+  .board { max-width: min(100%, calc(100vh - var(--top) - 1rem)); margin: 0 auto; }
   .sidebar { max-height: none; }
 }
 @media (max-width: 900px) {
@@ -486,8 +488,8 @@ p.setting-hint { margin: 0.2rem 0 0.5rem; }
 
 /* ---- Big moments (finish-look-and-feel), as in the approved samples. Sizes are the samples' pixels on a
    1920 by 1080 screen, where the board is 1038 px wide; --u is one of those pixels on this screen. */
-.board-page { --u: calc(min(100vh - 2rem - 10px, 58vw) / 1038); }
-@media (max-aspect-ratio: 1/1) { .board-page { --u: calc(min(100vw - 2rem, 100vh - 2rem) / 1038); } }
+.board-page { --u: calc(min(var(--board-h), 58vw) / 1038); }
+@media (max-aspect-ratio: 1/1) { .board-page { --u: calc(min(100vw - 2rem, 100vh - var(--top) - 1rem) / 1038); } }
 .drawn { display: block; }
 .moment-layer { position: absolute; inset: 0; pointer-events: none; z-index: 8; font-family: var(--body); }
 .moment-layer p { margin: 0; }
@@ -638,12 +640,10 @@ p.setting-hint { margin: 0.2rem 0 0.5rem; }
 .motion-full .idle-puff { display: block; animation: idle-puff 3s 3s ease-out infinite; }
 @keyframes idle-puff { 0% { transform: scale(0.4); opacity: 0.9; } 37% { transform: translate(calc(22 * var(--u)), calc(-14 * var(--u))) scale(1.6); opacity: 0; } 100% { transform: translate(calc(22 * var(--u)), calc(-14 * var(--u))) scale(1.6); opacity: 0; } }
 .paused .turn-ring, .paused .token.current, .paused .idle-puff, .motion-off .turn-ring { animation: none; }
-.top-flags { position: absolute; left: 0; right: 0; top: 0; height: calc(60 * var(--u)); z-index: 5; pointer-events: none; }
+.top-flags { position: absolute; left: 0; right: 0; top: 0; height: 3.9vh; z-index: 5; pointer-events: none; }
 .top-flags svg { width: 100%; height: 100%; transform-origin: 50% 0; animation: top-sway 5s ease-in-out infinite; }
 .paused .top-flags svg { animation: none; }
 @keyframes top-sway { 0%, 100% { transform: rotate(-0.25deg) scaleY(1); } 50% { transform: rotate(0.25deg) scaleY(0.94); } }
-/* The clocks stay readable in front of the flags. */
-.side-header { position: relative; z-index: 6; }
 .placard .deciding { display: block; font-size: clamp(12px, 1.06vw, 28px); font-weight: 700; color: var(--ink); opacity: 0.8; line-height: 1.2; }
 .nudge { position: absolute; left: 50%; top: 75.5%; transform: translate(-50%, 0); z-index: 6; margin: 0; width: max-content; max-width: 98%; background: var(--cream); color: var(--ink); border: calc(4 * var(--u)) solid var(--ink); border-radius: calc(14 * var(--u)); box-shadow: 0 calc(6 * var(--u)) 0 var(--ink); padding: calc(12 * var(--u)) calc(24 * var(--u)); text-align: center; font-weight: 800; font-size: calc(24 * var(--u)); }
 .nudge b { font-family: var(--sign); font-weight: 400; color: var(--red); letter-spacing: 0.03em; font-size: calc(32 * var(--u)); }

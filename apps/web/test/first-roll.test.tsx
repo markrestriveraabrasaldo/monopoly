@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { CenterPanel } from "../src/board/BoardApp";
 import { ConfirmProvider } from "../src/components/ConfirmDialog";
 import { FullscreenButton } from "../src/components/FullscreenButton";
-import { HOST_CHOICE_AFTER_MS, ORDER_SCREEN_MS, OpeningRoll } from "../src/phone/OpeningRoll";
+import { HOST_CHOICE_AFTER_MS, LANDED_HOLD_MS, ORDER_SCREEN_MS, OpeningRoll } from "../src/phone/OpeningRoll";
 import { DICE_REVEAL_MS } from "../src/phone/Hand";
 import { beforeFirstRoll, openingLine } from "../src/lib/explain";
 import { describeEvent, nameOf } from "../src/lib/format";
@@ -106,7 +106,9 @@ describe("rolling for the first turn on the phone", () => {
   it("a tied player is asked to roll again", () => {
     const f = lobby(3).do("s1", { type: "start" }).do("s1", { type: "roll" }, dice(4, 4)).do("s2", { type: "roll" }, dice(1, 2)).do("s3", { type: "roll" }, dice(5, 3));
     phone(f, "s1");
-    expect(screen.getByRole("status").textContent).toBe("You tied! Roll again to settle who goes first.");
+    expect(screen.getByRole("status").textContent).toBe("You rolled 8, the same as Carla. It's a tie! Roll again to settle who goes first.");
+    // The dice that tied stay up until they roll again.
+    expect(screen.getByLabelText("You rolled 4 and 4. Roll again")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Roll again" })).toBeTruthy();
   });
 
@@ -152,12 +154,48 @@ describe("rolling for the first turn on the phone", () => {
       expect(f.pub().opening).toBeNull();
       expect(screen.getByRole("status").textContent).toBe("Rolling…");
       await act(async () => void vi.advanceTimersByTime(DICE_REVEAL_MS));
+      // Their own dice stay up long enough to read before the order shows.
+      expect(screen.getByLabelText("Your roll: 4 and 3")).toBeTruthy();
+      expect(screen.getByRole("status").textContent).toBe("You rolled 7. Everyone has rolled!");
+      await act(async () => void vi.advanceTimersByTime(LANDED_HOLD_MS));
       const order = screen.getByRole("region", { name: "Turn order" });
       expect(order.querySelector("h2")!.textContent).toBe("You go 2nd");
       expect([...order.querySelectorAll("li")].map((li) => li.textContent)).toEqual(["1stAnarolled 11", "2ndYourolled 7", "3rdBenrolled 3"]);
       expect(order.textContent).toContain("Highest roll starts, so Ana goes first.");
       act(() => void vi.advanceTimersByTime(ORDER_SCREEN_MS));
       expect(done).toBe(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("the last player to roll into a tie sees their dice and who they tied with before they can roll again", async () => {
+    vi.useFakeTimers();
+    try {
+      const f = lobby(2).do("s1", { type: "start" }).do("s1", { type: "roll" }, dice(3, 4));
+      const send = vi.fn(async () => {
+        f.do("s2", { type: "roll" }, dice(5, 2));
+        return { ok: true };
+      });
+      const ui = () => (
+        <ConfirmProvider>
+          <OpeningRoll pub={f.pub()} priv={f.priv("s2")} act={send} />
+        </ConfirmProvider>
+      );
+      const view = render(ui());
+      fireEvent.click(screen.getByRole("button", { name: "Roll" }));
+      await act(async () => {});
+      view.rerender(ui());
+      await act(async () => void vi.advanceTimersByTime(DICE_REVEAL_MS));
+      expect(screen.getByLabelText("You rolled 5 and 2. Roll again")).toBeTruthy();
+      expect(screen.getByRole("status").textContent).toBe("You rolled 7, the same as Ana. It's a tie! Roll again to settle who goes first.");
+      const again = () => screen.getByRole("button", { name: "Roll again" }) as HTMLButtonElement;
+      expect(again().disabled).toBe(true);
+      await act(async () => void vi.advanceTimersByTime(LANDED_HOLD_MS));
+      expect(again().disabled).toBe(false);
+      // Nothing rolled on its own, and the dice are still up.
+      expect(send).toHaveBeenCalledTimes(1);
+      expect(screen.getByLabelText("You rolled 5 and 2. Roll again")).toBeTruthy();
     } finally {
       vi.useRealTimers();
     }

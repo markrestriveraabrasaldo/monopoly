@@ -63,7 +63,7 @@ The samples were recorded on a 1920 by 1080 board, where the board is 1038 px wi
 
 While a bankruptcy or a trade plays, the board shows the old owners and placards, and the effect reveals each square's new owner as its badge flips (`duringMoment` in `anim/plan.ts`). The true state is always drawn when the step ends, however it ended.
 
-Deliberate differences from the samples: the trade shows "+ cash" and a banknote without an amount (trade cash is private), the line saying what a player is deciding is larger so it reads from a sofa, the clocks stay in front of the flags, several cards in one trade are fanned out, and on the board's left side the tow truck comes from the right.
+Deliberate differences from the samples: the trade shows "+ cash" and a banknote without an amount (trade cash is private), the line saying what a player is deciding is larger so it reads from a sofa, the flags during the game hang in a strip of their own above the board instead of over it, several cards in one trade are fanned out, and on the board's left side the tow truck comes from the right.
 
 ## What can go wrong (how each is handled)
 

@@ -19,13 +19,14 @@ test("players roll for the first turn on their phones; a tie rolls again; highes
   await expect(ana.getByRole("status")).toHaveText("You rolled 7. Waiting for Ben…");
   await setDice(ben, roomId, 5, 2);
   await ben.getByRole("button", { name: "Roll", exact: true }).click();
-  await expect(ben.getByRole("status")).toHaveText("You tied! Roll again to settle who goes first.");
+  await expect(ben.getByRole("status")).toHaveText("You rolled 7, the same as Ana. It's a tie! Roll again to settle who goes first.");
+  await expect(ben.getByLabel("You rolled 5 and 2. Roll again")).toBeVisible();
   await expect(who).toContainText("A tie!");
 
   // Ben wins the re-roll and goes first.
   await setDice(ben, roomId, 6, 6, 1, 1);
-  await ben.getByRole("button", { name: "Roll again" }).click();
-  await ana.getByRole("button", { name: "Roll again" }).click();
+  await ben.getByRole("button", { name: "Roll again", exact: true }).click();
+  await ana.getByRole("button", { name: "Roll again", exact: true }).click();
   // The dice land, then each phone shows the turn order before the game screen.
   await expect(ben.getByRole("heading", { name: "You go first!" })).toBeVisible({ timeout: 8_000 });
   await expect(ana.getByRole("heading", { name: "You go 2nd" })).toBeVisible({ timeout: 8_000 });
@@ -56,7 +57,7 @@ test("nothing rolls on its own: after a wait the host chooses to roll for a play
   // A tie would need another round; settle it by rolling until play starts.
   for (let i = 0; i < 5 && (await ana.getByLabel("Roll for the first turn").isVisible()); i++) {
     for (const p of [ana, ben]) {
-      const again = p.getByRole("button", { name: "Roll again" });
+      const again = p.getByRole("button", { name: "Roll again", exact: true });
       if (await again.isVisible()) await again.click();
     }
     await ana.waitForTimeout(1500);

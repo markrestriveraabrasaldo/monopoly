@@ -141,11 +141,11 @@ export function Celebration({ shown, pub, level, children }: { shown: Shown; pub
   );
 }
 
-/** Fiesta flags swaying along the top of the screen during the game. Full motion only. */
+/** Fiesta flags swaying along the top of the screen during the game, in a strip of their own. Full motion only. */
 export function TopFlags() {
   return (
     <div className="top-flags" aria-hidden="true">
-      <Drawn d={bunting({ w: 1920, h: 60, n: 40, sag: 0, half: 20, drop: 40, colors: 5 })} stretch />
+      <Drawn d={bunting({ w: 1920, h: 42, n: 52, sag: 0, top: 4, half: 16, drop: 32, colors: 5 })} stretch />
     </div>
   );
 }
