@@ -1,3 +1,4 @@
+import { HelpButton, HelpTopics } from "../help/HelpTopics";
 import { HostMusic, type HostMusicProps } from "./HostMusic";
 import { useState } from "react";
 import { KICK_AFTER_AUTO_TURNS, type MotionLevel } from "@mte/engine";
@@ -37,21 +38,25 @@ const MOTION_CHOICES: { level: MotionLevel; label: string }[] = [
 export const NEWGAME_BODY =
   "Everyone's phone will say the host started a new game. The board shows a new QR code, and everyone joins again from it. This game can't be continued.";
 
-export function Session({ pub, priv, act, roomId, transfer, requestTransfer, origin = location.origin, sound = null, setSound, music, motion = null, setMotion }: SessionProps) {
+export function Session({ pub, priv, act, roomId, transfer, requestTransfer, origin = location.origin, sound = null, setSound, music, motion = null, setMotion, goTo }: SessionProps) {
   const confirm = useConfirm();
   const { run, busy, error } = useAction(act);
   const isHost = pub.host === priv.seat;
   const turn = pub.turn;
   const current = pub.players.find((p) => p.id === turn?.player);
   const [showTransfer, setShowTransfer] = useState(false);
+  const [help, setHelp] = useState(false);
   // A player can owe money off their own turn too (the fee on inherited mortgaged properties).
   const debt = pub.players.find((p) => p.id === priv.seat)?.debt ?? null;
   const inDebt = debt !== null;
   const canPay = debt?.for === "rent" && priv.cash >= debt.amount;
   const others = pub.players.filter((p) => p.inGame && p.id !== priv.seat);
 
+  if (help) return <HelpTopics myTurn={turn?.player === priv.seat} onClose={() => setHelp(false)} goToHand={() => goTo?.("hand")} />;
+
   return (
     <section className="panel" aria-label="Game options">
+      <HelpButton onClick={() => setHelp(true)} />
       {isHost && (
         <>
           <h2>Host controls</h2>

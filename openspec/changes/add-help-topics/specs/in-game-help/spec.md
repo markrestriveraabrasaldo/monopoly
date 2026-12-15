@@ -64,7 +64,7 @@ The system SHALL offer every topic in Taglish and English, with button names and
 
 #### Scenario: Saved choice cannot be read
 - **WHEN** the phone's saved choice is missing or not a known language
-- **THEN** help opens in the tutorial's language if one was chosen, or else in Taglish
+- **THEN** help opens in Taglish
 
 ### Requirement: Listening to a topic
 The system SHALL play a topic's recordings on the player's own phone when they press Listen, and SHALL stop them when they press Stop, go back, change tab or leave the page. Listen SHALL be shown only when every recording of the topic exists in the chosen language.
