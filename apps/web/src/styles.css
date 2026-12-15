@@ -922,7 +922,7 @@ p.setting-hint { margin: 0.2rem 0 0.5rem; }
 .help-mark { display: inline-grid; place-items: center; width: 1.35em; height: 1.35em; border: 3px solid var(--ink); border-radius: 7px; background: var(--yellow); color: var(--ink); font-family: var(--display); font-size: 0.85em; }
 .help-open .help-mark { background: var(--cream); }
 .help-open + .settings-card { margin-top: 1rem; }
-.help-open + h2 { margin-top: 1rem; }
+.phone .panel .help-open + h2 { margin-top: 1rem; }
 .help-step { display: flex; gap: 0.7rem; padding: 0.65rem 0; border-top: 2px solid #eadfca; }
 .help-step:first-child { border: 0; }
 .phone .help .help-step p { margin: 0.2rem 0; font-size: 0.95rem; line-height: 1.35; }
