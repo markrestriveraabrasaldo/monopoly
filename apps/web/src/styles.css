@@ -197,7 +197,7 @@ tr.winner { font-weight: 800; color: var(--green); }
 .tabs button { min-width: 0; padding: 0.45rem 0.15rem; font-size: clamp(0.85rem, 3.9vw, 1.1rem); white-space: nowrap; overflow: hidden; border-color: var(--cream); background: var(--teal-dark); color: var(--cream); box-shadow: none; font-family: var(--sign); font-weight: 400; letter-spacing: 0.02em; text-transform: uppercase; }
 .tabs button[aria-current="true"] { background: var(--yellow); color: var(--ink); }
 /* Trade offers: one card each, with their own buttons. */
-.phone .trades h3 { margin: 0.9rem 0 0.35rem; }
+.trades .stack { justify-items: start; }
 .offer-card { background: #fffaf0; border: 3px solid var(--ink); border-radius: 14px; padding: 0.7rem 0.8rem; margin: 0 0 0.7rem; }
 .offer-who { display: flex; align-items: center; gap: 0.5rem; font-weight: 800; margin: 0 0 0.4rem; }
 .offer-who i { flex: none; width: 15px; height: 15px; border-radius: 50%; border: 3px solid var(--ink); }
@@ -211,7 +211,7 @@ tr.winner { font-weight: 800; color: var(--green); }
 .offer-card.closed { border-style: dashed; background: transparent; color: var(--muted); }
 .offer-card.closed p:not(.offer-who) { margin: 0; }
 .offer-card.closed b { color: var(--ink); }
-.trades .trade-who { margin-top: 0.7rem; }
+.trades .stack + .trade-who { margin-top: 0.7rem; }
 .tab-count { display: inline-grid; place-items: center; min-width: 1.35em; height: 1.35em; border-radius: 99px; background: var(--red); color: var(--cream); border: 2px solid var(--cream); font-size: 0.85em; line-height: 1; }
 /* The notice that an offer is waiting. It stays in view when the page is scrolled. */
 .offer-notice { position: sticky; top: 0.5rem; z-index: 8; display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 0.7rem; margin: 0 0 0.8rem; padding: 0.7rem 0.8rem; background: var(--yellow); border: 4px solid var(--ink); border-radius: 16px; box-shadow: 0 6px 0 var(--ink); color: var(--ink); }
@@ -219,6 +219,7 @@ tr.winner { font-weight: 800; color: var(--green); }
 .offer-notice b { display: block; font-family: var(--display); font-weight: 400; font-size: 1.12rem; line-height: 1.15; }
 .offer-notice-text { display: block; font-weight: 700; font-size: 0.9rem; line-height: 1.25; margin-top: 0.15rem; }
 .offer-notice button { background: var(--red); color: var(--cream); white-space: nowrap; }
+@media (max-width: 359px) { .offer-notice { gap: 0.5rem; padding: 0.6rem; } .offer-notice-count { width: 2rem; height: 2rem; font-size: 1.1rem; } .offer-notice b { font-size: 1rem; } .offer-notice-text { font-size: 0.85rem; } .offer-notice button { padding: 0.45rem 0.55rem; font-size: 0.9rem; } }
 .offer-notice.arriving { animation: offer-in 0.7s cubic-bezier(0.2, 1.2, 0.3, 1) both; }
 .offer-notice.arriving .offer-notice-count { animation: offer-count 0.5s 0.6s ease-in-out 3; }
 @keyframes offer-in { 0% { transform: translateY(-70px) scale(0.9); opacity: 0; } 45% { transform: none; opacity: 1; } 58% { transform: translateX(-7px); } 70% { transform: translateX(7px); } 82% { transform: translateX(-4px); } 100% { transform: none; } }

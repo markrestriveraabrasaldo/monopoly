@@ -143,7 +143,7 @@ export function Trade({ pub, priv, act, start }: PhoneProps & { start?: Draft })
   return (
     <section className="panel trades" aria-label="Trades">
       <h2>Trades</h2>
-      {incoming.length > 0 && <h3 className="settings-card-title">{incoming.length > 1 ? "Offers" : "Offer"} for you</h3>}
+      {incoming.length > 0 && <h3 className="settings-card-title">Offers for you</h3>}
       {incoming.map(incomingCard)}
       {sent.length > 0 && <h3 className="settings-card-title">{sent.length > 1 ? "Offers" : "Offer"} you sent</h3>}
       {sent.map(sentCard)}
