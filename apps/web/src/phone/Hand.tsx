@@ -1,3 +1,4 @@
+import { HeldReleaseCard } from "../components/ReleaseCard";
 import { manilaContent as C, isOwnable, MAX_DETENTION_ATTEMPTS } from "@mte/engine";
 import { useEffect, useRef, useState } from "react";
 import { SquareArt } from "../art";
@@ -73,6 +74,7 @@ export function Hand({ pub, priv, act, point, openCard, goTo }: PhoneProps) {
           {hint}
         </p>
       )}
+      <HeldReleaseCard count={priv.releaseCards.length} />
       <div className="actions">
         <GameButton className={`primary big roll-btn${rolling ? " shaking" : ""}`} unavailable={rolling || rollWhy !== null} reason={rollWhy ?? "Rolling…"} onPress={roll} onRefused={setError}>
           Roll dice
@@ -128,16 +130,6 @@ export function Hand({ pub, priv, act, point, openCard, goTo }: PhoneProps) {
       <h3>Your properties</h3>
       {owned.length > 0 && openCard && <p className="muted">Tap one for its rent and prices.</p>}
       <OwnedSigns owned={owned} onOpen={openCard} />
-      {priv.releaseCards.length > 0 && (
-        <>
-          <h3>Cards you hold</h3>
-          <ul>
-            {priv.releaseCards.map((c) => (
-              <li key={c.id}>{c.text}</li>
-            ))}
-          </ul>
-        </>
-      )}
     </section>
   );
 }

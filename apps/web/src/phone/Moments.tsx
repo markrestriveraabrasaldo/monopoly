@@ -2,7 +2,8 @@ import { manilaContent as C, type Bundle, type GameEvent, type PublicView, type 
 import { useEffect, useRef, useState } from "react";
 import { Drawn, TokenArt } from "../art";
 import { bunting, crown, FIESTA, medal } from "../art/moments";
-import { boardTradeFee, endReasonText, gaveText, goingOutText, money, myResult, nameOf, place, receivedText, setColor, squareName, standings, tokenOf, winnerLine } from "../lib/format";
+import { ReleaseLogo } from "../components/ReleaseCard";
+import { boardTradeFee, endReasonText, gaveText, goingOutText, money, myResult, nameOf, place, receivedText, releaseCardText, setColor, squareName, standings, tokenOf, winnerLine } from "../lib/format";
 import type { RoomSnapshot } from "../lib/net";
 
 /**
@@ -14,7 +15,11 @@ import type { RoomSnapshot } from "../lib/net";
 export type PhoneMoment =
   | { kind: "traded"; gave: Bundle; got: Bundle; mortgaged: number[]; fee: { amount: number; squares: number[] } | null; other: string }
   | { kind: "tradeNote"; a: string; b: string; aGave: string; bGave: string; fees: string[] }
-  | { kind: "received"; text: string };
+  | { kind: "received"; text: string; releaseCards: number }
+  /** This player just drew a release card. */
+  | { kind: "release" };
+
+const RELEASE_IDS = new Set(Object.values(C.decks).flatMap((d) => d.cards.filter((c) => c.effect.type === "releaseCard").map((c) => c.id)));
 
 /**
  * Works out which card to show from one batch of events. `offers` are the open offers this phone
@@ -23,6 +28,7 @@ export type PhoneMoment =
 export function momentFor(events: readonly GameEvent[], pub: PublicView, seat: SeatId, offers: readonly TradeOffer[], before: PublicView | null): PhoneMoment | null {
   const name = nameOf(pub);
   for (const e of events) {
+    if (e.type === "cardDrawn" && e.player === seat && RELEASE_IDS.has(e.card)) return { kind: "release" };
     if (e.type === "traded") {
       const mine = e.a === seat || e.b === seat;
       if (!mine) {
@@ -56,7 +62,7 @@ export function momentFor(events: readonly GameEvent[], pub: PublicView, seat: S
       let text = receivedText(name(e.player), e.properties, feeAmount);
       if (owedFee && owedFee.type === "inDebt")
         text += ` You owe the bank ${money(owedFee.amount)} for the mortgaged properties you received: 10% of each one's mortgage value. Sell buildings or mortgage to raise it.`;
-      return { kind: "received", text };
+      return { kind: "received", text, releaseCards: before?.players.find((p) => p.id === e.player)?.releaseCards.length ?? 0 };
     }
   }
   return null;
@@ -72,7 +78,8 @@ export function usePhoneMoment(snap: RoomSnapshot | null): [PhoneMoment | null, 
     const seat = snap.private?.seat;
     if (seat && !snap.fresh) {
       const m = momentFor(snap.events, snap.public, seat, offers.current, before.current);
-      if (m) setMoment(m);
+      // A note about someone else's trade never takes away a card this player has not read yet.
+      if (m) setMoment((cur) => (m.kind === "tradeNote" && cur && cur.kind !== "tradeNote" ? cur : m));
     }
     offers.current = snap.private?.offers ?? [];
     before.current = snap.public;
@@ -103,8 +110,9 @@ function DealItems({ b, mortgaged }: { b: Bundle; mortgaged: number[] }) {
         );
       })}
       {b.releaseCards.length > 0 && (
-        <div className="pc">
-          <div className="pc-name">{b.releaseCards.length === 1 ? "Release card" : `${b.releaseCards.length} release cards`}</div>
+        <div className="pc release">
+          <ReleaseLogo />
+          <div className="pc-name">{releaseCardText(b.releaseCards.length)}</div>
         </div>
       )}
       {b.cash > 0 && (
@@ -117,6 +125,19 @@ function DealItems({ b, mortgaged }: { b: Bundle; mortgaged: number[] }) {
         </span>
       )}
       {empty && <span>Nothing</span>}
+    </div>
+  );
+}
+
+/** What a release card that just arrived is for. */
+function ReleaseGot({ count }: { count: number }) {
+  if (count === 0) return null;
+  return (
+    <div className="deal-release">
+      <ReleaseLogo />
+      <p>
+        <b>You got {count === 1 ? "a release card" : `${count} release cards`}!</b> Use {count === 1 ? "it" : "one"} to leave Presinto without paying {money(C.releaseFee)}. {count === 1 ? "It works" : "Each works"} once, and you can trade {count === 1 ? "it" : "them"}.
+      </p>
     </div>
   );
 }
@@ -137,6 +158,22 @@ export function PhoneMomentCard({ moment, onClose }: { moment: PhoneMoment; onCl
         ))}
       </div>
     );
+  if (moment.kind === "release")
+    return (
+      <div className="deal-over">
+        <section className="deal-box release-pop" role="dialog" aria-label="You got a release card">
+          <div className="release-hd">
+            <ReleaseLogo />
+          </div>
+          <h2>You got a release card!</h2>
+          <p>Keep it. If you land in Presinto, use it to get out free instead of paying {money(C.releaseFee)}.</p>
+          <p>It works once. You can also trade it to another player.</p>
+          <button type="button" className="primary" onClick={onClose}>
+            Got it
+          </button>
+        </section>
+      </div>
+    );
   if (moment.kind === "received")
     return (
       <div className="deal-over">
@@ -146,6 +183,7 @@ export function PhoneMomentCard({ moment, onClose }: { moment: PhoneMoment; onCl
             <div className="deal-hd-big received">You received</div>
           </div>
           <p className="deal-text">{moment.text}</p>
+          <ReleaseGot count={moment.releaseCards} />
           <button type="button" className="primary big" onClick={onClose}>
             Got it
           </button>
@@ -173,6 +211,7 @@ export function PhoneMomentCard({ moment, onClose }: { moment: PhoneMoment; onCl
           <b>You got</b>
           <DealItems b={moment.got} mortgaged={moment.mortgaged} />
         </div>
+        <ReleaseGot count={moment.got.releaseCards.length} />
         {fee && (
           <div className="deal-fee">
             <strong>Why you paid {money(fee.amount)} more</strong>

@@ -13,6 +13,16 @@ export interface Drawing {
   label: string;
 }
 
+const GOLD = "#e3ad1f", GOLD_LIGHT = "#ffe08a";
+const KEY = `<circle cx="0" cy="-15" r="4.6"></circle><circle cx="-6" cy="-7.5" r="4.6"></circle><circle cx="6" cy="-7.5" r="4.6"></circle><path d="M0 -4V24M0 17H7.5M0 23.5H7.5"></path>`;
+
+/** The release card's logo: a gold key on a round green and gold seal. */
+export const releaseKey: Drawing = {
+  vb: "0 0 72 72",
+  label: "Release card",
+  art: `<circle cx="36" cy="36" r="33" fill="${GOLD}" ${O(2.6)}></circle><circle cx="36" cy="36" r="27.5" fill="${P.tealDark}" ${O(1.8)}></circle><circle cx="36" cy="36" r="30.3" fill="none" stroke="${GOLD_LIGHT}" stroke-width="1.6" stroke-dasharray=".1 4.76" stroke-linecap="round"></circle><g transform="translate(37 34) rotate(38) scale(.88)" fill="none" stroke-linejoin="round" stroke-linecap="round"><g stroke="${INK}" stroke-width="8.4">${KEY}</g><g stroke="${GOLD}" stroke-width="4">${KEY}</g><path d="M-3.6 1H3.6" stroke="${INK}" stroke-width="6.5"></path><path d="M-3.6 1H3.6" stroke="${GOLD_LIGHT}" stroke-width="2.6"></path><path d="M-1 5V22" stroke="${GOLD_LIGHT}" stroke-width="1.2"></path></g>`,
+};
+
 /** The winner's crown: gold, cream tips, red, blue and green jewels. */
 export const crown: Drawing = {
   vb: "0 0 64 46",
@@ -74,4 +84,4 @@ export function bunting({ w = 1000, h = 110, n = 26, sag = 40, top = 8, half = 1
 }
 
 /** Every moment drawing, for the content checks. */
-export const MOMENT_DRAWINGS: readonly Drawing[] = [crown, medal(1), medal(2), medal(3), coin, banknote, towTruck, bunting()];
+export const MOMENT_DRAWINGS: readonly Drawing[] = [crown, medal(1), medal(2), medal(3), coin, banknote, towTruck, bunting(), releaseKey];

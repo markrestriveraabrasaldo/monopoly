@@ -1,7 +1,8 @@
 import { manilaContent as C, type PublicView } from "@mte/engine";
 import type { CSSProperties } from "react";
 import { TokenArt } from "../art";
-import { decidingLine, money, setColor, tokenOf } from "../lib/format";
+import { ReleaseLogo } from "../components/ReleaseCard";
+import { decidingLine, money, releaseCardText, setColor, tokenOf } from "../lib/format";
 
 const KIND_CHIP: Record<string, string> = { transit: "#14378a", utility: "#16a085" };
 
@@ -42,6 +43,14 @@ export function PlayerList({ pub, latest = pub }: { pub: PublicView; latest?: Pu
             })}
           </span>
         );
+        // The room is small with 5 to 8 players: the logo alone, and the number for two.
+        const held = p.releaseCards.length;
+        const release = held > 0 && pub.phase !== "lobby" && (
+          <span className="release-badge" role="img" aria-label={releaseCardText(held)} title={releaseCardText(held)}>
+            <ReleaseLogo />
+            {compact ? held > 1 && <span aria-hidden="true">{held}</span> : <span aria-hidden="true">{releaseCardText(held)}</span>}
+          </span>
+        );
         const ownsText = owned.length === 0 ? "No signs" : `${owned.length} ${owned.length === 1 ? "sign" : "signs"}`;
         const style = { "--who": t?.color ?? "#888", "--tilt": `${i % 2 ? 0.5 : -0.5}deg` } as CSSProperties;
         return (
@@ -62,23 +71,29 @@ export function PlayerList({ pub, latest = pub }: { pub: PublicView; latest?: Pu
                 <span className="dense-line">
                   <span className="owns">{ownsText}</span>
                   {miniChips}
+                  {release}
                 </span>
               )}
-              {pub.phase !== "lobby" && !compact && tiny && miniChips}
-              {pub.phase !== "lobby" && !compact && !tiny && owned.length > 0 && (
-                <span className="chips" aria-label={sets.length ? `Owns in ${sets.map((s) => s.name).join(", ")}` : undefined}>
-                  {owned.map((k) => {
-                    const sq = C.squares[k]!;
-                    const color = setColor(k) ?? KIND_CHIP[sq.kind] ?? "#5b5346";
-                    return sq.kind === "district" ? (
-                      <span key={k} className="set-dot" style={{ background: color }} />
-                    ) : (
-                      <span key={k} className="kind-chip">
-                        {sq.name.split(" ")[0]}
-                      </span>
-                    );
-                  })}
-                </span>
+              {pub.phase !== "lobby" && !compact && (owned.length > 0 || release) && (
+                <div className="own-line">
+                  {tiny && miniChips}
+                  {!tiny && owned.length > 0 && (
+                    <span className="chips" aria-label={sets.length ? `Owns in ${sets.map((s) => s.name).join(", ")}` : undefined}>
+                      {owned.map((k) => {
+                        const sq = C.squares[k]!;
+                        const color = setColor(k) ?? KIND_CHIP[sq.kind] ?? "#5b5346";
+                        return sq.kind === "district" ? (
+                          <span key={k} className="set-dot" style={{ background: color }} />
+                        ) : (
+                          <span key={k} className="kind-chip">
+                            {sq.name.split(" ")[0]}
+                          </span>
+                        );
+                      })}
+                    </span>
+                  )}
+                  {release}
+                </div>
               )}
               {deciding && p.inGame && latest.turn?.player === p.id && <span className="deciding">{deciding}</span>}
               {result && (

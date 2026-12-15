@@ -3,7 +3,7 @@ import { manilaContent as C } from "./content/manila";
 import { netWorth, openingWaiting } from "./engine";
 import type { Creditor, Debt, DebtFor, OutDetail, GameState, ClosedOffer, OpeningRoll, SeatId, Settings, TradeOffer } from "./types";
 
-/** What the board and every phone may see. Never contains cash, held cards, offer contents or deck order. */
+/** What the board and every phone may see. Never contains cash, offer contents or deck order. */
 export interface PublicView {
   phase: GameState["phase"];
   settings: Settings;
@@ -25,6 +25,8 @@ export interface PublicView {
     detained: boolean;
     /** Failed tries for doubles in detention so far, or null when not detained. */
     detentionTries: number | null;
+    /** The release cards this player holds. Public, like the draw itself, so others know who to trade with. */
+    releaseCards: string[];
     connected: boolean;
     autoPlayedTurns: number;
     /** What the player owes, already public through the inDebt event; can be off-turn for inherited-mortgage fees. */
@@ -96,6 +98,7 @@ export function publicView(s: GameState): PublicView {
       outReason: p.outReason,
       detained: p.detention !== null,
       detentionTries: p.detention,
+      releaseCards: [...p.releaseCards],
       connected: p.connected,
       autoPlayedTurns: p.autoPlayedTurns,
       debt: p.debt ? publicDebt(p.debt) : null,

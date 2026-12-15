@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { transferFee, type Bundle, type ClosedOffer, type SeatId, type TradeOffer } from "@mte/engine";
 import { useConfirm } from "../components/ConfirmDialog";
+import { ReleaseLogo } from "../components/ReleaseCard";
 import { listNames, money, nameOf, squareName, tokenOf } from "../lib/format";
 import type { PhoneProps } from "./types";
 import { useAction } from "./useAction";
@@ -36,6 +37,8 @@ export function Trade({ pub, priv, act, start }: PhoneProps & { start?: Draft })
       .filter(([, p]) => p.owner === seat && p.level === 0)
       .map(([i]) => Number(i));
 
+  const cardsOf = (seat: SeatId) => pub.players.find((p) => p.id === seat)?.releaseCards ?? [];
+
   if (draft) {
     // The offer being answered can close while the form is open; what was filled in is kept as a new offer.
     const counter = draft.counters !== null && priv.offers.some((o) => o.id === draft.counters);
@@ -46,13 +49,38 @@ export function Trade({ pub, priv, act, start }: PhoneProps & { start?: Draft })
         const next = list.includes(sq) ? list.filter((x) => x !== sq) : [...list, sq];
         return { ...d, [side]: { ...d[side], properties: next } };
       });
+    const releaseRows = (side: "give" | "get", seat: SeatId) => {
+      const held = cardsOf(seat);
+      return held.map((id) => (
+        <label key={id} className="check release-check">
+          <input
+            type="checkbox"
+            checked={draft[side].releaseCards.includes(id)}
+            onChange={() =>
+              setDraft((d) => {
+                if (!d) return d;
+                const list = d[side].releaseCards;
+                return { ...d, [side]: { ...d[side], releaseCards: list.includes(id) ? list.filter((x) => x !== id) : [...list, id] } };
+              })
+            }
+          />
+          <ReleaseLogo />
+          <span>
+            <b>Release card</b> <small>{side === "give" ? "Out of Presinto free, once" : `${name(seat)} has ${held.length === 1 ? "one" : "two"}`}</small>
+          </span>
+        </label>
+      ));
+    };
     const setCash = (side: "give" | "get", v: string) =>
       setDraft((d) => (d ? { ...d, [side]: { ...d[side], cash: Math.max(0, Math.floor(Number(v) || 0)) } } : d));
     const submit = async () => {
       // Something ticked earlier may have changed owner since, and is no longer in the list to untick.
-      const still = (b: Bundle, seat: SeatId): Bundle => ({ ...b, properties: b.properties.filter((i) => pub.properties[i]?.owner === seat) });
+      const still = (b: Bundle, seat: SeatId): Bundle => ({
+        ...b,
+        properties: b.properties.filter((i) => pub.properties[i]?.owner === seat),
+        releaseCards: b.releaseCards.filter((id) => cardsOf(seat).includes(id)),
+      });
       const give = still(draft.give, priv.seat);
-      give.releaseCards = give.releaseCards.filter((id) => priv.releaseCards.some((c) => c.id === id));
       const get = still(draft.get, draft.to);
       const ok = counter
         ? await run({ type: "counterOffer", offer: draft.counters!, give, get })
@@ -79,28 +107,7 @@ export function Trade({ pub, priv, act, start }: PhoneProps & { start?: Draft })
             Cash
             <input type="number" min={0} inputMode="numeric" aria-label="Cash you give" value={draft.give.cash} onChange={(e) => setCash("give", e.target.value)} />
           </label>
-          {priv.releaseCards.map((c) => (
-            <label key={c.id} className="check">
-              <input
-                type="checkbox"
-                checked={draft.give.releaseCards.includes(c.id)}
-                onChange={() =>
-                  setDraft((d) =>
-                    d
-                      ? {
-                          ...d,
-                          give: {
-                            ...d.give,
-                            releaseCards: d.give.releaseCards.includes(c.id) ? d.give.releaseCards.filter((x) => x !== c.id) : [...d.give.releaseCards, c.id],
-                          },
-                        }
-                      : d,
-                  )
-                }
-              />
-              Release card
-            </label>
-          ))}
+          {releaseRows("give", priv.seat)}
         </fieldset>
         <fieldset>
           <legend>You get</legend>
@@ -114,6 +121,7 @@ export function Trade({ pub, priv, act, start }: PhoneProps & { start?: Draft })
             Cash
             <input type="number" min={0} inputMode="numeric" aria-label="Cash you get" value={draft.get.cash} onChange={(e) => setCash("get", e.target.value)} />
           </label>
+          {releaseRows("get", draft.to)}
         </fieldset>
         <div className="row">
           <button type="button" onClick={() => setDraft(null)}>
@@ -183,6 +191,15 @@ export function Trade({ pub, priv, act, start }: PhoneProps & { start?: Draft })
   );
 
   // Plain functions, not components: a component made inside this one would be rebuilt on every update and could lose a tap.
+  function bundle(b: Bundle) {
+    return (
+      <>
+        {b.releaseCards.length > 0 && <ReleaseLogo className="inline" />}
+        {describeBundle(b)}
+      </>
+    );
+  }
+
   function who(seat: SeatId, text: string) {
     const token = pub.players.find((p) => p.id === seat)?.token;
     return (
@@ -203,9 +220,9 @@ export function Trade({ pub, priv, act, start }: PhoneProps & { start?: Draft })
         {who(offer.from, `${name(offer.from)} offers`)}
         <dl>
           <dt>You get</dt>
-          <dd>{describeBundle(offer.give)}</dd>
+          <dd>{bundle(offer.give)}</dd>
           <dt>You give</dt>
-          <dd>{describeBundle(offer.get)}</dd>
+          <dd>{bundle(offer.get)}</dd>
         </dl>
         {short > 0 && (
           <p className="need-cash">
@@ -242,9 +259,9 @@ export function Trade({ pub, priv, act, start }: PhoneProps & { start?: Draft })
         {who(offer.to, `Waiting for ${name(offer.to)}`)}
         <dl>
           <dt>You give</dt>
-          <dd>{describeBundle(offer.give)}</dd>
+          <dd>{bundle(offer.give)}</dd>
           <dt>You get</dt>
-          <dd>{describeBundle(offer.get)}</dd>
+          <dd>{bundle(offer.get)}</dd>
         </dl>
         {rivals.length > 0 && (
           <p className="muted">

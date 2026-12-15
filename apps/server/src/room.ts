@@ -164,10 +164,11 @@ export class RoomObject extends DurableObject<Env> {
   }
 
   /**
-   * Local end-to-end tests only: sets players' cash (by nickname) and who owns which squares, so a
-   * test can reach a bankruptcy or a mortgaged trade without playing for an hour.
+   * Local end-to-end tests only: sets players' cash and release cards (by nickname), who owns which
+   * squares and the next card of a deck, so a test can reach a bankruptcy, a mortgaged trade or a release
+   * card without playing for an hour.
    */
-  setupForTest(setup: { cash?: Record<string, number>; owners?: Record<string, string | null>; levels?: Record<string, number>; mortgaged?: number[] }): void {
+  setupForTest(setup: { cash?: Record<string, number>; owners?: Record<string, string | null>; levels?: Record<string, number>; mortgaged?: number[]; releaseCards?: Record<string, string[]>; nextCard?: string }): void {
     if (!this.snap) return;
     const state = structuredClone(this.snap.state);
     const byName = (n: string) => state.players.find((p) => p.nickname === n);
@@ -187,6 +188,12 @@ export class RoomObject extends DurableObject<Env> {
       const prop = state.properties[sq];
       if (prop) prop.mortgaged = true;
     }
+    for (const [n, ids] of Object.entries(setup.releaseCards ?? {})) {
+      for (const deck of Object.values(state.decks)) deck.splice(0, deck.length, ...deck.filter((c) => !ids.includes(c)));
+      for (const p of state.players) p.releaseCards = p.nickname === n ? [...ids] : p.releaseCards.filter((c) => !ids.includes(c));
+    }
+    const next = setup.nextCard;
+    if (next) for (const deck of Object.values(state.decks)) if (deck.includes(next)) deck.unshift(...deck.splice(deck.indexOf(next), 1));
     this.snap = { state, lastActivity: this.snap.lastActivity };
     this.persist(this.snap);
     this.broadcast([]);

@@ -54,8 +54,8 @@ export class Fixture {
 
 export function lobby(n = 3): Fixture {
   const f = new Fixture();
-  const names = ["Ana", "Ben", "Carla", "Dodong"];
-  const tokens = ["jeepney", "tricycle", "bangka", "kalesa"];
+  const names = ["Ana", "Ben", "Carla", "Dodong", "Ella", "Fe", "Gabo", "Hana"];
+  const tokens = ["jeepney", "tricycle", "bangka", "kalesa", "pedicab", "bus", "taxi", "habal"];
   for (let i = 0; i < n; i++) f.do(null, { type: "join", seat: `s${i + 1}`, nickname: names[i]!, token: tokens[i]! });
   return f;
 }

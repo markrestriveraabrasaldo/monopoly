@@ -19,6 +19,8 @@ export interface Step {
   title: Words;
   text: Words;
   dice?: DiceExample[];
+  /** Shows the release card's logo beside the step. */
+  release?: true;
 }
 export interface Row {
   label: Words;
@@ -122,6 +124,7 @@ export const TOPICS: Topic[] = [
           {
             title: { en: "Use a release card", tl: "Gumamit ng release card" },
             text: { en: "If you have one, use it before you roll.", tl: "Kung may hawak ka, gamitin ito bago mag-roll." },
+            release: true,
           },
         ],
       },
