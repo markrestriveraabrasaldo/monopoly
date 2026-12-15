@@ -5,7 +5,7 @@ import { P } from "./palette";
 const INK = P.ink;
 const O = (w: number = 3): string => `stroke="${INK}" stroke-width="${w}" stroke-linejoin="round" stroke-linecap="round"`;
 const wheel = (x: number, y: number, r: number = 11): string =>
-  `<circle cx="${x}" cy="${y}" r="${r}" fill="${INK}"></circle><circle cx="${x}" cy="${y}" r="${(r * 0.42).toFixed(1)}" fill="${P.chrome}"></circle>`;
+  `<circle cx="${x}" cy="${y}" r="${r}" fill="${INK}"></circle><circle cx="${x}" cy="${y}" r="${(r * 0.42).toFixed(1)}" fill="#cfd3d6"></circle>`;
 
 export interface Drawing {
   vb: string;
@@ -51,40 +51,27 @@ export const banknote: Drawing = {
 export const towTruck: Drawing = {
   vb: "0 0 170 90",
   label: "Tow truck",
-  art: `<path d="M8 62 V44 Q8 40 12 39 L30 36 L38 20 H66 V62 Z" fill="#f08a1c" ${O(3)}></path><path d="M40 24 H62 V38 H34 Z" fill="${P.glass}" ${O(2)}></path><rect x="44" y="12" width="14" height="7" rx="2" fill="${P.yellow}" ${O(2)}></rect><rect x="46" y="13" width="4" height="5" fill="${P.red}"></rect><path d="M66 46 H150 V62 H66 Z" fill="#555" ${O(3)}></path><path d="M70 46 L120 14 L126 20 L80 46 Z" fill="${P.yellow}" ${O(3)}></path><path d="M122 17 V40" stroke="${INK}" stroke-width="2.5" stroke-dasharray="3 3"></path><path d="M118 40 q4 8 8 0" fill="none" ${O(3)}></path><path d="M70 52 H148" stroke="${P.yellow}" stroke-width="3" stroke-dasharray="8 6"></path><path d="M8 48 H14 V60 H8 Z" fill="${P.chrome}" ${O(2)}></path><circle cx="18" cy="47" r="3.4" fill="#ffe27a" ${O(1.5)}></circle><rect x="2" y="59" width="15" height="5" rx="2" fill="${P.chrome}" ${O(2)}></rect><text x="40" y="56" font-family="Anton, Impact, sans-serif" font-size="11" fill="${INK}">TOW</text><path d="M14 63 A14 14 0 0 1 42 63 M110 63 A14 14 0 0 1 138 63" fill="none" ${O(3)}></path>${wheel(28, 66)}${wheel(124, 66)}`,
+  art: `<path d="M8 62 V44 Q8 40 12 39 L30 36 L38 20 H66 V62 Z" fill="#f08a1c" ${O(3)}></path><path d="M40 24 H62 V38 H34 Z" fill="#9fd3e6" ${O(2)}></path><rect x="44" y="12" width="14" height="7" rx="2" fill="${P.yellow}" ${O(2)}></rect><rect x="46" y="13" width="4" height="5" fill="${P.red}"></rect><path d="M66 46 H150 V62 H66 Z" fill="#555" ${O(3)}></path><path d="M70 46 L120 14 L126 20 L80 46 Z" fill="${P.yellow}" ${O(3)}></path><path d="M122 17 V40" stroke="${INK}" stroke-width="2.5" stroke-dasharray="3 3"></path><path d="M118 40 q4 8 8 0" fill="none" ${O(3)}></path><path d="M70 52 H148" stroke="${P.yellow}" stroke-width="3" stroke-dasharray="8 6"></path><path d="M8 48 H14 V60 H8 Z" fill="#cfd3d6" ${O(2)}></path><circle cx="18" cy="47" r="3.4" fill="#ffe27a" ${O(1.5)}></circle><rect x="2" y="59" width="15" height="5" rx="2" fill="#cfd3d6" ${O(2)}></rect><text x="40" y="56" font-family="Anton, Impact, sans-serif" font-size="11" fill="${INK}">TOW</text><path d="M14 63 A14 14 0 0 1 42 63 M110 63 A14 14 0 0 1 138 63" fill="none" ${O(3)}></path>${wheel(28, 66)}${wheel(124, 66)}`,
 };
 
-/** A puff of black smoke from a broken-down vehicle. */
-export const smokePuff: Drawing = {
-  vb: "0 0 40 32",
-  label: "Smoke",
-  art: `<path d="M8 26 Q2 26 3 19 Q4 12 11 13 Q13 5 21 6 Q29 4 31 12 Q38 12 37 20 Q37 27 30 26 Z" fill="#3a3a3a" ${O(2)}></path>`,
-};
+/** The fiesta colours: flags, confetti and fireworks. */
+export const FIESTA = [P.red, P.yellow, P.blue, P.cream, P.green, "#ff7a1a"] as const;
 
-/** The cardboard "Sira!" (broken down) sign. */
-export const siraSign: Drawing = {
-  vb: "0 0 90 44",
-  label: "Sira! (broken down)",
-  art: `<path d="M4 6 L86 3 L84 40 L6 41 Z" fill="#d9b98a" ${O(3)}></path><path d="M12 10 L22 9 M70 35 L80 34" stroke="#b08a58" stroke-width="2"></path><text x="45" y="31" text-anchor="middle" font-family="Kaushan Script, cursive" font-size="24" fill="${P.red}">Sira!</text>`,
-};
-
-const BUNTING = [P.red, P.yellow, P.blue, P.cream, P.green] as const;
-
-/** A string of fiesta bunting, n flags across a 1000-wide viewBox. */
-export function bunting(n: number = 24, sag: number = 14): Drawing {
+/** A string of fiesta flags across a viewBox `w` wide. `sag` is how far it hangs down in the middle. */
+export function bunting({ w = 1000, h = 110, n = 26, sag = 40, top = 8, half = 15, drop = 42, colors = FIESTA.length }: { w?: number; h?: number; n?: number; sag?: number; top?: number; half?: number; drop?: number; colors?: number } = {}): Drawing {
   let flags = "";
   for (let i = 0; i < n; i++) {
-    const x = 20 + (i * 960) / (n - 1);
-    const t = x / 1000;
-    const y = 8 + 4 * sag * t * (1 - t);
-    flags += `<path d="M${(x - 15).toFixed(1)} ${y.toFixed(1)} L${(x + 15).toFixed(1)} ${y.toFixed(1)} L${x.toFixed(1)} ${(y + 42).toFixed(1)} Z" fill="${BUNTING[i % BUNTING.length]}" ${O(2.5)}></path>`;
+    const x = (i + 0.5) * (w / n);
+    const t = (x / w) * 2 - 1;
+    const y = top + sag * (1 - t * t);
+    flags += `<path d="M${(x - half).toFixed(1)} ${y.toFixed(1)} L${(x + half).toFixed(1)} ${y.toFixed(1)} L${x.toFixed(1)} ${(y + drop).toFixed(1)} Z" fill="${FIESTA[i % colors]}" ${O(2.5)}></path>`;
   }
   return {
-    vb: "0 0 1000 70",
-    label: "Fiesta bunting",
-    art: `<path d="M0 8 Q500 ${8 + sag * 2} 1000 8" fill="none" stroke="${INK}" stroke-width="3"></path>${flags}`,
+    vb: `0 0 ${w} ${h}`,
+    label: "Fiesta flags",
+    art: `<path d="M0 ${top} Q${w / 2} ${top + sag * 2} ${w} ${top}" fill="none" stroke="${INK}" stroke-width="3"></path>${flags}`,
   };
 }
 
 /** Every moment drawing, for the content checks. */
-export const MOMENT_DRAWINGS: readonly Drawing[] = [crown, medal(1), medal(2), medal(3), coin, banknote, towTruck, smokePuff, siraSign, bunting()];
+export const MOMENT_DRAWINGS: readonly Drawing[] = [crown, medal(1), medal(2), medal(3), coin, banknote, towTruck, bunting()];

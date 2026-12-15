@@ -25,11 +25,12 @@ describe("phone result screen (finish-look-and-feel 5.1)", () => {
   it("the winner sees PANALO KA!, a drawn crown on their vehicle, and confetti when they saw the end live", () => {
     const f = bankrupt(2);
     const { container } = render(<ResultScreen pub={f.pub()} seat="s2" celebrate reduce={false} />);
-    expect(screen.getByText("PANALO KA! Congrats, Ben!")).toBeTruthy();
+    expect(screen.getByText("PANALO KA!")).toBeTruthy();
+    expect(screen.getByText("Congrats, Ben!")).toBeTruthy();
     expect(screen.getByText("You finished 1st")).toBeTruthy();
     expect(container.querySelector("svg.result-crown")).not.toBeNull();
     expect(container.querySelector(".phone-confetti")).not.toBeNull();
-    expect(screen.getByRole("img", { name: "Gold medal" })).toBeTruthy();
+    expect(screen.getAllByRole("img", { name: "Gold medal" }).length).toBeGreaterThan(0);
   });
 
   it("no confetti when opened after the end or with reduce motion", () => {
@@ -46,9 +47,11 @@ describe("phone result screen (finish-look-and-feel 5.1)", () => {
     f.player("s3").cash = 9000;
     const pub = timeUp(f, ["s2"]);
     const { container } = render(<ResultScreen pub={pub} seat="s3" celebrate reduce={false} />);
-    expect(screen.getByText("PANALO! Ben wins!")).toBeTruthy();
+    expect(screen.getByText("PANALO!")).toBeTruthy();
+    expect(screen.getByText("Ben wins!")).toBeTruthy();
     expect(screen.getByText("You finished 2nd")).toBeTruthy();
-    expect(screen.getByText(/Your net worth was ₱9,000 when time ran out/)).toBeTruthy();
+    expect(screen.getByText(/That was your net worth when time ran out/)).toBeTruthy();
+    expect(container.querySelector(".result-worth")!.textContent).toBe("₱9,000");
     expect(container.querySelector(".phone-confetti")).toBeNull();
     const mine = container.querySelector("li[aria-current='true']")!;
     expect(mine.textContent).toContain("Carla");
@@ -60,7 +63,7 @@ describe("phone result screen (finish-look-and-feel 5.1)", () => {
     const pub = timeUp(f, ["s2"]);
     render(<ResultScreen pub={pub} seat="s1" celebrate reduce={false} />);
     expect(screen.getByText("You finished 3rd")).toBeTruthy();
-    expect(screen.getByText("You were the first to go bankrupt.")).toBeTruthy();
+    expect(screen.getByText("You were the first to go bankrupt. Good game!")).toBeTruthy();
   });
 
   it("a tie: both winners share 1st", () => {
@@ -77,9 +80,10 @@ describe("going out on the phone (5.2)", () => {
   it("says why, where things went and that they can keep watching; their actions are refused", () => {
     const f = bankrupt(3);
     render(<GoingOut pub={f.pub()} seat="s1" />);
-    expect(screen.getByText("Sira na! You're out of the game")).toBeTruthy();
-    expect(screen.getByText("You couldn't pay ₱4,340 rent for Sampaloc to Ben, even after selling and mortgaging everything.")).toBeTruthy();
-    expect(screen.getByText("Your 2 properties and any cash you had went to Ben.")).toBeTruthy();
+    expect(screen.getByText("Sira na!")).toBeTruthy();
+    expect(screen.getByText("You're out of the game")).toBeTruthy();
+    expect(screen.getByText("You owed Ben ₱4,340 rent and couldn't pay it, even after selling everything you could.")).toBeTruthy();
+    expect(screen.getByText("All 2 of your properties now belong to Ben, with any cash you had left.")).toBeTruthy();
     expect(screen.queryByRole("button")).toBeNull();
     expect(() => f.do("s1", { type: "offer", to: "s2", give: { properties: [], cash: 0, releaseCards: [] }, get: { properties: [], cash: 0, releaseCards: [] } })).toThrow(/refused/);
   });
@@ -100,15 +104,17 @@ describe("trade card (5.3)", () => {
   it("the trader who sent the offer sees amounts they gave and got", () => {
     const { f, offer, before } = tradeWithCash();
     const m = momentFor(f.events, f.pub(), "s1", offer, before)!;
-    expect(m).toMatchObject({ kind: "traded", gave: "Tondo, ₱500", got: "LRT-1 Carriedo", fee: null, other: "Ben" });
+    expect(m).toMatchObject({ kind: "traded", gave: { properties: [1], cash: 500 }, got: { properties: [6], cash: 0 }, fee: null, other: "Ben" });
     render(<PhoneMomentCard moment={m} onClose={() => {}} />);
     expect(screen.getByText("KASUNDUAN!")).toBeTruthy();
+    expect(screen.getByRole("group", { name: "You gave" }).textContent).toMatch(/Tondo.*₱500/);
+    expect(screen.getByRole("group", { name: "You got" }).textContent).toContain("LRT-1 Carriedo");
     expect(screen.getByRole("button", { name: "Got it" })).toBeTruthy();
   });
 
   it("the trader who accepted sees it the other way round, and the fee for a mortgaged property with its reason", () => {
     const { f, offer, before } = tradeWithCash(false);
-    expect(momentFor(f.events, f.pub(), "s2", offer, before)).toMatchObject({ gave: "LRT-1 Carriedo", got: "Tondo, ₱500" });
+    expect(momentFor(f.events, f.pub(), "s2", offer, before)).toMatchObject({ gave: { properties: [6], cash: 0 }, got: { properties: [1], cash: 500 } });
     const g = started(3);
     g.state.properties[1] = { owner: "s1", level: 0, mortgaged: true };
     g.state.properties[6] = { owner: "s2", level: 0, mortgaged: false };
@@ -119,15 +125,16 @@ describe("trade card (5.3)", () => {
     const m = momentFor(g.events, g.pub(), "s2", o, b)!;
     expect(m.kind === "traded" && m.fee).toEqual({ amount: expect.any(Number), squares: [1] });
     render(<PhoneMomentCard moment={m} onClose={() => {}} />);
-    expect(screen.getByText(/You paid the bank a ₱\d+ fee: 10% of the mortgage value of Tondo, because it is mortgaged\./)).toBeTruthy();
+    expect(screen.getByText(/Tondo is mortgaged, so the bank takes a 10% fee \(₱\d+\) when it changes hands\./)).toBeTruthy();
   });
 
   it("everyone else gets a short note with + cash and no amount", () => {
     const { f, before } = tradeWithCash();
     const m = momentFor(f.events, f.pub(), "s3", null, before)!;
     expect(m.kind).toBe("tradeNote");
-    const text = m.kind === "tradeNote" ? m.text : "";
-    expect(text).toBe("Ana and Ben traded: Ana gave Tondo + cash · Ben gave LRT-1 Carriedo");
+    render(<PhoneMomentCard moment={m} onClose={() => {}} />);
+    const text = screen.getByRole("status").textContent!;
+    expect(text).toContain("Ana gave Tondo + cash. Ben gave LRT-1 Carriedo.");
     expect(text).not.toContain("500");
   });
 });

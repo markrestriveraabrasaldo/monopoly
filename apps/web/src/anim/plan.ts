@@ -26,21 +26,26 @@ export const DUR = {
   turn: 400,
   out: 300,
   /** The big moments, at Full. Simple keeps only their words and state changes. */
-  celebrate: 11000,
+  celebrate: 13500,
   celebrateSimple: 4000,
-  bankrupt: 6500,
   bankruptSimple: 2200,
   /** A bankruptcy that ends the game shows at least its strip before the celebration. */
   bankruptBeforeEnd: 1500,
-  trade: 4200,
+  trade: 4800,
   tradeSimple: 1800,
 } as const;
 
 /** How many coins fly for a payment: more for bigger amounts, 6 to 16. */
 export function coinCount(amount: number): number {
   if (!(amount > 0)) return 6;
-  return Math.max(6, Math.min(16, Math.round(6 + Math.log10(Math.max(1, amount / 100)) * 7)));
+  return Math.max(6, Math.min(16, Math.round(4 + amount / 150)));
 }
+
+/** The gap between two badges flipping when a bankrupt player's properties change hands: quicker when there are many. */
+export const bankruptFlipMs = (properties: number): number => Math.min(450, 2700 / Math.max(1, properties));
+
+/** The whole bankruptcy: the tow (5.9 s), the badges, then the stamp and the placard's slide to the bottom. */
+export const bankruptMs = (properties: number): number => Math.round(5900 + properties * bankruptFlipMs(properties) + 2700);
 
 /** A big moment counts this much toward how far behind the board is, so it is not skipped for being long. */
 export const MOMENT_WEIGHT_MS = 1500;
@@ -190,6 +195,18 @@ export function applyStep(s: Shown, step: Step): Shown {
       return never;
     }
   }
+}
+
+/**
+ * What the board shows while a bankruptcy or a trade plays: its words, with the result drawn only as far
+ * as the motion has got (the squares whose badge has flipped, and whether the player's placard is out).
+ */
+export function duringMoment(s: Shown, step: Step, done: { squares: ReadonlySet<number>; out: boolean }): Shown {
+  if ((step.kind !== "bankrupt" && step.kind !== "trade") || (step.kind === "bankrupt" && step.short)) return applyStep(s, step);
+  const after = applyStep(s, step);
+  const properties = { ...s.pub.properties };
+  for (const i of done.squares) if (after.pub.properties[i]) properties[i] = after.pub.properties[i]!;
+  return { ...after, pub: { ...after.pub, properties, players: done.out ? after.pub.players : s.pub.players } };
 }
 
 export function applySteps(s: Shown, steps: readonly Step[]): Shown {
@@ -344,7 +361,7 @@ export function planTimeline(events: readonly GameEvent[], shown: Shown, level: 
         const creditor: Party = e.creditor ?? "bank";
         if (!known(creditor)) return resync();
         const properties = Array.isArray(e.properties) ? e.properties.filter((i) => isSquare(i) && state.pub.properties[i]) : [];
-        push({ kind: "bankrupt", player: e.player, creditor, properties, owed: e.owed ?? null, short: false, ms: level === "simple" ? DUR.bankruptSimple : DUR.bankrupt });
+        push({ kind: "bankrupt", player: e.player, creditor, properties, owed: e.owed ?? null, short: false, ms: level === "simple" ? DUR.bankruptSimple : bankruptMs(properties.length) });
         break;
       }
       case "ended":

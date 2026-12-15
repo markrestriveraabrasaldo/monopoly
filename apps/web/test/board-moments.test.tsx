@@ -2,10 +2,9 @@ import type { GameEvent, PublicView } from "@mte/engine";
 import { render, renderHook, screen, act } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { Animator, type Stage } from "../src/anim/player";
-import { DUR, fromPublic, type Shown, type Step } from "../src/anim/plan";
+import { bankruptMs, DUR, fromPublic, type Shown, type Step } from "../src/anim/plan";
 import { DomStage } from "../src/anim/stage";
-import { CenterPanel } from "../src/board/BoardApp";
-import { MomentLayer, Podium, WinnerPlate } from "../src/board/Moments";
+import { Celebration, MomentLayer, StandingCards, WinnerSign } from "../src/board/Moments";
 import { NUDGE_AFTER_MS, useNudge } from "../src/board/useNudge";
 import { dice, started, type Fixture } from "./fixtures";
 
@@ -29,7 +28,7 @@ function page(pub: PublicView): HTMLElement {
     .map((i) => `<div data-square="${i}"><span class="owner"></span></div>`)
     .join("");
   const placards = pub.players.map((p) => `<li data-placard="${p.id}"></li>`).join("");
-  root.innerHTML = `<div data-board>${squares}<div class="center" data-bank></div><div data-moments><div data-parade></div><div data-fly></div></div></div><ul>${placards}</ul><div data-fx></div>`;
+  root.innerHTML = `<div data-board>${squares}<div class="center" data-bank></div><div data-moments></div></div><ul>${placards}</ul><div data-fx></div><div data-parade></div>`;
   document.body.appendChild(root);
   return root;
 }
@@ -78,9 +77,10 @@ describe("winner celebration (finish-look-and-feel 4.2)", () => {
       crowns = root.querySelectorAll(".parade-car.winner .parade-crown").length;
     });
     expect([cars, crowns]).toEqual([3, 1]);
-    expect(root.querySelectorAll(".parade-car")).toHaveLength(0);
+    // They stay parked by the final standings.
+    expect(root.querySelectorAll(".parade-car")).toHaveLength(3);
     const shown: Shown = { ...fromPublic(pub), moment: step };
-    const { container } = render(<MomentLayer shown={shown} level="full" />);
+    const { container } = render(<Celebration shown={shown} pub={pub} level="full" />);
     expect(container.querySelector("[data-confetti]")).not.toBeNull();
     expect(screen.getByText("Ben wins!")).toBeTruthy();
   });
@@ -93,11 +93,11 @@ describe("winner celebration (finish-look-and-feel 4.2)", () => {
     let cars = -1;
     await play(stageFor(root, pub, true), { kind: "celebrate", winners: ["s2"], reason: "timeLimit", ms: DUR.celebrateSimple }, () => (cars = root.querySelectorAll(".parade-car").length));
     expect(cars).toBe(0);
-    const { container } = render(<MomentLayer shown={{ ...fromPublic(pub), moment: { kind: "celebrate", winners: ["s2"], reason: "timeLimit", ms: 1 } }} level="simple" />);
+    const { container } = render(<Celebration pub={pub} shown={{ ...fromPublic(pub), moment: { kind: "celebrate", winners: ["s2"], reason: "timeLimit", ms: 1 } }} level="simple" />);
     expect(container.querySelector("[data-confetti]")).toBeNull();
     expect(screen.getByText("Ben wins!")).toBeTruthy();
     expect(screen.getAllByText("Richest when time ran out").length).toBeGreaterThan(0);
-    expect(screen.getByLabelText("Podium").querySelectorAll("li")).toHaveLength(3);
+    expect(screen.getByLabelText("Final standings").querySelectorAll("li")).toHaveLength(3);
   });
 
   it("Off: the board shows the plate, reason and results at once", () => {
@@ -110,10 +110,10 @@ describe("winner celebration (finish-look-and-feel 4.2)", () => {
     expect(stage.play).not.toHaveBeenCalled();
     const last = shownLog.at(-1)!;
     expect(last.moment).toBeNull();
-    render(<CenterPanel pub={f.pub()} shown={last} />);
+    render(<Celebration pub={f.pub()} shown={last} level="off" />);
     expect(screen.getByText("Ben wins!")).toBeTruthy();
     expect(screen.getAllByText("Last one standing").length).toBeGreaterThan(0);
-    expect(screen.getByRole("table")).toBeTruthy();
+    expect(screen.getByLabelText("Final standings").querySelectorAll("li")).toHaveLength(2);
   });
 
   it("a board opened after the end shows the results without replaying anything", () => {
@@ -123,39 +123,48 @@ describe("winner celebration (finish-look-and-feel 4.2)", () => {
     const a = new Animator(stage, (s) => (shown = s));
     a.receive(f.pub(), f.events, true);
     expect(stage.play).not.toHaveBeenCalled();
-    render(<CenterPanel pub={f.pub()} shown={shown!} />);
-    expect(screen.getByLabelText("Results")).toBeTruthy();
+    const { container } = render(<Celebration pub={f.pub()} shown={shown!} level="full" />);
+    expect(screen.getByLabelText("Results").className).toBe("celebration");
+    expect(container.querySelector("[data-confetti]")).toBeNull();
   });
 
-  it("two players: a podium with 1st and 2nd and no empty 3rd", () => {
+  it("two players: standings with 1st and 2nd and no empty 3rd", () => {
     const { f } = bankrupt(2);
-    render(<Podium pub={f.pub()} />);
-    const places = [...screen.getByLabelText("Podium").querySelectorAll("li")].map((li) => li.getAttribute("data-place"));
-    expect(places).toEqual(["1", "2"]);
+    render(<StandingCards pub={f.pub()} />);
+    const places = [...screen.getByLabelText("Final standings").querySelectorAll("li")].map((li) => li.getAttribute("data-place"));
+    expect(places).toEqual(["2", "1"]);
   });
 
-  it("a tie: two crowns, both names", () => {
+  it("a tie: two crowns, both names", async () => {
+    stubAnimate();
     const f = started(3);
     const pub = ended(f, ["s1", "s2"]);
-    const { container } = render(<WinnerPlate pub={pub} />);
-    expect(container.querySelectorAll(".plate-crown")).toHaveLength(2);
+    const root = page(pub);
+    let crowns = 0;
+    await play(stageFor(root, pub, false), { kind: "celebrate", winners: ["s1", "s2"], reason: "timeLimit", ms: DUR.celebrate }, () => (crowns = root.querySelectorAll(".parade-crown").length));
+    expect(crowns).toBe(2);
+    render(<WinnerSign pub={pub} />);
     expect(screen.getByText("It's a tie!")).toBeTruthy();
-    expect(screen.getByText("Ana and Ben")).toBeTruthy();
+    expect(screen.getByText("Ana and Ben win!")).toBeTruthy();
   });
 
-  it("long names stay inside the plate", () => {
+  it("long names get smaller letters, so they stay inside the plate", () => {
     const f = started(2);
+    const size = () => Number(/calc\((\d+)/.exec(document.querySelector<HTMLElement>(".winner-who")!.getAttribute("style")!)![1]);
+    const short = render(<WinnerSign pub={ended(f, ["s1"])} />);
+    expect(size()).toBe(64);
+    short.unmount();
     f.player("s1").nickname = "Maximiliano1234X";
-    const pub = ended(f, ["s1"]);
-    render(<WinnerPlate pub={pub} />);
-    expect(screen.getByText("Maximiliano1234X wins!").className).toBe("plate-headline");
+    f.player("s2").nickname = "Maximiliano1234Y";
+    render(<WinnerSign pub={ended(f, ["s1", "s2"])} />);
+    expect(size()).toBeLessThan(40);
   });
 });
 
 describe("bankruptcy exit (4.3)", () => {
   const stripStep = (f: Fixture) => {
     const e = f.events.find((x) => x.type === "out") as Extract<GameEvent, { type: "out" }>;
-    return { kind: "bankrupt" as const, player: e.player, creditor: e.creditor ?? ("bank" as const), properties: e.properties, owed: e.owed, short: false, ms: DUR.bankrupt };
+    return { kind: "bankrupt" as const, player: e.player, creditor: e.creditor ?? ("bank" as const), properties: e.properties, owed: e.owed, short: false, ms: bankruptMs(e.properties.length) };
   };
 
   it("bankrupt to a player: strip, tow truck, smoke and badge flips with +1", async () => {
@@ -164,13 +173,14 @@ describe("bankruptcy exit (4.3)", () => {
     const step = stripStep(f);
     render(<MomentLayer shown={{ ...fromPublic(before), moment: step }} level="full" />);
     expect(screen.getByText("ANA IS OUT")).toBeTruthy();
-    expect(screen.getByText("Couldn't pay ₱4,340 rent for Sampaloc to Ben, even after selling everything.")).toBeTruthy();
-    expect(screen.getByText("Ana's 2 properties go to Ben.")).toBeTruthy();
+    expect(screen.getByText("Couldn't pay ₱4,340 rent to Ben, even after selling everything.")).toBeTruthy();
+    expect(screen.getByText("Ana's 2 properties go to Ben")).toBeTruthy();
     document.body.innerHTML = "";
     const root = page(before);
     const seen = { truck: 0, smoke: 0, plus: [] as string[] };
     vi.useFakeTimers();
-    const done = stageFor(root, before, false).play(step, 1);
+    const reveal = vi.fn();
+    const done = stageFor(root, before, false).play(step, 1, reveal);
     for (let t = 0; t < step.ms + 1500; t += 100) {
       await vi.advanceTimersByTimeAsync(100);
       seen.truck = Math.max(seen.truck, root.querySelectorAll(".tow-truck").length);
@@ -181,12 +191,15 @@ describe("bankruptcy exit (4.3)", () => {
     expect(seen.truck).toBe(1);
     expect(seen.smoke).toBeGreaterThan(0);
     expect(seen.plus).toEqual(["+1 Ben"]);
+    // Each badge is drawn on the board as it flips, and the placard goes out last.
+    expect(reveal.mock.calls.map((c) => c[0] as unknown)).toEqual([{ squares: [1] }, { squares: [3] }, { out: true }]);
+    expect(root.querySelector("[data-fx]")!.children).toHaveLength(0);
   });
 
   it("bankrupt to the bank: properties go back to the bank and no +1", () => {
     const { before } = bankrupt(3);
     render(<MomentLayer shown={{ ...fromPublic(before), moment: { kind: "bankrupt", player: "s1", creditor: "bank", properties: [1, 3], owed: { amount: 2000, for: "tax", square: 5 }, short: false, ms: 1 } }} level="simple" />);
-    expect(screen.getByText("Ana's 2 properties go back to the bank.")).toBeTruthy();
+    expect(screen.getByText("Ana's 2 properties go back to the bank")).toBeTruthy();
     expect(screen.getByText(/to the bank, even after selling everything/)).toBeTruthy();
   });
 
@@ -196,7 +209,7 @@ describe("bankruptcy exit (4.3)", () => {
     const step = stripStep(f);
     expect(step.properties).toEqual([]);
     render(<MomentLayer shown={{ ...fromPublic(before), moment: step }} level="simple" />);
-    expect(screen.getByText("Ana had no properties.")).toBeTruthy();
+    expect(screen.getByText("Ana had no properties")).toBeTruthy();
   });
 
   it("Simple: the strip and badge flips, no tow truck or smoke", async () => {
@@ -237,11 +250,9 @@ describe("trade animation (4.4)", () => {
     const pub = f.pub();
     const { container } = render(<MomentLayer shown={{ ...fromPublic(pub), moment: tradeStep(true) }} level="full" />);
     expect(screen.getByText("KASUNDUAN!")).toBeTruthy();
-    expect(screen.getByText("Ana gave Pasay + cash · Ben gave LRT-1 Carriedo")).toBeTruthy();
-    expect(container.querySelectorAll(".trade-cash")).toHaveLength(1);
+    expect(container.querySelector(".deal-summary")!.textContent).toBe("Ana gave Pasay + cash · Ben gave LRT-1 Carriedo");
     expect(document.body.innerHTML).not.toContain("777");
     const root = page(pub);
-    root.querySelector("[data-moments]")!.innerHTML = container.querySelector("[data-moments]")!.innerHTML;
     let html = "";
     await play(stageFor(root, pub, false), tradeStep(true), () => (html = root.innerHTML));
     expect(html).toContain("trade-note");
@@ -249,16 +260,22 @@ describe("trade animation (4.4)", () => {
   });
 
   it("a trade with a mortgaged property shows the fee line", () => {
-    const pub = started(3).pub();
-    render(<MomentLayer shown={{ ...fromPublic(pub), moment: tradeStep(false, [{ player: "s2", amount: 30 }]) }} level="simple" />);
-    expect(screen.getByText("Ben paid the bank a ₱30 fee: 10% of the mortgage value, because a property Ben received is mortgaged.")).toBeTruthy();
+    const f = started(3);
+    f.state.properties[17] = { owner: "s2", level: 0, mortgaged: true };
+    const pub = f.pub();
+    render(<MomentLayer shown={{ ...fromPublic(pub), moment: tradeStep(false, [{ player: "s2", amount: 90 }]) }} level="simple" />);
+    expect(screen.getByText("Ben pays the bank ₱90: a 10% fee, because Pasay is mortgaged.")).toBeTruthy();
   });
 
-  it("a trade without cash shows no banknote", () => {
+  it("a trade without cash shows no banknote", async () => {
+    stubAnimate();
     const pub = started(3).pub();
     const { container } = render(<MomentLayer shown={{ ...fromPublic(pub), moment: tradeStep(false) }} level="full" />);
-    expect(container.querySelectorAll(".trade-cash")).toHaveLength(0);
-    expect(screen.getByText("Ana gave Pasay · Ben gave LRT-1 Carriedo")).toBeTruthy();
+    expect(container.querySelector(".deal-summary")!.textContent).toBe("Ana gave Pasay · Ben gave LRT-1 Carriedo");
+    const root = page(pub);
+    let notes = -1;
+    await play(stageFor(root, pub, false), tradeStep(false), () => (notes = root.querySelectorAll(".trade-note").length));
+    expect(notes).toBe(0);
   });
 });
 
@@ -270,10 +287,13 @@ describe("payments (4.5)", () => {
     const pub = f.pub();
     const root = page(pub);
     const out = { coins: 0, text: "" };
+    let watch: ReturnType<typeof setInterval> | undefined;
     await play(stageFor(root, pub, false), { kind: "coins", from: "s1", to: "s2", amount, ms: DUR.coins, square: 17 }, () => {
       out.coins = root.querySelectorAll(".coin").length;
       out.text = root.textContent ?? "";
+      watch = setInterval(() => (out.text += root.textContent ?? ""), 100);
     });
+    clearInterval(watch);
     return out;
   }
 
@@ -302,7 +322,7 @@ describe("idle nudge (4.6)", () => {
     act(() => void vi.advanceTimersByTime(NUDGE_AFTER_MS - 100));
     expect(result.current).toBeNull();
     act(() => void vi.advanceTimersByTime(100));
-    expect(result.current).toBe("Ana, it's still your turn: roll the dice on your phone");
+    expect(result.current).toBe("Ana, it's still your turn: roll the dice on your phone.");
 
     f.do("s1", { type: "roll" }, dice(5, 6));
     rerender({ pub: f.pub() });
@@ -318,7 +338,7 @@ describe("idle nudge (4.6)", () => {
     act(() => void vi.advanceTimersByTime(NUDGE_AFTER_MS - 100));
     expect(result.current).toBeNull();
     act(() => void vi.advanceTimersByTime(100));
-    expect(result.current).toBe("Ana, it's still your turn: buy or skip Kuryente Co-op on your phone");
+    expect(result.current).toBe("Ana, it's still your turn: buy or skip Kuryente Co-op on your phone.");
 
     f.player("s1").connected = false;
     rerender({ pub: f.pub() });
@@ -341,7 +361,7 @@ describe("idle nudge (4.6)", () => {
     const f = started(3);
     f.do("s1", { type: "roll" }, dice(5, 6));
     render(<PlayerList pub={f.pub()} />);
-    expect(screen.getByText("Ana is deciding whether to buy Kuryente Co-op for ₱1,500")).toBeTruthy();
+    expect(screen.getByText("Ana is deciding whether to buy Kuryente Co-op")).toBeTruthy();
   });
 });
 

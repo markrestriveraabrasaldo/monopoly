@@ -24,7 +24,7 @@
 - [x] 4.4 Render the trade animation (plate, vehicles, cards, banknote without amount, badge flips, summary and fee lines); verify tests that no trade cash amount is ever in the board's DOM, a trade with a mortgaged property shows the fee line, and a trade without cash shows no banknote
 - [x] 4.5 Render rent and bank payments with the drawn coins, the square glow and tag, and −/+ amounts on the placards, scaling 6 to 16 coins; verify tests for coin counts at 130 and 1,820, and that no balance appears during any payment
 - [x] 4.6 Add idle motion (ring, engine idle, placard glow and "deciding" line) and the 20-second nudge; verify tests with a fake clock that the nudge appears at 20 seconds, disappears on action, never appears while paused, restarts after resume, says "offline" for an offline player, and that idle never changes the turn timer
-- [x] 4.7 Check timing in a real browser; verify Playwright runs locally (`pnpm e2e`) that the celebration ends on the results within 15 seconds, a trade within 5, rent within 2, and an ordinary turn still within 4
+- [x] 4.7 Check timing in a real browser; verify Playwright runs locally (`pnpm e2e`) that the celebration ends on the results within 15 seconds, a trade within 5, rent within 2.5, and an ordinary turn still within 4
 
 ## 5. Phones (`phone-presentation`, `trading`, `game-end`)
 

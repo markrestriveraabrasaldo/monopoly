@@ -31,17 +31,17 @@ function owesBen(n = 3): Fixture {
 describe("going out (finish-look-and-feel)", () => {
   it("bankrupt to a player: who, why and where the properties went", () => {
     const strip = outStrip("Ben", "bankrupt", "s1", { amount: 1200, for: "rent", square: 17 }, 3, (id) => (id === "s1" ? "Mark" : String(id)));
-    expect(strip).toEqual({ head: "BEN IS OUT", why: "Couldn't pay ₱1,200 rent for Pasay to Mark, even after selling everything.", where: "Ben's 3 properties go to Mark." });
+    expect(strip).toEqual({ head: "BEN IS OUT", why: "Couldn't pay ₱1,200 rent to Mark, even after selling everything.", where: "Ben's 3 properties go to Mark" });
   });
 
   it("bankrupt to the bank", () => {
     const strip = outStrip("Ana", "bankrupt", "bank", { amount: 2000, for: "tax", square: 5 }, 2, () => "x");
     expect(strip.why).toContain("to the bank");
-    expect(strip.where).toBe("Ana's 2 properties go back to the bank.");
+    expect(strip.where).toBe("Ana's 2 properties go back to the bank");
   });
 
   it("owning nothing", () => {
-    expect(outStrip("Ana", "bankrupt", "s2", null, 0, () => "Ben").where).toBe("Ana had no properties.");
+    expect(outStrip("Ana", "bankrupt", "s2", null, 0, () => "Ben").where).toBe("Ana had no properties");
   });
 
   it("the phone of a player who went bankrupt says why, where things went and that they can keep watching", () => {
@@ -50,10 +50,11 @@ describe("going out (finish-look-and-feel)", () => {
     f.state.properties[3] = { owner: "s1", level: 0, mortgaged: false };
     f.do("s1", { type: "declareBankruptcy", confirmed: true });
     const t = goingOutText(f.pub(), "s1")!;
-    expect(t.title).toBe("Sira na! You're out of the game");
-    expect(t.why).toBe("You couldn't pay ₱4,340 rent for Sampaloc to Ben, even after selling and mortgaging everything.");
-    expect(t.where).toBe("Your 2 properties and any cash you had went to Ben.");
-    expect(t.next).toMatch(/keep watching/);
+    expect(t.title).toBe("You're out of the game");
+    expect(t.line).toBe("You went bankrupt, Ana.");
+    expect(t.why).toBe("You owed Ben ₱4,340 rent and couldn't pay it, even after selling everything you could.");
+    expect(t.where).toBe("All 2 of your properties now belong to Ben, with any cash you had left.");
+    expect(t.next).toMatch(/watch the board until the game ends/);
     expect(goingOutText(f.pub(), "s2")).toBeNull();
   });
 
@@ -96,13 +97,13 @@ describe("what the current player is deciding, and the nudge", () => {
     f.do("s1", { type: "roll" }, dice(5, 6)); // Kuryente Co-op
     const pub = f.pub();
     expect(pendingAction(pub)).toBe("buy or skip Kuryente Co-op");
-    expect(decidingLine(pub)).toBe("Ana is deciding whether to buy Kuryente Co-op for ₱1,500");
-    expect(nudgeText(pub)).toBe("Ana, it's still your turn: buy or skip Kuryente Co-op on your phone");
+    expect(decidingLine(pub)).toBe("Ana is deciding whether to buy Kuryente Co-op");
+    expect(nudgeText(pub)).toBe("Ana, it's still your turn: buy or skip Kuryente Co-op on your phone.");
   });
 
   it("rolling, ending the turn, debt and detention", () => {
     const f = started();
-    expect(nudgeText(f.pub())).toBe("Ana, it's still your turn: roll the dice on your phone");
+    expect(nudgeText(f.pub())).toBe("Ana, it's still your turn: roll the dice on your phone.");
     expect(decidingLine(f.pub())).toBe("Ana is about to roll");
     f.do("s1", { type: "roll" }, dice(2, 3)); // tax
     expect(pendingAction(f.pub())).toBe("end the turn");
@@ -164,11 +165,13 @@ describe("results", () => {
   it("the winner's phone and another player's phone", () => {
     const pub = threeBankrupt().pub();
     expect(myResult(pub, "s3")).toEqual({
-      title: "PANALO KA! Congrats, Carla!",
+      title: "PANALO KA!",
+      sub: "Congrats, Carla!",
       place: "You finished 1st",
-      why: expect.stringMatching(/^Last one standing\. Net worth ₱[\d,]+: your cash plus the value of everything you own\.$/),
+      worth: expect.any(Number),
+      why: "Your net worth: cash plus everything you own. Everyone else went bankrupt.",
     });
-    expect(myResult(pub, "s2")).toEqual({ title: "PANALO! Carla wins!", place: "You finished 2nd", why: "You were the third to go bankrupt." });
+    expect(myResult(pub, "s2")).toEqual({ title: "PANALO!", sub: "Carla wins!", place: "You finished 2nd", worth: null, why: "You were the third to go bankrupt. Carla outlasted everyone. Good game!" });
   });
 
   it("a tie at the time limit: both winners share 1st and others name both", () => {
@@ -181,7 +184,7 @@ describe("results", () => {
     expect(rows.filter((r) => r.place === 1).map((r) => r.id).sort()).toEqual(["s1", "s2"]);
     expect(rows.find((r) => r.id === "s3")!.why).toMatch(/^Net worth ₱[\d,]+ when time ran out$/);
     expect(myResult(pub, "s1")!.place).toBe("You share 1st with Ben");
-    expect(myResult(pub, "s3")!.title).toBe("PANALO! Ana and Ben win!");
+    expect(myResult(pub, "s3")!.sub).toBe("Ana and Ben win!");
   });
 
   it("two players: no third place", () => {

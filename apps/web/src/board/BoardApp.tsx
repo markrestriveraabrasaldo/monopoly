@@ -16,7 +16,7 @@ import { gameClockRunning, turnTimerRunning } from "../lib/clocks";
 import { money, nameOf, reasonText, setColor, tokenOf } from "../lib/format";
 import { joinLink } from "../lib/routes";
 import { useRoom } from "../lib/useRoom";
-import { MomentLayer, ResultsBoard } from "./Moments";
+import { Celebration, MomentLayer, Nudge, TopFlags } from "./Moments";
 import { Board } from "./Board";
 import { History, useHistory } from "./History";
 import { PlayerList } from "./PlayerList";
@@ -105,6 +105,7 @@ export function BoardApp({ roomId, boardSecret, joinSecret, origin = location.or
     <main className={`board-page motion-${anim.level}${latestPub.paused ? " paused" : ""}`} ref={(el) => void (anim.rootRef.current = el)}>
       {room.status !== "open" && <p className="banner warn">Reconnecting…</p>}
       {anim.slowNotice && <p className="banner">This screen was struggling, so the board switched to simple motion.</p>}
+      {anim.level === "full" && pub.phase === "playing" && <TopFlags />}
       <div className="board-layout">
         <Board
           pub={pub}
@@ -112,9 +113,7 @@ export function BoardApp({ roomId, boardSecret, joinSecret, origin = location.or
             <>
               <MomentLayer shown={shown} level={anim.level} />
               {nudge && !shown.moment && (
-                <p className="nudge" role="status" data-nudge>
-                  {nudge}
-                </p>
+                <Nudge text={nudge} name={nameOf(latestPub)(latestPub.turn?.player ?? null)} />
               )}
             </>
           }
@@ -134,6 +133,11 @@ export function BoardApp({ roomId, boardSecret, joinSecret, origin = location.or
       </div>
       <div className="route-stripe" aria-hidden="true" />
       <div className="fx-layer" data-fx aria-hidden="true" />
+      {latestPub.phase === "ended" && (
+        <Celebration shown={shown} pub={latestPub} level={anim.level}>
+          <NewGameButton confirmFirst={false} className="primary big" />
+        </Celebration>
+      )}
     </main>
   );
 }
@@ -294,13 +298,11 @@ export function CenterPanel({ pub, shown, latest = null }: { pub: PublicView; sh
   const stagePub = view.pub;
   const name = nameOf(pub);
   const current = stagePub.players.find((p) => p.id === stagePub.turn?.player);
-  // The celebration draws over the whole board; the results follow once it is done.
-  if (pub.phase === "ended" && (view.moment || view.pub.phase !== "ended")) return <div className="center-panel" />;
-  if (pub.phase === "ended")
+  // The celebration, then the results, are drawn over the whole screen (see Celebration).
+  if (view.pub.phase === "ended")
     return (
-      <div className="results-wrap">
-        <ResultsBoard pub={pub} />
-        <NewGameButton confirmFirst={false} className="primary big" />
+      <div className="center-panel">
+        <TitleSign />
       </div>
     );
   const dice = stagePub.turn?.lastDice ?? null;

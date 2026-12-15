@@ -55,7 +55,7 @@ export function PlayerList({ pub, latest = pub }: { pub: PublicView; latest?: Pu
                   {pub.host === p.id && <span className="tag">host</span>}
                   {p.detained && <span className="tag warn">detained</span>}
                   {!p.connected && p.inGame && <span className="tag warn">offline</span>}
-                  {!p.inGame && p.outReason && <span className="tag">{p.outReason}</span>}
+                  {!p.inGame && p.outReason && p.outReason !== "bankrupt" && <span className="tag">{p.outReason}</span>}
                 </span>
               </span>
               {pub.phase !== "lobby" && compact && (
@@ -89,7 +89,7 @@ export function PlayerList({ pub, latest = pub }: { pub: PublicView; latest?: Pu
             </div>
             {pub.phase !== "lobby" && !compact && <span className="owns">{ownsText}</span>}
             {!p.inGame && p.outReason === "bankrupt" && (
-              <span className="stamp-out" aria-hidden="true">
+              <span className="stamp-out">
                 BANKRUPT
               </span>
             )}

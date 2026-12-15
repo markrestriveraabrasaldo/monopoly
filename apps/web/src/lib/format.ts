@@ -1,4 +1,4 @@
-import { manilaContent as C, isOwnable, MAX_DETENTION_ATTEMPTS, transferFee, type DebtFor, type GameEvent, type PublicView, type SeatId } from "@mte/engine";
+import { manilaContent as C, MAX_DETENTION_ATTEMPTS, transferFee, type DebtFor, type GameEvent, type PublicView, type SeatId } from "@mte/engine";
 
 export const money = (n: number): string => `${C.currency}${n.toLocaleString("en-PH")}`;
 
@@ -156,7 +156,7 @@ const count = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? on
 export function debtWhat(d: { amount: number; for: DebtFor; square?: number }): string {
   switch (d.for) {
     case "rent":
-      return `${money(d.amount)} rent${d.square !== undefined ? ` for ${squareName(d.square)}` : ""}`;
+      return `${money(d.amount)} rent`;
     case "tax":
       return `${money(d.amount)}${d.square !== undefined ? ` for ${squareName(d.square)}` : ""}`;
     case "card":
@@ -201,10 +201,10 @@ export function outStrip(
         : "The host removed them after their turns kept timing out.";
   const where =
     properties === 0
-      ? `${who} had no properties.`
+      ? `${who} had no properties`
       : to
-        ? `${who}'s ${count(properties, "property", "properties")} go${properties === 1 ? "es" : ""} to ${to}.`
-        : `${who}'s ${count(properties, "property", "properties")} go${properties === 1 ? "es" : ""} back to the bank.`;
+        ? `${who}'s ${count(properties, "property", "properties")} go${properties === 1 ? "es" : ""} to ${to}`
+        : `${who}'s ${count(properties, "property", "properties")} go${properties === 1 ? "es" : ""} back to the bank`;
   return { head, why, where };
 }
 
@@ -218,11 +218,17 @@ export function tradeFeeLine(who: string, amount: number): string {
   return `${who} paid the bank a ${money(amount)} fee: 10% of the mortgage value, because a property ${who} received is mortgaged.`;
 }
 
+/** The same fee as one short line on the board's trade moment. */
+export function boardTradeFee(who: string, amount: number, mortgaged: number[]): string {
+  const what = mortgaged.length ? mortgaged.map(squareName).join(" and ") : "a property they received";
+  return `${who} pays the bank ${money(amount)}: a 10% fee, because ${what} ${mortgaged.length > 1 ? "are" : "is"} mortgaged.`;
+}
+
 /** The 10% fee for each mortgaged square in the list. */
 export const mortgageFee = (squares: number[], mortgaged: (i: number) => boolean): number => squares.filter(mortgaged).reduce((t, i) => t + transferFee(i), 0);
 
 type Gave = { properties: number[]; releaseCards: number; cash: boolean };
-function gaveText(g: Gave): string {
+export function gaveText(g: Gave): string {
   const parts = g.properties.map(squareName);
   if (g.releaseCards) parts.push(g.releaseCards === 1 ? "a release card" : `${g.releaseCards} release cards`);
   const things = parts.length ? parts.join(", ") : g.cash ? "" : "nothing";
@@ -255,9 +261,7 @@ export function decidingLine(pub: PublicView): string | null {
   if (t.debt) return `${who} is raising ${money(t.debt.amount)} to pay ${nameOf(pub)(t.debt.creditor)}`;
   if (me?.detained && !t.rolled) return `${who} is deciding how to leave ${squareName(9)}`;
   if (t.pendingBuy !== null) {
-    const sq = C.squares[t.pendingBuy];
-    const price = sq && isOwnable(sq) ? ` for ${money(sq.price)}` : "";
-    return `${who} is deciding whether to buy ${squareName(t.pendingBuy)}${price}`;
+    return `${who} is deciding whether to buy ${squareName(t.pendingBuy)}`;
   }
   if (t.rollOwed) return `${who} is about to roll`;
   return `${who} can build, trade or end the turn`;
@@ -271,7 +275,7 @@ export function nudgeText(pub: PublicView): string | null {
   const me = pub.players.find((p) => p.id === t.player);
   const who = nameOf(pub)(t.player);
   if (me && !me.connected) return `${who}'s phone is offline. The game waits for ${who} to reconnect and ${action}.`;
-  return `${who}, it's still your turn: ${action} on your phone`;
+  return `${who}, it's still your turn: ${action} on your phone.`;
 }
 
 export interface Standing {
@@ -327,15 +331,14 @@ export function endReasonText(pub: PublicView): string {
   return pub.endReason === "timeLimit" ? (pub.winners.length > 1 ? "Tied when time ran out" : "Richest when time ran out") : "Last one standing";
 }
 
-/** The plate's headline. */
-export function winnerHeadline(pub: PublicView): string {
-  const name = nameOf(pub);
-  if (pub.winners.length > 1) return "It's a tie!";
-  return `${name(pub.winners[0] ?? null)} wins!`;
+/** "Mark wins!", or "Ana and Ben win!" for a tie. */
+export function winnerLine(pub: PublicView): string {
+  const names = pub.winners.map(nameOf(pub));
+  return `${names.join(" and ")} win${names.length > 1 ? "" : "s"}!`;
 }
 
-/** What a phone says about its own place, in the second person. */
-export function myResult(pub: PublicView, seat: SeatId): { title: string; place: string; why: string } | null {
+/** What a phone says at the end: the plate's two lines, then its own place and why, in the second person. */
+export function myResult(pub: PublicView, seat: SeatId): { title: string; sub: string; place: string; worth: number | null; why: string } | null {
   const rows = standings(pub);
   const me = rows.find((r) => r.id === seat);
   if (!me) return null;
@@ -344,24 +347,26 @@ export function myResult(pub: PublicView, seat: SeatId): { title: string; place:
   const others = pub.winners.filter((w) => w !== seat).map((w) => name(w));
   if (me.winner) {
     return {
-      title: `PANALO KA! Congrats, ${name(seat)}!`,
+      title: "PANALO KA!",
+      sub: `Congrats, ${name(seat)}!`,
       place: others.length ? `You share 1st with ${others.join(" and ")}` : "You finished 1st",
-      why: `${me.why}. Net worth ${money(me.netWorth ?? 0)}: your cash plus the value of everything you own.`,
+      worth: me.netWorth,
+      why: `Your net worth: cash plus everything you own. ${pub.endReason === "lastStanding" ? (pub.players.every((p) => p.id === seat || p.outReason === "bankrupt") ? "Everyone else went bankrupt." : "Everyone else is out of the game.") : others.length ? "You tied for the most when time ran out." : "Nobody had more when time ran out."}`,
     };
   }
   const why =
     me.netWorth !== null
-      ? `Your net worth was ${money(me.netWorth)} when time ran out: your cash plus the value of everything you own.`
+      ? `That was your net worth when time ran out: cash plus everything you own. ${winners.join(" and ")} had more. Good game!`
       : me.why.startsWith("The ")
-        ? `You were the ${me.why.slice(4)}.`
+        ? `You were the ${me.why.slice(4)}. ${pub.endReason === "lastStanding" ? `${winners.join(" and ")} outlasted everyone. ` : ""}Good game!`
         : me.why.startsWith("Left")
           ? "You left the game."
           : "You were removed from the game.";
-  return { title: `PANALO! ${winners.join(" and ")} win${winners.length > 1 ? "" : "s"}!`, place: `You finished ${place(me.place)}`, why };
+  return { title: "PANALO!", sub: winnerLine(pub), place: `You finished ${place(me.place)}`, worth: me.netWorth, why };
 }
 
 /** The going-out screen on the phone of a player who went out. Built from public data only. */
-export function goingOutText(pub: PublicView, seat: SeatId): { title: string; why: string; where: string; next: string } | null {
+export function goingOutText(pub: PublicView, seat: SeatId): { title: string; line: string; why: string; where: string; next: string } | null {
   const me = pub.players.find((p) => p.id === seat);
   if (!me || me.inGame || !me.outReason) return null;
   const name = nameOf(pub);
@@ -371,23 +376,24 @@ export function goingOutText(pub: PublicView, seat: SeatId): { title: string; wh
   const why =
     me.outReason === "bankrupt"
       ? d?.owed
-        ? `You couldn't pay ${debtWhat(d.owed)} to ${to ?? "the bank"}, even after selling and mortgaging everything.`
+        ? `You owed ${to ?? "the bank"} ${debtWhat(d.owed)} and couldn't pay it, even after selling everything you could.`
         : `You couldn't pay what you owed ${to ?? "the bank"}.`
       : me.outReason === "left"
         ? "You left the game."
         : "The host removed you after your turns kept timing out.";
   const where = to
     ? n
-      ? `Your ${count(n, "property", "properties")} and any cash you had went to ${to}.`
-      : `Any cash you had went to ${to}.`
+      ? `${n === 1 ? "Your one property now belongs" : `All ${n} of your properties now belong`} to ${to}, with any cash you had left.`
+      : `You had none. Any cash you had left went to ${to}.`
     : n
-      ? `Your ${count(n, "property", "properties")} went back to the bank, for anyone to buy.`
+      ? `${n === 1 ? "Your one property" : `All ${n} of your properties`} went back to the bank, for anyone to buy.`
       : "You had no properties.";
   return {
-    title: me.outReason === "bankrupt" ? "Sira na! You're out of the game" : "You're out of the game",
+    title: "You're out of the game",
+    line: me.outReason === "bankrupt" ? `You went bankrupt, ${name(seat)}.` : `Good game, ${name(seat)}.`,
     why,
     where,
-    next: "You can keep watching the board until the game ends.",
+    next: "You can stay and watch the board until the game ends.",
   };
 }
 

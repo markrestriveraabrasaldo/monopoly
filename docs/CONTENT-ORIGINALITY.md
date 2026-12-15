@@ -17,7 +17,7 @@ Check every change to `packages/engine/src/content/`, `apps/web/src/art/` and `a
   - 8 vehicle tokens: jeepney, tricycle, bangka, kalesa, pedicab, provincial bus, taxi, habal-habal.
   - 11 pictures for the non-district squares: Kilometer Zero marker, Presinto, Luneta Rest Stop, Huli Ka!, train (3 transit stations), Kuryente Co-op, Tubig Works, clearance fee, traffic fine, Tsismis and Suerte.
   - 21 district landmarks (one per district), each a generic building type for the area (a market stall, a church, a shoreline, towers), not a real company's building, sign or logo.
-  - Moment drawings (`apps/web/src/art/moments.ts`): a crown, gold, silver and bronze medals numbered by place, a peso coin, a banknote with no amount, a tow truck, a smoke puff, a cardboard "Sira!" sign and a string of fiesta bunting. All drawn for this game in the vehicles' style; none is an emoji, a stock icon or another game's winner, money or bankruptcy art.
+  - Moment drawings (`apps/web/src/art/moments.ts`): a crown, gold, silver and bronze medals numbered by place, a peso coin, a banknote with no amount, a tow truck and a string of fiesta bunting. The smoke puffs and the cardboard "Sira!" sign are plain CSS shapes. All drawn for this game in the vehicles' style; none is an emoji, a stock icon or another game's winner, money or bankruptcy art.
   - The board's jeepney signboard style (cream signs, colour bands, painted lettering) is a general Filipino street-art look, not another game's board.
 - [x] **Sound**: every effect is generated in the browser from tones and noise (`apps/web/src/sound/sfx.ts`). No recordings or sound files.
 - [x] **3D models**: none.

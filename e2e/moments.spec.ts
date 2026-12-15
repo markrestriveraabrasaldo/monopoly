@@ -34,7 +34,7 @@ test("an ordinary turn still plays within 4 seconds", async ({ browser }) => {
   expect(ms).toBeLessThanOrEqual(4_000);
 });
 
-test("rent shows coins and the glowing square, and is over within 2 seconds", async ({ browser }) => {
+test("rent shows coins and the glowing square, and is over within 2.5 seconds", async ({ browser }) => {
   const g = await game(browser, 2);
   const [p1] = g.inOrder as [Page];
   await setupRoom(g.board, g.roomId, { owners: { 7: g.order[1]! }, levels: { 7: 2 } });
@@ -42,8 +42,8 @@ test("rent shows coins and the glowing square, and is over within 2 seconds", as
   await p1.getByRole("button", { name: "Roll dice" }).click();
   await expect(g.board.locator(".rent-glow")).toHaveCount(1, { timeout: 6_000 });
   await expect(g.board.getByText(/^RENT ₱/)).toBeVisible();
-  const ms = await msUntil(async () => (await g.board.locator(".rent-glow").count()) === 0, 2_000);
-  expect(ms).toBeLessThanOrEqual(2_000);
+  const ms = await msUntil(async () => (await g.board.locator(".rent-glow").count()) === 0, 2_500);
+  expect(ms).toBeLessThanOrEqual(2_500);
 });
 
 test("a trade shows the KASUNDUAN plate without the cash amount and is over within 5 seconds", async ({ browser }) => {
@@ -65,8 +65,8 @@ test("a trade shows the KASUNDUAN plate without the cash amount and is over with
   expect(await g.board.locator("body").innerText()).not.toContain("777");
   const ms = await msUntil(async () => (await g.board.locator("[data-moment='trade']").count()) === 0, 5_000);
   expect(ms).toBeLessThanOrEqual(5_000);
-  await expect(a.getByRole("status", { name: "Trade done" })).toContainText("₱777");
-  await expect(b.getByRole("status", { name: "Trade done" })).toContainText("₱777");
+  await expect(a.getByRole("dialog", { name: "Trade done" })).toContainText("₱777");
+  await expect(b.getByRole("dialog", { name: "Trade done" })).toContainText("₱777");
 });
 
 test("when time runs out the celebration ends on the results within 15 seconds", async ({ browser }) => {

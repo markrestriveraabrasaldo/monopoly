@@ -134,6 +134,8 @@ export function PhoneApp({ roomId, joinSecret, moveCode }: { roomId: string; joi
 
   const me = pub.players.find((p) => p.id === priv.seat);
   const props = { pub, priv, act };
+  // The result and going-out screens fill the phone, with nothing above them.
+  const fullScreen = (pub.phase === "ended" && pub.endReason !== "newGame") || (pub.phase === "playing" && !!me && !me.inGame);
   return (
     <ConfirmProvider>
       <main className={`phone${pulse ? " my-turn" : ""}`}>
@@ -141,11 +143,13 @@ export function PhoneApp({ roomId, joinSecret, moveCode }: { roomId: string; joi
         {pub.host === priv.seat && (
           <RejoinPrompt pub={pub} requests={room.rejoinRequests} answer={(requestId, allow) => room.conn!.send({ t: "rejoinAnswer", requestId, allow })} />
         )}
-        <header className="phone-top">
-          <span>{me?.nickname}</span>
-          {turnMs !== null && pub.phase === "playing" && <span aria-label="Turn timer"><Icon name="timer" /> {formatClock(turnMs)}</span>}
-          {gameMs !== null && pub.phase === "playing" && <span aria-label="Game clock">{formatClock(gameMs)} left</span>}
-        </header>
+        {!fullScreen && (
+          <header className="phone-top">
+            <span>{me?.nickname}</span>
+            {turnMs !== null && pub.phase === "playing" && <span aria-label="Turn timer"><Icon name="timer" /> {formatClock(turnMs)}</span>}
+            {gameMs !== null && pub.phase === "playing" && <span aria-label="Game clock">{formatClock(gameMs)} left</span>}
+          </header>
+        )}
         {pub.paused && <p className="banner">The host paused the game.</p>}
         {pub.finalTurn && pub.phase === "playing" && <p className="banner">Time's up: this is the final turn.</p>}
         {moment && pub.phase === "playing" && <PhoneMomentCard moment={moment} onClose={closeMoment} />}
@@ -162,10 +166,7 @@ export function PhoneApp({ roomId, joinSecret, moveCode }: { roomId: string; joi
             <p>This game is over. Scan the new QR code on the board to join the next one.</p>
           </section>
         ) : pub.phase === "ended" ? (
-          <>
-            <ResultScreen pub={pub} seat={priv.seat} celebrate={sawEnd === "live"} reduce={reduce} />
-            <p className="play-again">Want another round? The host can tap New game, or tap it on the board, then everyone scans the new QR code.</p>
-          </>
+          <ResultScreen pub={pub} seat={priv.seat} celebrate={sawEnd === "live"} reduce={reduce} />
         ) : me && !me.inGame ? (
           <GoingOut pub={pub} seat={priv.seat} />
         ) : pub.opening || showOrder ? (

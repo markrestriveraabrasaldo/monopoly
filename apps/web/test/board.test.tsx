@@ -3,6 +3,8 @@ import { renderHook } from "@testing-library/react";
 import type { GameEvent } from "@mte/engine";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { Board } from "../src/board/Board";
+import { Celebration } from "../src/board/Moments";
+import { fromPublic } from "../src/anim/plan";
 import { CenterPanel, LobbyBoard, SideHeader } from "../src/board/BoardApp";
 import { History, useHistory } from "../src/board/History";
 import { PlayerList } from "../src/board/PlayerList";
@@ -109,7 +111,7 @@ describe("history, banners and results (12.3)", () => {
 
   it("shows the results screen when the game ends", () => {
     const f = started(2).do("s2", { type: "leave", confirmed: true });
-    render(<CenterPanel pub={f.pub()} />);
+    render(<Celebration shown={fromPublic(f.pub())} pub={f.pub()} level="full" />);
     expect(screen.getByLabelText("Results").textContent).toContain("Ana");
     expect(screen.getByText("Ana wins!")).toBeTruthy();
     expect(screen.getAllByText("Last one standing").length).toBeGreaterThan(0);

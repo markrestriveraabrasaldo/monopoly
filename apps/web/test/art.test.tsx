@@ -72,8 +72,8 @@ describe("art components", () => {
 });
 
 describe("moment drawings (finish-look-and-feel)", () => {
-  it("draws the crown, medals, coin, banknote, tow truck, smoke, sign and bunting as plain SVG", () => {
-    expect(MOMENT_DRAWINGS).toHaveLength(10);
+  it("draws the crown, medals, coin, banknote, tow truck and bunting as plain SVG", () => {
+    expect(MOMENT_DRAWINGS).toHaveLength(8);
     for (const d of MOMENT_DRAWINGS) {
       expect(d.art).not.toMatch(/<script|<image|<foreignObject|href=|on\w+=|url\(http/i);
       expect(d.label.length).toBeGreaterThan(2);

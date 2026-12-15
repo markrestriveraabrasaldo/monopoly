@@ -9,7 +9,7 @@ See `proposal.md` for the motivation and the grill log. What exists today:
 - The end of the game shows `phone/Results.tsx` on both the board and the phones: a heading, the reason and a table.
 - Bankruptcy is `goOut` in `packages/engine/src/engine.ts`. Debt settlement lives on the current turn (`turn.debt`), so only the current player can be in debt.
 - The public `traded` event lists properties and release cards per side, not cash.
-- Approved samples of every moment were recorded locally as page overlays. They are reference only; none of their code is reused as is.
+- Approved samples of every moment were recorded locally as page overlays. The owner asked on 2026-12-14 that the game match them exactly, so their sizes, colours, words, timings and paths are copied value for value.
 
 ## Goals / Non-Goals
 
@@ -35,7 +35,7 @@ Add steps `celebrate`, `bankrupt`, `trade` and extend `coins` with a `square` fo
 Each renderer takes the level. Full draws everything; Simple draws only state changes and text (plate, strip, summary line, badge flips, grey placard, ring, nudge); Off sets the end state at once. Reduce-motion devices map to Simple without the idle shake. The existing frame-rate check still drops Full to Simple.
 
 ### 3. Art: new drawings in the art module
-Crown, medals (gold, silver, bronze), peso coin, banknote (no amount on it), tow truck, smoke puff, "Sira!" sign and bunting go in `apps/web/src/art/` beside the vehicles, in the same style (ink outline, palette colours). The samples' drawings are the starting point. The emoji check added by the small icon fix (a test over `apps/web/src`) covers this change too.
+Crown, medals (gold, silver, bronze), peso coin, banknote (no amount on it), tow truck, smoke puff, "Sira!" sign and bunting go in `apps/web/src/art/` beside the vehicles, in the same style (ink outline, palette colours). The smoke puffs and the "Sira!" sign are plain CSS shapes, as in the samples. The emoji check added by the small icon fix (a test over `apps/web/src`) covers this change too.
 
 ### 4. Board layouts reuse existing positions
 The parade route uses the square centres the token layer already computes; parking is along the left column. The plate is centred on the board with a higher stacking order than the tokens, so vehicles drive under it (owner's request). Podium cards sit at the bottom of the board centre. The trade plate, vehicles and cards use the board's inner area. The nudge sits in the lower centre so it never covers the turn banner or placards.
@@ -56,6 +56,14 @@ Debt settlement today hangs off the current turn. The creditor is usually not th
 
 ### 8. Explaining the game
 New text goes through `lib/format.ts`, like the history: the bankruptcy strip, the inherited-fee line, the trade summary, the nudge per pending action ("roll the dice", "buy or skip X", "pay or raise ₱X", "try for doubles or pay to leave Presinto"), and the phone result reasons. One function per message, each with tests, so the board, phones and history agree.
+
+### Matching the samples
+
+The samples were recorded on a 1920 by 1080 board, where the board is 1038 px wide. Every size in them is written as that many `--u`, one sample pixel on the current screen, so the moments look the same on any TV or laptop. The winner celebration covers the whole screen, and its last picture (sign, standings, parked vehicles) stays as the results; a board opened later shows the same picture without the motion.
+
+While a bankruptcy or a trade plays, the board shows the old owners and placards, and the effect reveals each square's new owner as its badge flips (`duringMoment` in `anim/plan.ts`). The true state is always drawn when the step ends, however it ended.
+
+Deliberate differences from the samples: the trade shows "+ cash" and a banknote without an amount (trade cash is private), the line saying what a player is deciding is larger so it reads from a sofa, the clocks stay in front of the flags, several cards in one trade are fanned out, and on the board's left side the tow truck comes from the right.
 
 ## What can go wrong (how each is handled)
 

@@ -3,7 +3,7 @@ import { FrameMonitor } from "./motion";
 import type { PublicView } from "@mte/engine";
 import { bankruptEffect, celebrateEffect, coinsEffect, tradeEffect, type MomentCtx } from "./moments";
 import type { Step } from "./plan";
-import type { Stage } from "./player";
+import type { Reveal, Stage } from "./player";
 
 /**
  * Keyframe sets used on the board. Only transform and opacity are animated. None of them
@@ -72,13 +72,13 @@ export class DomStage implements Stage {
     this.monitor = new FrameMonitor(opts.onSlow);
   }
 
-  async play(step: Step, rate: number): Promise<void> {
+  async play(step: Step, rate: number, reveal: Reveal = () => {}): Promise<void> {
     const root = this.root();
     if (!root) return;
     const ms = Math.max(30, step.ms / rate);
     this.watchFrames(true);
     try {
-      await this.run(root, step, ms);
+      await this.run(root, step, ms, reveal);
     } finally {
       this.watchFrames(false);
     }
@@ -99,19 +99,8 @@ export class DomStage implements Stage {
     }
   }
 
-  private ctx(): MomentCtx {
-    return {
-      simple: this.opts.simple(),
-      view: this.opts.view?.() ?? null,
-      animate: (el, frames, ms, o = {}) => {
-        if (!el || typeof (el as HTMLElement).animate !== "function") return Promise.resolve();
-        const a = (el as HTMLElement).animate(frames, { duration: ms, easing: o.easing ?? "cubic-bezier(.2,.8,.3,1)", delay: o.delay ?? 0, fill: o.fill ?? "none" });
-        return a.finished.then(
-          () => undefined,
-          () => undefined,
-        );
-      },
-    };
+  private ctx(reveal: Reveal): MomentCtx {
+    return { simple: this.opts.simple(), view: this.opts.view?.() ?? null, reveal };
   }
 
   private animate(el: Element | null, frames: Keyframe[], ms: number, easing = "cubic-bezier(.2,.8,.3,1)"): Promise<void> {
@@ -124,7 +113,7 @@ export class DomStage implements Stage {
     );
   }
 
-  private run(root: HTMLElement, step: Step, ms: number): Promise<void> {
+  private run(root: HTMLElement, step: Step, ms: number, reveal: Reveal): Promise<void> {
     switch (step.kind) {
       case "dice":
         return Promise.all([...root.querySelectorAll("[data-dice] .die")].map((d, i) => this.animate(d, KEYFRAMES.diceTumble, ms - i * 60))).then(() => undefined);
@@ -134,7 +123,7 @@ export class DomStage implements Stage {
       case "land":
         return this.animate(qs(root, "[data-landed]"), KEYFRAMES.signPop, ms);
       case "coins":
-        return this.coins(root, step, ms);
+        return this.coins(root, step, ms, reveal);
       case "stamp":
         return this.animate(qs(root, `[data-square="${step.square}"] .owner`), KEYFRAMES.stamp, ms, "ease-out");
       case "build":
@@ -150,11 +139,11 @@ export class DomStage implements Stage {
       case "out":
         return new Promise((r) => setTimeout(r, ms));
       case "bankrupt":
-        return bankruptEffect(root, step, ms, this.ctx());
+        return bankruptEffect(root, step, ms, this.ctx(reveal));
       case "trade":
-        return tradeEffect(root, step, ms, this.ctx());
+        return tradeEffect(root, step, ms, this.ctx(reveal));
       case "celebrate":
-        return celebrateEffect(root, step, ms, this.ctx());
+        return celebrateEffect(root, step, ms, this.ctx(reveal));
       default:
         return Promise.resolve();
     }
@@ -183,8 +172,8 @@ export class DomStage implements Stage {
     );
   }
 
-  private coins(root: HTMLElement, step: Extract<Step, { kind: "coins" }>, ms: number): Promise<void> {
+  private coins(root: HTMLElement, step: Extract<Step, { kind: "coins" }>, ms: number, reveal: Reveal): Promise<void> {
     const pop = this.animate(qs(root, "[data-payment]"), KEYFRAMES.amountPop, Math.min(ms, 400));
-    return coinsEffect(root, step, ms, this.ctx(), pop);
+    return coinsEffect(root, step, ms, this.ctx(reveal), pop);
   }
 }

@@ -1,6 +1,6 @@
 import type { GameEvent } from "@mte/engine";
 import { describe, expect, it } from "vitest";
-import { DUR, ORDINARY_TURN_BUDGET_MS, applySteps, coinCount, fromPublic, planTimeline, prioritize, totalMs, type Step } from "../src/anim/plan";
+import { DUR, ORDINARY_TURN_BUDGET_MS, applySteps, bankruptMs, coinCount, duringMoment, fromPublic, planTimeline, prioritize, totalMs, type Step } from "../src/anim/plan";
 import { dice, started } from "./fixtures";
 
 const kinds = (steps: Step[]) => steps.map((s) => s.kind);
@@ -220,12 +220,28 @@ describe("planner: big moments (finish-look-and-feel 4.1)", () => {
     const { f, before } = bankrupt();
     const { steps } = planTimeline(f.events, before);
     const b = steps.find((s) => s.kind === "bankrupt")!;
-    expect(b).toMatchObject({ player: "s1", creditor: "s2", properties: [1, 3], owed: { amount: 4340, for: "rent", square: 7 }, short: false, ms: DUR.bankrupt });
+    expect(b).toMatchObject({ player: "s1", creditor: "s2", properties: [1, 3], owed: { amount: 4340, for: "rent", square: 7 }, short: false, ms: bankruptMs(2) });
     const after = applySteps(before, steps).pub;
     expect(after.players.find((p) => p.id === "s1")!.inGame).toBe(false);
     expect([after.properties[1]!.owner, after.properties[3]!.owner, after.properties[3]!.mortgaged]).toEqual(["s2", "s2", true]);
     // The fee on the inherited mortgage follows as a bank payment.
     expect(steps.find((s) => s.kind === "coins")).toMatchObject({ from: "s2", to: "bank", amount: 30 });
+  });
+
+  it("while it plays, a square changes owner only once its badge has flipped, and the placard goes last", () => {
+    const { f, before } = bankrupt();
+    const b = planTimeline(f.events, before).steps.find((s) => s.kind === "bankrupt")!;
+    const at = (squares: number[], out = false) => {
+      const { pub, moment } = duringMoment(before, b, { squares: new Set(squares), out });
+      return [moment?.kind, pub.properties[1]!.owner, pub.properties[3]!.owner, pub.players.find((p) => p.id === "s1")!.inGame];
+    };
+    expect(at([])).toEqual(["bankrupt", "s1", "s1", true]);
+    expect(at([1])).toEqual(["bankrupt", "s2", "s1", true]);
+    expect(at([1, 3], true)).toEqual(["bankrupt", "s2", "s2", false]);
+  });
+
+  it("stays a bounded length however many properties move", () => {
+    expect(bankruptMs(28)).toBeLessThanOrEqual(11_500);
   });
 
   it("is shorter at Simple", () => {
