@@ -209,7 +209,9 @@ tr.winner { font-weight: 800; color: var(--green); }
 
 .token-layer { position: absolute; inset: 0; pointer-events: none; }
 /* A white sticker edge, then an ink outline and a drop shadow, so a token stands out on any square colour. */
-.token { position: absolute; filter: drop-shadow(0.22cqw 0 0 #fff) drop-shadow(-0.22cqw 0 0 #fff) drop-shadow(0 0.22cqw 0 #fff) drop-shadow(0 -0.22cqw 0 #fff) drop-shadow(0.16cqw 0 0 var(--ink)) drop-shadow(-0.16cqw 0 0 var(--ink)) drop-shadow(0 0.16cqw 0 var(--ink)) drop-shadow(0 -0.16cqw 0 var(--ink)) drop-shadow(0.2cqw 0.55cqw 0.15cqw rgba(0, 0, 0, 0.55)); }
+.token { position: absolute; }
+/* The outline sits on an inner part that never moves by itself, so it is drawn once and then carried along. */
+.token-look { display: block; position: relative; filter: drop-shadow(0.22cqw 0 0 #fff) drop-shadow(-0.22cqw 0 0 #fff) drop-shadow(0 0.22cqw 0 #fff) drop-shadow(0 -0.22cqw 0 #fff) drop-shadow(0.16cqw 0 0 var(--ink)) drop-shadow(-0.16cqw 0 0 var(--ink)) drop-shadow(0 0.16cqw 0 var(--ink)) drop-shadow(0 -0.16cqw 0 var(--ink)) drop-shadow(0.2cqw 0.55cqw 0.15cqw rgba(0, 0, 0, 0.55)); }
 .token .token-art { display: block; width: 100%; height: auto; }
 .token.detained .bars { position: absolute; inset: -6% 10%; background: repeating-linear-gradient(90deg, transparent 0 18%, var(--ink) 18% 26%); opacity: 0.85; border-radius: 0.3cqw; }
 .token.current { z-index: 3; }
@@ -322,9 +324,17 @@ aside:not(:has(.now-playing)) .history { max-height: 30vh; }
 .placards.n1, .placards.n2 { grid-auto-rows: minmax(0, 8.5vw); }
 .placard { position: relative; display: flex; gap: 1.1vw; align-items: center; background: var(--cream); color: var(--ink); border: 0.25vw solid var(--ink); border-radius: 0.4vw; padding: 0.6vw 1.4vw 0.6vw 2.6vw; box-shadow: 0 0.35vw 0 rgba(0, 0, 0, 0.3); min-width: 0; min-height: 0; transform: rotate(var(--tilt, 0deg)); overflow: hidden; }
 .placard-stripe { position: absolute; left: 0; top: 0; bottom: 0; width: 1.1vw; background: var(--who); border-right: 0.18vw solid var(--ink); }
-.placard.current { background: var(--yellow); animation: turn-glow 2.4s ease-in-out infinite; }
-.paused .placard.current { animation: none; }
-@keyframes turn-glow { 0%, 100% { box-shadow: 0 0.35vw 0 rgba(0, 0, 0, 0.3), 0 0 0 0 rgba(242, 194, 48, 0); } 50% { box-shadow: 0 0.35vw 0 rgba(0, 0, 0, 0.3), 0 0 0 6px rgba(242, 194, 48, 0.9), 0 0 26px 8px rgba(242, 194, 48, 0.5); } }
+/* The current player's card glows. The glow is a finished shadow beside the card and only its opacity changes, so the
+   card itself is never repainted. The card's own drop shadow moves to a second layer so it still lies over the glow. */
+.placard.current { background: var(--yellow); box-shadow: none; overflow: visible; }
+.placard.current::before, .placard.current::after { content: ""; position: absolute; inset: -0.25vw; border-radius: 0.4vw; z-index: -1; pointer-events: none; }
+.placard.current::before { box-shadow: 0 0 0 6px rgba(242, 194, 48, 0.9), 0 0 26px 8px rgba(242, 194, 48, 0.5); opacity: 0; animation: turn-glow 2.4s steps(9) infinite; }
+.placard.current::after { box-shadow: 0 0.35vw 0 rgba(0, 0, 0, 0.3); }
+.placard.current .placard-stripe { border-radius: 0.15vw 0 0 0.15vw; }
+.paused .placard.current::before { animation: none; }
+/* The slow pulses (this glow, the turn ring, the flags) move in small steps, about 30 a second, instead of on every
+   frame. The stops follow the same gentle curve, so they look the same and the screen is redrawn half as often. */
+@keyframes turn-glow { 0%, 100% { opacity: 0; } 12.5%, 87.5% { opacity: 0.13; } 25%, 75% { opacity: 0.5; } 37.5%, 62.5% { opacity: 0.87; } 50% { opacity: 1; } }
 .placard.out { background: #d1d1d1; }
 .placard.out > *:not(.stamp-out) { filter: grayscale(1) brightness(0.85); }
 .placard-token { width: clamp(52px, 6vw, 150px); height: auto; flex: none; filter: drop-shadow(2px 0 0 var(--cream)) drop-shadow(-2px 0 0 var(--cream)) drop-shadow(0 2px 0 var(--cream)) drop-shadow(0 -2px 0 var(--cream)); }
@@ -431,7 +441,7 @@ aside:not(:has(.now-playing)) .history { max-height: 30vh; }
   *, *::before, *::after { animation-duration: 1ms !important; animation-iteration-count: 1 !important; transition-duration: 1ms !important; }
   button:active:not(:disabled):not([aria-disabled="true"]) { transform: none; background: var(--yellow); }
   button.refused { animation: none !important; background: #f4c7c3; }
-  .placard.current { animation: none !important; }
+  .placard.current::before { animation: none !important; }
 }
 
 /* The host's phone: what the board's playlist plays, with play, pause and next. */
@@ -557,13 +567,16 @@ p.setting-hint { margin: 0.2rem 0 0.5rem; }
 
 /* Rent and other payments: the square says why, coins stream between the cards. */
 .square.rent-glow { z-index: 1; }
+/* A finished glow around a square; only its opacity changes. */
+.square-glow { position: absolute; inset: 0; pointer-events: none; opacity: 0; }
 /* The vehicle that landed stays in front of the glow. */
 .token-layer { z-index: 2; }
 .rent-tag { transform: translate(-50%, -100%); background: var(--ink); color: var(--cream); border-radius: calc(8 * var(--u)); padding: calc(4 * var(--u)) calc(10 * var(--u)); font-family: var(--sign); font-size: calc(20 * var(--u)); letter-spacing: 0.05em; text-transform: uppercase; white-space: nowrap; }
 .amount-pill { transform: translate(-50%, -50%); font-family: var(--display); font-size: calc(34 * var(--u)); white-space: nowrap; background: var(--ink); border: calc(3 * var(--u)) solid var(--cream); outline: calc(3 * var(--u)) solid var(--ink); border-radius: calc(12 * var(--u)); padding: calc(2 * var(--u)) calc(14 * var(--u)) calc(4 * var(--u)); box-shadow: 0 calc(5 * var(--u)) 0 rgba(0, 0, 0, 0.35); }
 .amount-pill.minus { color: #ff8a7a; }
 .amount-pill.plus { color: var(--yellow); }
-.coin { left: 0; top: 0; width: calc(54 * var(--u)); height: calc(54 * var(--u)); margin: calc(-27 * var(--u)); filter: drop-shadow(0 calc(3 * var(--u)) 0 rgba(0, 0, 0, 0.35)); }
+.coin { left: 0; top: 0; width: calc(54 * var(--u)); height: calc(54 * var(--u)); margin: calc(-27 * var(--u)); }
+.coin svg { filter: drop-shadow(0 calc(3 * var(--u)) 0 rgba(0, 0, 0, 0.35)); }
 .coin-spark { width: calc(10 * var(--u)); height: calc(10 * var(--u)); margin: calc(-5 * var(--u)); background: #fff3b0; border: calc(2 * var(--u)) solid var(--ink); transform: rotate(45deg); }
 
 /* The winner, over the whole screen. The plain rules are the last picture; .play-full plays up to it. */
@@ -620,18 +633,18 @@ p.setting-hint { margin: 0.2rem 0 0.5rem; }
 .play-full .fiesta-flags { animation: flags-drop 1s 100ms cubic-bezier(.2, 1.4, .4, 1) both; }
 .play-full .fiesta-flags.second { animation-delay: 350ms; }
 @keyframes flags-drop { from { transform: translateY(calc(-190 * var(--u))); } to { transform: none; } }
-.motion-full .fiesta-flags svg { animation: flags-sway 2.4s ease-in-out infinite alternate; }
-@keyframes flags-sway { from { transform: rotate(-0.6deg); } to { transform: rotate(0.6deg); } }
+.motion-full .fiesta-flags svg { animation: flags-sway 2.4s steps(18) infinite alternate; }
+@keyframes flags-sway { 0% { transform: rotate(-0.6deg); } 25% { transform: rotate(-0.444deg); } 50% { transform: rotate(0.0deg); } 75% { transform: rotate(0.444deg); } 100% { transform: rotate(0.6deg); } }
 .play-full .winner-sign { animation: sign-slam 700ms 2600ms cubic-bezier(.2, 1.6, .4, 1) both; }
 @keyframes sign-slam { from { transform: translate(-50%, -50%) scale(0) rotate(-8deg); } to { transform: translate(-50%, -50%) scale(1) rotate(-2deg); } }
-.play-full .winner-panalo { animation: panalo-pulse 1s 3400ms ease-in-out infinite alternate; }
-@keyframes panalo-pulse { to { transform: scale(1.05); } }
+.play-full .winner-panalo { animation: panalo-pulse 1s 3400ms steps(8) infinite alternate; }
+@keyframes panalo-pulse { 0% { transform: scale(1.0); } 25% { transform: scale(1.0065); } 50% { transform: scale(1.025); } 75% { transform: scale(1.0435); } 100% { transform: scale(1.05); } }
 .play-full .winner-stand { animation: stand-up 700ms 10800ms cubic-bezier(.2, 1.3, .4, 1) both; }
 @keyframes stand-up { from { transform: translate(-50%, 130%); } to { transform: translate(-50%, 0); } }
 
 /* While a player decides: a ring under their vehicle, an engine shake and a puff every 3 seconds, flags along the top. */
-.turn-ring { position: absolute; z-index: 2; border-radius: 50%; border: calc(5 * var(--u)) solid var(--yellow); outline: calc(3 * var(--u)) solid var(--ink); box-shadow: 0 0 0 calc(3 * var(--u)) var(--ink) inset, 0 0 calc(22 * var(--u)) calc(8 * var(--u)) rgba(242, 194, 48, 0.8); transform: translate(-50%, -50%); transition: left 160ms, top 160ms; animation: ring-pulse 1.8s ease-in-out infinite; }
-@keyframes ring-pulse { 0%, 100% { opacity: 0.45; transform: translate(-50%, -50%) scale(0.92); } 50% { opacity: 1; transform: translate(-50%, -50%) scale(1.06); } }
+.turn-ring { position: absolute; z-index: 2; border-radius: 50%; border: calc(5 * var(--u)) solid var(--yellow); outline: calc(3 * var(--u)) solid var(--ink); box-shadow: 0 0 0 calc(3 * var(--u)) var(--ink) inset, 0 0 calc(22 * var(--u)) calc(8 * var(--u)) rgba(242, 194, 48, 0.8); transform: translate(-50%, -50%); animation: ring-pulse 1.8s steps(7) infinite; }
+@keyframes ring-pulse { 0%, 100% { opacity: 0.45; transform: translate(-50%, -50%) scale(0.92); } 12.5%, 87.5% { opacity: 0.5215; transform: translate(-50%, -50%) scale(0.9382); } 25%, 75% { opacity: 0.725; transform: translate(-50%, -50%) scale(0.99); } 37.5%, 62.5% { opacity: 0.9285; transform: translate(-50%, -50%) scale(1.0418); } 50% { opacity: 1.0; transform: translate(-50%, -50%) scale(1.06); } }
 /* A vehicle being towed away leaves no turn ring behind. */
 .board:has([data-moment="bankrupt"]) .turn-ring, .board:has([data-moment="bankrupt"]) .idle-puff { visibility: hidden; }
 .motion-full .token.current { animation: engine-idle 3s infinite; }
@@ -641,9 +654,13 @@ p.setting-hint { margin: 0.2rem 0 0.5rem; }
 @keyframes idle-puff { 0% { transform: scale(0.4); opacity: 0.9; } 37% { transform: translate(calc(22 * var(--u)), calc(-14 * var(--u))) scale(1.6); opacity: 0; } 100% { transform: translate(calc(22 * var(--u)), calc(-14 * var(--u))) scale(1.6); opacity: 0; } }
 .paused .turn-ring, .paused .token.current, .paused .idle-puff, .motion-off .turn-ring { animation: none; }
 .top-flags { position: absolute; left: 0; right: 0; top: 0; height: 3.9vh; z-index: 5; pointer-events: none; }
-.top-flags svg { width: 100%; height: 100%; transform-origin: 50% 0; animation: top-sway 5s ease-in-out infinite; }
+.top-flags svg { width: 100%; height: 100%; transform-origin: 50% 0; animation: top-sway 5s steps(19) infinite; }
 .paused .top-flags svg { animation: none; }
-@keyframes top-sway { 0%, 100% { transform: rotate(-0.25deg) scaleY(1); } 50% { transform: rotate(0.25deg) scaleY(0.94); } }
+/* A slow screen first keeps Full and only loses the small extras: puffs, flag sway and the pulse of the glow. */
+.trimmed .idle-puff { display: none; animation: none; }
+.trimmed .top-flags svg, .trimmed .fiesta-flags svg { animation: none; }
+.trimmed .placard.current::before { animation: none; opacity: 0.7; }
+@keyframes top-sway { 0%, 100% { transform: rotate(-0.25deg) scaleY(1.0); } 12.5%, 87.5% { transform: rotate(-0.185deg) scaleY(0.9922); } 25%, 75% { transform: rotate(0.0deg) scaleY(0.97); } 37.5%, 62.5% { transform: rotate(0.185deg) scaleY(0.9478); } 50% { transform: rotate(0.25deg) scaleY(0.94); } }
 .placard .deciding { display: block; font-size: clamp(12px, 1.06vw, 28px); font-weight: 700; color: var(--ink); opacity: 0.8; line-height: 1.2; }
 .nudge { position: absolute; left: 50%; top: 75.5%; transform: translate(-50%, 0); z-index: 6; margin: 0; width: max-content; max-width: 98%; background: var(--cream); color: var(--ink); border: calc(4 * var(--u)) solid var(--ink); border-radius: calc(14 * var(--u)); box-shadow: 0 calc(6 * var(--u)) 0 var(--ink); padding: calc(12 * var(--u)) calc(24 * var(--u)); text-align: center; font-weight: 800; font-size: calc(24 * var(--u)); }
 .nudge b { font-family: var(--sign); font-weight: 400; color: var(--red); letter-spacing: 0.03em; font-size: calc(32 * var(--u)); }
@@ -743,3 +760,23 @@ p.setting-hint { margin: 0.2rem 0 0.5rem; }
 .trade-toast p { margin: 2px 0 0; font-size: 15px; line-height: 1.35; }
 .trade-toast strong { color: var(--yellow); }
 .toast-fee { opacity: 0.85; }
+
+/* Screen check: what this screen is and how well it keeps up, large enough for a photo from the sofa. */
+.screen-check { --u: calc(min(100vh, 58vw) / 1038); position: fixed; inset: 0; z-index: 60; overflow: auto; box-sizing: border-box; padding: 3vh 4vw; display: flex; flex-direction: column; gap: 1.6vh; background: var(--cream); color: var(--ink); font-family: var(--body); font-size: clamp(16px, 2.7vmin, 60px); }
+.screen-check h2 { margin: 0; font-family: var(--display); font-weight: 400; font-size: 2em; line-height: 1; text-transform: uppercase; color: var(--red); }
+.screen-check dl { margin: 0; display: grid; gap: 0.8vh; }
+.screen-check dl > div { display: grid; grid-template-columns: minmax(0, 11em) minmax(0, 1fr); gap: 1em; border-bottom: 2px dashed rgba(0, 0, 0, 0.2); padding-bottom: 0.6vh; }
+.screen-check dt { font-family: var(--sign); text-transform: uppercase; letter-spacing: 0.03em; }
+.screen-check dd { margin: 0; font-weight: 800; }
+.screen-check p { margin: 0; }
+.screen-check-ua { font-size: 0.65em; overflow-wrap: anywhere; opacity: 0.8; }
+.screen-check-stage { position: relative; flex: 1 0 18vh; overflow: hidden; background: var(--teal-dark); border: 0.3vw solid var(--ink); border-radius: 0.6vw; }
+.screen-check-result { font-weight: 800; font-size: 1.2em; }
+.screen-check-actions { display: flex; gap: 1em; }
+.screen-check-actions button { font-size: 1em; }
+.sc-motion { position: absolute; inset: 0; }
+.sc-motion > * { position: absolute; left: 0; top: 0; }
+.sc-motion .sc-car { width: 10vw; top: auto; bottom: 8%; }
+.sc-car svg { display: block; width: 100%; height: auto; }
+.sc-motion .coin { margin: 0; }
+.sc-paper { width: calc(16 * var(--u)); height: calc(8 * var(--u)); }

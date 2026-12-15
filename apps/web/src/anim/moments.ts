@@ -14,6 +14,8 @@ import { bankruptFlipMs, coinCount, DUR, type Step } from "./plan";
 
 export interface MomentCtx {
   simple: boolean;
+  /** A slow screen keeps every main animation but fewer small extras. Asked as it plays, so it can change midway. */
+  trimmed: () => boolean;
   /** What the board showed when the step began. */
   view: PublicView | null;
   /** Lets the board draw part of the step's result now: these squares' new owners, or the player being out. */
@@ -100,6 +102,14 @@ const place = (el: HTMLElement, x: number, y: number) => {
 const glow = (c: string, u: number) => `0 0 0 ${5 * u}px ${c}, 0 0 ${24 * u}px ${6 * u}px ${c}`;
 const NO_GLOW = "0 0 0 0 transparent";
 
+/** Lights a square up: the glow is drawn once as a layer of its own and fades in and out, so the square is not repainted. */
+function glowSquare(square: HTMLElement | null, shadow: string, fade: Keyframe[], o: KeyframeAnimationOptions): Promise<void> {
+  if (!square) return Promise.resolve();
+  const el = make(square, "square-glow");
+  el.style.boxShadow = shadow;
+  return play(el, fade, o).done.then(() => el.remove());
+}
+
 /** The big owner badge on a square's corner turns from one player to the other, and the square glows. */
 function flipBadge(s: Space, fx: HTMLElement, sq: number, from: string, to: string, ctx: MomentCtx, at: number): Promise<void> {
   const r = s.box(s.square(sq));
@@ -121,7 +131,7 @@ function flipBadge(s: Space, fx: HTMLElement, sq: number, from: string, to: stri
   if (to !== "bank") {
     parts.push(play(badge(to), [{ transform: "rotateY(-90deg)" }, { transform: "rotateY(-90deg)", offset: 0.5 }, { transform: "rotateY(0)" }], { duration: 400, delay: at, easing: "ease-out" }).done);
     const c = colorOf(ctx.view, to);
-    void play(s.square(sq), [{ boxShadow: NO_GLOW }, { boxShadow: glow(c, u), offset: 0.3 }, { boxShadow: NO_GLOW }], { duration: 900, delay: at, fill: "none" });
+    void glowSquare(s.square(sq), glow(c, u), [{ opacity: 0 }, { opacity: 1, offset: 0.3 }, { opacity: 0 }], { duration: 900, delay: at });
   }
   parts.push(wait(at + 200).then(() => ctx.reveal({ squares: [sq] })));
   return Promise.all(parts).then(() => undefined);
@@ -333,7 +343,7 @@ export function coinsEffect(root: HTMLElement, step: Extract<Step, { kind: "coin
     const c = colorOf(ctx.view, step.to);
     const on = `0 0 0 ${5 * u}px ${c}, 0 0 ${26 * u}px ${8 * u}px ${c}`;
     square.classList.add("rent-glow");
-    parts.push(play(square, [{ boxShadow: NO_GLOW }, { boxShadow: on, offset: 0.2 }, { boxShadow: on, offset: 0.8 }, { boxShadow: NO_GLOW }], { duration: t(2200), fill: "none" }).done.then(() => square.classList.remove("rent-glow")));
+    parts.push(glowSquare(square, on, [{ opacity: 0 }, { opacity: 1, offset: 0.2 }, { opacity: 1, offset: 0.8 }, { opacity: 0 }], { duration: t(2200) }).then(() => square.classList.remove("rent-glow")));
     const r = s.box(square)!;
     const tag = makeText(fx, "rent-tag", `RENT ${money(step.amount)}`);
     place(tag, r.left + r.width / 2, Math.max(34 * u, r.top - 6 * u));
@@ -485,7 +495,7 @@ export async function celebrateEffect(root: HTMLElement, step: Extract<Step, { k
       const keep = (c.win ? 106 : 81) * u;
       c.el.style.transform = `translate(${Math.min(s.width - keep, Math.max(keep, p.x))}px, ${p.y + bob}px)`;
       c.body.style.transform = `scaleX(${c.face === -1 ? 1 : -1})`; // the drawings face left
-      if (speed > 6 * u && Math.random() < 0.35) {
+      if (speed > 6 * u && !ctx.trimmed() && Math.random() < 0.35) {
         const puff = make(layer, "parade-puff");
         place(puff, p.x - c.face * (c.win ? 120 : 85) * u, p.y + 22 * u);
         void play(puff, [{ opacity: 0.55, transform: "scale(.4)" }, { opacity: 0, transform: `translate(${-c.face * 30 * u}px,${-18 * u}px) scale(1.6)` }], { duration: 700, easing: "ease-out" }).done.then(() => puff.remove());
@@ -506,12 +516,16 @@ export async function celebrateEffect(root: HTMLElement, step: Extract<Step, { k
   requestAnimationFrame(frame);
   // A honk now and then on the way round.
   [1300, 2600, 3900, 5200].forEach((at, k) => honk(cars[(k + 1) % cars.length], at));
-  fireworks(qs(root, "[data-confetti]") as HTMLCanvasElement | null, ms, u);
+  fireworks(qs(root, "[data-confetti]") as HTMLCanvasElement | null, ms, u, ctx.trimmed);
   await wait(ms);
 }
 
 /** Fireworks (about two bursts a second, never more than 3) and falling confetti, on one canvas that exists only during the celebration. */
-function fireworks(canvas: HTMLCanvasElement | null, ms: number, u: number): void {
+/** Sparks in one firework, and pieces of confetti let go per tick: all of them, or fewer on a slow screen. */
+export const SPARKS = { full: 70, trimmed: 35 } as const;
+export const CONFETTI = { full: 6, trimmed: 2 } as const;
+
+function fireworks(canvas: HTMLCanvasElement | null, ms: number, u: number, trimmed: () => boolean): void {
   const g = canvas?.getContext?.("2d");
   if (!canvas || !g) return;
   const W = (canvas.width = canvas.clientWidth || 1920);
@@ -521,7 +535,8 @@ function fireworks(canvas: HTMLCanvasElement | null, ms: number, u: number): voi
   const pick = () => FIESTA[Math.floor(Math.random() * FIESTA.length)]!;
   const burst = (x: number, y: number) => {
     const c = pick();
-    for (let k = 0; k < 70; k++) {
+    const sparks = trimmed() ? SPARKS.trimmed : SPARKS.full;
+    for (let k = 0; k < sparks; k++) {
       const a = Math.random() * Math.PI * 2;
       const v = (2 + Math.random() * 7) * u;
       bits.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 70 + Math.random() * 30, c, paper: false, r: 0, w: 0 });
@@ -535,7 +550,8 @@ function fireworks(canvas: HTMLCanvasElement | null, ms: number, u: number): voi
     t++;
     const falling = t < lastTick - 120;
     if (falling && t > 150 && t % 28 === 0) burst(W * (0.15 + Math.random() * 0.7), H * (0.12 + Math.random() * 0.3));
-    if (falling && t > 30) for (let k = 0; k < 6; k++) bits.push({ x: Math.random() * W, y: -20, vx: (Math.random() - 0.5) * 2 * u, vy: (2 + Math.random() * 3) * u, life: 600, c: pick(), paper: true, r: Math.random() * 6, w: (10 + Math.random() * 10) * u });
+    const pieces = trimmed() ? CONFETTI.trimmed : CONFETTI.full;
+    if (falling && t > 30) for (let k = 0; k < pieces; k++) bits.push({ x: Math.random() * W, y: -20, vx: (Math.random() - 0.5) * 2 * u, vy: (2 + Math.random() * 3) * u, life: 600, c: pick(), paper: true, r: Math.random() * 6, w: (10 + Math.random() * 10) * u });
     for (const p of bits) {
       p.life--;
       p.x += p.vx;

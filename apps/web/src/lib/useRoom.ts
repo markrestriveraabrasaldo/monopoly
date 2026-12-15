@@ -30,6 +30,8 @@ export interface RoomHandle {
   music: { on: boolean; playlist: string | null } | null;
   /** How much the board animates, as the room sets it (null: the board's own choice). */
   motion: MotionLevel | null;
+  /** Counts the times someone chose a level while this screen was connected, even the level it already had. */
+  motionChosen: number;
   /** On the board: the host's last play, pause or next, numbered so the same command twice is seen twice. */
   musicCommand: { cmd: MusicCommand; n: number } | null;
   /** On the host's phone: what the board's playlist plays now. */
@@ -52,6 +54,9 @@ export function useRoom(roomId: string, hello: Hello | null, factory?: SocketFac
   const [sound, setSound] = useState<boolean | null>(null);
   const [music, setMusic] = useState<{ on: boolean; playlist: string | null } | null>(null);
   const [motion, setMotion] = useState<MotionLevel | null>(null);
+  const [motionChosen, setMotionChosen] = useState(0);
+  // The first motion message after each welcome is the saved level. It is only news if it changed while we were away.
+  const motionSaved = useRef<{ next: boolean; known: MotionLevel | null | undefined }>({ next: false, known: undefined });
   const [musicCommand, setMusicCommand] = useState<RoomHandle["musicCommand"]>(null);
   const [nowPlaying, setNowPlaying] = useState<NowPlaying | null>(null);
   const helloRef = useRef(hello);
@@ -66,6 +71,7 @@ export function useRoom(roomId: string, hello: Hello | null, factory?: SocketFac
       message: (m) => {
         switch (m.t) {
           case "welcome":
+            motionSaved.current.next = true;
             setRole(m.role);
             setSeat(m.seat ?? null);
             if (m.role !== "joiner") {
@@ -99,6 +105,11 @@ export function useRoom(roomId: string, hello: Hello | null, factory?: SocketFac
             setMusic({ on: m.on, playlist: m.playlist });
             return;
           case "motion":
+            {
+              const { next, known } = motionSaved.current;
+              motionSaved.current = { next: false, known: m.level };
+              if (!next || (known !== undefined && known !== m.level)) setMotionChosen((n) => n + 1);
+            }
             setMotion(m.level);
             return;
           case "musicControl":
@@ -122,5 +133,5 @@ export function useRoom(roomId: string, hello: Hello | null, factory?: SocketFac
     };
   }, [roomId, factory]);
 
-  return { conn, snap, status, role, seat, fatal, lastError, messages, rejoinOptions, rejoinPending, rejoinRequests, sound, music, motion, musicCommand, nowPlaying };
+  return { conn, snap, status, role, seat, fatal, lastError, messages, rejoinOptions, rejoinPending, rejoinRequests, sound, music, motion, motionChosen, musicCommand, nowPlaying };
 }

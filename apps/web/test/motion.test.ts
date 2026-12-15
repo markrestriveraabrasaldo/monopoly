@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { FrameMonitor, initialMotion, saveMotion, SLOW_FRAME_MS, SLOW_WINDOW_MS, supportsAnimation } from "../src/anim/motion";
+import { FrameMonitor, initialMotion, saveMotion, SLOW_WINDOW_MS, SLOW_WINDOWS, supportsAnimation } from "../src/anim/motion";
 import { KEYFRAMES, LOOPS } from "../src/anim/stage";
 
 function reduce(on: boolean) {
@@ -51,30 +51,92 @@ describe("motion level (game-animation)", () => {
 });
 
 describe("slow screen detection", () => {
-  it("reports once when frames average over the limit for two seconds", () => {
+  const feed = (m: FrameMonitor, ms: number, checks: number) => {
+    for (let n = 0; n < Math.ceil(SLOW_WINDOW_MS / ms) * checks; n++) m.frame(ms);
+  };
+
+  it("reports after three slow checks in a row, not before, and again after three more", () => {
     const slow = vi.fn();
     const m = new FrameMonitor(slow);
-    const frame = SLOW_FRAME_MS + 10;
-    for (let t = 0; t < SLOW_WINDOW_MS + 500; t += frame) m.frame(frame);
+    feed(m, 50, SLOW_WINDOWS - 1);
+    expect(slow).not.toHaveBeenCalled();
+    feed(m, 50, 1);
     expect(slow).toHaveBeenCalledTimes(1);
-    for (let t = 0; t < SLOW_WINDOW_MS * 3; t += frame) m.frame(frame);
-    expect(slow).toHaveBeenCalledTimes(1);
+    expect(slow).toHaveBeenCalledWith({ typicalMs: 50, slowestMs: 50 });
+    feed(m, 50, SLOW_WINDOWS);
+    expect(slow).toHaveBeenCalledTimes(2);
   });
 
   it("a smooth screen is never reported", () => {
     const slow = vi.fn();
     const m = new FrameMonitor(slow);
-    for (let t = 0; t < SLOW_WINDOW_MS * 5; t += 16) m.frame(16);
+    feed(m, 16, 6);
+    expect(slow).not.toHaveBeenCalled();
+    expect(m.latest?.typicalMs).toBe(16);
+  });
+
+  it("one long hiccup in otherwise smooth motion does not count, even in every check", () => {
+    const slow = vi.fn();
+    const m = new FrameMonitor(slow);
+    for (let k = 0; k < 5; k++) {
+      m.frame(900);
+      for (let t = 0; t < 1100; t += 16) m.frame(16);
+    }
+    expect(slow).not.toHaveBeenCalled();
+    expect(m.latest).toEqual({ typicalMs: 16, slowestMs: 900 });
+  });
+
+  it("a smooth check in between starts the count again", () => {
+    const slow = vi.fn();
+    const m = new FrameMonitor(slow);
+    feed(m, 50, 2);
+    feed(m, 16, 1);
+    feed(m, 50, 2);
     expect(slow).not.toHaveBeenCalled();
   });
 
-  it("a short hitch, or a gap while the tab was hidden, is not a slow screen", () => {
+  it("a sleeping or hidden screen is not a slow one", () => {
     const slow = vi.fn();
     const m = new FrameMonitor(slow);
-    m.frame(5000);
-    for (let i = 0; i < 5; i++) m.frame(120);
-    for (let t = 0; t < SLOW_WINDOW_MS * 2; t += 16) m.frame(16);
+    for (let i = 0; i < 20; i++) m.frame(5000);
     expect(slow).not.toHaveBeenCalled();
+    expect(m.latest).toBeNull();
+  });
+});
+
+describe("endless animations are light to draw (game-animation)", () => {
+  /** Names every endless animation that changes something the browser must repaint for. */
+  const heavy = (css: string): string[] => {
+    const allowed = new Set(["opacity", "transform", "translate", "rotate", "scale", "animation-timing-function"]);
+    const bad = new Set<string>();
+    for (const m of css.matchAll(/animation:([^;}]*)/g))
+      for (const one of m[1]!.split(/,(?![^(]*\))/)) {
+        if (!/\binfinite\b/.test(one)) continue;
+        for (const [, name, body] of css.matchAll(/@keyframes ([\w-]+)\s*\{((?:[^{}]*\{[^{}]*\})*)\s*\}/g)) {
+          if (!new RegExp(`(^|\\s)${name}(\\s|$)`).test(one)) continue;
+          for (const [, rules] of body!.matchAll(/\{([^{}]*)\}/g))
+            for (const rule of rules!.split(";")) if (rule.trim() && !allowed.has(rule.split(":")[0]!.trim())) bad.add(name!);
+        }
+      }
+    return [...bad];
+  };
+
+  it("none of the board's or phones' endless animations repaints", () => {
+    const css = readFileSync(join(__dirname, "../src/styles.css"), "utf8");
+    expect(css).toMatch(/@keyframes turn-glow/);
+    expect(heavy(css)).toEqual([]);
+  });
+
+  it("the check catches the old glow and names it", () => {
+    const old = `.placard.current { animation: turn-glow 2.4s ease-in-out infinite; }
+      @keyframes turn-glow { 0%, 100% { box-shadow: 0 0 0 0 rgba(0, 0, 0, 0); } 50% { box-shadow: 0 0 26px 8px rgba(0, 0, 0, 0.5); } }`;
+    expect(heavy(old)).toEqual(["turn-glow"]);
+  });
+
+  it("a vehicle's outline is on the part that does not move by itself", () => {
+    const css = readFileSync(join(__dirname, "../src/styles.css"), "utf8");
+    expect(css.match(/^\.token \{[^}]*\}/m)![0]).not.toContain("filter");
+    expect(css.match(/^\.token-look \{[^}]*\}/m)![0]).toContain("drop-shadow");
   });
 });
 

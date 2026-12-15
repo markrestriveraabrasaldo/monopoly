@@ -85,6 +85,44 @@ describe("winner celebration (finish-look-and-feel 4.2)", () => {
     expect(screen.getByText("Ben wins!")).toBeTruthy();
   });
 
+  it("extras left out: the parade, sign and confetti still play, with fewer pieces and no puffs", async () => {
+    stubAnimate();
+    const pub = ended(started(3), ["s2"]);
+    const step: Step = { kind: "celebrate", winners: ["s2"], reason: "timeLimit", ms: DUR.celebrate };
+    /** Pieces of confetti and sparks on screen at once, at most, and the puffs behind the parade. */
+    const count = async (trimmed: boolean) => {
+      vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "performance", "requestAnimationFrame", "cancelAnimationFrame"] });
+      const root = page(pub);
+      const canvas = document.createElement("canvas");
+      canvas.setAttribute("data-confetti", "");
+      root.appendChild(canvas);
+      const now = { paper: 0, sparks: 0 };
+      const most = { paper: 0, sparks: 0, puffs: 0, cars: 0 };
+      const g = { clearRect: () => Object.assign(now, { paper: 0, sparks: 0 }), fillRect: () => (most.paper = Math.max(most.paper, ++now.paper)), arc: () => (most.sparks = Math.max(most.sparks, ++now.sparks)), save() {}, restore() {}, translate() {}, rotate() {}, beginPath() {}, fill() {} };
+      canvas.getContext = (() => g) as unknown as typeof canvas.getContext;
+      const stage = new DomStage(() => root, { simple: () => false, onSlow: () => {}, view: () => pub, trimmed: () => trimmed });
+      const done = stage.play(step, 1);
+      for (let t = 0; t < 9000; t += 250) {
+        await vi.advanceTimersByTimeAsync(250);
+        most.puffs += root.querySelectorAll(".parade-puff").length;
+        most.cars = root.querySelectorAll(".parade-car").length;
+      }
+      await vi.advanceTimersByTimeAsync(step.ms);
+      await done;
+      vi.useRealTimers();
+      root.remove();
+      return most;
+    };
+    const full = await count(false);
+    const less = await count(true);
+    expect(less.cars).toBe(3);
+    expect(less.puffs).toBe(0);
+    expect(less.paper).toBeGreaterThan(0);
+    expect(less.paper / full.paper).toBeCloseTo(1 / 3, 1);
+    expect(less.sparks).toBeGreaterThan(0);
+    expect(less.sparks).toBeLessThan(full.sparks * 0.75);
+  });
+
   it("Simple: no parade and no confetti, but the plate, reason and standings", async () => {
     stubAnimate();
     const f = started(3);

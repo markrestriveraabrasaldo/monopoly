@@ -1,6 +1,8 @@
 import { PROTOCOL_VERSION } from "@mte/engine";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { act, renderHook } from "@testing-library/react";
 import { RoomConnection, type SocketFactory } from "../src/lib/net";
+import { useRoom } from "../src/lib/useRoom";
 
 class FakeSocket {
   static all: FakeSocket[] = [];
@@ -172,5 +174,41 @@ describe("connection layer (11.1)", () => {
     second.receive({ t: "state", public: { phase: "lobby" }, private: null, events: [], serverNow: 3 });
     expect(fresh).toEqual([true, false, true]);
     conn.close();
+  });
+});
+
+describe("the room's motion level (game-animation)", () => {
+  beforeEach(() => {
+    FakeSocket.all = [];
+    vi.useFakeTimers();
+  });
+  afterEach(() => vi.useRealTimers());
+
+  it("tells the saved level that arrives on connecting from one someone chooses, even the same one again", async () => {
+    const hello = { board: "b" };
+    const { result } = renderHook(() => useRoom("room", hello, factory));
+    const greet = (level: string | null) =>
+      act(() => {
+        const s = FakeSocket.all.at(-1)!;
+        s.open();
+        s.receive({ t: "welcome", role: "board", roomId: "room" });
+        s.receive({ t: "motion", level });
+      });
+    greet("full");
+    expect([result.current.motion, result.current.motionChosen]).toEqual(["full", 0]);
+    act(() => FakeSocket.all.at(-1)!.receive({ t: "motion", level: "full" }));
+    expect([result.current.motion, result.current.motionChosen]).toEqual(["full", 1]);
+    // Dropped and back: the same saved level is not a new choice, a different one is.
+    const reconnect = () =>
+      act(async () => {
+        FakeSocket.all.at(-1)!.drop();
+        await vi.advanceTimersByTimeAsync(20_000);
+      });
+    await reconnect();
+    greet("full");
+    expect(result.current.motionChosen).toBe(1);
+    await reconnect();
+    greet("simple");
+    expect([result.current.motion, result.current.motionChosen]).toEqual(["simple", 2]);
   });
 });

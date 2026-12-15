@@ -35,29 +35,66 @@ export function saveMotion(level: MotionLevel): void {
   }
 }
 
-/** Average frame time above this, over at least `windowMs` of animation, means the screen cannot keep up. */
+/** A typical frame above this, in each of `SLOW_WINDOWS` checks in a row, means the screen cannot keep up. */
 export const SLOW_FRAME_MS = 40;
+/** One check covers this much motion. */
 export const SLOW_WINDOW_MS = 2000;
+export const SLOW_WINDOWS = 3;
+/** Nothing is judged this soon after the page opened, while pictures and fonts are still arriving. */
+export const SETTLE_MS = 3000;
+/** A gap this long is a sleeping or hidden screen, not a slow one. */
+const GAP_MS = 1000;
 
-/** Watches frame times while something is moving and reports once when the screen is too slow. */
+/** The middle value: one long hiccup does not move it. */
+export function median(values: readonly number[]): number {
+  if (!values.length) return 0;
+  const s = [...values].sort((a, b) => a - b);
+  const mid = s.length >> 1;
+  return s.length % 2 ? s[mid]! : (s[mid - 1]! + s[mid]!) / 2;
+}
+
+/** What the last full check measured. */
+export interface Smoothness {
+  typicalMs: number;
+  slowestMs: number;
+}
+
+/**
+ * Watches frame times while something is moving. Each check uses the typical frame; three slow checks in a row
+ * report once, then counting starts again, so a board that is still slow is reported again later.
+ */
 export class FrameMonitor {
+  latest: Smoothness | null = null;
+  private window: number[] = [];
   private total = 0;
-  private frames = 0;
-  private fired = false;
-  constructor(private onSlow: () => void) {}
+  private slowInARow = 0;
+  constructor(private onSlow: (seen: Smoothness) => void) {}
 
   /** Feed the time since the previous frame, only while animating. */
   frame(deltaMs: number): void {
-    if (this.fired || !(deltaMs > 0) || deltaMs > 1000) return;
+    if (!(deltaMs > 0)) return;
+    if (deltaMs > GAP_MS) return this.skip();
+    this.window.push(deltaMs);
     this.total += deltaMs;
-    this.frames++;
-    if (this.total >= SLOW_WINDOW_MS) {
-      if (this.total / this.frames > SLOW_FRAME_MS) {
-        this.fired = true;
-        this.onSlow();
-      }
-      this.total = 0;
-      this.frames = 0;
-    }
+    if (this.total < SLOW_WINDOW_MS) return;
+    const seen = { typicalMs: median(this.window), slowestMs: Math.max(...this.window) };
+    this.latest = seen;
+    this.skip();
+    this.slowInARow = seen.typicalMs > SLOW_FRAME_MS ? this.slowInARow + 1 : 0;
+    if (this.slowInARow < SLOW_WINDOWS) return;
+    this.slowInARow = 0;
+    this.onSlow(seen);
+  }
+
+  /** Drops the unfinished check: the screen was hidden, asleep, paused or still loading. */
+  skip(): void {
+    this.window = [];
+    this.total = 0;
+  }
+
+  /** Starts the count of slow checks again, after the amount of motion changed. */
+  restart(): void {
+    this.skip();
+    this.slowInARow = 0;
   }
 }
