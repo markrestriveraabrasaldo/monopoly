@@ -278,6 +278,19 @@ importers:
         specifier: ^5.1.2
         version: 5.1.2(@types/node@26.6.12)(jsdom@31.0.1)(vite@8.4.2(@types/node@26.6.12)(esbuild@0.28.2))
 
+  tools/balance:
+    dependencies:
+      '@mte/engine':
+        specifier: workspace:*
+        version: link:../../packages/engine
+    devDependencies:
+      '@types/node':
+        specifier: ^24.0.0
+        version: 24.19.5
+      vitest:
+        specifier: ^5.1.2
+        version: 5.1.2(@types/node@24.19.5)(jsdom@31.0.1)(vite@8.4.2(@types/node@24.19.5)(esbuild@0.28.2))
+
   tools/tutorial-voice:
     devDependencies:
       '@types/node':
