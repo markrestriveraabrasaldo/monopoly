@@ -33,7 +33,7 @@ describe("board page and lobby (12.1)", () => {
     expect(within(screen.getByRole("list", { name: "How to play" })).getAllByRole("listitem").map((li) => li.querySelector("b")!.textContent)).toEqual([
       "1. Open it on a TV",
       "2. Scan to join",
-      "3. Buy, trade, earn",
+      "3. Buy and trade",
     ]);
   });
 

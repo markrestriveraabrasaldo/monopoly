@@ -142,12 +142,16 @@ export function TutorialLayer({
   status,
   root,
   onUnlock,
+  pausedNote,
+  controls,
 }: {
   t: TutorialState;
   line: Line;
   status: VoiceStatus | null;
   root: HTMLElement | null;
   onUnlock: () => void;
+  pausedNote?: string;
+  controls?: ReactNode;
 }) {
   const holes = useHoles(root, line);
   const chapter = CHAPTERS[t.chapter]!;
@@ -177,8 +181,9 @@ export function TutorialLayer({
           {t.lang === "tl" ? "Part" : "Chapter"} {t.chapter + 1} / {CHAPTERS.length}: {chapter.title[t.lang]}
         </p>
         <p className="tutorial-line">{line[t.lang]}</p>
-        {t.paused && <p className="tutorial-note">{t.lang === "tl" ? "Naka-pause muna ang tutorial. Puwede itong ituloy ng host sa phone niya." : "The tutorial is paused. The host can resume it from their phone."}</p>}
+        {t.paused && <p className="tutorial-note">{pausedNote ? pausedNote : t.lang === "tl" ? "Naka-pause muna ang tutorial. Puwede itong ituloy ng host sa phone niya." : "The tutorial is paused. The host can resume it from their phone."}</p>}
         {status === "failed" && <p className="tutorial-note">{t.lang === "tl" ? "Hindi ma-load ang boses, kaya captions muna." : "The voice could not load, so the tutorial shows captions only."}</p>}
+        {controls}
       </div>
       {status === "blocked" && (
         <button type="button" className="primary big tutorial-tap" onClick={onUnlock}>
@@ -200,6 +205,8 @@ export function TutorialBoard({
   onUnlockSound,
   narrator,
   side,
+  pausedNote,
+  controls,
 }: {
   t: TutorialState;
   sound: boolean;
@@ -207,6 +214,10 @@ export function TutorialBoard({
   onUnlockSound?: () => void;
   narrator?: Narrator;
   side?: ReactNode;
+  /** Said under the caption while paused; unless given, it points to the host's phone. */
+  pausedNote?: string;
+  /** Buttons under the caption, when the tour is not run from a host's phone. */
+  controls?: ReactNode;
 }) {
   const [root, setRoot] = useState<HTMLElement | null>(null);
   const { status, unlock } = useNarration(t, sound, onStep, narrator);
@@ -247,7 +258,7 @@ export function TutorialBoard({
         </aside>
       </div>
       <div className="route-stripe" aria-hidden="true" />
-      {line && <TutorialLayer t={t} line={line} status={status} root={root} onUnlock={() => (onUnlockSound?.(), unlock())} />}
+      {line && <TutorialLayer t={t} line={line} status={status} root={root} pausedNote={pausedNote} controls={controls} onUnlock={() => (onUnlockSound?.(), unlock())} />}
     </main>
   );
 }

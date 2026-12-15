@@ -3,6 +3,7 @@ import { formatClock } from "../components/Countdown";
 import { Hand } from "../phone/Hand";
 import { Manage } from "../phone/Manage";
 import { Session } from "../phone/Session";
+import { onResize } from "../lib/onResize";
 import { PHONE_TABS } from "../phone/tabs";
 import { Trade } from "../phone/Trade";
 import type { PhoneTab } from "../tutorial/script";
@@ -40,9 +41,7 @@ export function TutorialPhone({ scene, tab, press, drafting = false, label }: { 
       const up = Math.max(0, bottom - box.clientHeight);
       el.style.top = `${-up}px`;
     };
-    fit();
-    window.addEventListener("resize", fit);
-    return () => window.removeEventListener("resize", fit);
+    return onResize(box, fit);
   });
 
   return (
