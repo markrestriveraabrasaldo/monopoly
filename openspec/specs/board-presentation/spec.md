@@ -171,3 +171,40 @@ The board SHALL show a badge with the release card's logo on the card of each pl
 #### Scenario: A full room
 - **WHEN** 8 players are in the game and one of them holds both cards
 - **THEN** the badge fits beside their signs without covering their name or count
+
+### Requirement: Start page
+The start page SHALL show the game's title as on the board, what the game is, how to play in three steps and a picture of the game, and SHALL fit a television without scrolling. Movement on it SHALL stop for anyone who asked their device for reduced motion.
+
+#### Scenario: A newcomer reads the page
+- **WHEN** the start page opens
+- **THEN** it says to open it on a TV, to scan to join with a phone, and to buy and trade
+
+#### Scenario: Small screens
+- **WHEN** the page opens on a laptop, a 4:3 screen or a phone
+- **THEN** no button, text or picture covers another, except the phone drawn over the board's corner
+
+### Requirement: Last champion
+The start page SHALL name who won the last finished game shown in this browser, with their final worth when there was one winner. A game closed before it ended SHALL NOT change it.
+
+#### Scenario: After a finished game
+- **WHEN** a game ends with a winner and the start page opens in the same browser
+- **THEN** it shows the winner's nickname and final worth
+
+#### Scenario: A shared win
+- **WHEN** two players share the win
+- **THEN** both are named and no amount is shown
+
+### Requirement: Answers in the rematch lobby
+In a rematch lobby the board SHALL show each invited player's answer: in, deciding or not this time. It SHALL say who still has to answer on their phone and that only new players scan. An invitation SHALL NOT hold a seat or stop the host from starting.
+
+#### Scenario: Different answers
+- **WHEN** Ben is in, Ana has not answered and Carla said no
+- **THEN** the board shows Ben as "In", Ana as "Deciding" and Carla dimmed as "Not this time", says "2 are in", asks Ana to answer on their phone, and says "New player? Scan" over the QR code
+
+#### Scenario: Someone never answers
+- **WHEN** two players are in, Ana never answers, and the host starts
+- **THEN** the game starts without Ana, and Ana's phone says it has started
+
+#### Scenario: New players fill the room
+- **WHEN** eight players are in and an invited player is not
+- **THEN** the board shows the eight seats, and the invited player's phone says the room is full
