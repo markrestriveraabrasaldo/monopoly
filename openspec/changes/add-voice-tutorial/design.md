@@ -37,7 +37,7 @@ The room stores `tutorial: { playing, paused, chapter, step, lang, tips }` in it
 Who advances steps: the board does. When a line ends, the board sends `{t:"tutorialStep", chapter, step}`; the room accepts it only from a board connection and only if it is the next step of the current state, so two boards cannot skip ahead twice. If no board is connected, the tour stays on its step.
 
 ### 4. Playing a step on the board
-A `TutorialLayer` over the board dims everything with a mask cut around the target's rectangle, draws a soft yellow outline, and shows the caption at the bottom. The phone chapter shows a drawn phone (reusing the phone's real tab labels) in the centre. Audio plays through one `HTMLAudioElement`; while it plays, the music player's volume drops (`game-sound` change). If the file errors, the step uses a timer of about 60 ms per character, minimum 2.5 s, and the layer says the voice could not load.
+A `TutorialLayer` over the board dims everything with a mask cut around the target's rectangle, draws a soft yellow outline, and shows the caption at the bottom, or in the middle or at the top when the bottom would cover what is lit. The phone chapter shows a drawn phone (reusing the phone's real tab labels) in the centre. Audio plays through one `HTMLAudioElement`; while it plays, the music player's volume drops (`game-sound` change). If the file errors, the step uses a timer of about 60 ms per character, minimum 2.5 s, and the layer says the voice could not load.
 
 ### 5. Phones
 In the lobby, phones show the current chapter name and, for the host, the controls card (play/pause, previous, next, stop, language, tips). During the phone chapter, each phone adds a highlight ring to the tab named by the current step.

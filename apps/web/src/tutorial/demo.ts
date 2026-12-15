@@ -5,7 +5,7 @@ import { apply, createGame, publicView, type Action, type GameState, type Public
  * houses on the sky-blue set, and the clock running. Built with the real rules engine, so it looks exactly like
  * a game, but it is never sent anywhere and holds no real player's data.
  */
-export function demoView(): PublicView {
+export function demoView(skyBlueUnowned = false): PublicView {
   let s: GameState = createGame(0);
   const act = (actor: string | null, action: Action, random = () => 0.9999) => {
     const r = apply(s, action, { actor, now: 0, random });
@@ -18,7 +18,7 @@ export function demoView(): PublicView {
   const own = (seat: string, squares: number[], level = 0) => {
     for (const i of squares) s.properties[i] = { owner: seat, level, mortgaged: false };
   };
-  own("d2", [7, 8, 10], 2);
+  if (!skyBlueUnowned) own("d2", [7, 8, 10], 2);
   own("d1", [1, 6, 16]);
   own("d2", [11]);
   s.properties[15] = { owner: "d1", level: 0, mortgaged: true };

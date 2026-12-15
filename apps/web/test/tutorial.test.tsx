@@ -1,7 +1,8 @@
 import { TIP_IDS, TUTORIAL_CHAPTER_STEPS, TUTORIAL_DEFAULT, type ClientMessage, type GameEvent, type TutorialState } from "@mte/engine";
 import { act, fireEvent, render, renderHook, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { DrawnPhone, nextStep, targetSelectors, TutorialBoard } from "../src/board/Tutorial";
+import { captionSpot, DrawnPhone, nextStep, targetSelectors, TutorialBoard } from "../src/board/Tutorial";
+import { demoView } from "../src/tutorial/demo";
 import { TIP_LATE_MS, tipsFor, useTips } from "../src/board/useTips";
 import type { RoomSnapshot } from "../src/lib/net";
 import { TutorialCard } from "../src/phone/TutorialCard";
@@ -418,5 +419,28 @@ describe("phones (4.1, 4.2)", () => {
     expect(lit()).toBe("Properties");
     rerender(<TutorialCard t={playing({ chapter: 2, step: 0 })} isHost={false} send={vi.fn()} />);
     expect(document.querySelector(".tutorial-tabs")).toBeNull();
+  });
+});
+
+describe("where the caption sits", () => {
+  const screen = { w: 1920, h: 1080 };
+  const caption = { w: 1500, h: 200 };
+  it("stays at the bottom unless it would cover the lit square, then moves away from it", () => {
+    expect(captionSpot([{ x: 1700, y: 20, w: 200, h: 60 }], caption, screen)).toBe("bottom");
+    expect(captionSpot([{ x: 250, y: 930, w: 100, h: 140 }], caption, screen)).toBe("middle");
+    // Two squares, one on the bottom row and one on the top row.
+    expect(captionSpot([{ x: 250, y: 930, w: 100, h: 140 }, { x: 250, y: 20, w: 100, h: 140 }], caption, screen)).toBe("middle");
+    expect(captionSpot([], caption, screen)).toBe("bottom");
+  });
+});
+
+describe("the example board matches what the line says", () => {
+  it("shows Sampaloc for sale while the tour explains buying, and owned afterwards", () => {
+    expect(demoView(true).properties[7]!.owner).toBeNull();
+    expect(demoView().properties[7]!.owner).toBe("d2");
+  });
+  it("draws the Properties screen when that tab is lit", () => {
+    const { container } = render(<DrawnPhone tab="manage" lang="en" />);
+    expect(container.textContent).toContain("Your properties");
   });
 });

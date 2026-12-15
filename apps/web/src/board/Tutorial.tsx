@@ -2,11 +2,11 @@ import { TUTORIAL_CHAPTER_STEPS, type TutorialState } from "@mte/engine";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Die } from "../components/Die";
 import { PHONE_TABS } from "../phone/tabs";
-import { CHAPTERS, type Lang, type Line, type Target } from "../tutorial/script";
+import { CHAPTERS, type Lang, type Line, type PhoneTab, type Target } from "../tutorial/script";
 import { DEMO_HISTORY, demoView } from "../tutorial/demo";
 import { Narrator, type VoiceStatus } from "../tutorial/narrator";
 import { Board } from "./Board";
-import { SideHeader } from "./BoardApp";
+import { SideHeader, TitleSign } from "./BoardApp";
 import { History } from "./History";
 import { PlayerList } from "./PlayerList";
 
@@ -71,7 +71,8 @@ export function targetSelectors(target: Target): string[] {
     case "board":
       return ["[data-board]"];
     case "phone":
-      return [target.tab ? `[data-tutorial-phone] [data-tab="${target.tab}"]` : "[data-tutorial-phone]"];
+      // The whole phone stays lit, and the tab the line is about has its own ring on it.
+      return ["[data-tutorial-phone]"];
   }
 }
 
@@ -109,15 +110,72 @@ function useHoles(root: HTMLElement | null, target: Target | null): Hole[] {
   return holes;
 }
 
+export type CaptionSpot = "bottom" | "middle" | "top";
+
+/** Where the caption hides the least of what is lit: at the bottom unless that covers it, then the middle or the top. */
+export function captionSpot(holes: Hole[], caption: { w: number; h: number }, screen: { w: number; h: number }): CaptionSpot {
+  const x = (screen.w - caption.w) / 2;
+  const gap = screen.h * 0.03;
+  const tops: [CaptionSpot, number][] = [
+    ["bottom", screen.h - gap - caption.h],
+    ["middle", (screen.h - caption.h) / 2],
+    ["top", gap],
+  ];
+  const covered = (y: number) =>
+    holes.reduce((sum, o) => sum + Math.max(0, Math.min(o.x + o.w, x + caption.w) - Math.max(o.x, x)) * Math.max(0, Math.min(o.y + o.h, y + caption.h) - Math.max(o.y, y)), 0);
+  let best = tops[0]!;
+  for (const t of tops) if (covered(t[1]) < covered(best[1]) * 0.8) best = t;
+  return best[0];
+}
+
+/** What the drawn phone shows on each tab, so the tour looks like the phone in the player's hand. */
+function PhoneScreen({ tab }: { tab: PhoneTab | null }) {
+  if (tab === "manage")
+    return (
+      <>
+        <p className="dp-head">Your properties</p>
+        {["Sampaloc", "Quiapo"].map((n) => (
+          <span key={n} className="dp-prop">
+            <i />
+            {n}
+          </span>
+        ))}
+        <span className="dp-btn">Build</span>
+        <span className="dp-btn">Mortgage</span>
+      </>
+    );
+  if (tab === "trade")
+    return (
+      <>
+        <p className="dp-head">Trades</p>
+        <span className="dp-btn">Trade with Nena</span>
+        <span className="dp-btn primary">Send offer</span>
+      </>
+    );
+  if (tab === "options")
+    return (
+      <>
+        <p className="dp-head">Options</p>
+        <span className="dp-btn">Pause game</span>
+        <span className="dp-btn">Leave game</span>
+      </>
+    );
+  return (
+    <>
+      <p className="dp-cash">₱15,000</p>
+      <p className="dp-turn">It's your turn.</p>
+      <span className="dp-btn primary">Roll dice</span>
+      <span className="dp-btn">End turn</span>
+    </>
+  );
+}
+
 /** The phone as the board draws it in the phone chapter: the real tab labels, one of them lit. */
-export function DrawnPhone({ tab, lang }: { tab: string | null; lang: Lang }) {
+export function DrawnPhone({ tab, lang }: { tab: PhoneTab | null; lang: Lang }) {
   return (
     <div className="drawn-phone" data-tutorial-phone aria-label={lang === "tl" ? "Halimbawang telepono" : "Example phone"}>
       <div className="dp-screen">
-        <p className="dp-cash">₱15,000</p>
-        <p className="dp-turn">It's your turn.</p>
-        <span className="dp-btn primary">Roll dice</span>
-        <span className="dp-btn">End turn</span>
+        <PhoneScreen tab={tab} />
       </div>
       <nav className="dp-tabs">
         {PHONE_TABS.map(([id, label]) => (
@@ -145,6 +203,11 @@ export function TutorialLayer({
 }) {
   const holes = useHoles(root, line.target);
   const chapter = CHAPTERS[t.chapter]!;
+  const box = useRef<HTMLDivElement | null>(null);
+  const [spot, setSpot] = useState<CaptionSpot>("bottom");
+  useLayoutEffect(() => {
+    if (box.current) setSpot(captionSpot(holes, { w: box.current.offsetWidth, h: box.current.offsetHeight }, { w: window.innerWidth, h: window.innerHeight }));
+  }, [holes, line, t.lang, t.paused, status]);
   return (
     <div className="tutorial-layer" data-tutorial>
       <svg className="tutorial-dim" width="100%" height="100%" aria-hidden="true">
@@ -161,13 +224,13 @@ export function TutorialLayer({
       {holes.map((h, i) => (
         <div key={i} className="tutorial-ring" data-lit style={{ left: h.x, top: h.y, width: h.w, height: h.h }} />
       ))}
-      <div className="tutorial-caption" role="status" aria-live="polite">
+      <div ref={box} className={`tutorial-caption at-${spot}`} role="status" aria-live="polite">
         <p className="tutorial-chapter">
           {t.lang === "tl" ? "Kabanata" : "Chapter"} {t.chapter + 1} / {CHAPTERS.length}: {chapter.title[t.lang]}
         </p>
         <p className="tutorial-line">{line[t.lang]}</p>
         {t.paused && <p className="tutorial-note">{t.lang === "tl" ? "Naka-pause ang tutorial. Maaari itong ituloy ng host sa kanyang telepono." : "The tutorial is paused. The host can resume it from their phone."}</p>}
-        {status === "failed" && <p className="tutorial-note">The voice could not load, so the tutorial shows captions only.</p>}
+        {status === "failed" && <p className="tutorial-note">{t.lang === "tl" ? "Hindi mai-load ang boses, kaya mga caption lamang ang ipakikita." : "The voice could not load, so the tutorial shows captions only."}</p>}
       </div>
       {status === "blocked" && (
         <button type="button" className="primary big tutorial-tap" onClick={onUnlock}>
@@ -194,10 +257,12 @@ export function TutorialBoard({
   narrator?: Narrator;
   side?: ReactNode;
 }) {
-  const pub = useMemo(demoView, []);
   const [root, setRoot] = useState<HTMLElement | null>(null);
   const { status, unlock } = useNarration(t, sound, onStep, narrator);
   const line = currentLine(t);
+  // The line about buying needs a place nobody owns yet, with its price showing.
+  const buying = line?.id === "property-1";
+  const pub = useMemo(() => demoView(buying), [buying]);
   const phoneTab = line?.target.kind === "phone" ? line.target.tab : undefined;
   // Any tap on the board turns the sound on when the browser held it back.
   useEffect(() => {
@@ -217,7 +282,7 @@ export function TutorialBoard({
             <DrawnPhone tab={phoneTab} lang={t.lang} />
           ) : (
             <div className="tutorial-center">
-              <h1 className="tutorial-title">Manila Tycoon Exposed</h1>
+              <TitleSign />
               <div className="dice-big" aria-label="Dice" data-tutorial-dice>
                 <Die n={3} />
                 <Die n={4} />
