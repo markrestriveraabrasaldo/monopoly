@@ -14,13 +14,20 @@ function describeBundle(b: Bundle): string {
   return parts.length ? parts.join(", ") : "nothing";
 }
 
-/** Trade screen: the incoming or outgoing offer (only for its two parties), and a form to make one. */
-export function Trade({ pub, priv, act }: PhoneProps) {
+interface Draft {
+  to: string;
+  give: Bundle;
+  get: Bundle;
+  counter: boolean;
+}
+
+/** Trade screen: the incoming or outgoing offer (only for its two parties), and a form to make one. `start` opens the form already filled in (the tutorial's example). */
+export function Trade({ pub, priv, act, start }: PhoneProps & { start?: Draft }) {
   const confirm = useConfirm();
   const { run, busy, error } = useAction(act);
   const name = nameOf(pub);
   const offer = priv.offer;
-  const [draft, setDraft] = useState<{ to: string; give: Bundle; get: Bundle; counter: boolean } | null>(null);
+  const [draft, setDraft] = useState<Draft | null>(start ?? null);
   const others = pub.players.filter((p) => p.inGame && p.id !== priv.seat);
   const disabled = busy || pub.paused || pub.phase !== "playing";
 

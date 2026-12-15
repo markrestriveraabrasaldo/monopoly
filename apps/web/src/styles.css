@@ -876,3 +876,32 @@ p.setting-hint { margin: 0.2rem 0 0.5rem; }
 .sc-car svg { display: block; width: 100%; height: auto; }
 .sc-motion .coin { margin: 0; }
 .sc-paper { width: calc(16 * var(--u)); height: calc(8 * var(--u)); }
+/* Voice tutorial (add-voice-tutorial) */
+.tutorial-layer { position: fixed; inset: 0; z-index: 40; pointer-events: none; }
+.tutorial-dim { position: absolute; inset: 0; }
+.tutorial-ring { position: absolute; border: 0.35vw solid var(--yellow); border-radius: 14px; box-shadow: 0 0 0 0.3vw var(--ink), 0 0 2.4vw rgba(242, 194, 48, 0.75); transition: left 450ms ease, top 450ms ease, width 450ms ease, height 450ms ease; }
+.tutorial-caption { position: absolute; left: 50%; bottom: 3vh; transform: translateX(-50%); width: min(78vw, 1500px); background: var(--cream); color: var(--ink); border: 0.3vw solid var(--ink); border-radius: 1.2vw; box-shadow: 0 0.5vw 0 var(--ink); padding: 1vw 1.8vw; text-align: center; }
+.tutorial-caption.at-middle { bottom: auto; top: 50%; transform: translate(-50%, -50%); }
+.tutorial-caption.at-top { bottom: auto; top: 3vh; }
+.tutorial-chapter { margin: 0 0 0.3vw; font-family: var(--sign); letter-spacing: 0.04em; color: var(--red); font-size: clamp(14px, 1.2vw, 30px); text-transform: uppercase; }
+.tutorial-line { margin: 0; font-size: clamp(18px, 1.75vw, 44px); font-weight: 800; line-height: 1.3; }
+.tutorial-note { margin: 0.5vw 0 0; font-size: clamp(14px, 1.1vw, 28px); color: var(--muted); }
+.tutorial-tap { position: absolute; top: 4vh; left: 50%; transform: translateX(-50%); pointer-events: auto; font-size: clamp(18px, 1.6vw, 40px); }
+.drawn-phone { height: 100%; max-height: 56vh; align-self: center; margin-bottom: auto; aspect-ratio: 9 / 16; background: var(--ink); border-radius: 2vw; padding: 0.6vw; display: flex; flex-direction: column; gap: 0.5vw; box-shadow: 0 0.6vw 0 #0006; }
+.dp-screen { position: relative; flex: 1; min-height: 0; overflow: hidden; background: var(--teal); border-radius: 1.3vw; }
+.dp-page { position: absolute; left: 0; top: 0; max-width: none; min-height: 0; margin: 0; padding: 0.5rem 0.5rem 0; transform-origin: 0 0; text-align: left; font-size: 16px; }
+.dp-page [data-press] { outline: 5px solid var(--red); outline-offset: 3px; opacity: 1; }
+/* In the tour the spotlight already dims the board, and the example ping stays still while the voice explains it. */
+.tutorial-page .ping-square { box-shadow: none; }
+.tutorial-page .ping-square, .tutorial-page .ping-plate { animation: none; }
+.dp-tabs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.3vw; }
+.dp-tab { text-align: center; font-family: var(--sign); text-transform: uppercase; font-size: clamp(9px, 0.8vw, 20px); color: var(--cream); border: 0.15vw solid var(--cream); border-radius: 0.5vw; padding: 0.35vw 0.1vw; background: var(--teal-dark); }
+.dp-tab.lit { background: var(--yellow); color: var(--ink); box-shadow: 0 0 0 0.25vw var(--red), 0 0 1.2vw 0.3vw rgba(242, 194, 48, 0.9); }
+.tip-caption { position: fixed; left: 50%; bottom: 3vh; transform: translateX(-50%); z-index: 35; max-width: min(70vw, 1300px); background: var(--cream); border: 0.3vw solid var(--ink); border-radius: 1vw; box-shadow: 0 0.4vw 0 var(--ink); padding: 0.8vw 1.4vw; font-size: clamp(16px, 1.5vw, 38px); font-weight: 800; }
+.tip-label { font-family: var(--sign); text-transform: uppercase; background: var(--red); color: var(--cream); border-radius: 0.4vw; padding: 0 0.5em; margin-right: 0.4em; }
+.tutorial-card .tutorial-controls { display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; }
+.tutorial-tabs { position: static; display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.3rem; margin: 0.5rem 0; }
+.tutorial-tab { text-align: center; font-size: 0.82rem; font-family: var(--sign); text-transform: uppercase; border: 3px solid var(--ink); border-radius: 10px; padding: 0.4rem 0; background: var(--cream); }
+.tutorial-tab.lit { background: var(--yellow); box-shadow: 0 0 0 4px var(--red); }
+@media (prefers-reduced-motion: reduce) { .tutorial-ring { transition: none; } }
+.tutorial-card .tutorial-controls .wide { grid-column: 1 / -1; }
