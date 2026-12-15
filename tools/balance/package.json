@@ -1,0 +1,18 @@
+{
+  "name": "@mte/balance",
+  "private": true,
+  "type": "module",
+  "description": "Developer tool: plays many full games with the real rules to see how strong each colour is. Never part of the build or the game.",
+  "scripts": {
+    "sim": "node --import ./hooks.mjs run.ts",
+    "test": "vitest run",
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@mte/engine": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "vitest": "^5.1.2"
+  }
+}
