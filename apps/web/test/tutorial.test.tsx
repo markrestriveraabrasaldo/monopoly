@@ -5,7 +5,7 @@ import { captionSpot, lineSelectors, nextStep, TutorialBoard } from "../src/boar
 import { sceneFor } from "../src/tutorial/demo";
 import { TIP_LATE_MS, tipsFor, useTips } from "../src/board/useTips";
 import type { RoomSnapshot } from "../src/lib/net";
-import { TutorialCard } from "../src/phone/TutorialCard";
+import { TutorialBox, TutorialCard } from "../src/phone/TutorialCard";
 import { isDucked, setDucked } from "../src/sound/duck";
 import { Music, MUSIC_LEVEL } from "../src/sound/music";
 import { CHAPTERS, TIPS, allLines } from "../src/tutorial/script";
@@ -414,7 +414,8 @@ describe("first-time tips (3.4)", () => {
 describe("phones (4.1, 4.2)", () => {
   it("the host sees the controls and taps send the right messages", () => {
     const send = vi.fn<(m: ClientMessage) => void>();
-    const { rerender } = render(<TutorialCard t={TUTORIAL_DEFAULT} isHost send={send} />);
+    const { rerender } = render(<TutorialBox t={TUTORIAL_DEFAULT} send={send} />);
+    expect(screen.getByText("New players?")).toBeTruthy();
     // Play asks for the language first. Nothing is sent until one is picked, and Cancel goes back.
     fireEvent.click(screen.getByRole("button", { name: "Play tutorial" }));
     expect(screen.getByText("Which language should the tutorial use?")).toBeTruthy();
@@ -426,7 +427,7 @@ describe("phones (4.1, 4.2)", () => {
       fireEvent.click(screen.getByRole("button", { name }));
       expect(send.mock.calls.map((c) => c[0])).toEqual([{ t: "tutorialLang", lang }, { t: "tutorial", cmd: "start" }]);
     }
-    rerender(<TutorialCard t={playing({ chapter: 2 })} isHost send={send} />);
+    rerender(<TutorialBox t={playing({ chapter: 2 })} send={send} />);
     expect(screen.getByText("Now playing chapter 3 of 8: Your turn")).toBeTruthy();
     for (const [name, cmd] of [
       ["Pause", "pause"],
@@ -437,9 +438,15 @@ describe("phones (4.1, 4.2)", () => {
       fireEvent.click(screen.getByRole("button", { name }));
       expect(send).toHaveBeenLastCalledWith({ t: "tutorial", cmd });
     }
-    rerender(<TutorialCard t={playing({ chapter: 2, paused: true })} isHost send={send} />);
+    rerender(<TutorialBox t={playing({ chapter: 2, paused: true })} send={send} />);
+    expect(screen.getByText("Paused at chapter 3 of 8: Your turn")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Resume" }));
     expect(send).toHaveBeenLastCalledWith({ t: "tutorial", cmd: "resume" });
+    // After the tour the offer is back, not the language question.
+    rerender(<TutorialBox t={TUTORIAL_DEFAULT} send={send} />);
+    expect(screen.getByText("New players?")).toBeTruthy();
+    rerender(<TutorialCard t={TUTORIAL_DEFAULT} isHost send={send} />);
+    expect(screen.getByRole("heading", { name: "Tutorial settings" })).toBeTruthy();
     fireEvent.change(screen.getByLabelText("Language"), { target: { value: "tl" } });
     expect(send).toHaveBeenLastCalledWith({ t: "tutorialLang", lang: "tl" });
     fireEvent.click(screen.getByLabelText("Short tips during the game"));

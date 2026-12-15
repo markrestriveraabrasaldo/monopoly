@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import type { MusicCommand } from "@mte/engine";
+import type { ClientMessage, MusicCommand } from "@mte/engine";
 import { ConfirmProvider } from "../components/ConfirmDialog";
 import { formatClock, useCountdown } from "../components/Countdown";
 import { gameClockRunning, turnTimerRunning } from "../lib/clocks";
@@ -20,7 +20,7 @@ import { GoingOut, PhoneMomentCard, ResultScreen, usePhoneMoment } from "./Momen
 import { heldTokens, RematchAsk, RematchInvite, TvAsk } from "./Rematch";
 import { Session } from "./Session";
 import { PHONE_TABS } from "./tabs";
-import { TutorialCard } from "./TutorialCard";
+import { TutorialBox, TutorialCard } from "./TutorialCard";
 import { Trade } from "./Trade";
 import { PropertyCard } from "./PropertyCard";
 import type { Tab } from "./types";
@@ -177,12 +177,16 @@ export function PhoneApp({ roomId, joinSecret, moveCode }: { roomId: string; joi
   }
 
   if (pub.phase === "lobby") {
+    const tut = room.tutorial;
+    const send = (m: ClientMessage) => room.conn!.send(m);
     return (
-      <main className="phone">
-        <ConnectionBar status={room.status} />
-        <Lobby pub={pub} seat={priv.seat} act={act} music={hostMusic} invited={room.invited} />
-        {room.tutorial && <TutorialCard t={room.tutorial} isHost={pub.host === priv.seat} send={(m) => room.conn!.send(m)} />}
-      </main>
+      <ConfirmProvider>
+        <main className="phone">
+          <ConnectionBar status={room.status} />
+          <Lobby pub={pub} seat={priv.seat} act={act} music={hostMusic} invited={room.invited} touring={!!tut?.playing} tutorial={tut && <TutorialBox t={tut} send={send} />} />
+          {tut && <TutorialCard t={tut} isHost={pub.host === priv.seat} send={send} />}
+        </main>
+      </ConfirmProvider>
     );
   }
 
