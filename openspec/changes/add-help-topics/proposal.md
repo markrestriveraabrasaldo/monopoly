@@ -50,7 +50,7 @@ None.
 - `apps/web`: the Options page, a new help page and its text, styles, and playing a recording on a phone.
 - `tools/tutorial-voice`: also makes the new line. It is about 400 characters for both languages.
 - No change to the engine, the server or the protocol.
-- **Depends on PR 21** (voice tutorial) for the recordings and the Taglish script. Build this after PR 21 is merged.
+- **Depends on PR 21** (voice tutorial) for the recordings and the Taglish script. It is built on top of that branch, and PR 21 merges first.
 - **PR 22** (28 places) adds a fourth station. The amounts are read from the game's own content, so the fourth row appears by itself.
 
 ## What can go wrong

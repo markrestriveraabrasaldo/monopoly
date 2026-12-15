@@ -925,7 +925,7 @@ p.setting-hint { margin: 0.2rem 0 0.5rem; }
 .help-open + h2 { margin-top: 1rem; }
 .help-step { display: flex; gap: 0.7rem; padding: 0.65rem 0; border-top: 2px solid #eadfca; }
 .help-step:first-child { border: 0; }
-.phone .help .help-step p { margin: 0.1rem 0 0; font-size: 0.95rem; line-height: 1.35; }
+.phone .help .help-step p { margin: 0.2rem 0; font-size: 0.95rem; line-height: 1.35; }
 .help-num { flex: none; width: 30px; height: 30px; border-radius: 8px; background: var(--red); color: var(--cream); border: 3px solid var(--ink); display: grid; place-items: center; font-family: var(--display); font-size: 14px; }
 .help-die { flex: none; width: 34px; height: 34px; }
 .help-die rect { fill: var(--cream); stroke: var(--ink); stroke-width: 6; }
@@ -935,7 +935,7 @@ p.setting-hint { margin: 0.2rem 0 0.5rem; }
 .help-dice em { font-style: normal; font-weight: 800; margin-left: 6px; }
 .help-note { background: var(--yellow); border: 3px solid var(--ink); border-radius: 12px; padding: 0.55rem 0.8rem; line-height: 1.35; }
 .help-table { width: 100%; border-collapse: collapse; }
-.help-table td { padding: 0.5rem 0; border-top: 2px solid #eadfca; font-weight: 700; text-align: left; }
+.help-table td { padding: 0.5rem 0; border: 0; border-top: 2px solid #eadfca; font-weight: 700; text-align: left; }
 .help-table tr:first-child td { border-top: 0; }
 .help-table td:last-child { white-space: nowrap; text-align: right; font-family: var(--display); font-weight: 400; }
 .help-plain { color: var(--blue); }
@@ -946,3 +946,9 @@ p.setting-hint { margin: 0.2rem 0 0.5rem; }
 .help-cards u { width: 18px; height: 24px; border: 3px solid var(--ink); border-radius: 4px; background: var(--cream); }
 .help-cards .transit { background: var(--blue); }
 .help-turn { display: flex; align-items: center; justify-content: center; gap: 0.8rem; font-weight: 800; }
+/* The smallest phones: the station and utility rows still fit on one line. */
+@media (max-width: 350px) {
+  .help-cards { width: 62px; }
+  .help-cards u { width: 14px; }
+  .help-table td:last-child { font-size: 0.86rem; }
+}
