@@ -1,16 +1,16 @@
 ## ADDED Requirements
 
-### Requirement: Invited players in the lobby
-In a rematch lobby the board SHALL show who has joined, who was invited and has not joined yet, and that invited players use their phones and only new players scan. An invitation SHALL NOT hold a seat or stop the host from starting.
+### Requirement: Answers in the rematch lobby
+In a rematch lobby the board SHALL show each invited player's answer: in, deciding or not this time. It SHALL say who still has to answer on their phone and that only new players scan. An invitation SHALL NOT hold a seat or stop the host from starting.
 
-#### Scenario: Waiting for answers
-- **WHEN** Mark has joined and Ben and Ana were invited
-- **THEN** the board shows Mark's seat, "Ben: rematch?" and "Ana: rematch?", tells them to look at their phones, and says "New player? Scan"
+#### Scenario: Different answers
+- **WHEN** Ben is in, Ana has not answered and Carla said no
+- **THEN** the board shows Ben as "In", Ana as "Deciding" and Carla dimmed as "Not this time", says "2 are in", asks Ana to answer on their phone, and says "New player? Scan" over the QR code
 
-#### Scenario: Starting without someone
-- **WHEN** two players have joined and an invited player has not answered
-- **THEN** the host can start the game
+#### Scenario: Someone never answers
+- **WHEN** two players are in, Ana never answers, and the host starts
+- **THEN** the game starts without Ana, and Ana's phone says it has started
 
 #### Scenario: New players fill the room
-- **WHEN** eight players have joined and an invited player has not
-- **THEN** the board shows the eight seats and no open invitation
+- **WHEN** eight players are in and an invited player is not
+- **THEN** the board shows the eight seats, and the invited player's phone says the room is full

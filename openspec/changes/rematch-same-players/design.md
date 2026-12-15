@@ -2,19 +2,21 @@
 
 ## How it works
 
-1. The host taps "Play again with everyone", which asks the room for a rematch, or someone presses "New game" on the board.
-2. The room tells the board. The board creates a room as today, now with the old game's settings, and keeps its keys.
-3. Before it leaves, the board sends the new room's id and join code to the old room. The old room checks the sender is its board and the game has ended, stores the first invitation only, and sends it to every seated phone. Phones that connect later get it after their welcome.
-4. "Join the rematch" opens the new room in the same tab and joins with the same name and vehicle. If that is refused, the join screen opens with the name filled in.
+1. The host taps "Play again". The old room checks it is the host's seat, and that the game is being played (with the confirmation) or has ended.
+2. The old room creates the new room itself, server to server, with the same settings and a list of invited players. The new room seats the host at once. Only then is a running game closed, without a winner.
+3. The old room sends the host's phone its new seat, the board its new address and key, and every other phone an invitation with its own one-time pass. It keeps all this, so a phone or board that connects later gets it too.
+4. "Yes, I'm in!" opens the new room in the same tab and uses the pass to take a seat with the same name and vehicle. "Not this time" uses it to say no. The pass still works for changing a no into a yes until the game starts.
+5. The new room shows the answers to the board and to the seated phones until the game starts, then forgets them.
 
 ## Decisions
 
-- **A new room, not a reset of the old one.** Every game then starts clean, as today, and a late phone can still see its old result. Resetting would have to clear seats, secrets, journal and clocks safely.
-- **The old room delivers the invitation.** Phones are already connected to it, so no scan is needed.
-- **First to join is the host.** Keeping the same host would need proof passed between rooms. The host's own phone joins at once after "Play again", so in practice the host stays the host.
-- **The TV remembers who was invited** only to draw their seats. It comes from the old game's public player list and is not sent to the new room.
-- **"Not this time" stays on that phone.** The phone keeps showing its result and can still change its mind.
+- **The old room creates the new one**, not the board. A rematch is the host's, it works while the TV is asleep, and a double tap cannot open two rooms.
+- **A new room, not a reset of the old one.** Every game starts clean, as today, and a late phone can still see its old result.
+- **The host is seated first**, so the host cannot change by someone else being faster.
+- **Seats are not held.** An invited player's name and vehicle are kept for them until the game starts, unless eight others have joined.
+- **Results first.** The host sees the result screen as today, with "Play again" on it. The rematch screens open from there, and "See results" goes back.
+- **The host role after the end.** Today it passes on only while a game runs; it now also does on the result screen.
 
 ## Risks
 
-Each item under "What can go wrong" has a scenario in the specs. Accepted: an invited player who never answers stays shown as invited until the game starts.
+Each item under "What can go wrong" has a scenario in the specs or a test in the tasks. Accepted: an invited player who never answers shows as "Deciding" until the game starts.
