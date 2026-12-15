@@ -36,6 +36,12 @@ describe("board page and lobby (12.1)", () => {
     expect(screen.getByText("Ben")).toBeTruthy();
     expect(screen.getByText("host")).toBeTruthy();
   });
+
+  it("reminds the room to stop the TV from going idle", () => {
+    render(<LobbyBoard pub={lobby(2).pub()} link="https://game.test/#/join/r/s" />);
+    const note = screen.getByRole("complementary", { name: "Keep the TV on" });
+    for (const t of ["Turn off its screen saver first", "screen saver, sleep timer or auto power off", "wake it with the remote"]) expect(note.textContent).toContain(t);
+  });
 });
 
 describe("board (12.2, restyled by add-jeepney-look-and-feel)", () => {

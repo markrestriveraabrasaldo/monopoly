@@ -7,7 +7,8 @@ import { startNewGame } from "../lib/newGame";
 import { beforeFirstRoll, boardHint, openingOrder, ordinal } from "../lib/explain";
 import { manilaContent as C, type PublicView } from "@mte/engine";
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
-import { SquareArt, TokenArt } from "../art";
+import { Drawn, SquareArt, TokenArt } from "../art";
+import { sleepyTv } from "../art/moments";
 import { textOn } from "../art/palette";
 import { fromPublic, type MotionLevel, type Shown } from "../anim/plan";
 import { formatClock, useCountdown } from "../components/Countdown";
@@ -276,6 +277,13 @@ export function LobbyBoard({ pub, link, children }: { pub: PublicView; link: str
           </p>
         </div>
       </div>
+      <aside className="tv-reminder" aria-label="Keep the TV on">
+        <Drawn d={sleepyTv} />
+        <div>
+          <b>Playing on a TV? Turn off its screen saver first.</b>
+          <span>In the TV's settings, look for screen saver, sleep timer or auto power off. If the TV still goes idle while you play, wake it with the remote.</span>
+        </div>
+      </aside>
       {children}
     </main>
   );

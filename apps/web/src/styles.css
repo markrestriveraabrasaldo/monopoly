@@ -538,6 +538,11 @@ aside:not(:has(.now-playing)) .history { max-height: 30vh; }
 .host-choice { display: flex; flex-direction: column; gap: 0.6rem; width: min(86vw, 360px); background: var(--cream); color: var(--ink); border: 3px solid var(--ink); border-radius: 12px; padding: 0.9rem; }
 .host-choice p { margin: 0; font-weight: 800; }
 .home-music { position: absolute; top: 1rem; right: 1rem; }
+/* Under the QR: TVs go idle when nobody touches the remote, because everyone plays on a phone. */
+.tv-reminder { display: grid; grid-template-columns: clamp(3.5rem, 5vw, 6.5rem) 1fr; gap: clamp(0.8rem, 1.2vw, 1.6rem); align-items: center; max-width: 80rem; margin: 1.5rem auto 0; padding: clamp(0.6rem, 0.9vw, 1.2rem) clamp(1rem, 1.4vw, 1.8rem); background: var(--yellow); color: var(--ink); border: 3px solid var(--ink); border-radius: 12px; box-shadow: 0 5px 0 var(--ink); }
+.tv-reminder svg { display: block; width: 100%; height: auto; }
+.tv-reminder b { display: block; font-family: var(--display); font-weight: 400; font-size: clamp(1.1rem, 1.55vw, 2rem); line-height: 1.2; }
+.tv-reminder span { display: block; margin-top: 0.25rem; font-weight: 700; font-size: clamp(1rem, 1.2vw, 1.5rem); line-height: 1.35; }
 .lobby-music { position: absolute; top: 1rem; left: 1rem; display: flex; flex-direction: column; align-items: flex-start; gap: 0.6rem; }
 .now-playing { flex: none; display: flex; gap: 1vw; align-items: center; background: var(--teal-dark); color: var(--cream); border: 0.2vw solid var(--yellow); border-radius: 0.5vw; padding: 0.5vw 0.9vw; min-width: 0; }
 .now-playing-player, .now-playing-player iframe { width: 200px; height: 200px; flex: none; display: block; border-radius: 6px; }
