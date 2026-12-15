@@ -36,7 +36,7 @@ export function TutorialCard({ t, isHost, send }: { t: TutorialState; isHost: bo
         <>
           <div className="row tutorial-controls">
             {!t.playing ? (
-              <button type="button" className="primary" onClick={() => cmd("start")}>
+              <button type="button" className="primary wide" onClick={() => cmd("start")}>
                 Play tutorial
               </button>
             ) : (
