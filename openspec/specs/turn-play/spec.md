@@ -228,8 +228,16 @@ The system SHALL show, on the current player's phone, one plain line saying what
 - **THEN** the history says so in words, with the try number or how they got out
 
 #### Scenario: No hint that contradicts the server
-- **WHEN** a player cannot act (game paused, not in the game, or another trade is waiting on them)
+- **WHEN** a player cannot act (game paused or not in the game)
 - **THEN** the phone shows that state instead of an action hint, and no hint ever names an action the server would refuse at that moment
+
+#### Scenario: Offers waiting on the player's turn
+- **WHEN** it is Ana's turn, Ana still has to roll, and two trade offers are waiting
+- **THEN** Ana's phone still says to roll the dice, and the offer notice says 2 offers are waiting and close when the turn ends
+
+#### Scenario: Offer waiting for a player who is not on turn
+- **WHEN** Ana, on turn, sends Bob an offer
+- **THEN** Bob's phone says Ana sent an offer and to answer it in Trade
 
 ### Requirement: Start a new game
 The system SHALL let the board, or the host from their phone, end a game in progress so everyone can start a new one, SHALL confirm first, and SHALL tell every phone who started the new game and to scan the new QR code.
