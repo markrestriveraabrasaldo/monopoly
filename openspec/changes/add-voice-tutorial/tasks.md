@@ -37,4 +37,4 @@
 - [x] 6.1 Rewrite the Tagalog lines in friendly Taglish and give happy, exciting and sad lines a mood; verify that a changed mood remakes only the Taglish line
 - [x] 6.2 Show the game's own phone and centre screens in the tour, set up for each line; verify for every step that what it lights, and the button it names, are on screen
 - [x] 6.3 The owner approves the new script
-- [ ] 6.4 Record the changed lines, play the whole tour in both languages, then `pnpm check` and `pnpm e2e`
+- [x] 6.4 Record the changed lines, play the whole tour in both languages, then `pnpm check` and `pnpm e2e`

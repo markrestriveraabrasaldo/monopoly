@@ -23,7 +23,7 @@
 - [x] 3.1 Play a topic's recordings in order on the phone; tests for Stop, Back, tab change, page hidden, and a recording that fails
 - [x] 3.2 Hide Listen when a recording is missing in the chosen language; test with a manifest that lacks one
 - [x] 3.3 Add the `help-bank` line to the voice tool
-- [ ] 3.4 Record `help-bank` in both languages when credits allow
+- [x] 3.4 Record `help-bank` in both languages when credits allow
 
 ## 4. Wrap-up
 

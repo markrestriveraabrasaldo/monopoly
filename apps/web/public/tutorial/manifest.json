@@ -44,6 +44,11 @@
     "bytes": 27080,
     "seconds": 6.8
   },
+  "en/help-bank": {
+    "hash": "1b9cfadb7a05e6c2",
+    "bytes": 40455,
+    "seconds": 10.1
+  },
   "en/money-1": {
     "hash": "98b3ef442f2e2779",
     "bytes": 26662,
@@ -184,6 +189,36 @@
     "bytes": 30946,
     "seconds": 7.7
   },
+  "tl/build": {
+    "hash": "67fe93fe94cf42e7",
+    "bytes": 27393,
+    "seconds": 6.8
+  },
+  "tl/debt": {
+    "hash": "c1717e794ee05fdc",
+    "bytes": 36693,
+    "seconds": 9.2
+  },
+  "tl/doubles": {
+    "hash": "ee7f902439f14eb8",
+    "bytes": 23527,
+    "seconds": 5.9
+  },
+  "tl/end-1": {
+    "hash": "3ff3e17c9dda7144",
+    "bytes": 22587,
+    "seconds": 5.6
+  },
+  "tl/end-2": {
+    "hash": "ea88da595cfd457f",
+    "bytes": 34708,
+    "seconds": 8.7
+  },
+  "tl/end-3": {
+    "hash": "249426cb70f1be05",
+    "bytes": 25408,
+    "seconds": 6.4
+  },
   "tl/goal-1": {
     "hash": "cddc025ba85c8572",
     "bytes": 37320,
@@ -199,10 +234,35 @@
     "bytes": 35648,
     "seconds": 8.9
   },
+  "tl/help-bank": {
+    "hash": "be1b393feb7849f9",
+    "bytes": 50068,
+    "seconds": 12.5
+  },
+  "tl/money-1": {
+    "hash": "f12f08bc21e53b5b",
+    "bytes": 31886,
+    "seconds": 8
+  },
+  "tl/money-2": {
+    "hash": "93de5e741e5a33c8",
+    "bytes": 46202,
+    "seconds": 11.6
+  },
   "tl/money-3": {
     "hash": "f5fc827e1c367ff6",
     "bytes": 38574,
     "seconds": 9.6
+  },
+  "tl/money-4": {
+    "hash": "f076e9768e46fe7b",
+    "bytes": 32827,
+    "seconds": 8.2
+  },
+  "tl/offer": {
+    "hash": "f805b29697ec2acb",
+    "bytes": 28020,
+    "seconds": 7
   },
   "tl/phone-1": {
     "hash": "af96270592eabd91",
@@ -228,6 +288,11 @@
     "hash": "372bcd5a56f69806",
     "bytes": 32827,
     "seconds": 8.2
+  },
+  "tl/presinto": {
+    "hash": "0a5e54107e40d5e8",
+    "bytes": 33140,
+    "seconds": 8.3
   },
   "tl/property-1": {
     "hash": "dd0c94da8ca2239f",
@@ -258,6 +323,36 @@
     "hash": "3d858cc00be264fe",
     "bytes": 26035,
     "seconds": 6.5
+  },
+  "tl/special-3": {
+    "hash": "6bd1b76fdd454bf1",
+    "bytes": 18094,
+    "seconds": 4.5
+  },
+  "tl/special-4": {
+    "hash": "d4bc1b00b91e416a",
+    "bytes": 37947,
+    "seconds": 9.5
+  },
+  "tl/special-5": {
+    "hash": "10e0a0b2495ccae1",
+    "bytes": 22273,
+    "seconds": 5.6
+  },
+  "tl/trade-1": {
+    "hash": "2b1cc7404192a405",
+    "bytes": 38887,
+    "seconds": 9.7
+  },
+  "tl/trade-2": {
+    "hash": "e9f9b65da6e4c650",
+    "bytes": 40141,
+    "seconds": 10
+  },
+  "tl/trade-3": {
+    "hash": "67b587cd721860f0",
+    "bytes": 28961,
+    "seconds": 7.2
   },
   "tl/turn-1": {
     "hash": "9f911e8b91c9fca3",
