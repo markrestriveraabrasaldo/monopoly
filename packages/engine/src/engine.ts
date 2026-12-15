@@ -234,24 +234,19 @@ function seatingOrder(s: GameState): Player[] {
   return s.order.map((id) => findPlayer(s, id)!).filter(Boolean);
 }
 
+/** Everyone after a player in seating order, wrapping round. Works for a player who has just gone out too. */
+function seatedAfter(s: GameState, id: SeatId): Player[] {
+  const seq = seatingOrder(s);
+  const at = seq.findIndex((p) => p.id === id);
+  return [...seq.slice(at + 1), ...seq.slice(0, Math.max(0, at))];
+}
+
 function nextConnectedAfter(s: GameState, id: SeatId): Player | undefined {
-  const seq = seatingOrder(s).filter((p) => p.inGame);
-  const start = seq.findIndex((p) => p.id === id);
-  for (let k = 1; k <= seq.length; k++) {
-    const p = seq[(start + k) % seq.length]!;
-    if (p.id !== id && p.connected) return p;
-  }
-  return undefined;
+  return seatedAfter(s, id).find((p) => p.inGame && p.connected);
 }
 
 function nextInGameAfter(s: GameState, id: SeatId): Player | undefined {
-  const seq = seatingOrder(s).filter((p) => p.inGame);
-  const start = seq.findIndex((p) => p.id === id);
-  for (let k = 1; k <= seq.length; k++) {
-    const p = seq[(start + k) % seq.length]!;
-    if (p.id !== id) return p;
-  }
-  return undefined;
+  return seatedAfter(s, id).find((p) => p.inGame);
 }
 
 function setHost(s: GameState, id: SeatId, events: GameEvent[]): void {
