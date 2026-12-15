@@ -728,10 +728,16 @@ p.setting-hint { margin: 0.2rem 0 0.5rem; }
 .winner-tie { font-size: calc(44 * var(--u)); }
 .winner-why { display: inline-block; margin-top: calc(16 * var(--u)); background: var(--yellow); color: var(--ink); border: calc(4 * var(--u)) solid var(--ink); border-radius: 999px; padding: calc(8 * var(--u)) calc(28 * var(--u)); font-family: var(--sign); font-size: calc(32 * var(--u)); letter-spacing: 0.05em; text-transform: uppercase; }
 .winner-stand { list-style: none; margin: 0; padding: 0; position: absolute; z-index: 10; left: 50%; bottom: 4%; transform: translate(-50%, 0); display: flex; gap: calc(18 * var(--u)); }
-.winner-stand.n6, .winner-stand.n7, .winner-stand.n8 { transform-origin: 50% 100%; scale: 0.82; }
+/* From five players on, the cards share the width and long names get smaller, so everyone's card fits. */
+.winner-stand:is(.n5, .n6, .n7, .n8) { width: min(94%, calc(var(--n) * 250 * var(--u))); gap: calc(16 * var(--u)); }
 .stand-card { background: var(--cream); color: var(--ink); border: calc(5 * var(--u)) solid var(--ink); border-radius: calc(16 * var(--u)); box-shadow: 0 calc(7 * var(--u)) 0 var(--ink); padding: calc(10 * var(--u)) calc(20 * var(--u)) calc(12 * var(--u)); min-width: calc(220 * var(--u)); text-align: center; }
 .stand-card.first { background: var(--yellow); transform: translateY(calc(-22 * var(--u))) scale(1.08); }
 .stand-card.out { background: #e4dccb; }
+.winner-stand:is(.n5, .n6, .n7, .n8) .stand-card { flex: 1 1 0; min-width: 0; box-sizing: border-box; container-type: inline-size; padding-inline: calc(8 * var(--u)); }
+.winner-stand:is(.n5, .n6, .n7, .n8) .stand-card.first { transform: translateY(calc(-22 * var(--u))) scale(1.03); }
+.winner-stand:is(.n5, .n6, .n7, .n8) .stand-card > svg { width: min(calc(110 * var(--u)), 80cqi); }
+.winner-stand:is(.n5, .n6, .n7, .n8) .stand-name { font-size: min(calc(34 * var(--u)), calc(138cqi / var(--len))); line-height: 1.15; }
+.winner-stand:is(.n5, .n6, .n7, .n8) .stand-worth { font-size: min(calc(26 * var(--u)), 16cqi); }
 .stand-card svg { width: calc(110 * var(--u)); height: auto; }
 .stand-place { font-family: var(--display); font-size: calc(34 * var(--u)); height: calc(62 * var(--u)); display: grid; place-items: center; }
 .stand-place svg { width: calc(40 * var(--u)); }

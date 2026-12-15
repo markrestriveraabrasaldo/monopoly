@@ -26,6 +26,7 @@ import { PropertyCard } from "./PropertyCard";
 import type { Tab } from "./types";
 import { OfferNotice, useOfferArrivals } from "./OfferNotice";
 import { TurnSign } from "./TurnSign";
+import { isApplePhone, pageByName } from "../lib/lanName";
 import { useTurnPulse } from "./useTurnPulse";
 import { Icon } from "../components/Icon";
 
@@ -43,6 +44,20 @@ export function PhoneApp({ roomId, joinSecret, moveCode }: { roomId: string; joi
   const [card, setCard] = useState<number | null>(null);
   const closeCard = useCallback(() => setCard(null), []);
   const [joinError, setJoinError] = useState<string | null>(null);
+
+  // An iPhone that can't open a live connection to a laptop's number address tries the laptop's name instead.
+  // Only while joining: a saved seat belongs to the address it was saved on.
+  const cantConnect = !!hello?.join && !room.snap && (room.status === "reconnecting" || room.status === "unreachable");
+  useEffect(() => {
+    if (!cantConnect || !isApplePhone()) return;
+    let live = true;
+    void pageByName(location).then((url) => {
+      if (live && url) location.replace(url);
+    });
+    return () => {
+      live = false;
+    };
+  }, [cantConnect]);
 
   // A new seat secret (after joining or moving phones) is saved on this device only.
   const seated = room.messages.filter((m) => m.t === "seated").at(-1);
