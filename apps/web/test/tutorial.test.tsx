@@ -519,6 +519,27 @@ describe("the example board matches what the line says", () => {
     expect(sceneFor("turn-2").pub.turn?.lastDice).toEqual([4, 4]);
     expect(sceneFor("money-3").pub.players.find((p) => p.id === "d1")?.outReason).toBe("bankrupt");
   });
+  it("the history box tells what is on screen, ending with the latest thing that happened", () => {
+    const top = (id: string) => sceneFor(id).history[0];
+    expect(top("goal-1")).toBe("Lito's turn");
+    expect(sceneFor("turn-1").history).toEqual(["Lito's turn", "Nena rolled 3 and 2 for the first turn", "Lito rolled 5 and 4 for the first turn"]);
+    expect(top("turn-2")).toBe("Lito rolled 4 and 4 (doubles!)");
+    expect(top("property-2")).toBe("Nena paid ₱70 rent to Lito for Sampaloc");
+    expect(top("special-3")).toBe("Lito went to Presinto");
+    expect(top("money-1")).toContain("Lito owes ₱650 to Nena");
+    expect(sceneFor("money-3").history).toContain("Lito went bankrupt owing Nena");
+    expect(top("trade-2")).toBe("Lito made an offer to Nena");
+    // Whoever's turn the board shows is the last turn the history started.
+    for (const l of allLines()) {
+      const { pub, history } = sceneFor(l.id);
+      const who = pub.players.find((p) => p.id === pub.turn!.player)!.nickname;
+      expect(history.find((h) => h.endsWith("'s turn")), l.id).toBe(`${who}'s turn`);
+    }
+  });
+  it("the End turn line lights the sign saying whose turn it is as well as the history", () => {
+    const line = allLines().find((l) => l.id === "turn-4")!;
+    expect(lineSelectors(line)).toEqual(["[data-turn-banner]", '[aria-label="Game history"]']);
+  });
   it("an unknown or finished line still gives a complete example game", () => {
     expect(sceneFor(null).pub.players).toHaveLength(2);
     expect(sceneFor("no-such-line").pub.phase).toBe("playing");

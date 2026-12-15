@@ -1,5 +1,6 @@
-import { apply, createGame, manilaContent as C, privateView, publicView, squareIndex as at, type Action, type GameState, type PrivateView, type PublicView } from "@mte/engine";
+import { apply, createGame, manilaContent as C, privateView, publicView, squareIndex as at, type Action, type GameEvent, type GameState, type PrivateView, type PublicView } from "@mte/engine";
 import type { Shown } from "../anim/plan";
+import { describeEvent, nameOf } from "../lib/format";
 
 /**
  * The made-up game the tutorial shows: two example players, Lito and Nena, with a few places, houses and the
@@ -13,6 +14,8 @@ export interface Scene {
   /** The example phone's own view. */
   priv: PrivateView;
   gameMs: number;
+  /** What the history box says, newest first. */
+  history: string[];
 }
 
 const LITO = "d1";
@@ -43,6 +46,57 @@ function baseGame(): GameState {
 const own = (s: GameState, seat: string, squares: number[], level = 0, mortgaged = false) => {
   for (const i of squares) s.properties[i] = { owner: seat, level, mortgaged };
 };
+
+/**
+ * What has just happened in the example game while this line is spoken, oldest first, so the history box tells
+ * the same story as the rest of the screen.
+ */
+function eventsFor(id: string | null): GameEvent[] {
+  const turnOf = (player: string): GameEvent => ({ type: "turnStarted", player });
+  const rolled = (player: string, dice: [number, number] = [3, 4]): GameEvent => ({ type: "rolled", player, dice });
+  const before: GameEvent[] = [turnOf(NENA), rolled(NENA, [5, 3]), { type: "declined", player: NENA, square: at("Binondo") }];
+  const litosTurn = [...before, turnOf(LITO)];
+  const debt = { creditor: NENA, amount: 650, for: "rent", square: MANGO[0]! } as const;
+  switch (id) {
+    case "turn-1":
+      return [
+        { type: "openingRolled", player: LITO, dice: [5, 4], round: 1, auto: false },
+        { type: "openingRolled", player: NENA, dice: [3, 2], round: 1, auto: false },
+        turnOf(LITO),
+      ];
+    case "turn-2":
+      return [...litosTurn, rolled(LITO, [4, 4])];
+    case "turn-3":
+      return [...litosTurn, rolled(LITO), { type: "passedStart", player: LITO, amount: C.startPay }];
+    case "turn-4":
+      return [...litosTurn, rolled(LITO), { type: "declined", player: LITO, square: at("Pandacan") }];
+    case "property-1":
+    case "special-5":
+      return [...litosTurn, rolled(LITO)];
+    case "property-2":
+      return [turnOf(NENA), rolled(NENA), { type: "rentPaid", from: NENA, to: LITO, square: SKY[0]!, amount: 70 }];
+    case "special-1": {
+      const card = C.decks.tsismis.cards[0]!;
+      return [...litosTurn, rolled(LITO), { type: "cardDrawn", player: LITO, deck: "tsismis", card: card.id, text: card.text }];
+    }
+    case "special-2":
+      return [...litosTurn, rolled(LITO), { type: "taxPaid", player: LITO, square: at("Traffic Fine"), amount: 1000 }];
+    case "special-3":
+      return [...litosTurn, rolled(LITO), { type: "detained", player: LITO, reason: "square" }];
+    case "money-1":
+    case "money-2":
+    case "money-4":
+      return [...litosTurn, rolled(LITO), { type: "inDebt", player: LITO, ...debt }];
+    case "money-3":
+      return [rolled(LITO), { type: "inDebt", player: LITO, ...debt }, { type: "out", player: LITO, reason: "bankrupt", creditor: NENA, properties: [], owed: null }, turnOf(NENA)];
+    case "trade-1":
+      return [turnOf(LITO), rolled(LITO), turnOf(NENA)];
+    case "trade-2":
+      return [turnOf(LITO), rolled(LITO), turnOf(NENA), { type: "offerOpened", from: LITO, to: NENA }];
+    default:
+      return litosTurn;
+  }
+}
 
 /** The example game as it should look while the line with this id is spoken. */
 export function sceneFor(id: string | null): Scene {
@@ -153,7 +207,8 @@ export function sceneFor(id: string | null): Scene {
       break;
   }
   const pub = publicView(s);
-  return { pub, shown: { pub, landed: null, card: null, payment: null, moment: null, ...show }, priv: privateView(s, seat)!, gameMs };
+  const history = eventsFor(id).map((e) => describeEvent(e, nameOf(pub))).filter((x): x is string => x !== null).reverse();
+  return { pub, history, shown: { pub, landed: null, card: null, payment: null, moment: null, ...show }, priv: privateView(s, seat)!, gameMs };
 }
 
 /** The offer Lito is putting together while the trading line is spoken. */
@@ -163,6 +218,3 @@ export const DEMO_DRAFT = {
   get: { properties: [at("Kuryente Co-op")], cash: 0, releaseCards: [] },
   counters: null,
 };
-
-/** History lines for the example game, newest first. */
-export const DEMO_HISTORY = ["Lito rolled 3 and 4", "Nena paid ₱250 rent to Lito for LRT-1 Carriedo", "Lito built a house on Quiapo", "Lito's turn"];

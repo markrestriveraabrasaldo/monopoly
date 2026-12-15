@@ -1,7 +1,7 @@
 import { TUTORIAL_CHAPTER_STEPS, type TutorialState } from "@mte/engine";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { CHAPTERS, type Line, type Target } from "../tutorial/script";
-import { DEMO_HISTORY, sceneFor } from "../tutorial/demo";
+import { sceneFor } from "../tutorial/demo";
 import { Narrator, type VoiceStatus } from "../tutorial/narrator";
 import { Board } from "./Board";
 import { CenterPanel, SideHeader } from "./BoardApp";
@@ -67,8 +67,8 @@ export function targetSelectors(target: Target): string[] {
       return ["[data-bank]"];
     case "clock":
       return ['[aria-label="Game clock"]'];
-    case "history":
-      return ['[aria-label="Game history"]'];
+    case "turn":
+      return ["[data-turn-banner]", '[aria-label="Game history"]'];
     case "board":
       return ["[data-board]"];
     case "ping":
@@ -241,7 +241,7 @@ export function TutorialBoard({
           <SideHeader turnMs={90_000} gameMs={scene.gameMs} />
           <PlayerList pub={pub} />
           <div className="side-row">
-            <History lines={DEMO_HISTORY} pub={pub} />
+            <History lines={scene.history} pub={pub} />
           </div>
           {side}
         </aside>

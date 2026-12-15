@@ -16,7 +16,8 @@ export type Target =
   | { kind: "dice" }
   | { kind: "center" }
   | { kind: "clock" }
-  | { kind: "history" }
+  /** Whose turn it is, and the history of what just happened. */
+  | { kind: "turn" }
   | { kind: "board" }
   /** The example player's ping: their square and the sign that points at it. */
   | { kind: "ping" }
@@ -154,7 +155,7 @@ export const CHAPTERS: Chapter[] = [
       },
       {
         id: "turn-4",
-        target: { kind: "history" },
+        target: { kind: "turn" },
         en: "All done? Tap End turn. The board always says whose turn it is and what just happened.",
         tl: "Tapos ka na? I-tap ang End turn. Dito sa board, makikita mo palagi kung kaninong turn na at kung ano ang nangyari.",
       },
