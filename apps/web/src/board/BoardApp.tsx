@@ -27,6 +27,9 @@ import { useAnimatedBoard } from "./useAnimatedBoard";
 import { useNudge } from "./useNudge";
 import { TutorialBoard } from "./Tutorial";
 import { useTips } from "./useTips";
+import { forgetGame, rememberGame } from "../lib/lastGame";
+import { boardStore } from "../lib/storage";
+import { go } from "../lib/routes";
 import { Icon } from "../components/Icon";
 
 export function BoardApp({ roomId, boardSecret, joinSecret, origin = location.origin }: { roomId: string; boardSecret: string; joinSecret: string | null; origin?: string }) {
@@ -39,6 +42,16 @@ export function BoardApp({ roomId, boardSecret, joinSecret, origin = location.or
   useEffect(() => {
     if (room.motion) setLevel(room.motion, room.motionChosen > 0);
   }, [room.motion, room.motionChosen, setLevel]);
+  // So the start page can offer this game again, and name its winner afterwards.
+  useEffect(() => {
+    if (joinSecret && !boardStore.get(roomId)) boardStore.set(roomId, { boardSecret, joinSecret });
+  }, [roomId, boardSecret, joinSecret]);
+  useEffect(() => {
+    if (latestPub) rememberGame(roomId, latestPub);
+  }, [roomId, latestPub]);
+  useEffect(() => {
+    if (room.fatal === "room_not_found") forgetGame(roomId);
+  }, [roomId, room.fatal]);
   const lines = useHistory(room.snap?.events, latestPub);
   const nudge = useNudge(latestPub);
   const tip = useTips(room.snap, room.tutorial, room.sound !== false, (t) => room.conn?.send({ t: "tutorialTipPlayed", tip: t }));
@@ -59,7 +72,17 @@ export function BoardApp({ roomId, boardSecret, joinSecret, origin = location.or
     };
   }, [hostClosed]);
 
-  if (room.fatal) return <main className="board-page"><p className="panel center">{reasonText(room.fatal)}</p></main>;
+  if (room.fatal)
+    return (
+      <main className="board-page">
+        <div className="panel center closed-game">
+          <h2>{reasonText(room.fatal)}</h2>
+          <button type="button" className="primary big" onClick={() => go("")}>
+            Go to the start page
+          </button>
+        </div>
+      </main>
+    );
   if (!latestPub) return <main className="board-page"><p className="panel center">Connecting…</p></main>;
 
   if (latestPub.endReason === "newGame")

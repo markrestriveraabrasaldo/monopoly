@@ -83,7 +83,6 @@ export function bunting({ w = 1000, h = 110, n = 26, sag = 40, top = 8, half = 1
   };
 }
 
-/** Every moment drawing, for the content checks. */
 /** A television that has dozed off: a moon and a small star on its dark screen. */
 export const sleepyTv: Drawing = {
   vb: "0 0 72 60",
@@ -91,4 +90,19 @@ export const sleepyTv: Drawing = {
   art: `<path d="M24 52 L20 57 M48 52 L52 57" fill="none" ${O(4)}></path><rect x="4" y="5" width="64" height="47" rx="7" fill="${P.red}" ${O(3)}></rect><rect x="11" y="12" width="50" height="33" rx="3" fill="${P.blue}" ${O(2.5)}></rect><path d="M39 17 A12 12 0 1 0 45 35 A10 10 0 0 1 39 17 Z" fill="${P.yellow}" ${O(2)}></path><path d="M51 17 l1.8 3.7 l3.7 1.8 l-3.7 1.8 l-1.8 3.7 l-1.8 -3.7 l-3.7 -1.8 l3.7 -1.8 Z" fill="${P.cream}"></path>`,
 };
 
-export const MOMENT_DRAWINGS: readonly Drawing[] = [sleepyTv, crown, medal(1), medal(2), medal(3), coin, banknote, towTruck, bunting(), releaseKey];
+/** A television showing a small game board. */
+export const boardTv: Drawing = {
+  vb: "0 0 72 60",
+  label: "TV with the game board",
+  art: `<path d="M24 52 L20 57 M48 52 L52 57" fill="none" ${O(4)}></path><rect x="4" y="5" width="64" height="47" rx="7" fill="${P.red}" ${O(3)}></rect><rect x="11" y="12" width="50" height="33" rx="3" fill="${P.teal}" ${O(2.5)}></rect><path d="M11 19.5 H61 M11 37.5 H61 M18.5 12 V45 M53.5 12 V45 M27 12 V19.5 M36 12 V19.5 M45 12 V19.5 M27 37.5 V45 M36 37.5 V45 M45 37.5 V45" fill="none" stroke="${P.cream}" stroke-width="1.6"></path><rect x="28" y="12" width="7" height="6.6" fill="${P.yellow}"></rect><rect x="46" y="38.4" width="6.6" height="6" fill="${P.blue}"></rect><circle cx="36" cy="28.5" r="5" fill="${P.yellow}" ${O(2)}></circle>`,
+};
+
+/** A phone looking at a join code. */
+export const scanPhone: Drawing = {
+  vb: "0 0 72 60",
+  label: "Phone scanning a code",
+  art: `<rect x="19" y="2" width="34" height="56" rx="6" fill="${P.blue}" ${O(3)}></rect><rect x="23.5" y="9" width="25" height="40" rx="2" fill="${P.cream}" ${O(2)}></rect><circle cx="36" cy="53.4" r="1.7" fill="${P.cream}"></circle><path d="M27 18 V14.5 H30.5 M41.5 14.5 H45 V18 M45 40 V43.5 H41.5 M30.5 43.5 H27 V40" fill="none" stroke="${P.red}" stroke-width="2.4"></path><path d="M29.5 21 h5 v5 h-5 Z M37.5 21 h5 v5 h-5 Z M29.5 32 h5 v5 h-5 Z M37.5 29 h2.5 v2.5 h-2.5 Z M40 32 h2.5 v5 h-5 v-2.5 h2.5 Z M29.5 28 h3 v2 h-3 Z" fill="${INK}"></path>`,
+};
+
+/** Every moment drawing, for the content checks. */
+export const MOMENT_DRAWINGS: readonly Drawing[] = [sleepyTv, boardTv, scanPhone, crown, medal(1), medal(2), medal(3), coin, banknote, towTruck, bunting(), releaseKey];

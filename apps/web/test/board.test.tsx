@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { renderHook } from "@testing-library/react";
 import type { GameEvent } from "@mte/engine";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -24,6 +24,17 @@ describe("board page and lobby (12.1)", () => {
     await waitFor(() => expect(location.hash).toContain("abcdefghijklmnopqrstuvwx"));
     expect(boardStore.get(created.roomId)).toEqual({ boardSecret: "BOARD-SECRET", joinSecret: "JOIN-SECRET" });
     expect(parseRoute(location.hash)).toEqual({ name: "board", roomId: created.roomId, boardSecret: "BOARD-SECRET", joinSecret: "JOIN-SECRET" });
+  });
+
+  it("tells newcomers how to play on the start page", () => {
+    render(<Home />);
+    expect(screen.getByRole("heading", { name: "Manila Tycoon Exposed" })).toBeTruthy();
+    expect(screen.getByText(/2 to 8 players/)).toBeTruthy();
+    expect(within(screen.getByRole("list", { name: "How to play" })).getAllByRole("listitem").map((li) => li.querySelector("b")!.textContent)).toEqual([
+      "1. Open it on a TV",
+      "2. Scan to join",
+      "3. Buy and trade",
+    ]);
   });
 
   it("shows a join QR that encodes the join link and never the board secret", () => {

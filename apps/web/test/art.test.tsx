@@ -80,7 +80,7 @@ describe("art components", () => {
 
 describe("moment drawings (finish-look-and-feel)", () => {
   it("draws the crown, medals, coin, banknote, tow truck, bunting, release key and sleeping TV as plain SVG", () => {
-    expect(MOMENT_DRAWINGS).toHaveLength(10);
+    expect(MOMENT_DRAWINGS).toHaveLength(12);
     for (const d of MOMENT_DRAWINGS) {
       expect(d.art).not.toMatch(/<script|<image|<foreignObject|href=|on\w+=|url\(http/i);
       expect(d.label.length).toBeGreaterThan(2);
