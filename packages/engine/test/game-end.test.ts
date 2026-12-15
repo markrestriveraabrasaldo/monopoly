@@ -80,6 +80,28 @@ describe("bankruptcy", () => {
     expect(g.turnPlayer).toBe("p2");
   });
 
+  it("passes the turn to the next player in order, not back to the first", () => {
+    const g = started(4);
+    g.roll(1, 3);
+    g.do("p1", { type: "decline" });
+    g.do("p1", { type: "endTurn" });
+    g.give("p4", 7);
+    g.prop(7).level = 5;
+    g.p("p2").cash = 10;
+    g.roll(3, 4);
+    g.do("p2", { type: "declareBankruptcy", confirmed: true });
+    expect(g.turnPlayer).toBe("p3");
+  });
+
+  it("passes the turn to the next player when the current player leaves", () => {
+    const g = started(4);
+    g.roll(1, 3);
+    g.do("p1", { type: "decline" });
+    g.do("p1", { type: "endTurn" });
+    g.do("p2", { type: "leave", confirmed: true });
+    expect(g.turnPlayer).toBe("p3");
+  });
+
   it("returns properties to the bank when the creditor is the bank", () => {
     const g = started(3);
     g.give("p1", 1, 3, 4);
