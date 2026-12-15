@@ -44,6 +44,10 @@ The host, and only the host, SHALL be able to start a rematch from their phone, 
 - **WHEN** a phone that is not the host's, or the board, asks for a rematch
 - **THEN** it is refused, nobody is invited and the game is unchanged
 
+#### Scenario: The TV already opened another game
+- **WHEN** someone pressed New game on the board after the game ended, and the host then asks for a rematch
+- **THEN** it is refused, and the phone says to scan the QR code on the board
+
 #### Scenario: The new room cannot be created
 - **WHEN** the server cannot create the new room
 - **THEN** the host's phone says so and can try again, nobody is invited, and a running game carries on

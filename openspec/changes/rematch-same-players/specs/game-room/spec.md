@@ -24,8 +24,12 @@ A phone that accepts an invitation SHALL join the new room in the same tab with 
 - **THEN** Carla is seated, with another vehicle or name to pick if theirs was taken meanwhile
 
 #### Scenario: Answering for someone else
-- **WHEN** a phone uses an invitation that is not its own player's, or one that does not exist
+- **WHEN** a phone that was not invited, the host's phone or the board sends an answer
 - **THEN** it is refused and no answer changes
+
+#### Scenario: Only kept vehicles are left
+- **WHEN** every vehicle is taken except those kept for undecided players, and a new player scans
+- **THEN** the new player can take one, and an invited player who then says yes picks another or is told the room is full
 
 ### Requirement: Settings carry over to a rematch
 The new lobby SHALL start with the finished game's turn timer, time limit, sound and music settings, and its host SHALL be able to change them before the start.

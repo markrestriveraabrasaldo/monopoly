@@ -382,7 +382,7 @@ function SeatList({ pub, invited }: { pub: PublicView; invited: InvitedPlayer[] 
         );
       })}
       {waiting.map((i) => (
-        <li key={`invited-${i.nickname}`} className={`seat ${i.answer === "no" ? "nope" : "asked"}`} style={{ "--name": `${((i.answer === "no" ? 34 : 42) / Math.max(1, nameLength(i.nickname))).toFixed(2)}cqi` } as CSSProperties}>
+        <li key={`invited-${i.nickname}`} className={`seat ${i.answer === "no" ? "nope" : "asked"}${nameLength(i.nickname) > 6 ? " long" : ""}`} style={{ "--name": `${(60 / Math.max(1, nameLength(i.nickname))).toFixed(2)}cqi` } as CSSProperties}>
           <TokenArt id={i.token} color={tokenOf(i.token)?.color ?? "#888"} className="seat-token" />
           <span className="seat-text">
             <span className="pname">{i.nickname}</span>

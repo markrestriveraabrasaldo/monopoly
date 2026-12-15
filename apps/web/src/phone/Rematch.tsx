@@ -48,7 +48,7 @@ function ResultLine({ pub, seat, onResults }: { pub: PublicView; seat: SeatId; o
   return (
     <div className="rm-card rm-result">
       <div>
-        <b>{mine.place}</b>
+        <b>{mine.place.startsWith("You share") ? "You tied for 1st" : mine.place}</b>
         {mine.worth !== null && <span>You were worth {money(mine.worth)}</span>}
       </div>
       <button type="button" onClick={onResults}>
