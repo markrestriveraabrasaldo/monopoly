@@ -358,7 +358,17 @@ export const TIPS: Tip[] = [
   },
 ];
 
-/** Every line, chapters first, then tips. */
+/** Lines only the help topics in Options play. The other topics use the tutorial's own lines. */
+export const HELP_LINES: Line[] = [
+  {
+    id: "help-bank",
+    target: { kind: "center" },
+    en: "The bank pays you when you pass Kilometer Zero, sell a house, or mortgage a place. You pay the bank when you buy, and for fees and fines. But it never lends money.",
+    tl: "Sa bangko galing ang pera pag dumaan ka sa Kilometer Zero, nagbenta ng bahay, o nagsangla. Sa bangko ka rin magbabayad pag bumili ka, o pag may fee at multa. Pero hindi ito nagpapautang!",
+  },
+];
+
+/** Every line, chapters first, then tips, then the help topics' own. */
 export function allLines(): Line[] {
-  return [...CHAPTERS.flatMap((c) => c.steps), ...TIPS];
+  return [...CHAPTERS.flatMap((c) => c.steps), ...TIPS, ...HELP_LINES];
 }

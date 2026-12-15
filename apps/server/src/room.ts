@@ -276,7 +276,7 @@ export class RoomObject extends DurableObject<Env> {
     if (msg.t === "musicControl") return this.musicControl(ws, att, msg.cmd);
     if (msg.t === "nowPlaying") return this.reportNowPlaying(ws, att, msg);
     if (msg.t === "tutorial") return this.tutorialCommand(ws, att, msg.cmd);
-    if (msg.t === "tutorialLang") return this.tutorialHostSet(ws, att, { lang: msg.lang });
+    if (msg.t === "tutorialLang") return this.tutorialHostSet(ws, att, { lang: msg.lang, langChosen: true });
     if (msg.t === "tutorialTips") return this.tutorialHostSet(ws, att, { tips: msg.on });
     if (msg.t === "tutorialStep") return this.tutorialStep(ws, att, msg.chapter, msg.step);
     if (msg.t === "tutorialTipPlayed") return this.tutorialTipPlayed(ws, att, msg.tip);
@@ -470,6 +470,7 @@ export class RoomObject extends DurableObject<Env> {
         chapter,
         step,
         lang: v.lang === "tl" ? "tl" : "en",
+        langChosen: v.langChosen === true,
         tips: v.tips !== false,
         tipsPlayed: Array.isArray(v.tipsPlayed) ? v.tipsPlayed.filter((t): t is TipId => (TIP_IDS as readonly string[]).includes(t)) : [],
       };
@@ -514,7 +515,7 @@ export class RoomObject extends DurableObject<Env> {
     return this.setTutorial({ ...t, chapter: Math.max(0, t.chapter - 1), step: 0 });
   }
 
-  private tutorialHostSet(ws: WebSocket, att: Attachment, change: Partial<Pick<TutorialState, "lang" | "tips">>): void {
+  private tutorialHostSet(ws: WebSocket, att: Attachment, change: Partial<Pick<TutorialState, "lang" | "langChosen" | "tips">>): void {
     if (!this.isHost(att)) return this.send(ws, { t: "error", reason: "not_host" });
     this.setTutorial({ ...this.tutorialState(), ...change });
   }

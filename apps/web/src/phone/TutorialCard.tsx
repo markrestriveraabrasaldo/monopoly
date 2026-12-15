@@ -1,4 +1,5 @@
-import type { ClientMessage, TutorialState } from "@mte/engine";
+import type { ClientMessage, TutorialLang, TutorialState } from "@mte/engine";
+import { useState } from "react";
 import { CHAPTERS } from "../tutorial/script";
 import { PHONE_TABS } from "./tabs";
 
@@ -6,12 +7,19 @@ type Send = (m: ClientMessage) => void;
 
 /**
  * The tutorial in the lobby, on a phone. The host gets the controls; everyone else sees which chapter is
- * playing. During the phone chapter, every phone lights the tab the narrator is talking about.
+ * playing. Play tutorial asks for the language first, so nobody starts the tour in one they did not pick.
+ * During the phone chapter, every phone lights the tab the narrator is talking about.
  */
 export function TutorialCard({ t, isHost, send }: { t: TutorialState; isHost: boolean; send: Send }) {
   const chapter = t.playing ? CHAPTERS[t.chapter] : null;
   const line = chapter?.steps[t.step];
   const tab = line?.target.kind === "phone" ? line.target.tab : undefined;
+  const [picking, setPicking] = useState(false);
+  const start = (lang: TutorialLang) => {
+    send({ t: "tutorialLang", lang });
+    send({ t: "tutorial", cmd: "start" });
+    setPicking(false);
+  };
   const cmd = (c: Extract<ClientMessage, { t: "tutorial" }>["cmd"]) => send({ t: "tutorial", cmd: c });
   return (
     <section className="panel tutorial-card" aria-label="Tutorial">
@@ -32,11 +40,27 @@ export function TutorialCard({ t, isHost, send }: { t: TutorialState; isHost: bo
           ))}
         </nav>
       )}
-      {isHost ? (
+      {isHost && picking && !t.playing ? (
+        <div role="group" aria-label="Tutorial language">
+          <p className="tutorial-now">Which language should the tutorial use?</p>
+          <div className="row tutorial-controls">
+            <button type="button" className="primary" onClick={() => start("tl")}>
+              Taglish
+            </button>
+            <button type="button" className="primary" onClick={() => start("en")}>
+              English
+            </button>
+            <button type="button" className="wide" onClick={() => setPicking(false)}>
+              Cancel
+            </button>
+          </div>
+          <p className="muted">Help in Options will use it too. Each player can change it on their own phone.</p>
+        </div>
+      ) : isHost ? (
         <>
           <div className="row tutorial-controls">
             {!t.playing ? (
-              <button type="button" className="primary wide" onClick={() => cmd("start")}>
+              <button type="button" className="primary wide" onClick={() => setPicking(true)}>
                 Play tutorial
               </button>
             ) : (

@@ -905,3 +905,50 @@ p.setting-hint { margin: 0.2rem 0 0.5rem; }
 .tutorial-tab.lit { background: var(--yellow); box-shadow: 0 0 0 4px var(--red); }
 @media (prefers-reduced-motion: reduce) { .tutorial-ring { transition: none; } }
 .tutorial-card .tutorial-controls .wide { grid-column: 1 / -1; }
+
+/* Help topics in Options ("Paano 'to?"). Sizes and colours are the approved design: openspec change add-help-topics. */
+.phone .help p { margin: 0.2rem 0; }
+.phone .help h3.settings-card-title { margin-top: 0.7rem; }
+.phone .help h3.help-title { text-transform: none; }
+.help-bar { display: flex; justify-content: space-between; margin-bottom: 0.7rem; }
+.help-list { list-style: none; margin: 0.6rem 0 0.4rem; padding: 0; display: grid; gap: 8px; }
+.help-item { width: 100%; display: flex; align-items: center; justify-content: space-between; text-align: left; padding: 0.4rem 0.75rem; background: var(--cream); min-height: 48px; }
+.help-item b { display: block; line-height: 1.2; }
+.help-item small { display: block; font-weight: 600; color: #5b5346; font-size: 0.84rem; line-height: 1.2; }
+.help-item i { width: 10px; height: 10px; border: solid var(--ink); border-width: 4px 4px 0 0; transform: rotate(45deg); flex: none; }
+.help-open { background: var(--yellow); padding: 0.7rem 0.9rem; }
+.help-open b { font-size: 1.2rem; }
+.help-open small { color: var(--ink); margin-top: 0.3rem; }
+.help-mark { display: inline-grid; place-items: center; width: 1.35em; height: 1.35em; border: 3px solid var(--ink); border-radius: 7px; background: var(--yellow); color: var(--ink); font-family: var(--display); font-size: 0.85em; }
+.help-open .help-mark { background: var(--cream); }
+.help-open + .settings-card { margin-top: 1rem; }
+.phone .panel .help-open + h2 { margin-top: 1rem; }
+.help-step { display: flex; gap: 0.7rem; padding: 0.65rem 0; border-top: 2px solid #eadfca; }
+.help-step:first-child { border: 0; }
+.phone .help .help-step p { margin: 0.2rem 0; font-size: 0.95rem; line-height: 1.35; }
+.help-num { flex: none; width: 30px; height: 30px; border-radius: 8px; background: var(--red); color: var(--cream); border: 3px solid var(--ink); display: grid; place-items: center; font-family: var(--display); font-size: 14px; }
+.help-die { flex: none; width: 34px; height: 34px; }
+.help-die rect { fill: var(--cream); stroke: var(--ink); stroke-width: 6; }
+.help-die circle { fill: var(--red); }
+.help-die:nth-child(2) circle { fill: var(--blue); }
+.help-dice { display: flex; gap: 6px; align-items: center; margin: 0.45rem 0; }
+.help-dice em { font-style: normal; font-weight: 800; margin-left: 6px; }
+.help-note { background: var(--yellow); border: 3px solid var(--ink); border-radius: 12px; padding: 0.55rem 0.8rem; line-height: 1.35; }
+.help-table { width: 100%; border-collapse: collapse; }
+.help-table td { padding: 0.5rem 0; border: 0; border-top: 2px solid #eadfca; font-weight: 700; text-align: left; }
+.help-table tr:first-child td { border-top: 0; }
+.help-table td:last-child { white-space: nowrap; text-align: right; font-family: var(--display); font-weight: 400; }
+.help-plain { color: var(--blue); }
+.help-good { color: var(--green); }
+.help-bad { color: var(--red); }
+.help-muted { color: var(--muted); }
+.help-cards { display: flex; gap: 4px; width: 84px; }
+.help-cards u { width: 18px; height: 24px; border: 3px solid var(--ink); border-radius: 4px; background: var(--cream); }
+.help-cards .transit { background: var(--blue); }
+.help-turn { display: flex; align-items: center; justify-content: center; gap: 0.8rem; font-weight: 800; }
+/* The smallest phones: the station and utility rows still fit on one line. */
+@media (max-width: 350px) {
+  .help-cards { width: 62px; }
+  .help-cards u { width: 14px; }
+  .help-table td:last-child { font-size: 0.86rem; }
+}

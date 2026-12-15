@@ -415,8 +415,17 @@ describe("phones (4.1, 4.2)", () => {
   it("the host sees the controls and taps send the right messages", () => {
     const send = vi.fn<(m: ClientMessage) => void>();
     const { rerender } = render(<TutorialCard t={TUTORIAL_DEFAULT} isHost send={send} />);
+    // Play asks for the language first. Nothing is sent until one is picked, and Cancel goes back.
     fireEvent.click(screen.getByRole("button", { name: "Play tutorial" }));
-    expect(send).toHaveBeenLastCalledWith({ t: "tutorial", cmd: "start" });
+    expect(screen.getByText("Which language should the tutorial use?")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(send).not.toHaveBeenCalled();
+    for (const [name, lang] of [["English", "en"], ["Taglish", "tl"]] as const) {
+      send.mockClear();
+      fireEvent.click(screen.getByRole("button", { name: "Play tutorial" }));
+      fireEvent.click(screen.getByRole("button", { name }));
+      expect(send.mock.calls.map((c) => c[0])).toEqual([{ t: "tutorialLang", lang }, { t: "tutorial", cmd: "start" }]);
+    }
     rerender(<TutorialCard t={playing({ chapter: 2 })} isHost send={send} />);
     expect(screen.getByText("Now playing chapter 3 of 8: Your turn")).toBeTruthy();
     for (const [name, cmd] of [
