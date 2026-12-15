@@ -1,6 +1,7 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { act as settle, fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { JoinScreen } from "../src/phone/JoinScreen";
+import { ConfirmProvider } from "../src/components/ConfirmDialog";
 import { Lobby } from "../src/phone/Lobby";
 import { fakeAct, lobby } from "./fixtures";
 
@@ -46,6 +47,42 @@ describe("lobby (11.2)", () => {
     expect(act).toHaveBeenCalledWith({ type: "setSettings", timeLimitMinutes: 60 });
     fireEvent.click(screen.getByRole("button", { name: /Start game/ }));
     expect(act).toHaveBeenCalledWith({ type: "start" });
+  });
+
+  for (const [where, invited] of [["the lobby", null], ["a rematch's lobby", []]] as const)
+    it(`asks before Start game ends a tutorial that is on, in ${where}`, async () => {
+      const act = fakeAct();
+      const view = (touring: boolean) => (
+        <ConfirmProvider>
+          <Lobby pub={lobby(2).pub()} seat="s1" act={act} invited={invited && [...invited]} touring={touring} tutorial={<p>tutorial box</p>} />
+        </ConfirmProvider>
+      );
+      const { rerender } = render(view(true));
+      const start = () => screen.getAllByRole("button", { name: /Start game/ })[0]!;
+      // The box comes right before Start game, which is not yellow while the tutorial is on.
+      expect(start().previousElementSibling?.textContent).toBe("tutorial box");
+      expect(start().className).toBe("big");
+      fireEvent.click(start());
+      const dialog = screen.getByRole("dialog", { name: "Stop the tutorial and start the game?" });
+      await settle(async () => fireEvent.click(screen.getByRole("button", { name: "Keep watching" })));
+      expect(act).not.toHaveBeenCalled();
+      fireEvent.click(start());
+      expect(dialog.isConnected).toBe(false);
+      await settle(async () => fireEvent.click(screen.getByRole("dialog").querySelector("button.primary")!));
+      expect(act).toHaveBeenCalledTimes(1);
+      expect(act).toHaveBeenCalledWith({ type: "start" });
+      // With no tutorial on, it starts straight away.
+      rerender(view(false));
+      expect(start().className).toBe("primary big");
+      await settle(async () => fireEvent.click(start()));
+      expect(screen.queryByRole("dialog")).toBeNull();
+      expect(act).toHaveBeenCalledTimes(2);
+    });
+
+  it("shows other players neither the tutorial box nor Start game", () => {
+    render(<Lobby pub={lobby(2).pub()} seat="s2" act={fakeAct()} touring tutorial={<p>tutorial box</p>} />);
+    expect(screen.queryByText("tutorial box")).toBeNull();
+    expect(screen.queryByRole("button", { name: /Start game/ })).toBeNull();
   });
 
   it("shows non-hosts no host controls", () => {

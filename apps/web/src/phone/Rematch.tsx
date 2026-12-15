@@ -257,7 +257,23 @@ export function RematchInvite({ pub, seat, invite, refused, answer, onResults }:
 }
 
 /** In a rematch's lobby: who is in, who is deciding and who said no, and whether the host can start. */
-export function RematchAnswers({ pub, seat, invited, start, change }: { pub: PublicView; seat: SeatId; invited: InvitedPlayer[]; start: () => void; change: (nickname: string, token: string) => Promise<Ack> }) {
+export function RematchAnswers({
+  pub,
+  seat,
+  invited,
+  start,
+  change,
+  touring = false,
+  tutorial,
+}: {
+  pub: PublicView;
+  seat: SeatId;
+  invited: InvitedPlayer[];
+  start: () => void;
+  change: (nickname: string, token: string) => Promise<Ack>;
+  touring?: boolean;
+  tutorial?: ReactNode;
+}) {
   const [changing, setChanging] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const me = pub.players.find((p) => p.id === seat);
@@ -326,8 +342,9 @@ export function RematchAnswers({ pub, seat, invited, start, change }: { pub: Pub
                 ? `Waiting for ${waitFor} to answer. New players can scan the code on the TV.`
                 : "Ask someone to scan the code on the TV."}
         </p>
+        {tutorial}
         {isHost && (
-          <button type="button" className="primary big" disabled={!ready} onClick={start}>
+          <button type="button" className={touring ? "big" : "primary big"} disabled={!ready} onClick={start}>
             Start game
           </button>
         )}

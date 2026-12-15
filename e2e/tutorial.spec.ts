@@ -34,7 +34,15 @@ test("the host plays the tutorial: the board spotlights and captions, phones fol
   await host.getByRole("button", { name: "Resume" }).click();
   await expect(caption).not.toContainText("Naka-pause");
 
-  await host.getByRole("button", { name: /Start game/ }).click();
+  // Start game asks first while the tutorial is on, also when it is paused.
+  await host.getByRole("button", { name: "Pause" }).click();
+  await host.getByRole("button", { name: /Start game \(/ }).click();
+  const ask = host.getByRole("dialog", { name: "Stop the tutorial and start the game?" });
+  await ask.getByRole("button", { name: "Keep watching" }).click();
+  await expect(ask).toHaveCount(0);
+  await expect(board.locator("[data-tutorial]")).toHaveCount(1);
+  await host.getByRole("button", { name: /Start game \(/ }).click();
+  await ask.getByRole("button", { name: "Start game" }).click();
   await expect(board.locator("[data-tutorial]")).toHaveCount(0);
 });
 
@@ -45,6 +53,8 @@ test("help on every phone starts in the language the host picked, also after a r
   await host.getByRole("button", { name: "Play tutorial" }).click();
   await host.getByRole("button", { name: "English" }).click();
   await expect(other.getByText(/Now playing chapter 1/)).toBeVisible();
+  await host.getByRole("button", { name: "Stop" }).click();
+  await expect(host.getByRole("button", { name: "Play tutorial" })).toBeVisible();
   await startGame(host, other);
   await other.reload();
   await tab(other, /Options/).click();

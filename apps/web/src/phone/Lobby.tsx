@@ -1,14 +1,39 @@
 import { HostMusic, type HostMusicProps } from "./HostMusic";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { TIME_LIMIT_OPTIONS, type Action, type InvitedPlayer, type PublicView } from "@mte/engine";
 import { tokenOf } from "../lib/format";
+import { useConfirm } from "../components/ConfirmDialog";
 import type { Ack } from "../lib/net";
 import { RematchAnswers } from "./Rematch";
 
-export function Lobby({ pub, seat, act, music, invited = null }: { pub: PublicView; seat: string; act: (a: Action) => Promise<Ack>; music?: HostMusicProps; invited?: InvitedPlayer[] | null }) {
+interface Props {
+  pub: PublicView;
+  seat: string;
+  act: (a: Action) => Promise<Ack>;
+  music?: HostMusicProps;
+  invited?: InvitedPlayer[] | null;
+  /** The tutorial is on, playing or paused. */
+  touring?: boolean;
+  /** The host's tutorial box, shown right above Start game. */
+  tutorial?: ReactNode;
+}
+
+export function Lobby({ pub, seat, act, music, invited = null, touring = false, tutorial }: Props) {
+  const confirm = useConfirm();
   const isHost = pub.host === seat;
   const [renaming, setRenaming] = useState<string | null>(null);
   const [newName, setNewName] = useState("");
+  /** Starting ends the tutorial at once and it can't play during a game, so the host is asked first. */
+  const start = async () => {
+    const ok =
+      !touring ||
+      (await confirm("Stop the tutorial and start the game?", {
+        body: "The tutorial can't be played again once the game starts.",
+        confirmLabel: "Start game",
+        cancelLabel: "Keep watching",
+      }));
+    if (ok) await act({ type: "start" });
+  };
   const people = (
     <>
       <ul className="players">
@@ -83,7 +108,7 @@ export function Lobby({ pub, seat, act, music, invited = null }: { pub: PublicVi
   if (invited)
     return (
       <>
-        <RematchAnswers pub={pub} seat={seat} invited={invited} start={() => void act({ type: "start" })} change={(nickname, token) => act({ type: "changeMe", nickname, token })} />
+        <RematchAnswers pub={pub} seat={seat} invited={invited} start={() => void start()} touring={touring} tutorial={isHost ? tutorial : null} change={(nickname, token) => act({ type: "changeMe", nickname, token })} />
         <div className="panel rematch-settings">
           <h2>Game settings</h2>
           <p>{isHost ? "Kept from the last game. Change them here if you like." : "Kept from the last game. The host can change them."}</p>
@@ -105,8 +130,9 @@ export function Lobby({ pub, seat, act, music, invited = null }: { pub: PublicVi
       {people}
       {settings}
       {isHost && music && <HostMusic {...music} />}
+      {isHost && tutorial}
       {isHost && (
-        <button className="primary big" type="button" disabled={pub.players.length < 2} onClick={() => act({ type: "start" })}>
+        <button className={touring ? "big" : "primary big"} type="button" disabled={pub.players.length < 2} onClick={() => void start()}>
           Start game ({pub.players.length} players)
         </button>
       )}
