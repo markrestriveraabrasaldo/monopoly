@@ -3,7 +3,7 @@ import type { CSSProperties, ReactNode } from "react";
 import { Drawn, TokenArt } from "../art";
 import { bunting, medal } from "../art/moments";
 import type { MomentStep, MotionLevel, Shown } from "../anim/plan";
-import { boardTradeFee, endReasonText, gaveText, money, nameOf, outStrip, place, standings, tokenOf, winnerLine, type Standing } from "../lib/format";
+import { boardTradeFee, endReasonText, gaveText, money, nameOf, outStrip, place, standings, nameLength, tokenOf, winnerLine, type Standing } from "../lib/format";
 
 /**
  * The words and signs of the big moments, as in the samples the owner approved. The motion (parade, tow
@@ -95,18 +95,21 @@ export function WinnerSign({ pub }: { pub: PublicView }) {
 
 const OUT_TAG: Record<string, string> = { bankrupt: "Bankrupt", left: "Left", removed: "Removed" };
 
+/** How long the longest line of a name is when it may take two: its longest word, or half of it all. */
+const lineLength = (n: string) => Math.max(nameLength(n) / 2, ...n.split(" ").map(nameLength));
+
 /** Everyone's place, like route boards lined up at the terminal: the winner in yellow, raised, with 2nd on the left. */
 export function StandingCards({ pub }: { pub: PublicView }) {
   const rows = standings(pub);
   const name = nameOf(pub);
   const inLine: Standing[] = rows.length > 1 ? [rows[1]!, rows[0]!, ...rows.slice(2)] : rows;
   return (
-    <ol className={`winner-stand n${rows.length}`} aria-label="Final standings">
+    <ol className={`winner-stand n${rows.length}`} style={{ "--n": rows.length } as CSSProperties} aria-label="Final standings">
       {inLine.map((r) => (
         <li key={r.id} className={`stand-card${r.place === 1 ? " first" : ""}${r.netWorth === null ? " out" : ""}`} data-place={r.place} title={r.why}>
           <Vehicle pub={pub} id={r.id} />
           <div className="stand-place">{r.place <= 3 ? <Drawn d={medal(r.place as 1 | 2 | 3)} label /> : place(r.place)}</div>
-          <div className="stand-name">{name(r.id)}</div>
+          <div className="stand-name" style={{ "--len": Math.max(1, lineLength(name(r.id))).toFixed(1) } as CSSProperties}>{name(r.id)}</div>
           {r.netWorth !== null ? <div className="stand-worth">{money(r.netWorth)}</div> : <div className="stand-out">{OUT_TAG[pub.players.find((p) => p.id === r.id)?.outReason ?? "bankrupt"]}</div>}
         </li>
       ))}

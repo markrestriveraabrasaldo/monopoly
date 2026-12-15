@@ -14,7 +14,7 @@ import { fromPublic, type MotionLevel, type Shown } from "../anim/plan";
 import { formatClock, useCountdown } from "../components/Countdown";
 import { Qr } from "../components/Qr";
 import { gameClockRunning, turnTimerRunning } from "../lib/clocks";
-import { money, nameOf, reasonText, setColor, tokenOf, tradingLine } from "../lib/format";
+import { money, nameOf, reasonText, setColor, tokenOf, tradingLine, nameLength } from "../lib/format";
 import { joinLink } from "../lib/routes";
 import { useRoom } from "../lib/useRoom";
 import { Celebration, LobbyFlags, MomentLayer, Nudge, TopFlags } from "./Moments";
@@ -391,8 +391,6 @@ function rematchLine(n: number, host: string | undefined, invited: InvitedPlayer
   return ask ? `${ask}${host} can start now, or wait.` : `Ready when you are! ${host} starts the game on their phone.`;
 }
 
-/** How wide a name is in capitals, so a long one can be written smaller and stay on one line. */
-const nameLength = (name: string) => [...name.toUpperCase()].reduce((t, c) => t + (/[IJ1.,' ]/.test(c) ? 0.5 : /[A-Z0-9]/.test(c) && !/[MW]/.test(c) ? 0.8 : 1), 0);
 
 function SeatList({ pub, invited }: { pub: PublicView; invited: InvitedPlayer[] | null }) {
   // Invited players show on the free seats until those run out; an undecided one before one who said no.

@@ -465,3 +465,6 @@ export const REASON_TEXT: Record<string, string> = {
 };
 
 export const reasonText = (r: string | undefined): string => (r && REASON_TEXT[r]) || "That didn't work.";
+
+/** How wide a name is in capitals, so a long one can be written smaller and stay on one line. */
+export const nameLength = (name: string) => [...name.toUpperCase()].reduce((t, c) => t + (/[IJ1.,' ]/.test(c) ? 0.5 : /[A-Z0-9]/.test(c) && !/[MW]/.test(c) ? 0.8 : 1), 0);

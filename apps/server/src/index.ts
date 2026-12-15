@@ -26,7 +26,11 @@ export default {
     const url = new URL(request.url);
     const path = url.pathname;
 
-    if (path === "/api/health") return json({ ok: true });
+    if (path === "/api/health") {
+      // `pnpm dev` only: the laptop's name on the Wi-Fi, for iPhones that can't connect to its number address.
+      const lan = (env as Env & { LAN_NAME?: string }).LAN_NAME;
+      return json(lan ? { ok: true, lan } : { ok: true });
+    }
 
     if (path === "/api/rooms" && request.method === "POST") {
       for (let attempt = 0; attempt < 3; attempt++) {
