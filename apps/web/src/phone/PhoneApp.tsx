@@ -5,7 +5,7 @@ import { formatClock, useCountdown } from "../components/Countdown";
 import { gameClockRunning, turnTimerRunning } from "../lib/clocks";
 import { describeEvent, nameOf, reasonText } from "../lib/format";
 import type { Hello } from "../lib/net";
-import { go } from "../lib/routes";
+import { go, goInstead } from "../lib/routes";
 import { seatStore } from "../lib/storage";
 import { useReducedMotion } from "../lib/useReducedMotion";
 import { useRoom } from "../lib/useRoom";
@@ -17,6 +17,7 @@ import { Manage } from "./Manage";
 import { RejoinPrompt } from "./RejoinPrompt";
 import { RejoinScreen } from "./RejoinScreen";
 import { GoingOut, PhoneMomentCard, ResultScreen, usePhoneMoment } from "./Moments";
+import { heldTokens, RematchAsk, RematchInvite } from "./Rematch";
 import { Session } from "./Session";
 import { PHONE_TABS } from "./tabs";
 import { TutorialCard } from "./TutorialCard";
@@ -52,6 +53,27 @@ export function PhoneApp({ roomId, joinSecret, moveCode }: { roomId: string; joi
       go(`#/play/${encodeURIComponent(roomId)}`);
     }
   }, [seated, roomId, room.conn]);
+
+  // The host's phone, or one that said yes, moves to the rematch in this same tab.
+  const { rematchSeat, rematchInvite } = room;
+  useEffect(() => {
+    if (!rematchSeat) return;
+    seatStore.set(rematchSeat.roomId, rematchSeat.seatSecret);
+    goInstead(`#/play/${encodeURIComponent(rematchSeat.roomId)}`);
+  }, [rematchSeat]);
+  // Back on the old game's page after joining: straight on to the seat this phone already has.
+  const joinedRoom = rematchInvite?.answer === "in" && seatStore.get(rematchInvite.roomId) ? rematchInvite.roomId : null;
+  useEffect(() => {
+    if (joinedRoom) goInstead(`#/play/${encodeURIComponent(joinedRoom)}`);
+  }, [joinedRoom]);
+  // After a game the host and the invited players can switch between the rematch and the results.
+  const [view, setView] = useState<"results" | "rematch">("results");
+  const invitedHere = rematchInvite !== null;
+  const [wasInvited, setWasInvited] = useState(false);
+  if (invitedHere !== wasInvited) {
+    setWasInvited(invitedHere);
+    if (invitedHere) setView("rematch");
+  }
 
   useEffect(() => {
     if (room.fatal === "seat_invalid") seatStore.clear(roomId);
@@ -127,7 +149,7 @@ export function PhoneApp({ roomId, joinSecret, moveCode }: { roomId: string; joi
   if (room.role === "joiner" || !priv) {
     return (
       <main className="phone">
-        <JoinScreen pub={pub} serverError={joinError} onJoin={(nickname, token) => room.conn!.send({ t: "join", nickname, token })} />
+        <JoinScreen pub={pub} taken={heldTokens(pub, room.invited)} serverError={joinError} onJoin={(nickname, token) => room.conn!.send({ t: "join", nickname, token })} />
       </main>
     );
   }
@@ -136,7 +158,7 @@ export function PhoneApp({ roomId, joinSecret, moveCode }: { roomId: string; joi
     return (
       <main className="phone">
         <ConnectionBar status={room.status} />
-        <Lobby pub={pub} seat={priv.seat} act={act} music={hostMusic} />
+        <Lobby pub={pub} seat={priv.seat} act={act} music={hostMusic} invited={room.invited} />
         {room.tutorial && <TutorialCard t={room.tutorial} isHost={pub.host === priv.seat} send={(m) => room.conn!.send(m)} />}
       </main>
     );
@@ -146,7 +168,13 @@ export function PhoneApp({ roomId, joinSecret, moveCode }: { roomId: string; joi
   const waiting = priv.offers.filter((o) => o.to === priv.seat).length;
   const props = { pub, priv, act, point: room.conn.point.bind(room.conn), openCard: setCard, goTo: setTab };
   // The result and going-out screens fill the phone, with nothing above them.
-  const fullScreen = (pub.phase === "ended" && pub.endReason !== "newGame") || (pub.phase === "playing" && !!me && !me.inGame);
+  const isHost = pub.host === priv.seat;
+  const fullScreen = (pub.phase === "ended" && (pub.endReason !== "newGame" || invitedHere)) || (pub.phase === "playing" && !!me && !me.inGame);
+  const resultNext = rematchInvite
+    ? { title: `${rematchInvite.from} wants a rematch!`, text: "No need to scan again.", button: rematchInvite.started ? "See" : "Answer", onOpen: () => setView("rematch") }
+    : isHost
+      ? { title: "One more round?", text: "Call everyone back. Nobody scans again.", button: "Play again", onOpen: () => setView("rematch") }
+      : undefined;
   return (
     <ConfirmProvider>
       <main className={`phone${pulse ? " my-turn" : ""}`}>
@@ -171,13 +199,21 @@ export function PhoneApp({ roomId, joinSecret, moveCode }: { roomId: string; joi
               {describeEvent(e, name)}
             </p>
           ))}
-        {pub.phase === "ended" && pub.endReason === "newGame" ? (
+        {pub.phase === "ended" && rematchInvite && (view === "rematch" || pub.endReason === "newGame") ? (
+          <RematchInvite pub={pub} seat={priv.seat} invite={rematchInvite} refused={room.rematchRefused} answer={(a) => room.conn!.send({ t: "rematchAnswer", ...a })} onResults={() => setView("results")} />
+        ) : pub.phase === "ended" && rematchSeat ? (
+          <p className="panel center" role="status">
+            Opening the rematch…
+          </p>
+        ) : pub.phase === "ended" && pub.endReason !== "newGame" && isHost && view === "rematch" ? (
+          <RematchAsk pub={pub} seat={priv.seat} start={() => room.conn!.rematch()} onResults={() => setView("results")} />
+        ) : pub.phase === "ended" && pub.endReason === "newGame" ? (
           <section className="panel closed-game" role="alert">
             <h2>{pub.closedBy === "board" ? "The board started a new game" : `${name(pub.closedBy)} (host) started a new game`}</h2>
             <p>This game is over. Scan the new QR code on the board to join the next one.</p>
           </section>
         ) : pub.phase === "ended" ? (
-          <ResultScreen pub={pub} seat={priv.seat} celebrate={sawEnd === "live"} reduce={reduce} />
+          <ResultScreen pub={pub} seat={priv.seat} celebrate={sawEnd === "live"} reduce={reduce} next={resultNext} />
         ) : me && !me.inGame ? (
           <GoingOut pub={pub} seat={priv.seat} />
         ) : pub.opening || showOrder ? (
@@ -199,6 +235,7 @@ export function PhoneApp({ roomId, joinSecret, moveCode }: { roomId: string; joi
                 motion={room.motion}
                 setMotion={(level) => room.conn!.send({ t: "motion", level })}
                 music={hostMusic}
+                rematch={(confirmed) => room.conn!.rematch(confirmed)}
                 hostLang={room.tutorial?.langChosen ? room.tutorial.lang : null}
               />
             )}

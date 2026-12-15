@@ -232,11 +232,19 @@ function Medal({ n }: { n: number }) {
   return n <= 3 ? <Drawn d={medal(n as 1 | 2 | 3)} className="medal-art" label /> : <span className="th">{place(n)}</span>;
 }
 
+/** The way from the results to the rematch: the host's offer, or the invitation. */
+export interface ResultNext {
+  title: string;
+  text: string;
+  button: string;
+  onOpen: () => void;
+}
+
 /**
  * The phone's result screen once the game has ended: the winner's is a celebration, everyone else's says
  * who won and how they did. It plays in only when this phone saw the end live.
  */
-export function ResultScreen({ pub, seat, celebrate, reduce }: { pub: PublicView; seat: SeatId; celebrate: boolean; reduce: boolean }) {
+export function ResultScreen({ pub, seat, celebrate, reduce, next }: { pub: PublicView; seat: SeatId; celebrate: boolean; reduce: boolean; next?: ResultNext }) {
   const mine = myResult(pub, seat);
   const rows = standings(pub);
   const won = pub.winners.includes(seat);
@@ -257,6 +265,17 @@ export function ResultScreen({ pub, seat, celebrate, reduce }: { pub: PublicView
         <h2 className="result-big">{mine?.title ?? "PANALO!"}</h2>
         <div className="result-sub">{mine?.sub ?? winnerLine(pub)}</div>
       </div>
+      {next && (
+        <div className="result-card result-again">
+          <div>
+            <b>{next.title}</b>
+            <span>{next.text}</span>
+          </div>
+          <button type="button" className="primary" onClick={next.onOpen}>
+            {next.button}
+          </button>
+        </div>
+      )}
       <span className="result-why">{endReasonText(pub)}</span>
       <div className="result-hero" aria-hidden="true">
         {won && <Drawn d={crown} className="result-crown" />}
@@ -290,7 +309,11 @@ export function ResultScreen({ pub, seat, celebrate, reduce }: { pub: PublicView
           ))}
         </ol>
       </div>
-      <p className="result-next">The host can start a new game from the board. Then everyone scans the new QR code.</p>
+      {!next && (
+        <p className="result-next">
+          {pub.host && pub.host !== seat ? `${name(pub.host)} can call everyone to a rematch from their phone.` : "The host can call everyone to a rematch from their phone."} You'll be asked here if you want to join, so stay on this page. No need to scan again.
+        </p>
+      )}
     </section>
   );
 }

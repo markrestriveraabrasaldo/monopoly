@@ -5,7 +5,7 @@ import { NewGameButton } from "../components/NewGameButton";
 import { BoardMusic } from "./BoardMusic";
 import { startNewGame } from "../lib/newGame";
 import { beforeFirstRoll, boardHint, openingOrder, ordinal } from "../lib/explain";
-import { manilaContent as C, type PublicView } from "@mte/engine";
+import { manilaContent as C, type InvitedPlayer, type PublicView } from "@mte/engine";
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { Drawn, SquareArt, TokenArt } from "../art";
 import { sleepyTv } from "../art/moments";
@@ -29,8 +29,9 @@ import { TutorialBoard } from "./Tutorial";
 import { useTips } from "./useTips";
 import { forgetGame, rememberGame } from "../lib/lastGame";
 import { boardStore } from "../lib/storage";
-import { go } from "../lib/routes";
+import { boardHash, go, goInstead } from "../lib/routes";
 import { Icon } from "../components/Icon";
+import { listNames } from "../phone/Rematch";
 
 export function BoardApp({ roomId, boardSecret, joinSecret, origin = location.origin }: { roomId: string; boardSecret: string; joinSecret: string | null; origin?: string }) {
   const hello = useMemo(() => ({ board: boardSecret }), [boardSecret]);
@@ -60,17 +61,25 @@ export function BoardApp({ roomId, boardSecret, joinSecret, origin = location.or
   const gameMs = useCountdown(latestPub?.clocks.gameRemainingMs ?? null, receivedAt, latestPub ? gameClockRunning(latestPub) : false);
   // The host closed this game from their phone: this screen opens the new game and shows its QR code.
   const hostClosed = latestPub?.endReason === "newGame" && latestPub.closedBy !== "board";
+  // The host called everyone to a rematch: this screen opens its lobby.
+  const { rematchBoard } = room;
+  useEffect(() => {
+    if (!rematchBoard) return;
+    const { roomId: id, boardSecret: b, joinSecret: j } = rematchBoard;
+    boardStore.set(id, { boardSecret: b, joinSecret: j });
+    goInstead(boardHash(id, b, j));
+  }, [rematchBoard]);
   const [checking, setChecking] = useState(false);
   const closeCheck = useCallback(() => setChecking(false), []);
   const [followFailed, setFollowFailed] = useState(false);
   useEffect(() => {
-    if (!hostClosed) return;
+    if (!hostClosed || rematchBoard) return;
     let live = true;
     startNewGame().catch(() => live && setFollowFailed(true));
     return () => {
       live = false;
     };
-  }, [hostClosed]);
+  }, [hostClosed, rematchBoard]);
 
   if (room.fatal)
     return (
@@ -90,7 +99,7 @@ export function BoardApp({ roomId, boardSecret, joinSecret, origin = location.or
       <main className="board-page">
         <div className="panel center closed-game">
           <h2>{latestPub.closedBy === "board" ? "Starting a new game…" : `${nameOf(latestPub)(latestPub.closedBy)} (host) started a new game`}</h2>
-          {followFailed ? <NewGameButton confirmFirst={false} className="primary big" /> : <p>Opening the new game's QR code…</p>}
+          {followFailed ? <NewGameButton confirmFirst={false} className="primary big" /> : <p>{rematchBoard ? "Opening the rematch…" : "Opening the new game's QR code…"}</p>}
         </div>
       </main>
     );
@@ -116,6 +125,7 @@ export function BoardApp({ roomId, boardSecret, joinSecret, origin = location.or
       <LobbyBoard
         pub={latestPub}
         link={link}
+        invited={room.invited}
         corner={
           <button type="button" className="lobby-music" aria-pressed={music.on} onClick={() => setMusic(!music.on)}>
             {music.on ? "Music on" : "Music off"}
@@ -189,7 +199,10 @@ export function BoardApp({ roomId, boardSecret, joinSecret, origin = location.or
       {checking && <ScreenCheck anim={anim} onClose={closeCheck} />}
       {latestPub.phase === "ended" && (
         <Celebration shown={shown} pub={latestPub} level={anim.level}>
-          <NewGameButton confirmFirst={false} className="primary big" />
+          <p className="rematch-hint">
+            <strong>Rematch?</strong> {nameOf(latestPub)(latestPub.host)}, tap Play again on your phone. Nobody scans again.
+          </p>
+          <NewGameButton confirmFirst={false} className="primary big" onLeave={() => room.conn?.send({ t: "closeForNewGame" })} />
         </Celebration>
       )}
     </main>
@@ -284,7 +297,7 @@ export function BoardControls(props: {
 }
 
 /** The screen everyone looks at while joining: the code, the eight seats and what happens next. */
-export function LobbyBoard({ pub, link, corner, children }: { pub: PublicView; link: string | null; corner?: React.ReactNode; children?: React.ReactNode }) {
+export function LobbyBoard({ pub, link, invited = null, corner, children }: { pub: PublicView; link: string | null; invited?: InvitedPlayer[] | null; corner?: React.ReactNode; children?: React.ReactNode }) {
   const n = pub.players.length;
   const host = pub.players.find((p) => p.id === pub.host)?.nickname;
   return (
@@ -294,22 +307,30 @@ export function LobbyBoard({ pub, link, corner, children }: { pub: PublicView; l
       <FullscreenButton className="lobby-fullscreen" />
       <TitleSign />
       <section className="lobby-join">
-        <h2>Scan to join</h2>
+        <h2>{invited ? "New player? Scan" : "Scan to join"}</h2>
         {link ? <Qr text={link} label="Join QR code" size={320} /> : <p>Open this board from the device that created the room to show the join code.</p>}
         <p>Point your phone's camera at the code</p>
       </section>
       <section className="lobby-side">
         <header>
-          <h2>Players ({n}/8)</h2>
+          <h2>
+            {invited ? (
+              <>
+                <span className="rematch-word">Rematch!</span> {n} {n === 1 ? "is" : "are"} in
+              </>
+            ) : (
+              `Players (${n}/8)`
+            )}
+          </h2>
           <p>
             Turn timer: {pub.settings.turnSeconds ? `${pub.settings.turnSeconds} s` : "off"} · Time limit:{" "}
             {pub.settings.timeLimitMinutes ? `${pub.settings.timeLimitMinutes} min` : "none"}
           </p>
         </header>
-        <SeatList pub={pub} />
+        <SeatList pub={pub} invited={invited} />
         {children}
         <p className="lobby-next" role="status">
-          {n === 0 ? "The first player to join is the host." : n === 1 ? `${host} is the host. One more player and you can start.` : n === 8 ? `All seats are taken. ${host} starts the game on their phone.` : `Ready when you are! ${host} starts the game on their phone.`}
+          {invited ? rematchLine(n, host, invited) : n === 0 ? "The first player to join is the host." : n === 1 ? `${host} is the host. One more player and you can start.` : n === 8 ? `All seats are taken. ${host} starts the game on their phone.` : `Ready when you are! ${host} starts the game on their phone.`}
         </p>
       </section>
       <aside className="tv-reminder" aria-label="Keep the TV on">
@@ -325,26 +346,51 @@ export function LobbyBoard({ pub, link, corner, children }: { pub: PublicView; l
 }
 
 /** The eight seats: who has joined, in their colour, and the ones still free. */
-function SeatList({ pub }: { pub: PublicView }) {
+/** Who still has to answer, and what the host can do now. */
+function rematchLine(n: number, host: string | undefined, invited: InvitedPlayer[]): string {
+  const deciding = invited.filter((i) => i.answer === "deciding").map((i) => i.nickname);
+  // Long lists would not fit on one line on the TV; the seats above name everyone.
+  const who = deciding.length > 3 ? "Everyone still deciding" : listNames(deciding);
+  const ask = deciding.length && n < 8 ? `${who}, answer on your phone. ` : "";
+  if (n === 8) return `All seats are taken. ${host} starts the game on their phone.`;
+  if (n < 2) return `${ask}One more player and ${host} can start.`;
+  return ask ? `${ask}${host} can start now, or wait.` : `Ready when you are! ${host} starts the game on their phone.`;
+}
+
+/** How wide a name is in capitals, so a long one can be written smaller and stay on one line. */
+const nameLength = (name: string) => [...name.toUpperCase()].reduce((t, c) => t + (/[IJ1.,' ]/.test(c) ? 0.5 : /[A-Z0-9]/.test(c) && !/[MW]/.test(c) ? 0.8 : 1), 0);
+
+function SeatList({ pub, invited }: { pub: PublicView; invited: InvitedPlayer[] | null }) {
+  // Invited players show on the free seats until those run out; an undecided one before one who said no.
+  const waiting = [...(invited ?? [])].sort((a, b) => Number(a.answer === "no") - Number(b.answer === "no")).slice(0, Math.max(0, 8 - pub.players.length));
   return (
     <ul className="seats" aria-label="Players">
       {pub.players.map((p) => {
         const color = tokenOf(p.token)?.color ?? "#888";
         // Names stay on one line and whole: a long one is written smaller, and a tag beside it takes its share.
-        const len = [...p.nickname.toUpperCase()].reduce((t, c) => t + (/[IJ1.,' ]/.test(c) ? 0.5 : /[A-Z0-9]/.test(c) && !/[MW]/.test(c) ? 0.8 : 1), 0);
-        const room = 64 - (pub.host === p.id ? 14 : 0) - (p.connected ? 0 : 20);
+        const len = nameLength(p.nickname);
+        const room = 64 - (pub.host === p.id ? 14 : invited ? 12 : 0) - (p.connected ? 0 : 20);
         return (
           <li key={p.id} className="seat" style={{ "--who": color, "--name": `${(room / Math.max(1, len)).toFixed(2)}cqi` } as CSSProperties}>
             <TokenArt id={p.token} color={color} className="seat-token" />
             <span className="seat-text">
               <span className="pname">{p.nickname}</span>
-              {pub.host === p.id && <span className="tag">host</span>}
+              {pub.host === p.id ? <span className="tag">host</span> : invited && <span className="rm-chip yes">In</span>}
               {!p.connected && <span className="tag warn">offline</span>}
             </span>
           </li>
         );
       })}
-      {Array.from({ length: Math.max(0, 8 - pub.players.length) }, (_, i) => (
+      {waiting.map((i) => (
+        <li key={`invited-${i.nickname}`} className={`seat ${i.answer === "no" ? "nope" : "asked"}`} style={{ "--name": `${((i.answer === "no" ? 34 : 42) / Math.max(1, nameLength(i.nickname))).toFixed(2)}cqi` } as CSSProperties}>
+          <TokenArt id={i.token} color={tokenOf(i.token)?.color ?? "#888"} className="seat-token" />
+          <span className="seat-text">
+            <span className="pname">{i.nickname}</span>
+            <span className={`rm-chip ${i.answer === "no" ? "no" : "wait"}`}>{i.answer === "no" ? "Not this time" : "Deciding"}</span>
+          </span>
+        </li>
+      ))}
+      {Array.from({ length: Math.max(0, 8 - pub.players.length - waiting.length) }, (_, i) => (
         <li key={`free-${i}`} className="seat free">
           Free seat
         </li>

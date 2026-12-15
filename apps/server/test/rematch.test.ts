@@ -1,5 +1,5 @@
 import { runInDurableObject } from "cloudflare:test";
-import { HOST_HANDOVER_MS, type CreatedRoom, type ServerMessage } from "@mte/engine";
+import { HOST_HANDOVER_MS, manilaContent, type CreatedRoom, type ServerMessage } from "@mte/engine";
 import { describe, expect, it } from "vitest";
 import type { RoomObject } from "../src/room";
 import { parseClientMessage } from "../src/schema";
@@ -294,18 +294,14 @@ describe("answering", () => {
 
   it("a full room says so, and the invited player can still decline", async () => {
     const { players, next } = await rematch(2);
-    const tokens = ["bangka", "kalesa", "padyak", "barko", "eroplano", "taxi", "bus", "trak"];
-    const all = (await import("@mte/engine")).manilaContent.tokens.map((t) => t.id).filter((t) => t !== "jeepney" && t !== "tricycle");
-    expect(tokens.length).toBeGreaterThan(0);
-    for (let i = 0; i < all.length; i++) await joinAs(next, `P${i}`, all[i]!);
+    // The last vehicle left is Ben's: it goes to whoever comes first, so an invitation never blocks a seat.
+    const others = manilaContent.tokens.map((t) => t.id).filter((t) => t !== "jeepney" && t !== "tricycle");
+    for (const [i, t] of [...others, "tricycle"].entries()) await joinAs(next, `P${i}`, t);
     const ben = players[1]!.client;
-    if (all.length >= 7) {
-      say(ben, true);
-      expect((await ben.next("rematchRefused")).reason).toBe("room_full");
-    } else {
-      say(ben, true);
-      await ben.next("rematchSeat");
-    }
+    say(ben, true);
+    expect((await ben.next("rematchRefused")).reason).toBe("room_full");
+    say(ben, false);
+    await ben.next("rematchInvite", (m) => m.answer === "no");
   });
 });
 

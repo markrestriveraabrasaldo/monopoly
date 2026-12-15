@@ -1039,7 +1039,10 @@ export class RoomObject extends DurableObject<Env> {
     const waiting = this.invites().filter((i) => !i.seat && i.answer === "deciding" && i.id !== except);
     const name = nickname.trim().toLowerCase();
     if (waiting.some((i) => i.nickname.toLowerCase() === name)) return "nickname_taken";
-    return waiting.some((i) => i.token === token) ? "token_taken" : null;
+    if (!waiting.some((i) => i.token === token)) return null;
+    // There are as many vehicles as seats: once only kept ones are left, keeping them would keep the seats too.
+    const used = new Set([...(this.snap?.state.players ?? []), ...waiting].map((p) => p.token));
+    return manilaContent.tokens.some((t) => !used.has(t.id)) ? "token_taken" : null;
   }
 
   async acceptInvite(id: string, secret: string, nickname: string, token: string): Promise<RematchReply> {
