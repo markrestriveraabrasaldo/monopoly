@@ -26,26 +26,23 @@ The system SHALL send a player's cash balance only to that player's own device w
 - **THEN** the request is refused and no balance is returned
 
 ### Requirement: Public board state
-The system SHALL send to the board and to every phone the public state of the game: token positions, the current player, dice results, which player owns each property, buildings, mortgage marks, detention status, timers, connection status and the host.
+The system SHALL send to the board and to every phone the public state of the game: token positions, the current player, dice results, which player owns each property, buildings, mortgage marks, which release cards each player holds, detention status, timers, connection status and the host.
 
 #### Scenario: Board shows ownership
 - **WHEN** a player buys a property
 - **THEN** the board and every phone show that player as its owner
 
+#### Scenario: Who holds a release card
+- **WHEN** a player draws a release card, uses it, trades it or goes out of the game
+- **THEN** the board and every phone know who holds it now, or that nobody does
+
+#### Scenario: Cash stays secret beside a release card
+- **WHEN** any device receives which player holds a release card
+- **THEN** it receives no cash balance and no offer contents of that player
+
 #### Scenario: Board link is display-only
 - **WHEN** the board's connection sends any game action
 - **THEN** the action is refused and the game is unchanged
-
-### Requirement: Private hand
-The system SHALL send to each phone, and only to that phone, its player's private hand: cash, held release cards, the contents of a trade offer they are party to, and seat transfer codes they issued as host.
-
-#### Scenario: Held cards are private
-- **WHEN** a player holds a release card
-- **THEN** only that player's phone shows it as held
-
-#### Scenario: Another phone cannot receive a private hand
-- **WHEN** a connection for one seat requests the private hand of another seat
-- **THEN** the request is refused
 
 ### Requirement: Public event history
 The system SHALL keep a running history of public events (rolls, moves, purchases, rent and tax payments with their amounts, cards drawn, buildings, mortgages, completed trades without cash amounts, detentions, pauses, removals, bankruptcies) and show it on the board.
@@ -68,3 +65,10 @@ The system SHALL reveal every remaining player's cash and net worth to all scree
 #### Scenario: No reveal before the end
 - **WHEN** the game is paused or waiting for a disconnected player
 - **THEN** cash and net worth remain hidden from other players and the board
+
+### Requirement: Private cash and dealings
+The system SHALL send to each phone, and only to that phone, its player's private information: cash, the contents of a trade offer they are party to, and seat transfer codes they issued as host.
+
+#### Scenario: Another phone cannot receive it
+- **WHEN** a connection for one seat requests the private information of another seat
+- **THEN** the request is refused
