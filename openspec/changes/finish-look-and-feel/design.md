@@ -9,7 +9,7 @@ See `proposal.md` for the motivation and the grill log. What exists today:
 - The end of the game shows `phone/Results.tsx` on both the board and the phones: a heading, the reason and a table.
 - Bankruptcy is `goOut` in `packages/engine/src/engine.ts`. Debt settlement lives on the current turn (`turn.debt`), so only the current player can be in debt.
 - The public `traded` event lists properties and release cards per side, not cash.
-- Approved samples of every moment were recorded locally as page overlays. They are reference only; none of their code is reused as is.
+- Approved samples of every moment were recorded locally as page overlays. The owner asked on 2026-12-14 that the game match them exactly, so their sizes, colours, words, timings and paths are copied value for value.
 
 ## Goals / Non-Goals
 
@@ -35,7 +35,7 @@ Add steps `celebrate`, `bankrupt`, `trade` and extend `coins` with a `square` fo
 Each renderer takes the level. Full draws everything; Simple draws only state changes and text (plate, strip, summary line, badge flips, grey placard, ring, nudge); Off sets the end state at once. Reduce-motion devices map to Simple without the idle shake. The existing frame-rate check still drops Full to Simple.
 
 ### 3. Art: new drawings in the art module
-Crown, medals (gold, silver, bronze), peso coin, banknote (no amount on it), tow truck, smoke puff, "Sira!" sign and bunting go in `apps/web/src/art/` beside the vehicles, in the same style (ink outline, palette colours). The samples' drawings are the starting point. The emoji check added by the small icon fix (a test over `apps/web/src`) covers this change too.
+Crown, medals (gold, silver, bronze), peso coin, banknote (no amount on it), tow truck, smoke puff, "Sira!" sign and bunting go in `apps/web/src/art/` beside the vehicles, in the same style (ink outline, palette colours). The smoke puffs and the "Sira!" sign are plain CSS shapes, as in the samples. The emoji check added by the small icon fix (a test over `apps/web/src`) covers this change too.
 
 ### 4. Board layouts reuse existing positions
 The parade route uses the square centres the token layer already computes; parking is along the left column. The plate is centred on the board with a higher stacking order than the tokens, so vehicles drive under it (owner's request). Podium cards sit at the bottom of the board centre. The trade plate, vehicles and cards use the board's inner area. The nudge sits in the lower centre so it never covers the turn banner or placards.
@@ -44,18 +44,26 @@ The parade route uses the square centres the token layer already computes; parki
 `Results.tsx` is split: the board keeps a results panel for after the celebration, and phones get `ResultScreen` with the winner's and the others' versions. The phone works out "why" from public data it already has: the reason the game ended, `out` events in order (bankrupt order gives "third to go bankrupt"), and net worth, which is public once the game has ended. A `GoingOut` screen shows on a bankrupt player's phone; its "where it went" comes from the public `out` event and the badge changes.
 
 ### 6. Trade announcements: cash as a yes/no
-The public `traded` event gains `aCash: boolean` and `bCash: boolean`. Amounts stay private: each trader's phone already received the offer's full contents while it was open, so it keeps the accepted offer and shows it in the "KASUNDUAN!" card. A test asserts the board view and non-traders' messages never contain the cash amounts.
+The public `traded` event gains `cash: boolean` on each side (`aGave.cash`, `bGave.cash`). Amounts stay private: each trader's phone already received the offer's full contents while it was open, so it keeps the accepted offer and shows it in the "KASUNDUAN!" card. A test asserts the board view and non-traders' messages never contain the cash amounts.
 - *Alternative:* a private "tradeResult" message per trader. Not needed while the phone keeps the accepted offer; it can be added if a phone that reconnects should still see the card (it does not have to: the card is a passing confirmation, and the properties are already on their Properties tab).
 
 ### 7. Inherited-mortgage fee in the engine
 In `goOut`, after cash and properties pass to a player creditor, sum `ceil(mortgageValue / 10)` over the mortgaged properties received and charge it with a `paidBank` event (`reason: "inheritFee"`). If the creditor's cash cannot cover it, they get a debt owed to the bank.
 
-Debt settlement today hangs off the current turn. The creditor is usually not the current player, so debt moves to the player: `Player.debt: Debt | null`, with `turn.debt` replaced by a lookup on the current player. Rules for a non-current player in debt: they may sell buildings and mortgage at any time (as anyone may), the debt is paid automatically once their cash covers it, they cannot roll or end a turn while it is open, and when their turn starts in debt the existing timer liquidation applies. They cannot trade away cash while in debt.
+Debt settlement today hangs off the current turn. The creditor is usually not the current player, so debt moves to the player: `Player.debt: Debt | null`, with `turn.debt` replaced by a lookup on the current player. Rules for a non-current player in debt: they may sell buildings and mortgage at any time (as anyone may), the debt is paid automatically once their cash covers it, they cannot roll or end a turn while it is open, and when their turn starts in debt the existing timer liquidation applies.
 - *Why:* this is the smallest change that makes "normal debt settlement" true for someone who is not on turn.
 - *Risk:* moving debt from turn to player touches every debt test. The existing tests must still pass unchanged in meaning; new tests cover the creditor case.
 
 ### 8. Explaining the game
 New text goes through `lib/format.ts`, like the history: the bankruptcy strip, the inherited-fee line, the trade summary, the nudge per pending action ("roll the dice", "buy or skip X", "pay or raise ₱X", "try for doubles or pay to leave Presinto"), and the phone result reasons. One function per message, each with tests, so the board, phones and history agree.
+
+### Matching the samples
+
+The samples were recorded on a 1920 by 1080 board, where the board is 1038 px wide. Every size in them is written as that many `--u`, one sample pixel on the current screen, so the moments look the same on any TV or laptop. The winner celebration covers the whole screen, and its last picture (sign, standings, parked vehicles) stays as the results; a board opened later shows the same picture without the motion.
+
+While a bankruptcy or a trade plays, the board shows the old owners and placards, and the effect reveals each square's new owner as its badge flips (`duringMoment` in `anim/plan.ts`). The true state is always drawn when the step ends, however it ended.
+
+Deliberate differences from the samples: the trade shows "+ cash" and a banknote without an amount (trade cash is private), the line saying what a player is deciding is larger so it reads from a sofa, the flags during the game hang in a strip of their own above the board instead of over it (the winner celebration keeps its own banner and the full-size board), several cards in one trade are fanned out, and on the board's left side the tow truck comes from the right.
 
 ## What can go wrong (how each is handled)
 

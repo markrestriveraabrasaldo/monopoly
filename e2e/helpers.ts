@@ -70,3 +70,9 @@ export async function startGame(host: Page, ...others: Page[]): Promise<void> {
     await p.getByRole("button", { name: "Let's play" }).click();
   }
 }
+
+/** Local test hook: sets cash, owners, building levels and mortgages by nickname, then shows the state. */
+export async function setupRoom(page: Page, roomId: string, body: { cash?: Record<string, number>; owners?: Record<number, string>; levels?: Record<number, number>; mortgaged?: number[] }): Promise<void> {
+  const res = await page.request.post(`/api/test/rooms/${roomId}/setup`, { data: body });
+  expect(res.ok()).toBe(true);
+}

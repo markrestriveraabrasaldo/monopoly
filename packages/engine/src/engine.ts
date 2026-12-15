@@ -17,6 +17,7 @@ import {
   type Bundle,
   type Context,
   type Creditor,
+  type DebtFor,
   type GameEvent,
   type GameState,
   type OpeningRoll,
@@ -276,7 +277,7 @@ function requireHost(s: GameState, ctx: Context): Player {
 // ---------------------------------------------------------------- turn flow
 
 function startTurn(s: GameState, id: SeatId, events: GameEvent[]): void {
-  s.turn = { player: id, rolled: false, rollOwed: true, doubles: 0, lastDice: null, pendingBuy: null, debt: null };
+  s.turn = { player: id, rolled: false, rollOwed: true, doubles: 0, lastDice: null, pendingBuy: null };
   resetTurnTimer(s);
   events.push({ type: "turnStarted", player: id });
   if (!findPlayer(s, id)!.connected) events.push({ type: "waiting", player: id });
@@ -378,7 +379,7 @@ function sendToDetention(s: GameState, p: Player, events: GameEvent[], reason: "
   if (s.turn?.player === p.id) {
     s.turn.rollOwed = false;
     s.turn.pendingBuy = null;
-    if (!s.turn.debt) finishTurn(s, events);
+    if (!p.debt) finishTurn(s, events);
   }
 }
 
@@ -486,28 +487,30 @@ function charge(
     events.push(paidEvent);
     return true;
   }
-  s.turn!.debt = { creditor, amount, ...(thenMoveBy !== undefined ? { thenMoveBy } : {}) };
-  events.push({ type: "inDebt", player: p.id, creditor, amount });
+  const why: { for: DebtFor; square?: number } =
+    paidEvent.type === "rentPaid" ? { for: "rent", square: paidEvent.square } : paidEvent.type === "taxPaid" ? { for: "tax", square: paidEvent.square } : { for: paidEvent.type === "paidBank" ? paidEvent.reason : "card" };
+  p.debt = { creditor, amount, ...why, ...(thenMoveBy !== undefined ? { thenMoveBy } : {}) };
+  events.push({ type: "inDebt", player: p.id, creditor, amount, ...why });
   return false;
 }
 
-/** After a sale, mortgage or trade: pays the debt automatically once cash covers it. */
-function settleDebtIfCovered(s: GameState, events: GameEvent[], random: () => number): void {
-  const debt = s.turn?.debt;
+/** After a sale, mortgage or trade: pays the player's debt automatically once cash covers it. */
+function settleDebtIfCovered(s: GameState, p: Player, events: GameEvent[], random: () => number): void {
+  const debt = p.debt;
   if (!debt) return;
-  const p = current(s);
   if (p.cash < debt.amount) return;
   p.cash -= debt.amount;
   if (debt.creditor !== "bank") player(s, debt.creditor).cash += debt.amount;
-  s.turn!.debt = null;
+  p.debt = null;
   events.push({ type: "debtPaid", player: p.id, creditor: debt.creditor, amount: debt.amount });
-  if (debt.thenMoveBy !== undefined) releaseForcedAndMove(s, p, debt.thenMoveBy, events, random);
-  else if (p.detention !== null && s.turn?.player === p.id && !s.turn.rollOwed) finishTurn(s, events);
+  const onTurn = s.turn?.player === p.id;
+  if (debt.thenMoveBy !== undefined && onTurn) releaseForcedAndMove(s, p, debt.thenMoveBy, events, random);
+  else if (onTurn && p.detention !== null && !s.turn!.rollOwed) finishTurn(s, events);
 }
 
 /** Fixed-order liquidation used when the timer runs out during debt settlement. */
 function liquidate(s: GameState, p: Player, events: GameEvent[]): void {
-  const debt = s.turn!.debt!;
+  const debt = p.debt!;
   const owned = () =>
     Object.entries(s.properties)
       .map(([k, v]) => ({ i: Number(k), ...v }))
@@ -545,10 +548,10 @@ function autoFinishTurn(s: GameState, by: "timer" | "host", events: GameEvent[],
   if (by === "timer") p.autoPlayedTurns += 1;
   events.push({ type: "autoPlayed", player: p.id, by });
   for (let guard = 0; guard < 50 && s.turn === t && s.phase === "playing"; guard++) {
-    if (t.debt) {
+    if (p.debt) {
       liquidate(s, p, events);
-      if (p.cash >= t.debt.amount) settleDebtIfCovered(s, events, random);
-      else goOut(s, p, "bankrupt", t.debt.creditor, events);
+      if (p.cash >= p.debt.amount) settleDebtIfCovered(s, p, events, random);
+      else goOut(s, p, "bankrupt", p.debt.creditor, events);
     } else if (t.pendingBuy !== null) {
       events.push({ type: "declined", player: p.id, square: t.pendingBuy });
       t.pendingBuy = null;
@@ -565,6 +568,9 @@ function autoFinishTurn(s: GameState, by: "timer" | "host", events: GameEvent[],
 function goOut(s: GameState, p: Player, reason: "bankrupt" | "removed" | "left", creditor: Creditor, events: GameEvent[]): void {
   if (!p.inGame) return;
   const wasCurrent = s.turn?.player === p.id;
+  const inherited: number[] = [];
+  const owned = Object.entries(s.properties).filter(([, prop]) => prop.owner === p.id).map(([k]) => Number(k));
+  const owed = reason === "bankrupt" && p.debt ? { amount: p.debt.amount, for: p.debt.for, ...(p.debt.square !== undefined ? { square: p.debt.square } : {}) } : null;
   for (const [k, prop] of Object.entries(s.properties)) {
     if (prop.owner !== p.id) continue;
     const i = Number(k);
@@ -572,6 +578,7 @@ function goOut(s: GameState, p: Player, reason: "bankrupt" | "removed" | "left",
       p.cash += (prop.level * buildingCost(i)) / 2;
       prop.level = 0;
       prop.owner = creditor;
+      if (prop.mortgaged) inherited.push(i);
     } else {
       prop.level = 0;
       prop.owner = null;
@@ -589,8 +596,12 @@ function goOut(s: GameState, p: Player, reason: "bankrupt" | "removed" | "left",
   p.cash = 0;
   p.inGame = false;
   p.outReason = reason;
+  p.outOrder = s.players.filter((x) => x.outOrder !== null && x.outOrder !== undefined).length + 1;
   p.detention = null;
-  events.push({ type: "out", player: p.id, reason, creditor: reason === "bankrupt" ? creditor : null });
+  p.debt = null;
+  p.outDetail = { creditor: reason === "bankrupt" ? creditor : null, properties: owned, owed };
+  events.push({ type: "out", player: p.id, reason, creditor: reason === "bankrupt" ? creditor : null, properties: owned, owed });
+  if (creditor !== "bank") chargeInheritFee(s, player(s, creditor), inherited, events);
   if (s.offer && (s.offer.from === p.id || s.offer.to === p.id)) cancelOffer(s, "cancelled", events);
   handOffHost(s, p.id, events);
   if (inGamePlayers(s).length <= 1) {
@@ -598,9 +609,30 @@ function goOut(s: GameState, p: Player, reason: "bankrupt" | "removed" | "left",
     return;
   }
   if (wasCurrent) {
-    if (s.turn) s.turn.debt = null;
     finishTurn(s, events);
   }
+}
+
+/**
+ * Classic rule: a player who receives mortgaged properties from a bankrupt player pays the bank
+ * 10 percent of each one's mortgage value at once (the same fee as a trade). If they cannot,
+ * they owe it to the bank and settle it like any other debt, on or off their turn.
+ */
+function chargeInheritFee(s: GameState, c: Player, inherited: number[], events: GameEvent[]): void {
+  const fee = inherited.reduce((t, i) => t + transferFee(i), 0);
+  // When this bankruptcy ends the game there is nothing left to settle.
+  if (fee <= 0 || !c.inGame || inGamePlayers(s).length <= 1) return;
+  // Off-turn debts are only ever owed to the bank, and a player is only bankrupt to another
+  // player on their own turn, so the creditor here can only already owe the bank.
+  if (c.debt) {
+    // Already settling a debt: add the fee only when it is owed to the bank too, so nothing is lost.
+    if (c.debt.creditor === "bank") {
+      c.debt.amount += fee;
+      events.push({ type: "inDebt", player: c.id, creditor: "bank", amount: c.debt.amount, for: c.debt.for });
+      return;
+    }
+  }
+  charge(s, c, "bank", fee, { type: "paidBank", player: c.id, amount: fee, reason: "inheritFee" }, events);
 }
 
 function endGame(s: GameState, winners: SeatId[], reason: "lastStanding" | "timeLimit", events: GameEvent[]): void {
@@ -694,12 +726,35 @@ function executeOffer(s: GameState, events: GameEvent[], random: () => number): 
     type: "traded",
     a: a.id,
     b: b.id,
-    aGave: { properties: o.give.properties, releaseCards: o.give.releaseCards.length },
-    bGave: { properties: o.get.properties, releaseCards: o.get.releaseCards.length },
+    aGave: { properties: o.give.properties, releaseCards: o.give.releaseCards.length, cash: o.give.cash > 0 },
+    bGave: { properties: o.get.properties, releaseCards: o.get.releaseCards.length, cash: o.get.cash > 0 },
   });
   if (aFee > 0) events.push({ type: "paidBank", player: a.id, amount: aFee, reason: "tradeFee" });
   if (bFee > 0) events.push({ type: "paidBank", player: b.id, amount: bFee, reason: "tradeFee" });
-  settleDebtIfCovered(s, events, random);
+  settleDebtIfCovered(s, a, events, random);
+  settleDebtIfCovered(s, b, events, random);
+}
+
+// ---------------------------------------------------------------- saved games
+
+/**
+ * Brings a state saved by an older version up to date. Debt used to live on the turn (only the
+ * current player could owe money); it now lives on the player.
+ */
+export function upgradeState(state: GameState): GameState {
+  const s = state as GameState & { turn: (GameState["turn"] & { debt?: Player["debt"] }) | null };
+  for (const p of s.players) {
+    if (p.debt === undefined) p.debt = null;
+    if (p.outOrder === undefined) p.outOrder = null;
+    if (p.outDetail === undefined) p.outDetail = null;
+  }
+  if (s.turn && "debt" in s.turn) {
+    const old = s.turn.debt ?? null;
+    delete s.turn.debt;
+    const p = s.players.find((x) => x.id === s.turn!.player);
+    if (old && p && !p.debt) p.debt = { ...old, for: old.for ?? (old.creditor === "bank" ? "tax" : "rent") };
+  }
+  return s;
 }
 
 // ---------------------------------------------------------------- reducer
@@ -751,7 +806,15 @@ function requireConfirmed(a: { confirmed?: boolean }): void {
 }
 
 function requireNoDebt(s: GameState): void {
-  if (s.turn?.debt) refuse("in_debt");
+  if (s.turn && current(s).debt) refuse("in_debt");
+}
+
+/** The acting player, on their own turn or while they are settling a debt off-turn. */
+function requireTurnOrDebt(s: GameState, ctx: Context): Player {
+  if (s.phase !== "playing") refuse("wrong_phase");
+  const p = findPlayer(s, ctx.actor);
+  if (p && p.inGame && p.debt && s.turn?.player !== p.id) return p;
+  return requireTurn(s, ctx);
 }
 
 const HANDLERS: Handlers = {
@@ -776,6 +839,9 @@ const HANDLERS: Handlers = {
       position: 0,
       inGame: true,
       outReason: null,
+      outOrder: null,
+      outDetail: null,
+      debt: null,
       detention: null,
       releaseCards: [],
       connected: true,
@@ -957,7 +1023,7 @@ const HANDLERS: Handlers = {
     events.push({ type: "built", player: p.id, square: sq.index, level: prop.level });
   },
   sellBuilding(s, a, ctx, events) {
-    const p = requireTurn(s, ctx);
+    const p = requireTurnOrDebt(s, ctx);
     const sq = ownable(a.square);
     if (sq.kind !== "district") refuse("not_a_district");
     const prop = s.properties[sq.index]!;
@@ -966,10 +1032,10 @@ const HANDLERS: Handlers = {
     const members = setMembers(sq.set);
     if (prop.level < Math.max(...members.map((m) => s.properties[m]!.level))) refuse("uneven_building");
     sellOneLevel(s, p, sq.index, events);
-    settleDebtIfCovered(s, events, ctx.random);
+    settleDebtIfCovered(s, p, events, ctx.random);
   },
   mortgage(s, a, ctx, events) {
-    const p = requireTurn(s, ctx);
+    const p = requireTurnOrDebt(s, ctx);
     const sq = ownable(a.square);
     const prop = s.properties[sq.index]!;
     if (prop.owner !== p.id) refuse("not_owner");
@@ -977,7 +1043,7 @@ const HANDLERS: Handlers = {
     if (setHasBuildings(s, sq.index)) refuse("set_has_buildings");
     requireConfirmed(a);
     doMortgage(s, p, sq.index, events);
-    settleDebtIfCovered(s, events, ctx.random);
+    settleDebtIfCovered(s, p, events, ctx.random);
   },
   liftMortgage(s, a, ctx, events) {
     const p = requireTurn(s, ctx);
@@ -1025,8 +1091,8 @@ const HANDLERS: Handlers = {
 
   // ---- end
   declareBankruptcy(s, a, ctx, events) {
-    const p = requireTurn(s, ctx);
-    const debt = s.turn!.debt;
+    const p = requireTurnOrDebt(s, ctx);
+    const debt = p.debt;
     if (!debt) refuse("not_in_debt");
     requireConfirmed(a);
     goOut(s, p, "bankrupt", debt.creditor, events);
@@ -1039,7 +1105,7 @@ const HANDLERS: Handlers = {
     if (s.phase === "lobby") {
       handOffHost(s, p.id, events);
       s.players = s.players.filter((x) => x.id !== p.id);
-      events.push({ type: "out", player: p.id, reason: "left", creditor: null });
+      events.push({ type: "out", player: p.id, reason: "left", creditor: null, properties: [], owed: null });
       return;
     }
     handOffHost(s, p.id, events);

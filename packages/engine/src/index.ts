@@ -17,6 +17,7 @@ export {
   rollForOrder,
   openingWaiting,
   transferFee,
+  upgradeState,
   validNickname,
   TURN_SECONDS_MAX,
   TURN_SECONDS_MIN,

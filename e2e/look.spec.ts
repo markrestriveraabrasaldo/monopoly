@@ -142,9 +142,33 @@ test("the TV board is readable at 1920 by 1080 and fits 1280 by 720", async ({ b
     };
   });
   expect(sizes.squareNames).toBeGreaterThanOrEqual(16);
+  // Every square's name, at its own size, keeps its longest word inside the landed sign.
+  const spills = await g.board.evaluate(() => {
+    const sign = document.querySelector(".landed-name") as HTMLElement;
+    const was = { text: sign.textContent, size: sign.style.fontSize };
+    const bad = [...document.querySelectorAll(".sq-name")].map((n) => n.textContent!.trim()).filter((name) => {
+      const longest = Math.max(...name.split(/\s+/).map((w) => w.length));
+      sign.textContent = name;
+      sign.style.fontSize = `${Math.min(4.4, 20.8 / (longest * 0.8))}cqw`;
+      return sign.scrollWidth > sign.clientWidth + 1;
+    });
+    sign.textContent = was.text;
+    sign.style.fontSize = was.size;
+    return bad;
+  });
+  expect(spills).toEqual([]);
   for (const k of ["banner", "diceTotal", "landedName", "nicknames"] as const) expect(sizes[k], k).toBeGreaterThanOrEqual(32);
   for (const t of [...sizes.stage, ...sizes.placards]) expect(t.px, `text in .${t.cls}`).toBeGreaterThanOrEqual(20);
   expect(sizes.longestInside).toEqual([true, true]);
+
+  // The fiesta flags hang in their own strip: nothing of the game is under them, at either screen size.
+  const flagsClear = () =>
+    g.board.evaluate(() => {
+      const flags = document.querySelector(".top-flags")!.getBoundingClientRect();
+      const tops = [".board", ".side-header", ".clocks", ".script-hello", ".placards"].map((q) => document.querySelector(q)!.getBoundingClientRect().top);
+      return { shown: flags.height > 0, clear: Math.min(...tops) >= flags.bottom };
+    });
+  expect(await flagsClear()).toEqual({ shown: true, clear: true });
 
   // The ticking clocks never change size, so the header and the placards below it stay still.
   const header = () => g.board.evaluate(() => [".side-header", ".clocks", ".placards"].map((q) => JSON.stringify(document.querySelector(q)!.getBoundingClientRect())).join(" "));
@@ -155,6 +179,7 @@ test("the TV board is readable at 1920 by 1080 and fits 1280 by 720", async ({ b
 
   await g.board.setViewportSize({ width: 1280, height: 720 });
   await g.board.waitForTimeout(300);
+  expect(await flagsClear()).toEqual({ shown: true, clear: true });
   const fit = await g.board.evaluate(() => {
     const doc = document.documentElement;
     const rects = [...document.querySelectorAll(".pname, .owns, .tags, .history li, .rejoin-qr h3, .board-controls button, .turn-banner, .dice-big, [data-landed], .clocks, .latest-event")]

@@ -1,4 +1,4 @@
-import { manilaContent as C, type DeckId, type GameEvent, type PublicView, type SeatId } from "@mte/engine";
+import { manilaContent as C, type DeckId, type GameEvent, type OwedNote, type PublicView, type SeatId } from "@mte/engine";
 
 /**
  * Turns public game events into timed animation steps. Pure: no timers, no DOM.
@@ -25,7 +25,32 @@ export const DUR = {
   caught: 600,
   turn: 400,
   out: 300,
+  /** The big moments, at Full. Simple keeps only their words and state changes. */
+  celebrate: 13500,
+  celebrateSimple: 4000,
+  bankruptSimple: 2200,
+  /** A bankruptcy that ends the game shows at least its strip before the celebration. */
+  bankruptBeforeEnd: 1500,
+  trade: 4800,
+  tradeSimple: 1800,
 } as const;
+
+/** How many coins fly for a payment: more for bigger amounts, 6 to 16. */
+export function coinCount(amount: number): number {
+  if (!(amount > 0)) return 6;
+  return Math.max(6, Math.min(16, Math.round(4 + amount / 150)));
+}
+
+/** The gap between two badges flipping when a bankrupt player's properties change hands: quicker when there are many. */
+export const bankruptFlipMs = (properties: number): number => Math.min(450, 2700 / Math.max(1, properties));
+
+/** The whole bankruptcy: the tow (5.9 s), the badges, then the stamp and the placard's slide to the bottom. */
+export const bankruptMs = (properties: number): number => Math.round(5900 + properties * bankruptFlipMs(properties) + 2700);
+
+/** A big moment counts this much toward how far behind the board is, so it is not skipped for being long. */
+export const MOMENT_WEIGHT_MS = 1500;
+
+type Gave = { properties: number[]; releaseCards: number; cash: boolean };
 
 /** The longest an ordinary turn (roll, move, land, one payment or purchase) may take. */
 export const ORDINARY_TURN_BUDGET_MS = 4000;
@@ -40,7 +65,9 @@ export interface Shown {
   /** The last card drawn, while it is the newest thing that happened. */
   card: { deck: DeckId; text: string } | null;
   /** The last public payment: who paid whom and how much. Never a balance. */
-  payment: { from: Party; to: Party; amount: number } | null;
+  payment: { from: Party; to: Party; amount: number; square?: number } | null;
+  /** The big moment playing right now (a bankruptcy, a trade or the winner); gone once the queue settles. */
+  moment: MomentStep | null;
 }
 
 export type Step =
@@ -48,16 +75,49 @@ export type Step =
   | { kind: "hop"; player: SeatId; from: number; to: number; ms: number }
   | { kind: "jump"; player: SeatId; from: number; to: number; ms: number }
   | { kind: "land"; player: SeatId; square: number; ms: number }
-  | { kind: "coins"; from: Party; to: Party; amount: number; ms: number }
+  | { kind: "coins"; from: Party; to: Party; amount: number; ms: number; square?: number }
   | { kind: "stamp"; square: number; owner: SeatId | null; ms: number }
   | { kind: "build"; square: number; level: number; ms: number }
   | { kind: "mortgage"; square: number; mortgaged: boolean; ms: number }
   | { kind: "card"; player: SeatId; deck: DeckId; text: string; ms: number }
   | { kind: "caught"; player: SeatId; ms: number }
   | { kind: "turn"; player: SeatId; ms: number }
-  | { kind: "out"; player: SeatId; ms: number };
+  | { kind: "out"; player: SeatId; ms: number }
+  | {
+      kind: "bankrupt";
+      player: SeatId;
+      creditor: Party;
+      properties: number[];
+      owed: OwedNote | null;
+      /** True when this bankruptcy ends the game: only the strip shows, then the celebration. */
+      short: boolean;
+      ms: number;
+    }
+  | { kind: "trade"; a: SeatId; b: SeatId; aGave: Gave; bGave: Gave; fees: { player: SeatId; amount: number }[]; ms: number }
+  | { kind: "celebrate"; winners: SeatId[]; reason: "lastStanding" | "timeLimit"; ms: number };
+
+/** The steps that are big moments rather than ordinary motion. */
+export const isMoment = (st: Step): boolean => st.kind === "celebrate" || st.kind === "bankrupt" || st.kind === "trade";
+
+/** How long the queue counts as, for catching up: big moments count at most MOMENT_WEIGHT_MS each. */
+export const behindMs = (steps: readonly Step[]): number => steps.reduce((n, st) => n + (isMoment(st) ? Math.min(st.ms, MOMENT_WEIGHT_MS) : st.ms), 0);
+
+/**
+ * The winner celebration goes first: everything queued before it is cut to its end state, except a
+ * bankruptcy, which keeps its strip on screen for a moment so everyone sees who went out.
+ */
+export function prioritize(steps: readonly Step[]): Step[] {
+  const at = steps.findIndex((st) => st.kind === "celebrate");
+  if (at < 0) return [...steps];
+  return steps.map((st, i) => {
+    if (i >= at) return st;
+    if (st.kind === "bankrupt") return { ...st, short: true, ms: Math.min(st.ms, DUR.bankruptBeforeEnd) };
+    return { ...st, ms: 0 };
+  });
+}
 
 export type StepKind = Step["kind"];
+export type MomentStep = Extract<Step, { kind: "celebrate" | "bankrupt" | "trade" }>;
 
 export interface Plan {
   steps: Step[];
@@ -68,7 +128,7 @@ export interface Plan {
 export type MotionLevel = "full" | "simple" | "off";
 
 export function fromPublic(pub: PublicView, prev?: Shown): Shown {
-  return { pub, landed: prev?.landed ?? null, card: prev?.card ?? null, payment: prev?.payment ?? null };
+  return { pub, landed: prev?.landed ?? null, card: prev?.card ?? null, payment: prev?.payment ?? null, moment: null };
 }
 
 const isSquare = (n: unknown): n is number => typeof n === "number" && Number.isInteger(n) && n >= 0 && n < BOARD_SIZE;
@@ -88,14 +148,14 @@ export function applyStep(s: Shown, step: Step): Shown {
   };
   switch (step.kind) {
     case "dice":
-      return { ...s, card: null, payment: null, pub: { ...pub, turn: pub.turn ? { ...pub.turn, lastDice: step.dice } : pub.turn } };
+      return { ...s, card: null, payment: null, moment: null, pub: { ...pub, turn: pub.turn ? { ...pub.turn, lastDice: step.dice } : pub.turn } };
     case "hop":
     case "jump":
       return withPlayer(step.player, (p) => ({ ...p, position: step.to }));
     case "land":
       return { ...s, landed: step.square };
     case "coins":
-      return { ...s, payment: { from: step.from, to: step.to, amount: step.amount } };
+      return { ...s, payment: { from: step.from, to: step.to, amount: step.amount, ...(step.square !== undefined ? { square: step.square } : {}) } };
     case "stamp":
       return withProperty(step.square, (p) => ({ ...p, owner: step.owner }));
     case "build":
@@ -107,14 +167,46 @@ export function applyStep(s: Shown, step: Step): Shown {
     case "caught":
       return withPlayer(step.player, (p) => ({ ...p, detained: true }));
     case "turn":
-      return { ...s, landed: null, card: null, payment: null, pub: { ...pub, turn: pub.turn ? { ...pub.turn, player: step.player, lastDice: null } : pub.turn } };
+      return { ...s, landed: null, card: null, payment: null, moment: null, pub: { ...pub, turn: pub.turn ? { ...pub.turn, player: step.player, lastDice: null } : pub.turn } };
     case "out":
       return withPlayer(step.player, (p) => ({ ...p, inGame: false }));
+    case "bankrupt": {
+      const props = { ...pub.properties };
+      for (const i of step.properties) {
+        const prop = props[i];
+        if (!prop) continue;
+        props[i] = step.creditor === "bank" ? { owner: null, level: 0, mortgaged: false } : { ...prop, owner: step.creditor, level: 0 };
+      }
+      return { ...s, moment: step, pub: { ...pub, properties: props, players: pub.players.map((p) => (p.id === step.player ? { ...p, inGame: false, debt: null, outReason: "bankrupt" as const } : p)) } };
+    }
+    case "trade": {
+      const props = { ...pub.properties };
+      for (const [list, to] of [
+        [step.aGave.properties, step.b],
+        [step.bGave.properties, step.a],
+      ] as const)
+        for (const i of list) if (props[i]) props[i] = { ...props[i]!, owner: to };
+      return { ...s, moment: step, pub: { ...pub, properties: props } };
+    }
+    case "celebrate":
+      return { ...s, moment: step };
     default: {
       const never: never = step;
       return never;
     }
   }
+}
+
+/**
+ * What the board shows while a bankruptcy or a trade plays: its words, with the result drawn only as far
+ * as the motion has got (the squares whose badge has flipped, and whether the player's placard is out).
+ */
+export function duringMoment(s: Shown, step: Step, done: { squares: ReadonlySet<number>; out: boolean }): Shown {
+  if ((step.kind !== "bankrupt" && step.kind !== "trade") || (step.kind === "bankrupt" && step.short)) return applyStep(s, step);
+  const after = applyStep(s, step);
+  const properties = { ...s.pub.properties };
+  for (const i of done.squares) if (after.pub.properties[i]) properties[i] = after.pub.properties[i]!;
+  return { ...after, pub: { ...after.pub, properties, players: done.out ? after.pub.players : s.pub.players } };
 }
 
 export function applySteps(s: Shown, steps: readonly Step[]): Shown {
@@ -197,7 +289,7 @@ export function planTimeline(events: readonly GameEvent[], shown: Shown, level: 
       }
       case "rentPaid":
         if (!isSquare(e.square) || !known(e.from) || !known(e.to)) return resync();
-        push({ kind: "coins", from: e.from, to: e.to, amount: e.amount, ms: DUR.coins });
+        push({ kind: "coins", from: e.from, to: e.to, amount: e.amount, ms: DUR.coins, square: e.square });
         break;
       case "taxPaid":
         if (!isSquare(e.square) || !known(e.player)) return resync();
@@ -205,6 +297,14 @@ export function planTimeline(events: readonly GameEvent[], shown: Shown, level: 
         break;
       case "paidBank":
         if (!known(e.player)) return resync();
+        // A trade's fee is explained inside the trade moment.
+        if (e.reason === "tradeFee") {
+          const t = [...steps].reverse().find((st) => st.kind === "trade");
+          if (t && t.kind === "trade") {
+            t.fees.push({ player: e.player, amount: e.amount });
+            break;
+          }
+        }
         push({ kind: "coins", from: e.player, to: "bank", amount: e.amount, ms: DUR.coins });
         break;
       case "gotFromBank":
@@ -235,25 +335,39 @@ export function planTimeline(events: readonly GameEvent[], shown: Shown, level: 
         push({ kind: "card", player: e.player, deck: e.deck, text: e.text, ms: DUR.card });
         break;
       case "traded":
-        // Which properties moved is public; any cash in the deal is not, so no coins and no amount.
+        // Which properties moved, and whether cash was included, is public; the cash amount is not.
         if (!known(e.a) || !known(e.b)) return resync();
-        for (const [gave, to] of [
-          [e.aGave.properties, e.b],
-          [e.bGave.properties, e.a],
-        ] as const) {
-          for (const sq of gave) {
-            if (!isSquare(sq) || !state.pub.properties[sq]) return resync();
-            push({ kind: "stamp", square: sq, owner: to, ms: DUR.stamp });
-          }
-        }
+        for (const sq of [...e.aGave.properties, ...e.bGave.properties]) if (!isSquare(sq) || !state.pub.properties[sq]) return resync();
+        push({
+          kind: "trade",
+          a: e.a,
+          b: e.b,
+          aGave: { properties: [...e.aGave.properties], releaseCards: e.aGave.releaseCards, cash: !!e.aGave.cash },
+          bGave: { properties: [...e.bGave.properties], releaseCards: e.bGave.releaseCards, cash: !!e.bGave.cash },
+          fees: [],
+          ms: level === "simple" ? DUR.tradeSimple : DUR.trade,
+        });
         break;
       case "turnStarted":
         if (active(e.player) === undefined) return resync();
         push({ kind: "turn", player: e.player, ms: DUR.turn });
         break;
-      case "out":
+      case "out": {
         if (active(e.player) === undefined) return resync();
-        push({ kind: "out", player: e.player, ms: DUR.out });
+        if (e.reason !== "bankrupt") {
+          push({ kind: "out", player: e.player, ms: DUR.out });
+          break;
+        }
+        const creditor: Party = e.creditor ?? "bank";
+        if (!known(creditor)) return resync();
+        const properties = Array.isArray(e.properties) ? e.properties.filter((i) => isSquare(i) && state.pub.properties[i]) : [];
+        push({ kind: "bankrupt", player: e.player, creditor, properties, owed: e.owed ?? null, short: false, ms: level === "simple" ? DUR.bankruptSimple : bankruptMs(properties.length) });
+        break;
+      }
+      case "ended":
+        if (e.reason === "newGame") break;
+        for (const w of e.winners) if (!known(w)) return resync();
+        push({ kind: "celebrate", winners: [...e.winners], reason: e.reason, ms: level === "simple" ? DUR.celebrateSimple : DUR.celebrate });
         break;
       // Shown straight from the latest public state once the queue is done: no motion of their own.
       case "joined":
@@ -278,7 +392,6 @@ export function planTimeline(events: readonly GameEvent[], shown: Shown, level: 
       case "connected":
       case "disconnected":
       case "finalTurn":
-      case "ended":
         break;
       default: {
         // A new event type fails the type check here until it is given a step or listed above.
@@ -288,5 +401,5 @@ export function planTimeline(events: readonly GameEvent[], shown: Shown, level: 
       }
     }
   }
-  return { steps, resync: false };
+  return { steps: prioritize(steps), resync: false };
 }

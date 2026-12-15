@@ -99,6 +99,9 @@ describe("history and trade privacy (10.3)", () => {
     const boardMsgs = JSON.stringify(b.msgs);
     expect(boardMsgs).toContain('"type":"traded"');
     expect(boardMsgs).not.toContain("777");
+    // Everyone learns that cash was part of the deal, never how much.
+    expect(boardMsgs).toMatch(/"bGave":\{[^}]*"cash":true/);
+    expect(JSON.stringify(carla!.client.msgs)).not.toContain("777");
 
     // rent is public with its amount
     await ana!.client.act({ type: "endTurn" });

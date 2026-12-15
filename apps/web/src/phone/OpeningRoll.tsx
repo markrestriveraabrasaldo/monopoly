@@ -13,9 +13,15 @@ import { useAction } from "./useAction";
 /** How long the host waits on players who haven't rolled before being offered a choice. */
 export const HOST_CHOICE_AFTER_MS = 15_000;
 
-/** The phone while everyone rolls for the first turn: nothing but two big dice, a Roll button and one line of help. */
 /** How long the turn order stays up before the game screen, unless the player taps Let's play. */
 export const ORDER_SCREEN_MS = 8_000;
+/** How long a player's own dice stay up after landing before the phone moves on or lets them roll again. */
+export const LANDED_HOLD_MS = 2_500;
+
+/** "Ben", "Ben and Carla", "Ben, Carla and Dan". */
+const listNames = (names: string[]) => (names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names.at(-1)}` : (names[0] ?? ""));
+
+/** The phone while everyone rolls for the first turn: nothing but two big dice, a Roll button and one line of help. */
 
 export function OpeningRoll({ pub, priv, act, onDone }: PhoneProps & { onDone?: () => void }) {
   const confirm = useConfirm();
@@ -43,6 +49,13 @@ export function OpeningRoll({ pub, priv, act, onDone }: PhoneProps & { onDone?: 
   const hostChoice = choiceFor === waitingKey;
 
   const [rolling, setRolling] = useState(false);
+  // This player's dice have just landed: they get to read them before anything else happens.
+  const [landed, setLanded] = useState(false);
+  useEffect(() => {
+    if (!landed) return;
+    const t = setTimeout(() => setLanded(false), LANDED_HOLD_MS);
+    return () => clearTimeout(t);
+  }, [landed]);
   const [faces, setFaces] = useState<[number, number]>([0, 0]);
   useEffect(() => {
     if (!rolling) return;
@@ -51,7 +64,7 @@ export function OpeningRoll({ pub, priv, act, onDone }: PhoneProps & { onDone?: 
   }, [rolling]);
 
   const roll = async () => {
-    if (!myTurnToRoll || busy || rolling) return;
+    if (!myTurnToRoll || busy || rolling || landed) return;
     const started = Date.now();
     if (!reduce) setRolling(true);
     const ok = await run({ type: "roll" });
@@ -60,12 +73,15 @@ export function OpeningRoll({ pub, priv, act, onDone }: PhoneProps & { onDone?: 
       if (wait > 0) await new Promise((r) => setTimeout(r, wait));
     }
     setRolling(false);
+    if (ok) setLanded(true);
   };
 
-  if (settled && !rolling) return <TurnOrder pub={pub} seat={seat} onDone={onDone} />;
+  if (settled && !rolling && !landed) return <TurnOrder pub={pub} seat={seat} onDone={onDone} />;
 
-  // Before this round's roll, a tied player sees blank dice again.
-  const shown: [number, number] = rolling ? faces : last && !myTurnToRoll ? last.dice : [0, 0];
+  // A tied player keeps seeing the dice that tied until they roll again.
+  const shown: [number, number] = rolling ? faces : last ? last.dice : [0, 0];
+  const total = last ? last.dice[0] + last.dice[1] : 0;
+  const tiedWith = tied ? o.groups.find((g) => g.includes(seat))!.filter((id) => id !== seat) : [];
   // Keep the total hidden until the dice land.
   const help = rolling
     ? "Rolling…"
@@ -73,10 +89,12 @@ export function OpeningRoll({ pub, priv, act, onDone }: PhoneProps & { onDone?: 
       ? "The host paused the game."
     : myTurnToRoll
       ? tied
-        ? "You tied! Roll again to settle who goes first."
+        ? `You rolled ${total}, the same as ${listNames(tiedWith.map(name))}. It's a tie! Roll again to settle who goes first.`
         : "Roll to see who goes first. Highest roll starts."
+      : last && settled
+        ? `You rolled ${total}. Everyone has rolled!`
       : last
-        ? `You rolled ${last.dice[0] + last.dice[1]}. Waiting for ${o.waiting.length ? o.waiting.map((id) => name(id)).join(", ") : "the others"}…`
+        ? `You rolled ${total}. Waiting for ${o.waiting.length ? o.waiting.map((id) => name(id)).join(", ") : "the others"}…`
         : "Waiting for the tied players to roll again…";
 
   const waitingOthers = o.waiting.filter((id) => id !== seat);
@@ -84,16 +102,16 @@ export function OpeningRoll({ pub, priv, act, onDone }: PhoneProps & { onDone?: 
     <section className="opening-phone" aria-label="Roll for the first turn">
       <button
         type="button"
-        className={`opening-dice-big${rolling ? " tumbling" : ""}${myTurnToRoll ? " ready" : ""}`}
+        className={`opening-dice-big${rolling ? " tumbling" : ""}${myTurnToRoll && !landed ? " ready" : ""}`}
         onClick={roll}
-        aria-label={myTurnToRoll ? "Roll the dice" : `Your roll: ${shown[0]} and ${shown[1]}`}
-        aria-disabled={!myTurnToRoll || undefined}
+        aria-label={myTurnToRoll ? (tied ? `You rolled ${shown[0]} and ${shown[1]}. Roll again` : "Roll the dice") : `Your roll: ${shown[0]} and ${shown[1]}`}
+        aria-disabled={!myTurnToRoll || landed || undefined}
       >
         <Die n={shown[0]} className="die big-die" label={null} />
         <Die n={shown[1]} className="die big-die" label={null} />
       </button>
       {myTurnToRoll && (
-        <button type="button" className="primary big opening-roll-btn" onClick={roll} disabled={busy || rolling}>
+        <button type="button" className="primary big opening-roll-btn" onClick={roll} disabled={busy || rolling || landed}>
           {rolling ? "Rolling…" : tied ? "Roll again" : "Roll"}
         </button>
       )}

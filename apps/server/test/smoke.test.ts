@@ -20,5 +20,10 @@ describe("test hooks", () => {
       body: JSON.stringify({ ms: 60_000 }),
     });
     expect(res.status).toBe(404);
+    const setup = await exports.default.fetch("https://example.com/api/test/rooms/abcdefghijklmnopqrstuvwx/setup", {
+      method: "POST",
+      body: JSON.stringify({ cash: { Ana: 1 } }),
+    });
+    expect(setup.status).toBe(404);
   });
 });

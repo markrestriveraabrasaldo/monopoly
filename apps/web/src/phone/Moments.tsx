@@ -1,0 +1,329 @@
+import { manilaContent as C, type Bundle, type GameEvent, type PublicView, type SeatId, type TradeOffer } from "@mte/engine";
+import { useEffect, useRef, useState } from "react";
+import { Drawn, TokenArt } from "../art";
+import { bunting, crown, FIESTA, medal } from "../art/moments";
+import { boardTradeFee, endReasonText, gaveText, goingOutText, money, myResult, nameOf, place, receivedText, setColor, squareName, standings, tokenOf, winnerLine } from "../lib/format";
+import type { RoomSnapshot } from "../lib/net";
+
+/**
+ * The phone's side of the big moments: the result screen, the going-out screen, and the short cards
+ * after a trade or after receiving a bankrupt player's things. Built from what this phone already
+ * receives: trade amounts only from the offer this phone was a party to.
+ */
+
+export type PhoneMoment =
+  | { kind: "traded"; gave: Bundle; got: Bundle; mortgaged: number[]; fee: { amount: number; squares: number[] } | null; other: string }
+  | { kind: "tradeNote"; a: string; b: string; aGave: string; bGave: string; fees: string[] }
+  | { kind: "received"; text: string };
+
+/**
+ * Works out which card to show from one batch of events. `offer` is the last open offer this phone
+ * saw (only its two parties ever have it); it is how a trader knows the cash amounts.
+ */
+export function momentFor(events: readonly GameEvent[], pub: PublicView, seat: SeatId, offer: TradeOffer | null, before: PublicView | null): PhoneMoment | null {
+  const name = nameOf(pub);
+  for (const e of events) {
+    if (e.type === "traded") {
+      const mine = e.a === seat || e.b === seat;
+      if (!mine) {
+        const fees = events.flatMap((x) => {
+          if (x.type !== "paidBank" || x.reason !== "tradeFee") return [];
+          const got = x.player === e.a ? e.bGave.properties : e.aGave.properties;
+          return [boardTradeFee(name(x.player), x.amount, got.filter((i) => before?.properties[i]?.mortgaged))];
+        });
+        return { kind: "tradeNote", a: name(e.a), b: name(e.b), aGave: gaveText(e.aGave), bGave: gaveText(e.bGave), fees };
+      }
+      const sameDeal = offer && ((offer.from === e.a && offer.to === e.b) || (offer.from === e.b && offer.to === e.a));
+      const iAmFrom = sameDeal ? offer!.from === seat : e.a === seat;
+      const gaveB: Bundle = sameDeal ? (iAmFrom ? offer!.give : offer!.get) : { properties: e.a === seat ? e.aGave.properties : e.bGave.properties, cash: 0, releaseCards: [] };
+      const gotB: Bundle = sameDeal ? (iAmFrom ? offer!.get : offer!.give) : { properties: e.a === seat ? e.bGave.properties : e.aGave.properties, cash: 0, releaseCards: [] };
+      const feeEvent = events.find((x) => x.type === "paidBank" && x.player === seat && x.reason === "tradeFee");
+      const mortgagedGot = gotB.properties.filter((i) => before?.properties[i]?.mortgaged);
+      return {
+        kind: "traded",
+        gave: gaveB,
+        got: gotB,
+        mortgaged: [...gaveB.properties, ...gotB.properties].filter((i) => before?.properties[i]?.mortgaged),
+        fee: feeEvent && feeEvent.type === "paidBank" ? { amount: feeEvent.amount, squares: mortgagedGot } : null,
+        other: name(e.a === seat ? e.b : e.a),
+      };
+    }
+    if (e.type === "out" && e.reason === "bankrupt" && e.creditor === seat) {
+      const fee = events.find((x) => x.type === "paidBank" && x.player === seat && x.reason === "inheritFee");
+      const owedFee = events.find((x) => x.type === "inDebt" && x.player === seat && x.for === "inheritFee");
+      const feeAmount = fee && fee.type === "paidBank" ? fee.amount : 0;
+      let text = receivedText(name(e.player), e.properties, feeAmount);
+      if (owedFee && owedFee.type === "inDebt")
+        text += ` You owe the bank ${money(owedFee.amount)} for the mortgaged properties you received: 10% of each one's mortgage value. Sell buildings or mortgage to raise it.`;
+      return { kind: "received", text };
+    }
+  }
+  return null;
+}
+
+/** Keeps the latest card for this phone, and the last offer it saw, across states from the server. */
+export function usePhoneMoment(snap: RoomSnapshot | null): [PhoneMoment | null, () => void] {
+  const offer = useRef<TradeOffer | null>(null);
+  const before = useRef<PublicView | null>(null);
+  const [moment, setMoment] = useState<PhoneMoment | null>(null);
+  useEffect(() => {
+    if (!snap) return;
+    const seat = snap.private?.seat;
+    if (seat && !snap.fresh) {
+      const m = momentFor(snap.events, snap.public, seat, offer.current, before.current);
+      if (m) setMoment(m);
+    }
+    if (snap.private?.offer) offer.current = snap.private.offer;
+    else if (snap.events.some((e) => e.type === "traded" || e.type === "offerClosed")) offer.current = null;
+    before.current = snap.public;
+  }, [snap]);
+  // A note about someone else's trade goes away on its own.
+  useEffect(() => {
+    if (moment?.kind !== "tradeNote") return;
+    const t = setTimeout(() => setMoment(null), 8000);
+    return () => clearTimeout(t);
+  }, [moment]);
+  return [moment, () => setMoment(null)];
+}
+
+/** One side of a deal: a small sign per property, then the cash (only the two traders ever see the amount). */
+function DealItems({ b, mortgaged }: { b: Bundle; mortgaged: number[] }) {
+  const empty = !b.properties.length && !b.cash && !b.releaseCards.length;
+  return (
+    <div className="deal-items">
+      {b.properties.map((i) => {
+        const sq = C.squares[i]!;
+        return (
+          <div key={i} className="pc">
+            <div className="pc-stripe" style={{ background: setColor(i) ?? (sq.kind === "utility" ? "#16a085" : "#14378a") }} />
+            <div className="pc-name">{sq.name}</div>
+            {"price" in sq && <div className="pc-price">{money(sq.price)}</div>}
+            {mortgaged.includes(i) && <span className="pc-mortgaged">Mortgaged</span>}
+          </div>
+        );
+      })}
+      {b.releaseCards.length > 0 && (
+        <div className="pc">
+          <div className="pc-name">{b.releaseCards.length === 1 ? "Release card" : `${b.releaseCards.length} release cards`}</div>
+        </div>
+      )}
+      {b.cash > 0 && (
+        <span className="pc-cash">
+          <span className="pc-coin" aria-hidden="true">
+            ₱
+          </span>
+          <span className="sr-only">₱</span>
+          {b.cash.toLocaleString("en-PH")}
+        </span>
+      )}
+      {empty && <span>Nothing</span>}
+    </div>
+  );
+}
+
+/** The card after a trade or an inheritance, over the phone until tapped; or a note that drops in and leaves on its own. */
+export function PhoneMomentCard({ moment, onClose }: { moment: PhoneMoment; onClose: () => void }) {
+  if (moment.kind === "tradeNote")
+    return (
+      <div className="trade-toast" role="status" aria-label="A trade just happened">
+        <div className="toast-title">Kasunduan! A trade just happened</div>
+        <p>
+          <strong>{moment.a}</strong> gave {moment.aGave}. <strong>{moment.b}</strong> gave {moment.bGave}.
+        </p>
+        {moment.fees.map((f) => (
+          <p key={f} className="toast-fee">
+            {f}
+          </p>
+        ))}
+      </div>
+    );
+  if (moment.kind === "received")
+    return (
+      <div className="deal-over">
+        <section className="deal-box" role="dialog" aria-label="What you received">
+          <div className="deal-hd">
+            <div className="deal-hd-small">From a bankrupt player</div>
+            <div className="deal-hd-big received">You received</div>
+          </div>
+          <p className="deal-text">{moment.text}</p>
+          <button type="button" className="primary big" onClick={onClose}>
+            Got it
+          </button>
+        </section>
+      </div>
+    );
+  const fee = moment.fee;
+  const many = !!fee && fee.squares.length > 1;
+  const what = fee?.squares.length ? fee.squares.map(squareName).join(" and ") : "A property you got";
+  return (
+    <div className="deal-over">
+      <section className="deal-box" role="dialog" aria-label="Trade done">
+        <div className="deal-hd">
+          <div className="deal-hd-small">Trade done</div>
+          <div className="deal-hd-big">KASUNDUAN!</div>
+        </div>
+        <p className="deal-with">
+          You and <strong>{moment.other}</strong> made a deal.
+        </p>
+        <div className="deal-sec gave" aria-label="You gave" role="group">
+          <b>You gave</b>
+          <DealItems b={moment.gave} mortgaged={moment.mortgaged} />
+        </div>
+        <div className="deal-sec got" aria-label="You got" role="group">
+          <b>You got</b>
+          <DealItems b={moment.got} mortgaged={moment.mortgaged} />
+        </div>
+        {fee && (
+          <div className="deal-fee">
+            <strong>Why you paid {money(fee.amount)} more</strong>
+            {what} {many ? "are" : "is"} mortgaged, so the bank takes a 10% fee ({money(fee.amount)}) when {many ? "they change" : "it changes"} hands. {many ? "They stay" : "It stays"} mortgaged: {many ? "they earn" : "it earns"} no rent until you pay {many ? "them" : "it"} off from Properties.
+          </div>
+        )}
+        <button type="button" className="primary big" onClick={onClose}>
+          Got it
+        </button>
+      </section>
+    </div>
+  );
+}
+
+const OUT_TAG: Record<string, string> = { bankrupt: "Bankrupt", left: "Left", removed: "Removed" };
+
+function Medal({ n }: { n: number }) {
+  return n <= 3 ? <Drawn d={medal(n as 1 | 2 | 3)} className="medal-art" label /> : <span className="th">{place(n)}</span>;
+}
+
+/**
+ * The phone's result screen once the game has ended: the winner's is a celebration, everyone else's says
+ * who won and how they did. It plays in only when this phone saw the end live.
+ */
+export function ResultScreen({ pub, seat, celebrate, reduce }: { pub: PublicView; seat: SeatId; celebrate: boolean; reduce: boolean }) {
+  const mine = myResult(pub, seat);
+  const rows = standings(pub);
+  const won = pub.winners.includes(seat);
+  const name = nameOf(pub);
+  const myPlace = rows.find((r) => r.id === seat)?.place ?? 0;
+  const vehicle = (id: SeatId | undefined) => {
+    const p = pub.players.find((q) => q.id === id);
+    return p && <TokenArt id={p.token} color={tokenOf(p.token)?.color ?? "#888"} />;
+  };
+  return (
+    <section className={`result-screen${won ? " won" : ""}${celebrate && !reduce ? " live" : ""}`} aria-label="Results">
+      {won && celebrate && !reduce && <Confetti />}
+      <div className="result-flags" aria-hidden="true">
+        <Drawn d={bunting({ w: 400, h: 70, n: 12, sag: 22, top: 6, half: 13, drop: 34 })} stretch />
+      </div>
+      <div className="result-plate">
+        <div className="result-route">Kampeon ng Maynila</div>
+        <h2 className="result-big">{mine?.title ?? "PANALO!"}</h2>
+        <div className="result-sub">{mine?.sub ?? winnerLine(pub)}</div>
+      </div>
+      <span className="result-why">{endReasonText(pub)}</span>
+      <div className="result-hero" aria-hidden="true">
+        {won && <Drawn d={crown} className="result-crown" />}
+        {won ? vehicle(seat) : pub.winners.map((w) => <span key={w}>{vehicle(w)}</span>)}
+      </div>
+      {mine && (
+        <div className="result-card you">
+          <div className="result-medal">
+            <Medal n={myPlace} />
+          </div>
+          <div>
+            <b>{mine.place}</b>
+            {mine.worth !== null && <div className="result-worth">{money(mine.worth)}</div>}
+            <div className="result-msg">{mine.why}</div>
+          </div>
+        </div>
+      )}
+      <div className="result-card">
+        <h3>Final standings</h3>
+        <ol aria-label="Final standings">
+          {rows.map((r) => (
+            <li key={r.id} className={r.id === seat ? "me" : undefined} aria-current={r.id === seat ? "true" : undefined}>
+              <Medal n={r.place} />
+              {vehicle(r.id)}
+              <span className="nm">
+                {name(r.id)}
+                {r.id === seat ? " (you)" : ""}
+              </span>
+              {r.netWorth !== null ? <span className="v">{money(r.netWorth)}</span> : <span className="out">{OUT_TAG[pub.players.find((p) => p.id === r.id)?.outReason ?? "bankrupt"]}</span>}
+            </li>
+          ))}
+        </ol>
+      </div>
+      <p className="result-next">The host can start a new game from the board. Then everyone scans the new QR code.</p>
+    </section>
+  );
+}
+
+/** Falling confetti over the winner's phone, for as long as the result screen is open and in view. */
+function Confetti() {
+  const ref = useRef<HTMLCanvasElement | null>(null);
+  useEffect(() => {
+    const cv = ref.current;
+    const g = cv?.getContext?.("2d");
+    if (!cv || !g) return;
+    const W = (cv.width = cv.clientWidth || innerWidth);
+    const H = (cv.height = cv.clientHeight || innerHeight);
+    let bits: { x: number; y: number; vx: number; vy: number; r: number; w: number; c: string }[] = [];
+    let raf = 0;
+    let last = performance.now();
+    const began = last;
+    let owed = 0;
+    const TICK = 1000 / 60;
+    const frame = (now: number) => {
+      owed = Math.min(owed + now - last, 100);
+      last = now;
+      // It stops after 20 seconds, so a phone left on this screen does not run down its battery.
+      const falling = now - began < 20_000;
+      for (; owed >= TICK; owed -= TICK) {
+        if (falling) for (let k = 0; k < 2; k++) bits.push({ x: Math.random() * W, y: -10, vx: (Math.random() - 0.5) * 1.5, vy: 1.5 + Math.random() * 2.5, r: Math.random() * 6, w: 7 + Math.random() * 7, c: FIESTA[Math.floor(Math.random() * FIESTA.length)]! });
+        for (const p of bits) {
+          p.x += p.vx;
+          p.y += p.vy;
+          p.r += 0.1;
+        }
+        bits = bits.filter((p) => p.y <= H + 20);
+      }
+      g.clearRect(0, 0, W, H);
+      for (const p of bits) {
+        g.save();
+        g.translate(p.x, p.y);
+        g.rotate(p.r);
+        g.fillStyle = p.c;
+        g.fillRect(-p.w / 2, -3, p.w, 6 * Math.abs(Math.cos(p.r)));
+        g.restore();
+      }
+      if (falling || bits.length) raf = requestAnimationFrame(frame);
+    };
+    raf = requestAnimationFrame(frame);
+    return () => cancelAnimationFrame(raf);
+  }, []);
+  return <canvas ref={ref} className="phone-confetti" aria-hidden="true" />;
+}
+
+/** Shown on the phone of a player who went out, until the game ends. */
+export function GoingOut({ pub, seat }: { pub: PublicView; seat: SeatId }) {
+  const t = goingOutText(pub, seat);
+  const me = pub.players.find((p) => p.id === seat);
+  if (!t || !me) return null;
+  return (
+    <div className="going-out">
+      <section className="going-card" aria-label="You're out">
+        {me.outReason === "bankrupt" && <div className="sira">Sira na!</div>}
+        <TokenArt id={me.token} color={tokenOf(me.token)?.color ?? "#888"} className="going-token" />
+        <h2>{t.title}</h2>
+        <p>{t.line}</p>
+        <div className="going-why">
+          <b>Why</b>
+          {t.why}
+        </div>
+        <div className="going-why">
+          <b>Where your properties went</b>
+          {t.where}
+        </div>
+        <p className="going-next">{t.next}</p>
+      </section>
+    </div>
+  );
+}

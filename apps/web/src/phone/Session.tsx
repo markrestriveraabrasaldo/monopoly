@@ -43,7 +43,8 @@ export function Session({ pub, priv, act, roomId, transfer, requestTransfer, ori
   const turn = pub.turn;
   const current = pub.players.find((p) => p.id === turn?.player);
   const [showTransfer, setShowTransfer] = useState(false);
-  const inDebt = turn?.player === priv.seat && turn.debt !== null;
+  // A player can owe money off their own turn too (the fee on inherited mortgaged properties).
+  const inDebt = pub.players.find((p) => p.id === priv.seat)?.debt != null;
   const others = pub.players.filter((p) => p.inGame && p.id !== priv.seat);
 
   return (

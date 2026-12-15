@@ -1,6 +1,6 @@
 import type { GameEvent } from "@mte/engine";
 import { describe, expect, it } from "vitest";
-import { DUR, ORDINARY_TURN_BUDGET_MS, applySteps, fromPublic, planTimeline, totalMs, type Step } from "../src/anim/plan";
+import { DUR, ORDINARY_TURN_BUDGET_MS, applySteps, bankruptMs, coinCount, duringMoment, fromPublic, planTimeline, prioritize, totalMs, type Step } from "../src/anim/plan";
 import { dice, started } from "./fixtures";
 
 const kinds = (steps: Step[]) => steps.map((s) => s.kind);
@@ -106,9 +106,9 @@ describe("planner: money, property and card moments (5.2)", () => {
     f.do("s2", { type: "roll" }, dice(3, 4));
     const { steps } = planTimeline(f.events, before);
     const coins = steps.find((s) => s.kind === "coins")!;
-    expect(coins).toEqual({ kind: "coins", from: "s2", to: "s1", amount: 70, ms: DUR.coins });
+    expect(coins).toEqual({ kind: "coins", from: "s2", to: "s1", amount: 70, ms: DUR.coins, square: 7 });
     const after = applySteps(before, steps);
-    expect(after.payment).toEqual({ from: "s2", to: "s1", amount: 70 });
+    expect(after.payment).toEqual({ from: "s2", to: "s1", amount: 70, square: 7 });
     expect(JSON.stringify(steps)).not.toMatch(/cash/);
   });
 
@@ -129,17 +129,15 @@ describe("planner: money, property and card moments (5.2)", () => {
     expect(applySteps(before, steps).pub.properties[7]!.owner).toBeNull();
   });
 
-  it("shows which properties a trade moved, with no coins and no amount", () => {
+  it("shows which properties a trade moved as one trade moment, with no coins and no amount", () => {
     const f = started(3);
     const before = fromPublic(f.pub());
-    const events: GameEvent[] = [{ type: "traded", a: "s1", b: "s2", aGave: { properties: [7], releaseCards: 0 }, bGave: { properties: [1, 3], releaseCards: 1 } }];
+    const events: GameEvent[] = [{ type: "traded", a: "s1", b: "s2", aGave: { properties: [7], releaseCards: 0, cash: true }, bGave: { properties: [1, 3], releaseCards: 1, cash: false } }];
     const { steps } = planTimeline(events, before);
     expect(steps.some((s) => s.kind === "coins")).toBe(false);
-    expect(steps.map((s) => (s.kind === "stamp" ? [s.square, s.owner] : null))).toEqual([
-      [7, "s2"],
-      [1, "s1"],
-      [3, "s1"],
-    ]);
+    expect(steps).toEqual([expect.objectContaining({ kind: "trade", a: "s1", b: "s2", aGave: { properties: [7], releaseCards: 0, cash: true }, fees: [], ms: DUR.trade })]);
+    const after = applySteps(before, steps).pub.properties;
+    expect([after[7]!.owner, after[1]!.owner, after[3]!.owner]).toEqual(["s2", "s1", "s1"]);
     expect(JSON.stringify(steps)).not.toMatch(/amount/);
   });
 
@@ -201,5 +199,101 @@ describe("planner: out-of-step events", () => {
   it("asks for a resync when a move does not start where the board shows the token", () => {
     const f = started(2);
     expect(planTimeline([{ type: "moved", player: "s1", to: 10, steps: 3 }], fromPublic(f.pub())).resync).toBe(true);
+  });
+});
+
+describe("planner: big moments (finish-look-and-feel 4.1)", () => {
+  /** s1 owes s2 for a tower on Sampaloc and goes bankrupt with Tondo and Paco. */
+  function bankrupt(n = 3) {
+    const f = started(n);
+    for (const i of [7, 8, 10]) f.state.properties[i] = { owner: "s2", level: 5, mortgaged: false };
+    f.state.properties[1] = { owner: "s1", level: 0, mortgaged: false };
+    f.state.properties[3] = { owner: "s1", level: 0, mortgaged: true };
+    f.player("s1").cash = 0;
+    f.do("s1", { type: "roll" }, dice(3, 4));
+    const before = fromPublic(f.pub());
+    f.do("s1", { type: "declareBankruptcy", confirmed: true });
+    return { f, before };
+  }
+
+  it("plans a bankruptcy with what was owed, to whom, and the properties that move", () => {
+    const { f, before } = bankrupt();
+    const { steps } = planTimeline(f.events, before);
+    const b = steps.find((s) => s.kind === "bankrupt")!;
+    expect(b).toMatchObject({ player: "s1", creditor: "s2", properties: [1, 3], owed: { amount: 4340, for: "rent", square: 7 }, short: false, ms: bankruptMs(2) });
+    const after = applySteps(before, steps).pub;
+    expect(after.players.find((p) => p.id === "s1")!.inGame).toBe(false);
+    expect([after.properties[1]!.owner, after.properties[3]!.owner, after.properties[3]!.mortgaged]).toEqual(["s2", "s2", true]);
+    // The fee on the inherited mortgage follows as a bank payment.
+    expect(steps.find((s) => s.kind === "coins")).toMatchObject({ from: "s2", to: "bank", amount: 30 });
+  });
+
+  it("while it plays, a square changes owner only once its badge has flipped, and the placard goes last", () => {
+    const { f, before } = bankrupt();
+    const b = planTimeline(f.events, before).steps.find((s) => s.kind === "bankrupt")!;
+    const at = (squares: number[], out = false) => {
+      const { pub, moment } = duringMoment(before, b, { squares: new Set(squares), out });
+      return [moment?.kind, pub.properties[1]!.owner, pub.properties[3]!.owner, pub.players.find((p) => p.id === "s1")!.inGame];
+    };
+    expect(at([])).toEqual(["bankrupt", "s1", "s1", true]);
+    expect(at([1])).toEqual(["bankrupt", "s2", "s1", true]);
+    expect(at([1, 3], true)).toEqual(["bankrupt", "s2", "s2", false]);
+  });
+
+  it("stays a bounded length however many properties move", () => {
+    expect(bankruptMs(28)).toBeLessThanOrEqual(11_500);
+  });
+
+  it("is shorter at Simple", () => {
+    const { f, before } = bankrupt();
+    expect(planTimeline(f.events, before, "simple").steps.find((s) => s.kind === "bankrupt")!.ms).toBe(DUR.bankruptSimple);
+  });
+
+  it("a bankruptcy that ends the game shows its strip first, then the celebration", () => {
+    const { f, before } = bankrupt(2);
+    const { steps } = planTimeline(f.events, before);
+    expect(steps.map((s) => s.kind)).toEqual(["bankrupt", "celebrate"]);
+    expect(steps[0]).toMatchObject({ short: true, ms: DUR.bankruptBeforeEnd });
+    expect(steps[1]).toMatchObject({ winners: ["s2"], reason: "lastStanding", ms: DUR.celebrate });
+  });
+
+  it("cuts earlier steps to their end state when the game ends", () => {
+    const steps = prioritize([
+      { kind: "dice", player: "s1", dice: [1, 2], ms: 700 },
+      { kind: "coins", from: "s1", to: "bank", amount: 100, ms: 700 },
+      { kind: "celebrate", winners: ["s2"], reason: "timeLimit", ms: DUR.celebrate },
+    ]);
+    expect(steps.map((s) => s.ms)).toEqual([0, 0, DUR.celebrate]);
+  });
+
+  it("puts a trade's mortgage fee inside the trade moment", () => {
+    const f = started(3);
+    const before = fromPublic(f.pub());
+    const events: GameEvent[] = [
+      { type: "traded", a: "s1", b: "s2", aGave: { properties: [], releaseCards: 0, cash: true }, bGave: { properties: [3], releaseCards: 0, cash: false } },
+      { type: "paidBank", player: "s1", amount: 30, reason: "tradeFee" },
+    ];
+    const { steps } = planTimeline(events, before);
+    expect(steps).toHaveLength(1);
+    expect(steps[0]).toMatchObject({ kind: "trade", fees: [{ player: "s1", amount: 30 }] });
+  });
+
+  it("a new game is not celebrated", () => {
+    const f = started(3);
+    expect(planTimeline([{ type: "ended", winners: [], reason: "newGame", by: "s1" }], fromPublic(f.pub())).steps).toEqual([]);
+  });
+
+  it("a step for an unknown player resyncs", () => {
+    const f = started(3);
+    const before = fromPublic(f.pub());
+    expect(planTimeline([{ type: "ended", winners: ["zz"], reason: "lastStanding" }], before).resync).toBe(true);
+    expect(planTimeline([{ type: "out", player: "zz", reason: "bankrupt", creditor: "s1", properties: [], owed: null }], before).resync).toBe(true);
+    expect(planTimeline([{ type: "traded", a: "zz", b: "s1", aGave: { properties: [], releaseCards: 0, cash: true }, bGave: { properties: [], releaseCards: 0, cash: false } }], before).resync).toBe(true);
+  });
+
+  it("scales coins with the amount, 6 to 16", () => {
+    expect(coinCount(130)).toBeLessThan(coinCount(1820));
+    expect(coinCount(1)).toBe(6);
+    expect(coinCount(10_000_000)).toBe(16);
   });
 });

@@ -1,7 +1,7 @@
 import { clone } from "./clone";
 import { manilaContent as C } from "./content/manila";
 import { netWorth, openingWaiting } from "./engine";
-import type { Creditor, GameState, OpeningRoll, SeatId, Settings, TradeOffer } from "./types";
+import type { Creditor, Debt, DebtFor, OutDetail, GameState, OpeningRoll, SeatId, Settings, TradeOffer } from "./types";
 
 /** What the board and every phone may see. Never contains cash, held cards, offer contents or deck order. */
 export interface PublicView {
@@ -27,6 +27,12 @@ export interface PublicView {
     detentionTries: number | null;
     connected: boolean;
     autoPlayedTurns: number;
+    /** What the player owes, already public through the inDebt event; can be off-turn for inherited-mortgage fees. */
+    debt: { creditor: Creditor; amount: number; for: DebtFor; square?: number } | null;
+    /** 1 for the first player out of this game, and so on; null while still in. */
+    outOrder: number | null;
+    /** Who received their things, what they owned and what they could not pay; null while still in. */
+    outDetail: OutDetail | null;
   }[];
   properties: GameState["properties"];
   turn: {
@@ -37,7 +43,7 @@ export interface PublicView {
     doubles: number;
     lastDice: [number, number] | null;
     pendingBuy: number | null;
-    debt: { creditor: Creditor; amount: number } | null;
+    debt: { creditor: Creditor; amount: number; for: DebtFor; square?: number } | null;
   } | null;
   clocks: { turnRemainingMs: number | null; gameRemainingMs: number | null };
   openOffer: { from: SeatId; to: SeatId } | null;
@@ -88,6 +94,9 @@ export function publicView(s: GameState): PublicView {
       detentionTries: p.detention,
       connected: p.connected,
       autoPlayedTurns: p.autoPlayedTurns,
+      debt: p.debt ? publicDebt(p.debt) : null,
+      outOrder: p.outOrder ?? null,
+      outDetail: p.outDetail ? clone(p.outDetail) : null,
     })),
     properties: clone(s.properties),
     turn: s.turn
@@ -98,7 +107,7 @@ export function publicView(s: GameState): PublicView {
           doubles: s.turn.doubles,
           lastDice: s.turn.lastDice ? [...s.turn.lastDice] : null,
           pendingBuy: s.turn.pendingBuy,
-          debt: s.turn.debt ? { creditor: s.turn.debt.creditor, amount: s.turn.debt.amount } : null,
+          debt: debtOfCurrent(s),
         }
       : null,
     clocks: { turnRemainingMs: s.clocks.turnRemainingMs, gameRemainingMs: s.clocks.gameRemainingMs },
@@ -123,4 +132,13 @@ export function privateView(s: GameState, seat: SeatId): PrivateView | null {
     releaseCards: p.releaseCards.map((id) => ({ id, text: CARD_TEXT[id] ?? "" })),
     offer,
   };
+}
+
+function debtOfCurrent(s: GameState): ReturnType<typeof publicDebt> | null {
+  const d = s.players.find((p) => p.id === s.turn?.player)?.debt;
+  return d ? publicDebt(d) : null;
+}
+
+function publicDebt(d: Debt): { creditor: Creditor; amount: number; for: DebtFor; square?: number } {
+  return { creditor: d.creditor, amount: d.amount, for: d.for, ...(d.square !== undefined ? { square: d.square } : {}) };
 }

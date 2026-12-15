@@ -16,11 +16,12 @@ import { gameClockRunning, turnTimerRunning } from "../lib/clocks";
 import { money, nameOf, reasonText, setColor, tokenOf } from "../lib/format";
 import { joinLink } from "../lib/routes";
 import { useRoom } from "../lib/useRoom";
-import { Results } from "../phone/Results";
+import { Celebration, MomentLayer, Nudge, TopFlags } from "./Moments";
 import { Board } from "./Board";
 import { History, useHistory } from "./History";
 import { PlayerList } from "./PlayerList";
 import { useAnimatedBoard } from "./useAnimatedBoard";
+import { useNudge } from "./useNudge";
 import { Icon } from "../components/Icon";
 
 export function BoardApp({ roomId, boardSecret, joinSecret, origin = location.origin }: { roomId: string; boardSecret: string; joinSecret: string | null; origin?: string }) {
@@ -34,6 +35,7 @@ export function BoardApp({ roomId, boardSecret, joinSecret, origin = location.or
     if (room.motion) setLevel(room.motion);
   }, [room.motion, setLevel]);
   const lines = useHistory(room.snap?.events, latestPub);
+  const nudge = useNudge(latestPub);
   const receivedAt = room.snap?.receivedAt ?? Date.now();
   const turnMs = useCountdown(latestPub?.clocks.turnRemainingMs ?? null, receivedAt, latestPub ? turnTimerRunning(latestPub) : false);
   const gameMs = useCountdown(latestPub?.clocks.gameRemainingMs ?? null, receivedAt, latestPub ? gameClockRunning(latestPub) : false);
@@ -82,6 +84,8 @@ export function BoardApp({ roomId, boardSecret, joinSecret, origin = location.or
 
   const shown = anim.shown ?? fromPublic(latestPub);
   const pub = shown.pub;
+  // The flags and the strip they hang in are for play only: the winner celebration has its own banner and the full-size board.
+  const gameFlags = anim.level === "full" && pub.phase === "playing";
   const controls = (
     <BoardControls
       sound={room.sound !== false}
@@ -100,16 +104,27 @@ export function BoardApp({ roomId, boardSecret, joinSecret, origin = location.or
   );
 
   return (
-    <main className={`board-page${latestPub.paused ? " paused" : ""}`} ref={(el) => void (anim.rootRef.current = el)}>
+    <main className={`board-page motion-${anim.level}${gameFlags ? " has-flags" : ""}${latestPub.paused ? " paused" : ""}`} ref={(el) => void (anim.rootRef.current = el)}>
       {room.status !== "open" && <p className="banner warn">Reconnecting…</p>}
       {anim.slowNotice && <p className="banner">This screen was struggling, so the board switched to simple motion.</p>}
+      {gameFlags && <TopFlags />}
       <div className="board-layout">
-        <Board pub={pub}>
+        <Board
+          pub={pub}
+          overlay={
+            <>
+              <MomentLayer shown={shown} level={anim.level} />
+              {nudge && !shown.moment && (
+                <Nudge text={nudge} name={nameOf(latestPub)(latestPub.turn?.player ?? null)} />
+              )}
+            </>
+          }
+        >
           <CenterPanel pub={latestPub} shown={shown} latest={lines[0] ?? null} />
         </Board>
         <aside className="sidebar">
           <SideHeader turnMs={turnMs} gameMs={gameMs} />
-          <PlayerList pub={pub} />
+          <PlayerList pub={pub} latest={latestPub} />
           <div className="side-row">
             <History lines={lines} pub={latestPub} />
             {link && pub.phase === "playing" && <RejoinQr link={link} />}
@@ -120,6 +135,11 @@ export function BoardApp({ roomId, boardSecret, joinSecret, origin = location.or
       </div>
       <div className="route-stripe" aria-hidden="true" />
       <div className="fx-layer" data-fx aria-hidden="true" />
+      {latestPub.phase === "ended" && (
+        <Celebration shown={shown} pub={latestPub} level={anim.level}>
+          <NewGameButton confirmFirst={false} className="primary big" />
+        </Celebration>
+      )}
     </main>
   );
 }
@@ -280,11 +300,11 @@ export function CenterPanel({ pub, shown, latest = null }: { pub: PublicView; sh
   const stagePub = view.pub;
   const name = nameOf(pub);
   const current = stagePub.players.find((p) => p.id === stagePub.turn?.player);
-  if (pub.phase === "ended")
+  // The celebration, then the results, are drawn over the whole screen (see Celebration).
+  if (view.pub.phase === "ended")
     return (
-      <div className="results-wrap">
-        <Results pub={pub} />
-        <NewGameButton confirmFirst={false} className="primary big" />
+      <div className="center-panel">
+        <TitleSign />
       </div>
     );
   const dice = stagePub.turn?.lastDice ?? null;
@@ -379,7 +399,7 @@ function PaymentRibbon({ payment, pub }: { payment: NonNullable<Shown["payment"]
 /** Big enough to read from the couch, small enough that the longest word fits on the sign. */
 function nameSize(name: string): number {
   const longest = Math.max(...name.split(/\s+/).map((w) => w.length));
-  return Math.min(4.4, 20 / (longest * 0.8));
+  return Math.min(4.4, 20.8 / (longest * 0.8));
 }
 
 const KIND_BAND: Record<string, string> = { transit: "#14378a", utility: "#16a085", tax: "#c81e1e", card: "#e8518d", start: "#f2c230", detention: "#cfd6da", rest: "#7fc08a", goToDetention: "#c81e1e" };

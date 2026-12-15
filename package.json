@@ -4,7 +4,7 @@
   "type": "module",
   "scripts": {
     "dev": "pnpm --filter @mte/web build && pnpm --filter @mte/server dev",
-    "dev:test": "pnpm --filter @mte/web build && pnpm --filter @mte/server exec wrangler dev --ip 0.0.0.0 --port 8790 --var TEST_HOOKS:1",
+    "dev:test": "pnpm --filter @mte/web build && pnpm --filter @mte/server exec wrangler dev --ip 0.0.0.0 --port 8790 --var TEST_HOOKS:1 --persist-to .wrangler/test-state",
     "check": "pnpm test && pnpm lint && pnpm typecheck",
     "build": "pnpm --filter @mte/web build",
     "test": "pnpm -r --workspace-concurrency=1 test",

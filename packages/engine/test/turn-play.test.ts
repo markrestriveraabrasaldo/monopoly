@@ -175,7 +175,7 @@ describe("rent", () => {
     g.prop(7).level = 5;
     g.p("p1").cash = 1000;
     const ev = g.roll(3, 4);
-    expect(ev).toContainEqual({ type: "inDebt", player: "p1", creditor: "p2", amount: 4340 });
+    expect(ev).toContainEqual({ type: "inDebt", player: "p1", creditor: "p2", amount: 4340, for: "rent", square: 7 });
     expect(g.p("p1").cash).toBe(1000);
     g.refuse("p1", { type: "endTurn" }, "in_debt");
   });
@@ -192,7 +192,7 @@ describe("tax and cards", () => {
     const g = started(3);
     g.p("p1").cash = 100;
     const ev = g.roll(2, 3);
-    expect(ev).toContainEqual({ type: "inDebt", player: "p1", creditor: "bank", amount: 2000 });
+    expect(ev).toContainEqual({ type: "inDebt", player: "p1", creditor: "bank", amount: 2000, for: "tax", square: 5 });
   });
 
   it("draws the top card, applies it and puts it at the bottom", () => {
@@ -220,7 +220,7 @@ describe("detention", () => {
     for (const id of ["p2", "p3"]) {
       g.do(id, { type: "roll" }, () => 0.5);
       if (g.state.turn!.pendingBuy !== null) g.do(id, { type: "decline" });
-      if (g.state.turn!.debt) g.state.turn!.debt = null;
+      if (g.p(id).debt) g.p(id).debt = null;
       while (g.turnPlayer === id) {
         if (g.state.turn!.pendingBuy !== null) g.do(id, { type: "decline" });
         if (g.state.turn!.rollOwed) g.do(id, { type: "roll" }, () => 0.3);

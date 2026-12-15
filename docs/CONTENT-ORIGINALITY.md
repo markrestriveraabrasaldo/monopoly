@@ -17,6 +17,7 @@ Check every change to `packages/engine/src/content/`, `apps/web/src/art/` and `a
   - 8 vehicle tokens: jeepney, tricycle, bangka, kalesa, pedicab, provincial bus, taxi, habal-habal.
   - 11 pictures for the non-district squares: Kilometer Zero marker, Presinto, Luneta Rest Stop, Huli Ka!, train (3 transit stations), Kuryente Co-op, Tubig Works, clearance fee, traffic fine, Tsismis and Suerte.
   - 21 district landmarks (one per district), each a generic building type for the area (a market stall, a church, a shoreline, towers), not a real company's building, sign or logo.
+  - Moment drawings (`apps/web/src/art/moments.ts`): a crown, gold, silver and bronze medals numbered by place, a peso coin, a banknote with no amount, a tow truck and a string of fiesta bunting. The smoke puffs and the cardboard "Sira!" sign are plain CSS shapes. All drawn for this game in the vehicles' style; none is an emoji, a stock icon or another game's winner, money or bankruptcy art.
   - The board's jeepney signboard style (cream signs, colour bands, painted lettering) is a general Filipino street-art look, not another game's board.
 - [x] **Sound**: every effect is generated in the browser from tones and noise (`apps/web/src/sound/sfx.ts`). No recordings or sound files.
 - [x] **3D models**: none.
@@ -42,3 +43,4 @@ Bundled with the app, unmodified, from the Fontsource packages (Latin subset fil
 
 - 13 Dec 2026, change `add-playable-core`: reviewed every square name, deck name and card text in `packages/engine/src/content/manila.ts`. Rewrote four card texts during review that echoed well-known phrasing from an existing game (a "bank error" card, "go directly to detention, do not collect" wording, the "get out free" release card wording and the "advance to the nearest station" wording).
 - 13 Dec 2026, change `add-jeepney-look-and-feel`: reviewed every token, square picture and district landmark drawing and every sound effect. All were made for this game; none uses a real brand, a logo or another game's art.
+- 14 Dec 2026, change `finish-look-and-feel`: reviewed the crown, medals, coin, banknote, tow truck, smoke, "Sira!" sign and bunting. All were made for this game; the banknote and coin carry only the peso sign, no design from real currency.

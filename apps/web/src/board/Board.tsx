@@ -1,6 +1,6 @@
 import { manilaContent as C, type PublicView } from "@mte/engine";
 import { Buildings } from "../components/Buildings";
-import type { CSSProperties, ReactNode } from "react";
+import { Fragment, type CSSProperties, type ReactNode } from "react";
 import { SquarePicture, TokenArt, signTilt } from "../art";
 import { textOn } from "../art/palette";
 import { money, setColor, tokenOf } from "../lib/format";
@@ -12,7 +12,7 @@ const KIND_CLASS: Record<string, string> = { start: "corner", detention: "corner
  * The game board, drawn as painted jeepney route signs. Everything it draws comes from the public
  * view it is given, so it can never show cash. Tokens sit on their own layer so they can travel.
  */
-export function Board({ pub, children }: { pub: PublicView; children?: ReactNode }) {
+export function Board({ pub, children, overlay }: { pub: PublicView; children?: ReactNode; overlay?: ReactNode }) {
   return (
     <div className="board" data-board>
       <div className="board-grid" role="grid" aria-label="Game board">
@@ -24,6 +24,7 @@ export function Board({ pub, children }: { pub: PublicView; children?: ReactNode
         </div>
       </div>
       <TokenLayer pub={pub} />
+      {overlay}
     </div>
   );
 }
@@ -143,8 +144,15 @@ export function TokenLayer({ pub }: { pub: PublicView }) {
           const t = tokenOf(p.token);
           const current = pub.turn?.player === p.id;
           return (
+            <Fragment key={p.id}>
+            {current && (
+              // The turn ring under the vehicle, and the puff its idling engine gives every few seconds.
+              <>
+                <span className="turn-ring" aria-hidden="true" style={{ left: `${spot.x}%`, top: `${spot.y + h * 0.3}%`, width: `${w * 1.3}%`, height: `${h * 0.6}%` }} />
+                <span className="idle-puff" aria-hidden="true" style={{ left: `${spot.x + w / 2}%`, top: `${spot.y + h * 0.22}%` }} />
+              </>
+            )}
             <div
-              key={p.id}
               className={`token${current ? " current" : ""}${p.detained ? " detained" : ""}`}
               style={{ left: `${spot.x - w / 2}%`, top: `${spot.y - h / 2}%`, width: `${w}%`, zIndex: current ? 3 : 2 }}
               data-token={p.id}
@@ -155,6 +163,7 @@ export function TokenLayer({ pub }: { pub: PublicView }) {
               <TokenArt id={p.token} color={t?.color ?? "#888"} label={`${p.nickname}'s ${t?.name ?? "token"}${p.detained ? ", detained" : ""}`} />
               {p.detained && <span className="bars" aria-hidden="true" />}
             </div>
+            </Fragment>
           );
         })}
     </div>

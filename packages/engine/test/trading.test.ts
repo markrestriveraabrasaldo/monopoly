@@ -107,7 +107,16 @@ describe("responding", () => {
     expect(g.p("p2").releaseCards).toEqual(["t6"]);
     const traded = ev.find((e) => e.type === "traded")!;
     expect(JSON.stringify(traded)).not.toMatch(/300/);
+    // Whether cash was part of the deal is public, never how much.
+    expect(traded).toMatchObject({ aGave: { cash: true }, bGave: { cash: false } });
     expect(g.state.offer).toBeNull();
+  });
+
+  it("announces a trade without cash as having none on either side", () => {
+    const g = setup();
+    g.do("p1", { type: "offer", to: "p2", give: b([1]), get: b([7]) });
+    const ev = g.do("p2", { type: "acceptOffer", confirmed: true });
+    expect(ev.find((e) => e.type === "traded")).toMatchObject({ aGave: { cash: false }, bGave: { cash: false } });
   });
 
   it("closes without exchange on decline", () => {

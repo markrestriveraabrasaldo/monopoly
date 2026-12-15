@@ -1,7 +1,7 @@
 import { manilaContent as C, type PublicView } from "@mte/engine";
 import type { CSSProperties } from "react";
 import { TokenArt } from "../art";
-import { money, setColor, tokenOf } from "../lib/format";
+import { decidingLine, money, setColor, tokenOf } from "../lib/format";
 
 const KIND_CHIP: Record<string, string> = { transit: "#14378a", utility: "#16a085" };
 
@@ -10,8 +10,12 @@ const KIND_CHIP: Record<string, string> = { transit: "#14378a", utility: "#16a08
  * they own, the count, and their status. While the game is in progress a placard never shows cash;
  * final cash and net worth appear only once it has ended.
  */
-export function PlayerList({ pub }: { pub: PublicView }) {
-  const ordered = pub.order.length ? pub.order.map((id) => pub.players.find((p) => p.id === id)!).filter(Boolean) : pub.players;
+export function PlayerList({ pub, latest = pub }: { pub: PublicView; latest?: PublicView }) {
+  const inOrder = pub.order.length ? pub.order.map((id) => pub.players.find((p) => p.id === id)!).filter(Boolean) : pub.players;
+  // Players who went out move to the bottom, the most recent first.
+  const ordered = [...inOrder.filter((p) => p.inGame), ...inOrder.filter((p) => !p.inGame).sort((a, b) => (b.outOrder ?? 0) - (a.outOrder ?? 0))];
+  // What the current player is deciding comes from the latest state, so it never lags behind the dice.
+  const deciding = latest.paused ? null : decidingLine(latest);
   const results = pub.phase === "ended" ? pub.results : null;
   const dense = ordered.length > 4;
   return (
@@ -51,7 +55,7 @@ export function PlayerList({ pub }: { pub: PublicView }) {
                   {pub.host === p.id && <span className="tag">host</span>}
                   {p.detained && <span className="tag warn">detained</span>}
                   {!p.connected && p.inGame && <span className="tag warn">offline</span>}
-                  {!p.inGame && p.outReason && <span className="tag">{p.outReason}</span>}
+                  {!p.inGame && p.outReason && p.outReason !== "bankrupt" && <span className="tag">{p.outReason}</span>}
                 </span>
               </span>
               {pub.phase !== "lobby" && compact && (
@@ -76,6 +80,7 @@ export function PlayerList({ pub }: { pub: PublicView }) {
                   })}
                 </span>
               )}
+              {deciding && p.inGame && latest.turn?.player === p.id && <span className="deciding">{deciding}</span>}
               {result && (
                 <span className="final">
                   Cash {money(result.cash)} · Worth {money(result.netWorth)}
@@ -83,6 +88,11 @@ export function PlayerList({ pub }: { pub: PublicView }) {
               )}
             </div>
             {pub.phase !== "lobby" && !compact && <span className="owns">{ownsText}</span>}
+            {!p.inGame && p.outReason === "bankrupt" && (
+              <span className="stamp-out">
+                BANKRUPT
+              </span>
+            )}
           </li>
         );
       })}

@@ -1,7 +1,9 @@
 import { squareCentre } from "../board/geometry";
 import { FrameMonitor } from "./motion";
+import type { PublicView } from "@mte/engine";
+import { bankruptEffect, celebrateEffect, coinsEffect, tradeEffect, type MomentCtx } from "./moments";
 import type { Step } from "./plan";
-import type { Stage } from "./player";
+import type { Reveal, Stage } from "./player";
 
 /**
  * Keyframe sets used on the board. Only transform and opacity are animated. None of them
@@ -65,18 +67,18 @@ export class DomStage implements Stage {
 
   constructor(
     private root: () => HTMLElement | null,
-    private opts: { simple: () => boolean; onSlow: () => void },
+    private opts: { simple: () => boolean; onSlow: () => void; view?: () => PublicView | null },
   ) {
     this.monitor = new FrameMonitor(opts.onSlow);
   }
 
-  async play(step: Step, rate: number): Promise<void> {
+  async play(step: Step, rate: number, reveal: Reveal = () => {}): Promise<void> {
     const root = this.root();
     if (!root) return;
     const ms = Math.max(30, step.ms / rate);
     this.watchFrames(true);
     try {
-      await this.run(root, step, ms);
+      await this.run(root, step, ms, reveal);
     } finally {
       this.watchFrames(false);
     }
@@ -97,6 +99,10 @@ export class DomStage implements Stage {
     }
   }
 
+  private ctx(reveal: Reveal): MomentCtx {
+    return { simple: this.opts.simple(), view: this.opts.view?.() ?? null, reveal };
+  }
+
   private animate(el: Element | null, frames: Keyframe[], ms: number, easing = "cubic-bezier(.2,.8,.3,1)"): Promise<void> {
     if (!el || typeof (el as HTMLElement).animate !== "function") return Promise.resolve();
     const simple = this.opts.simple();
@@ -107,7 +113,7 @@ export class DomStage implements Stage {
     );
   }
 
-  private run(root: HTMLElement, step: Step, ms: number): Promise<void> {
+  private run(root: HTMLElement, step: Step, ms: number, reveal: Reveal): Promise<void> {
     switch (step.kind) {
       case "dice":
         return Promise.all([...root.querySelectorAll("[data-dice] .die")].map((d, i) => this.animate(d, KEYFRAMES.diceTumble, ms - i * 60))).then(() => undefined);
@@ -117,7 +123,7 @@ export class DomStage implements Stage {
       case "land":
         return this.animate(qs(root, "[data-landed]"), KEYFRAMES.signPop, ms);
       case "coins":
-        return this.coins(root, step.from, step.to, ms);
+        return this.coins(root, step, ms, reveal);
       case "stamp":
         return this.animate(qs(root, `[data-square="${step.square}"] .owner`), KEYFRAMES.stamp, ms, "ease-out");
       case "build":
@@ -132,6 +138,12 @@ export class DomStage implements Stage {
         return this.animate(qs(root, "[data-turn-banner]"), KEYFRAMES.bannerIn, ms);
       case "out":
         return new Promise((r) => setTimeout(r, ms));
+      case "bankrupt":
+        return bankruptEffect(root, step, ms, this.ctx(reveal));
+      case "trade":
+        return tradeEffect(root, step, ms, this.ctx(reveal));
+      case "celebrate":
+        return celebrateEffect(root, step, ms, this.ctx(reveal));
       default:
         return Promise.resolve();
     }
@@ -160,43 +172,8 @@ export class DomStage implements Stage {
     );
   }
 
-  private async coins(root: HTMLElement, from: string, to: string, ms: number): Promise<void> {
-    const amount = qs(root, "[data-payment]");
-    const pop = this.animate(amount, KEYFRAMES.amountPop, Math.min(ms, 400));
-    const layer = qs(root, "[data-fx]");
-    const spot = (id: string) => qs(root, id === "bank" ? "[data-bank]" : `[data-placard="${id}"]`)?.getBoundingClientRect();
-    const a = spot(from);
-    const b = spot(to);
-    if (!layer || !a || !b || this.opts.simple()) return pop;
-    const base = layer.getBoundingClientRect();
-    const flights: Promise<void>[] = [];
-    for (let i = 0; i < 5; i++) {
-      const coin = document.createElement("div");
-      coin.className = "coin";
-      coin.setAttribute("aria-hidden", "true");
-      layer.appendChild(coin);
-      const x0 = a.left + a.width / 2 - base.left;
-      const y0 = a.top + a.height / 2 - base.top;
-      const x1 = b.left + b.width / 2 - base.left;
-      const y1 = b.top + b.height / 2 - base.top;
-      coin.style.left = `${x0}px`;
-      coin.style.top = `${y0}px`;
-      const arc = -Math.min(160, Math.abs(x1 - x0) * 0.3 + 40);
-      const anim = coin.animate(
-        [
-          { transform: "translate(0, 0) scale(0.6)", opacity: 0 },
-          { transform: `translate(${(x1 - x0) / 2}px, ${(y1 - y0) / 2 + arc}px) scale(1.1)`, opacity: 1, offset: 0.5 },
-          { transform: `translate(${x1 - x0}px, ${y1 - y0}px) scale(0.8)`, opacity: 1 },
-        ],
-        { duration: ms * 0.75, delay: i * ms * 0.05, easing: "ease-in-out", fill: "backwards" },
-      );
-      flights.push(
-        anim.finished.then(
-          () => coin.remove(),
-          () => coin.remove(),
-        ),
-      );
-    }
-    await Promise.all([pop, ...flights]);
+  private coins(root: HTMLElement, step: Extract<Step, { kind: "coins" }>, ms: number, reveal: Reveal): Promise<void> {
+    const pop = this.animate(qs(root, "[data-payment]"), KEYFRAMES.amountPop, Math.min(ms, 400));
+    return coinsEffect(root, step, ms, this.ctx(reveal), pop);
   }
 }

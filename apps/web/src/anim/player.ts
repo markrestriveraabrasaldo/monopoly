@@ -1,11 +1,16 @@
 import type { GameEvent, PublicView } from "@mte/engine";
-import { applySteps, fromPublic, planTimeline, totalMs, type MotionLevel, type Shown, type Step } from "./plan";
+import { applySteps, behindMs, duringMoment, fromPublic, isMoment, planTimeline, prioritize, totalMs, type MotionLevel, type Shown, type Step } from "./plan";
 
 /** Where the motion happens. The real one drives the page; tests use a fake. */
 export interface Stage {
-  /** Plays one step's motion at the given speed (1 = normal) and resolves when it is done. */
-  play(step: Step, rate: number): Promise<void>;
+  /**
+   * Plays one step's motion at the given speed (1 = normal) and resolves when it is done. `reveal` draws
+   * part of a big moment's result early, as the motion reaches it; the rest is drawn when the step ends.
+   */
+  play(step: Step, rate: number, reveal?: Reveal): Promise<void>;
 }
+
+export type Reveal = (part: { squares?: number[]; out?: boolean }) => void;
 
 /** Up to this much queued motion plays at normal speed. */
 export const NORMAL_SPEED_MS = 4000;
@@ -66,8 +71,10 @@ export class Animator {
       return;
     }
     this.queue.push(...plan.steps);
+    // The celebration plays first: anything still queued before it is cut short.
+    if (plan.steps.some((st) => st.kind === "celebrate")) this.queue = prioritize(this.queue);
     this.projected = applySteps(base, plan.steps);
-    if (this.queuedMs > MAX_BEHIND_MS) return this.snapTo(pub);
+    if (behindMs(this.queue) > MAX_BEHIND_MS) return this.snapTo(pub);
     if (!this.running) void this.run();
   }
 
@@ -112,17 +119,30 @@ export class Animator {
     const gen = this.generation;
     while (this.queue.length) {
       const step = this.queue.shift()!;
-      const remaining = step.ms + totalMs(this.queue);
-      const rate = remaining > NORMAL_SPEED_MS ? Math.min(4, Math.max(2, remaining / 2000)) : 1;
-      this.shown = applySteps(this.shown!, [step]);
+      // Big moments keep their own pace; only ordinary motion speeds up to catch up.
+      const remaining = behindMs([step, ...this.queue]);
+      const rate = isMoment(step) || remaining <= NORMAL_SPEED_MS ? 1 : Math.min(4, Math.max(2, remaining / 2000));
+      const before = this.shown!;
+      const after = applySteps(before, [step]);
+      const done = { squares: new Set<number>(), out: false };
+      this.shown = duringMoment(before, step, done);
+      // The celebration is the last thing: from here the board shows the final state (standings included).
+      if (step.kind === "celebrate" && this.latest?.phase === "ended") this.shown = { ...this.shown, pub: this.latest };
       this.emit(this.shown);
       this.opts.onStep?.(step);
       try {
-        await this.stage.play(step, rate);
+        await this.stage.play(step, rate, (part) => {
+          if (gen !== this.generation || this.shown === after) return;
+          for (const i of part.squares ?? []) done.squares.add(i);
+          if (part.out) done.out = true;
+          this.shown = duringMoment(before, step, done);
+          this.emit(this.shown);
+        });
       } catch {
         // A failed effect never holds up the game.
       }
       if (gen !== this.generation) return;
+      if (step.kind === "bankrupt" || step.kind === "trade") this.shown = after;
     }
     this.running = false;
     this.settle();

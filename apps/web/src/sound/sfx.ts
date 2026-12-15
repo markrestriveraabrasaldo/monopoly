@@ -52,7 +52,10 @@ export function effectFor(step: Step): Effect | null {
     case "turn":
       return "turn";
     case "out":
+    case "bankrupt":
       return "out";
+    case "trade":
+      return "stamp";
     default:
       return null;
   }
