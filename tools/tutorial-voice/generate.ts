@@ -5,11 +5,24 @@
  * Add --dry-run to see what would be made without calling ElevenLabs.
  */
 import { mkdir, readFile, stat, writeFile } from "node:fs/promises";
+import { registerHooks } from "node:module";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { allLines } from "../../apps/web/src/tutorial/script.ts";
 import { generate, plan, request, type Manifest } from "./voice.ts";
+
+// The script reads square numbers from the rules engine, whose files import each other without an extension.
+registerHooks({
+  resolve(name, context, next) {
+    try {
+      return next(name, context);
+    } catch (err) {
+      if (!name.startsWith(".")) throw err;
+      return next(`${name}.ts`, context);
+    }
+  },
+});
+const { allLines } = await import("../../apps/web/src/tutorial/script.ts");
 
 const here = dirname(fileURLToPath(import.meta.url));
 const OUT = join(here, "../../apps/web/public/tutorial");
@@ -24,7 +37,7 @@ async function readManifest(): Promise<Manifest> {
 }
 
 async function main() {
-  const lines = allLines().map(({ id, en, tl, mood }) => ({ id, en, tl, mood }));
+  const lines = allLines().map(({ id, en, tl, tlSay, mood }) => ({ id, en, tl, tlSay, mood }));
   if (process.argv.includes("--dry-run")) {
     const todo = plan(lines, await readManifest());
     process.stdout.write(`${todo.length} lines would be made, ${todo.reduce((n, t) => n + request(t.lang, t.line).text.length, 0)} characters:\n`);

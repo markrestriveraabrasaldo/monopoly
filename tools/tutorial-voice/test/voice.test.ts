@@ -1,3 +1,5 @@
+import { execFileSync } from "node:child_process";
+import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { generate, hashOf, MODEL_ID, request, TL_MODEL_ID, VOICE_ID, type Deps, type Manifest } from "../voice.ts";
 
@@ -57,6 +59,18 @@ describe("tutorial voice generator (add-voice-tutorial 2.3)", () => {
     expect(hashOf("tl", happy)).not.toBe(hashOf("tl", lines[0]!));
     expect(hashOf("en", happy)).toBe(hashOf("en", lines[0]!));
     expect(request("en", happy).text).toBe("Welcome!");
+  });
+
+  it("sends the spelled-out sound of a word when a line has one, and remakes the line when only that changes", () => {
+    const said = { ...lines[1]!, tlSay: "/baˈwat/ isa ay may pera." };
+    expect(request("tl", said).text).toBe("[friendly] /baˈwat/ isa ay may pera.");
+    expect(request("en", said)).toEqual(request("en", lines[1]!));
+    expect(hashOf("tl", said)).not.toBe(hashOf("tl", lines[1]!));
+  });
+
+  it("the command reads the real script, and every line in it is recorded as written", () => {
+    const out = execFileSync(process.execPath, [fileURLToPath(new URL("../generate.ts", import.meta.url)), "--dry-run"], { encoding: "utf8" });
+    expect(out).toBe("0 lines would be made, 0 characters:\n");
   });
 
   it("drops lines that left the script from the manifest", async () => {

@@ -33,6 +33,8 @@ export interface Line {
   center?: true;
   en: string;
   tl: string;
+  /** What the voice is given instead of `tl`, when it says a word wrong: the same words, with that one in IPA between slashes. The caption still shows `tl`. */
+  tlSay?: string;
   mood?: Mood;
 }
 
@@ -89,7 +91,7 @@ export const CHAPTERS: Chapter[] = [
         id: "phone-1",
         target: phone(null),
         en: "Your phone is your hand. The board shows what everyone can see; your phone shows what only you can see, and the buttons you can press.",
-        tl: "Ang phone mo ang hawak mong baraha. Dito sa board, kita ng lahat. Sa phone mo, ikaw lang ang nakakakita, at doon ka rin pipindot.",
+        tl: "Sa phone mo ka magro-roll, bibili, at makikipag-trade. Nandoon din ang pera mo, kaya 'wag mong ipapasilip sa iba! 'Yung nasa board naman, kita ng lahat.",
       },
       {
         id: "phone-2",
@@ -303,6 +305,7 @@ export const CHAPTERS: Chapter[] = [
         target: { kind: "clock" },
         en: "The game clock counts down. When it reaches zero, the current turn is the final turn.",
         tl: "Bantayan ang orasan! Pag naubos na ang oras, ang turn na 'yon ang huling turn.",
+        tlSay: "/bantaˈjan/ ang orasan! Pag naubos na ang oras, ang turn na 'yon ang huling turn.",
         mood: "excited",
       },
       {
@@ -315,8 +318,8 @@ export const CHAPTERS: Chapter[] = [
       {
         id: "end-3",
         target: { kind: "center" },
-        en: "You are ready! The host can start the game. Voice by Bella, made with ElevenLabs.",
-        tl: "Ready ka na! Host, simulan mo na ang game! Boses ni Bella, gawa sa ElevenLabs.",
+        en: "You are ready! The host can start the game.",
+        tl: "Ready ka na! Host, simulan mo na ang game!",
         mood: "excited",
       },
     ],

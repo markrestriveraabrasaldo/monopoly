@@ -20,12 +20,14 @@ export interface ScriptLine {
   id: string;
   en: string;
   tl: string;
+  /** Sent instead of `tl` when the voice needs a word spelled out by sound. */
+  tlSay?: string;
   mood?: Mood;
 }
 
 /** What is sent for one line. The tag is only a direction: it is not spoken and never shows in the caption. */
 export function request(lang: Lang, line: ScriptLine): { text: string; model_id: string } {
-  return lang === "en" ? { text: line.en, model_id: MODEL_ID } : { text: `[${line.mood ?? "friendly"}] ${line.tl}`, model_id: TL_MODEL_ID };
+  return lang === "en" ? { text: line.en, model_id: MODEL_ID } : { text: `[${line.mood ?? "friendly"}] ${line.tlSay ?? line.tl}`, model_id: TL_MODEL_ID };
 }
 
 export interface ManifestEntry {

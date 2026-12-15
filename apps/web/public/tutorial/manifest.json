@@ -25,9 +25,9 @@
     "seconds": 6.9
   },
   "en/end-3": {
-    "hash": "62deb479f2d51a6d",
-    "bytes": 20706,
-    "seconds": 5.2
+    "hash": "58437354a147b812",
+    "bytes": 11302,
+    "seconds": 2.8
   },
   "en/goal-1": {
     "hash": "2e26f2c39bf53e78",
@@ -205,9 +205,9 @@
     "seconds": 5.9
   },
   "tl/end-1": {
-    "hash": "3ff3e17c9dda7144",
-    "bytes": 22587,
-    "seconds": 5.6
+    "hash": "847097fcb1b696bb",
+    "bytes": 23841,
+    "seconds": 6
   },
   "tl/end-2": {
     "hash": "ea88da595cfd457f",
@@ -215,9 +215,9 @@
     "seconds": 8.7
   },
   "tl/end-3": {
-    "hash": "249426cb70f1be05",
-    "bytes": 25408,
-    "seconds": 6.4
+    "hash": "9c7ca5fb1e3b037d",
+    "bytes": 14228,
+    "seconds": 3.6
   },
   "tl/goal-1": {
     "hash": "cddc025ba85c8572",
@@ -265,9 +265,9 @@
     "seconds": 7
   },
   "tl/phone-1": {
-    "hash": "af96270592eabd91",
-    "bytes": 35648,
-    "seconds": 8.9
+    "hash": "f0c7a70e24a0b687",
+    "bytes": 42126,
+    "seconds": 10.5
   },
   "tl/phone-2": {
     "hash": "ef93a89057c2fa70",

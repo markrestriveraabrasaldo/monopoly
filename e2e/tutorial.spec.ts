@@ -27,7 +27,7 @@ test("the host plays the tutorial: the board spotlights and captions, phones fol
   await expect(other.getByRole("navigation", { name: "Phone sections in the tutorial" })).toBeVisible();
 
   await host.getByLabel("Language").selectOption("tl");
-  await expect(caption).toContainText("Ang phone mo ang hawak mong baraha.");
+  await expect(caption).toContainText("Sa phone mo ka magro-roll, bibili, at makikipag-trade.");
 
   await host.getByRole("button", { name: "Pause" }).click();
   await expect(caption).toContainText("Naka-pause muna ang tutorial");

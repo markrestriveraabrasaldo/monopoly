@@ -27,7 +27,7 @@ While the room is in the lobby, the host SHALL be able to start a guided tour th
 
 #### Scenario: Tour ends
 - **WHEN** the last line of the last chapter finishes
-- **THEN** the board says the players are ready, that the host can start the game, and credits the voice, and the lobby is shown again
+- **THEN** the board says the players are ready and that the host can start the game, and the lobby is shown again
 
 #### Scenario: Tour during a game
 - **WHEN** the host tries to start the tour while a game is in progress
