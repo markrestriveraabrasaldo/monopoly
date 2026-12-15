@@ -334,6 +334,7 @@ export const TIPS: Tip[] = [
     target: { kind: "dice" },
     en: "Doubles! Roll again! But careful: three in a row, and it's straight to Presinto.",
     tl: "Doubles! Roll ka ulit! Pero ingat, pag tatlong sunod, diretso sa Presinto.",
+    tlSay: "Doubles! /roʊl/ ka ulit! Pero ingat, pag tatlong sunod, diretso sa Presinto.",
     mood: "excited",
   },
   {
