@@ -18,6 +18,7 @@ export function JoinScreen({
   initialToken = null,
   title = C.title,
   submitLabel = "Join game",
+  onCancel,
 }: {
   pub: PublicView | null;
   serverError: string | null;
@@ -28,6 +29,7 @@ export function JoinScreen({
   initialToken?: string | null;
   title?: string;
   submitLabel?: string;
+  onCancel?: () => void;
 }) {
   const [nickname, setNickname] = useState(initialName);
   const [token, setToken] = useState<string | null>(initialToken);
@@ -76,6 +78,11 @@ export function JoinScreen({
           <button className="primary big" type="submit">
             {submitLabel}
           </button>
+          {onCancel && (
+            <button className="big" type="button" onClick={onCancel}>
+              Cancel
+            </button>
+          )}
         </>
       )}
     </form>

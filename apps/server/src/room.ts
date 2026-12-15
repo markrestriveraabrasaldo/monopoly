@@ -326,6 +326,13 @@ export class RoomObject extends DurableObject<Env> {
       return;
     }
     if (msg.t === "rematch") return this.startRematch(ws, att, msg.id, msg.confirmed === true);
+    if (msg.t === "askRematch") {
+      if (att.role !== "board") return this.send(ws, { t: "error", reason: "not_allowed" });
+      const s = this.snap!.state;
+      if (s.phase === "lobby" || s.endReason === "newGame" || !s.host) return;
+      for (const phone of this.socketsFor(s.host)) this.send(phone, { t: "rematchAsk" });
+      return;
+    }
     if (msg.t === "rematchAnswer") return this.answerRematch(ws, att, msg);
     if (msg.t === "join") return this.join(ws, att, msg.nickname, msg.token);
     if (msg.t === "rejoin" && att.role === "joiner") return this.requestRejoin(ws, att, msg.seat);
@@ -795,6 +802,12 @@ export class RoomObject extends DurableObject<Env> {
       const res = JSON.parse(prior.result) as JournalRow;
       this.send(ws, { t: "ack", id, ok: res.ok, ...(res.reason ? { reason: res.reason } : {}) });
       return;
+    }
+    if (action.type === "changeMe") {
+      // The same rule as for joining: what undecided players had is kept for them. What this player has already is theirs.
+      const me = findPlayer(this.snap!.state, seat);
+      const held = this.held(me?.nickname === action.nickname.trim() ? "" : action.nickname, me?.token === action.token ? "" : action.token);
+      if (held) return this.send(ws, { t: "ack", id, ok: false, reason: held });
     }
     const now = this.now();
     const r = apply(this.snap!.state, action, { actor: seat, now, random: this.random });

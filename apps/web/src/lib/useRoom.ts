@@ -45,6 +45,8 @@ export interface RoomHandle {
   rematchInvite: (Invite & { roomId: string }) | null;
   /** On the host's phone, or one that said yes: its seat in the rematch. */
   rematchSeat: { roomId: string; seatSecret: string } | null;
+  /** On the host's phone: how often the board asked for a game with the same players. */
+  rematchAsk: number;
   /** Why a yes could not be used, numbered so the same reason twice is seen twice. */
   rematchRefused: Refused | null;
   /** On the board: the rematch's room. */
@@ -78,6 +80,7 @@ export function useRoom(roomId: string, hello: Hello | null, factory?: SocketFac
   const [pointed, setPointed] = useState<RoomHandle["pointed"]>(null);
   const [rematchInvite, setRematchInvite] = useState<RoomHandle["rematchInvite"]>(null);
   const [rematchSeat, setRematchSeat] = useState<RoomHandle["rematchSeat"]>(null);
+  const [rematchAsk, setRematchAsk] = useState(0);
   const [rematchRefused, setRematchRefused] = useState<Refused | null>(null);
   const [rematchBoard, setRematchBoard] = useState<CreatedRoom | null>(null);
   const [invited, setInvited] = useState<InvitedPlayer[] | null>(null);
@@ -152,6 +155,9 @@ export function useRoom(roomId: string, hello: Hello | null, factory?: SocketFac
           case "rematchSeat":
             setRematchSeat({ roomId: m.roomId, seatSecret: m.seatSecret });
             return;
+          case "rematchAsk":
+            setRematchAsk((n) => n + 1);
+            return;
           case "rematchRefused":
             setRematchRefused((r) => ({ reason: m.reason, taken: m.taken, n: (r?.n ?? 0) + 1 }));
             return;
@@ -176,5 +182,5 @@ export function useRoom(roomId: string, hello: Hello | null, factory?: SocketFac
     };
   }, [roomId, factory]);
 
-  return { conn, snap, status, role, seat, fatal, lastError, messages, rejoinOptions, rejoinPending, rejoinRequests, sound, music, motion, motionChosen, tutorial, musicCommand, nowPlaying, pointed, rematchInvite, rematchSeat, rematchRefused, rematchBoard, invited };
+  return { conn, snap, status, role, seat, fatal, lastError, messages, rejoinOptions, rejoinPending, rejoinRequests, sound, music, motion, motionChosen, tutorial, musicCommand, nowPlaying, pointed, rematchInvite, rematchSeat, rematchAsk, rematchRefused, rematchBoard, invited };
 }

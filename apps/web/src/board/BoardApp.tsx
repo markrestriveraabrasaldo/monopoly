@@ -151,6 +151,8 @@ export function BoardApp({ roomId, boardSecret, joinSecret, origin = location.or
       }}
       soundBlocked={anim.soundBlocked && room.sound !== false}
       onUnlock={anim.unlockSound}
+      host={latestPub.players.find((p) => p.id === latestPub.host) ?? null}
+      onSamePlayers={() => room.conn?.send({ t: "askRematch" })}
       onNewGame={() => room.conn?.send({ t: "closeForNewGame" })}
       music={music.on}
       onMusic={setMusic}
@@ -217,6 +219,8 @@ export function BoardControls(props: {
   soundBlocked: boolean;
   onUnlock: () => void;
   onNewGame?: () => void;
+  host?: { nickname: string; connected: boolean } | null;
+  onSamePlayers?: () => void;
   music?: boolean;
   onMusic?: (on: boolean) => void;
   onScreenCheck?: () => void;
@@ -288,11 +292,41 @@ export function BoardControls(props: {
             )}
           </div>
           <div className="settings-new">
-            <NewGameButton confirmFirst onLeave={props.onNewGame} />
+            {props.host && props.onSamePlayers && <SamePlayersButton host={props.host} onAsk={props.onSamePlayers} />}
+            <NewGameButton confirmFirst label="New game with a new QR code" onLeave={props.onNewGame} />
           </div>
         </div>
       )}
     </div>
+  );
+}
+
+/** The host decides about a rematch, so the board only asks them on their phone. */
+function SamePlayersButton({ host, onAsk }: { host: { nickname: string; connected: boolean }; onAsk: () => void }) {
+  const [asked, setAsked] = useState(false);
+  return (
+    <>
+      <button
+        type="button"
+        className="primary"
+        disabled={!host.connected}
+        onClick={() => {
+          setAsked(true);
+          onAsk();
+        }}
+      >
+        New game with same players
+      </button>
+      {!host.connected ? (
+        <span className="new-game-note">{host.nickname} is the host and their phone is offline. Open the game on that phone first.</span>
+      ) : (
+        asked && (
+          <span className="new-game-note" role="status">
+            {host.nickname}, answer on your phone. This game goes on until you say yes.
+          </span>
+        )
+      )}
+    </>
   );
 }
 

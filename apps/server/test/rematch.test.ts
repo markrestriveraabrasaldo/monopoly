@@ -357,3 +357,49 @@ describe("the host role after the game", () => {
 async function rematchRoom(oldPage: Client, _seated: Client): Promise<string> {
   return (await oldPage.next("rematchInvite")).roomId;
 }
+
+describe("changing a name or vehicle in the rematch's lobby", () => {
+  const change = async (c: Client, nickname: string, token: string, id: string) => {
+    c.send({ t: "act", id, action: { type: "changeMe", nickname, token } });
+    return c.next("ack", (m) => m.id === id);
+  };
+
+  it("works for the host and for someone who said yes, but not with what is kept for an undecided player", async () => {
+    const { players, newTv, host } = await rematch();
+    const [, ben] = players;
+    say(ben!.client, true);
+    const newBen = await seatIn(await ben!.client.next("rematchSeat"));
+    expect(await change(host, "Annie", "taxi", "c1")).toMatchObject({ ok: true });
+    // Ana's old vehicle is free again.
+    expect(await change(newBen, "Ben", "jeepney", "c2")).toMatchObject({ ok: true });
+    expect(await change(newBen, "Ben", "bangka", "c3")).toMatchObject({ ok: false, reason: "token_taken" });
+    expect(await change(newBen, "carla", "jeepney", "c4")).toMatchObject({ ok: false, reason: "nickname_taken" });
+    await settle();
+    expect((await newTv.latestState()).public.players.map((p) => [p.nickname, p.token])).toEqual([["Annie", "taxi"], ["Ben", "jeepney"]]);
+  });
+
+  it("is refused from the board", async () => {
+    const { newTv } = await rematch();
+    expect(await change(newTv, "Tv", "taxi", "c1")).toMatchObject({ ok: false, reason: "not_allowed" });
+  });
+});
+
+describe("New game with same players, pressed on the board", () => {
+  it("only asks the host's phone, and the game goes on", async () => {
+    const { room, players } = await startedRoom(2);
+    const tv = await board(room);
+    tv.send({ t: "askRematch" });
+    await players[0]!.client.next("rematchAsk");
+    await settle();
+    expect(players[1]!.client.msgs.some((m) => m.t === "rematchAsk")).toBe(false);
+    expect((await players[1]!.client.latestState()).public.phase).toBe("playing");
+    expect(tv.msgs.some((m) => m.t === "rematchBoard")).toBe(false);
+  });
+
+  it("is refused from a phone", async () => {
+    const { players } = await startedRoom(2);
+    players[1]!.client.send({ t: "askRematch" });
+    expect(await players[1]!.client.next("error")).toMatchObject({ reason: "not_allowed" });
+    expect(players[0]!.client.msgs.some((m) => m.t === "rematchAsk")).toBe(false);
+  });
+});

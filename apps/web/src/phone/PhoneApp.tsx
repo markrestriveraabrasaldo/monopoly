@@ -17,7 +17,7 @@ import { Manage } from "./Manage";
 import { RejoinPrompt } from "./RejoinPrompt";
 import { RejoinScreen } from "./RejoinScreen";
 import { GoingOut, PhoneMomentCard, ResultScreen, usePhoneMoment } from "./Moments";
-import { heldTokens, RematchAsk, RematchInvite } from "./Rematch";
+import { heldTokens, RematchAsk, RematchInvite, TvAsk } from "./Rematch";
 import { Session } from "./Session";
 import { PHONE_TABS } from "./tabs";
 import { TutorialCard } from "./TutorialCard";
@@ -73,6 +73,13 @@ export function PhoneApp({ roomId, joinSecret, moveCode }: { roomId: string; joi
   if (invitedHere !== wasInvited) {
     setWasInvited(invitedHere);
     if (invitedHere) setView("rematch");
+  }
+
+  // After a game, "New game with same players" on the TV opens the host's rematch screen, where they say yes.
+  const [tvAsked, setTvAsked] = useState(room.rematchAsk);
+  if (tvAsked !== room.rematchAsk) {
+    setTvAsked(room.rematchAsk);
+    setView("rematch");
   }
 
   useEffect(() => {
@@ -189,6 +196,7 @@ export function PhoneApp({ roomId, joinSecret, moveCode }: { roomId: string; joi
             {gameMs !== null && pub.phase === "playing" && <span aria-label="Game clock">{formatClock(gameMs)} left</span>}
           </header>
         )}
+        {isHost && pub.phase === "playing" && <TvAsk asked={room.rematchAsk} pub={pub} seat={priv.seat} rematch={(confirmed) => room.conn!.rematch(confirmed)} />}
         {pub.paused && <p className="banner">The host paused the game.</p>}
         {pub.finalTurn && pub.phase === "playing" && <p className="banner">Time's up: this is the final turn.</p>}
         {moment && pub.phase === "playing" && <PhoneMomentCard moment={moment} onClose={closeMoment} />}

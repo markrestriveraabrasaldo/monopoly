@@ -1,7 +1,7 @@
 import { HelpButton, HelpTopics } from "../help/HelpTopics";
 import { HostMusic, type HostMusicProps } from "./HostMusic";
 import { useState } from "react";
-import { KICK_AFTER_AUTO_TURNS, type MotionLevel, type PublicView, type TutorialLang } from "@mte/engine";
+import { KICK_AFTER_AUTO_TURNS, type MotionLevel, type TutorialLang } from "@mte/engine";
 import { SettingRow, Toggle } from "../components/Toggle";
 import { useConfirm } from "../components/ConfirmDialog";
 import { Qr } from "../components/Qr";
@@ -9,7 +9,7 @@ import { moveLink } from "../lib/routes";
 import type { PhoneProps } from "./types";
 import { reasonText } from "../lib/format";
 import type { Ack } from "../lib/net";
-import { listNames, VehicleRoad } from "./Rematch";
+import { useSamePlayers } from "./Rematch";
 import { useAction } from "./useAction";
 import { Icon } from "../components/Icon";
 
@@ -44,9 +44,6 @@ const MOTION_CHOICES: { level: MotionLevel; label: string }[] = [
 export const NEWGAME_BODY =
   "Everyone's phone will say the host started a new game. The board shows a new QR code, and everyone joins again from it. This game can't be continued.";
 
-/** Everyone who would be called back to a rematch, apart from this player. */
-const othersCalled = (pub: PublicView, seat: string) => pub.players.filter((p) => p.id !== seat && (p.inGame || p.outReason === "bankrupt"));
-
 export function Session({ pub, priv, act, roomId, transfer, requestTransfer, origin = location.origin, sound = null, setSound, music, motion = null, setMotion, goTo, hostLang = null, rematch }: SessionProps) {
   const confirm = useConfirm();
   const { run, busy, error } = useAction(act);
@@ -61,24 +58,7 @@ export function Session({ pub, priv, act, roomId, transfer, requestTransfer, ori
   const canPay = debt?.for === "rent" && priv.cash >= debt.amount;
   const others = pub.players.filter((p) => p.inGame && p.id !== priv.seat);
 
-  const [calling, setCalling] = useState(false);
-  const [callError, setCallError] = useState<string | null>(null);
-  const playAgain = async () => {
-    const called = othersCalled(pub, priv.seat).map((p) => p.nickname);
-    const ok = await confirm("Play again with everyone?", {
-      art: <VehicleRoad players={pub.players.filter((p) => p.inGame || p.outReason === "bankrupt")} />,
-      body: `This game ends now and nobody wins. ${listNames(called)} ${called.length > 1 ? "choose on their phones if they join" : "chooses on their phone whether to join"} the next one.`,
-      cancelLabel: "Keep playing",
-      confirmLabel: "End and play again",
-    });
-    if (!ok || !rematch) return;
-    setCalling(true);
-    setCallError(null);
-    const r = await rematch(true);
-    if (r.ok) return;
-    setCalling(false);
-    setCallError(reasonText(r.reason));
-  };
+  const { call: samePlayers, calling, error: callError } = useSamePlayers(pub, priv.seat, rematch);
 
   if (help) return <HelpTopics myTurn={turn?.player === priv.seat} hostLang={hostLang} onClose={() => setHelp(false)} goToHand={() => goTo?.("hand")} />;
 
@@ -116,13 +96,13 @@ export function Session({ pub, priv, act, roomId, transfer, requestTransfer, ori
             <p>Ends this game for everyone, with no winner.</p>
             {rematch && (
               <>
-                <button type="button" className="primary big" disabled={busy || calling} onClick={playAgain}>
-                  {calling ? "Calling everyone…" : "Play again with everyone"}
+                <button type="button" className="primary big" disabled={busy || calling} onClick={() => samePlayers()}>
+                  {calling ? "Calling everyone…" : "New game with same players"}
                 </button>
-                <p className="start-over-hint">Same players. Each one gets an invitation, no scanning.</p>
+                <p className="start-over-hint">Each one gets an invitation, no scanning.</p>
                 {callError && (
                   <p className="error" role="alert">
-                    {callError} This game carries on.
+                    {callError}
                   </p>
                 )}
               </>

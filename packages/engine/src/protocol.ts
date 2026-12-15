@@ -2,7 +2,7 @@
  * Bump when the messages or views change shape. A screen still running an older page (opened before a
  * deploy) is told to reload, so it never shows a game it doesn't understand.
  */
-export const PROTOCOL_VERSION = 14;
+export const PROTOCOL_VERSION = 15;
 
 import type { Action, GameEvent, Reason, SeatId } from "./types";
 import type { PrivateView, PublicView } from "./views";
@@ -37,6 +37,8 @@ export type ClientMessage =
   | { t: "closeForNewGame" }
   /** Host only: open a new room with the same players, after a game or (confirmed) in the middle of one. Answered with an ack. */
   | { t: "rematch"; id: string; confirmed?: boolean }
+  /** From the board: ask the host, on their phone, whether to play again with the same players. Starts nothing by itself. */
+  | { t: "askRematch" }
   /** From an invited player's phone, over the finished game's connection. A name or token is only sent to replace a taken one. */
   | { t: "rematchAnswer"; yes: boolean; nickname?: string; token?: string }
   /** Host only: control the voice tutorial. Start only in the lobby. */
@@ -104,6 +106,8 @@ export type ServerMessage =
   | { t: "tutorial"; state: TutorialState }
   /** To an invited phone: who asks for a rematch, this player's answer so far, and whether the new game has begun. */
   | { t: "rematchInvite"; roomId: string; from: string; answer: RematchAnswer; started: boolean }
+  /** To the host's phone: someone pressed "New game with same players" on the board. */
+  | { t: "rematchAsk" }
   /** To the host's phone, or one that said yes: its seat in the rematch. */
   | { t: "rematchSeat"; roomId: string; seatSecret: string }
   /** To the board only: the rematch's room, which it opens. */

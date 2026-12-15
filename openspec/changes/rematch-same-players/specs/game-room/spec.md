@@ -31,6 +31,21 @@ A phone that accepts an invitation SHALL join the new room in the same tab with 
 - **WHEN** every vehicle is taken except those kept for undecided players, and a new player scans
 - **THEN** the new player can take one, and an invited player who then says yes picks another or is told the room is full
 
+### Requirement: Change a name or vehicle in the rematch lobby
+Until the game starts, every player in a rematch lobby, the host included, SHALL be able to change their own nickname and vehicle from their phone. A player is recognised by their seat, never by their name or vehicle.
+
+#### Scenario: A new name and vehicle
+- **WHEN** Ben, who is in, picks the name Benjie and a free vehicle and saves
+- **THEN** every screen shows Benjie with that vehicle, and Ben's old vehicle is free for others
+
+#### Scenario: Taken by someone else
+- **WHEN** Ben picks a name or vehicle that another player has, or that is kept for an undecided player
+- **THEN** it is refused with the reason and nothing changes
+
+#### Scenario: After the start
+- **WHEN** a phone asks to change its name or vehicle after the game started
+- **THEN** it is refused
+
 ### Requirement: Settings carry over to a rematch
 The new lobby SHALL start with the finished game's turn timer, time limit, sound and music settings, and its host SHALL be able to change them before the start.
 

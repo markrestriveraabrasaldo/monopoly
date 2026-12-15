@@ -168,6 +168,8 @@ export type Action =
   | { type: "join"; seat: SeatId; nickname: string; token: string }
   | { type: "setSettings"; turnSeconds?: number; timeLimitMinutes?: number }
   | { type: "rename"; seat: SeatId; nickname: string }
+  /** A player gives themself another name or vehicle before the start. */
+  | { type: "changeMe"; nickname: string; token: string }
   | { type: "kick"; seat: SeatId; confirmed?: boolean }
   | { type: "start" }
   | { type: "rollForRest"; confirmed?: boolean }

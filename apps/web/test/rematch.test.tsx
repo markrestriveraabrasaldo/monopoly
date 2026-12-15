@@ -1,11 +1,11 @@
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import type { InvitedPlayer } from "@mte/engine";
 import { describe, expect, it, vi } from "vitest";
-import { LobbyBoard } from "../src/board/BoardApp";
+import { BoardControls, LobbyBoard } from "../src/board/BoardApp";
 import { ConfirmProvider } from "../src/components/ConfirmDialog";
 import { Lobby } from "../src/phone/Lobby";
 import { ResultScreen } from "../src/phone/Moments";
-import { heldTokens, listNames, RematchAsk, RematchInvite, type Invite, type Refused } from "../src/phone/Rematch";
+import { heldTokens, listNames, RematchAsk, RematchInvite, TvAsk, type Invite, type Refused } from "../src/phone/Rematch";
 import { Session } from "../src/phone/Session";
 import { fakeAct, lobby, started } from "./fixtures";
 
@@ -63,7 +63,7 @@ describe("starting over in the middle of a game", () => {
 
   it("asks first, and does nothing when the host keeps playing", async () => {
     const { rematch } = session("s1");
-    fireEvent.click(screen.getByRole("button", { name: "Play again with everyone" }));
+    fireEvent.click(screen.getByRole("button", { name: "New game with same players" }));
     const d = screen.getByRole("dialog");
     expect(d.textContent).toContain("This game ends now and nobody wins. Ben and Carla choose on their phones");
     await act(async () => fireEvent.click(within(d).getByRole("button", { name: "Keep playing" })));
@@ -72,7 +72,7 @@ describe("starting over in the middle of a game", () => {
 
   it("calls everyone once confirmed, and says the game carries on if that failed", async () => {
     const { rematch } = session("s1", vi.fn(async () => ({ ok: false, reason: "try_again" as const })) as never);
-    fireEvent.click(screen.getByRole("button", { name: "Play again with everyone" }));
+    fireEvent.click(screen.getByRole("button", { name: "New game with same players" }));
     await act(async () => fireEvent.click(screen.getByRole("button", { name: "End and play again" })));
     expect(rematch).toHaveBeenCalledWith(true);
     expect(screen.getByRole("alert").textContent).toContain("This game carries on.");
@@ -87,7 +87,7 @@ describe("starting over in the middle of a game", () => {
 
   it("is only for the host", () => {
     session("s2");
-    expect(screen.queryByRole("button", { name: "Play again with everyone" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "New game with same players" })).toBeNull();
   });
 });
 
@@ -103,7 +103,7 @@ describe("an invited phone", () => {
   it("says who asks and what the player keeps, with both answers", () => {
     const { answer } = show();
     expect(screen.getByText("Ana is calling")).toBeTruthy();
-    expect(screen.getByText("No need to scan. You keep your name and ride.")).toBeTruthy();
+    expect(screen.getByText("No need to scan. You keep your name and ride, and can change them after you join.")).toBeTruthy();
     expect(screen.getByText("Ben")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Yes, I'm in!" }));
     fireEvent.click(screen.getByRole("button", { name: "Yes, I'm in!" }));
@@ -204,4 +204,74 @@ describe("the rematch's lobby on the board", () => {
 
 it("lists names the way people say them", () => {
   expect([listNames([]), listNames(["A"]), listNames(["A", "B"]), listNames(["A", "B", "C"])]).toEqual(["", "A", "A and B", "A, B and C"]);
+});
+
+describe("changing a name or ride in the rematch's lobby", () => {
+  const open = (act = fakeAct()) => {
+    render(<Lobby pub={lobby(2).pub()} seat="s2" act={act} invited={invitedOf(["Carla", "bangka", "deciding"])} />);
+    fireEvent.click(screen.getByRole("button", { name: "Change my name or ride" }));
+    return act;
+  };
+
+  it("starts from what they have, blocks what others have, and saves", async () => {
+    const a = open();
+    expect((screen.getByLabelText("Your name") as HTMLInputElement).value).toBe("Ben");
+    expect(screen.getByRole("button", { name: "Tricycle" }).getAttribute("aria-pressed")).toBe("true");
+    for (const name of ["Jeepney", "Bangka"]) expect((screen.getByRole("button", { name }) as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.change(screen.getByLabelText("Your name"), { target: { value: "Benjie" } });
+    fireEvent.click(screen.getByRole("button", { name: "Taxi" }));
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Save" })));
+    expect(a).toHaveBeenCalledWith({ type: "changeMe", nickname: "Benjie", token: "taxi" });
+    expect(screen.getByRole("list", { name: "Answers" })).toBeTruthy();
+  });
+
+  it("stays open with the reason when it is refused, and Cancel changes nothing", async () => {
+    const a = open(fakeAct({ ok: false, reason: "nickname_taken" }));
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Save" })));
+    expect(screen.getByRole("alert")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(screen.getByRole("list", { name: "Answers" })).toBeTruthy();
+    expect(a).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("New game with same players in the TV's settings", () => {
+  const settings = (connected: boolean) => {
+    const ask = vi.fn();
+    render(<BoardControls sound onSound={vi.fn()} level="full" onLevel={vi.fn()} soundBlocked={false} onUnlock={vi.fn()} onNewGame={vi.fn()} host={{ nickname: "Ana", connected }} onSamePlayers={ask} />);
+    fireEvent.click(screen.getByRole("button", { name: "Settings" }));
+    return { ask, button: screen.getByRole("button", { name: "New game with same players" }) as HTMLButtonElement };
+  };
+
+  it("sends the question to the host and says so", () => {
+    const { ask, button } = settings(true);
+    fireEvent.click(button);
+    expect(ask).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole("status").textContent).toBe("Ana, answer on your phone. This game goes on until you say yes.");
+    expect(screen.getByRole("button", { name: "New game with a new QR code" })).toBeTruthy();
+  });
+
+  it("says why it can't when the host's phone is offline", () => {
+    const { button } = settings(false);
+    expect(button.disabled).toBe(true);
+    expect(screen.getByText(/Ana is the host and their phone is offline/)).toBeTruthy();
+  });
+
+  it("opens the question on the host's phone, and only a yes starts it", async () => {
+    const rematch = vi.fn(async () => ({ ok: true }));
+    const view = (asked: number) => (
+      <ConfirmProvider>
+        <TvAsk asked={asked} pub={started(3).pub()} seat="s1" rematch={rematch} />
+      </ConfirmProvider>
+    );
+    const { rerender } = render(view(0));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    rerender(view(1));
+    expect(screen.getByRole("dialog").textContent).toContain("Someone asked for this on the TV.");
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Keep playing" })));
+    expect(rematch).not.toHaveBeenCalled();
+    rerender(view(2));
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "End and play again" })));
+    expect(rematch).toHaveBeenCalledWith(true);
+  });
 });

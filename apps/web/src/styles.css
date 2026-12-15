@@ -1154,6 +1154,8 @@ label.release-check { display: grid; grid-template-columns: auto 2.4rem 1fr; gap
 .rm-chip.host { background: var(--ink); color: var(--cream); }
 .rm-chip.wait { background: var(--yellow); color: var(--ink); }
 .rm-chip.no { background: #d9d2c1; color: #4b463b; }
+.rm-card .rm-change { margin-top: 14px; }
+.rematch .join .big + .big { margin-top: 12px; }
 .rematch .join { margin-top: 20px; text-align: left; }
 .rematch-settings { margin-top: 16px; }
 .rematch-settings summary { cursor: pointer; font-weight: 800; padding: 0.75rem 0; min-height: 44px; }

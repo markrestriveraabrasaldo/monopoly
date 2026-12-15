@@ -884,7 +884,7 @@ function moveToBoard(s: GameState): void {
 
 // ---------------------------------------------------------------- reducer
 
-const LOBBY_ACTIONS = new Set(["join", "setSettings", "rename", "kick", "start", "leave", "handHost", "connect", "disconnect", "tick"]);
+const LOBBY_ACTIONS = new Set(["join", "setSettings", "rename", "changeMe", "kick", "start", "leave", "handHost", "connect", "disconnect", "tick"]);
 const ALWAYS_ALLOWED = new Set(["connect", "disconnect", "tick"]);
 const ALLOWED_WHILE_PAUSED = new Set(["resume", "handHost", "newGame", "connect", "disconnect", "tick"]);
 
@@ -1002,6 +1002,19 @@ const HANDLERS: Handlers = {
     if (nicknameTaken(s, nickname, target.id)) refuse("nickname_taken");
     target.nickname = nickname;
     events.push({ type: "renamed", player: target.id, nickname });
+  },
+  changeMe(s, a, ctx, events) {
+    if (s.phase !== "lobby") refuse("wrong_phase");
+    const me = player(s, ctx.actor);
+    const nickname = validNickname(a.nickname);
+    if (!nickname) refuse("nickname_invalid");
+    if (nicknameTaken(s, nickname, me.id)) refuse("nickname_taken");
+    if (!C.tokens.some((t) => t.id === a.token)) refuse("token_invalid");
+    if (s.players.some((p) => p.id !== me.id && p.token === a.token)) refuse("token_taken");
+    me.token = a.token;
+    if (me.nickname === nickname) return;
+    me.nickname = nickname;
+    events.push({ type: "renamed", player: me.id, nickname });
   },
   kick(s, a, ctx, events) {
     const host = requireHost(s, ctx);

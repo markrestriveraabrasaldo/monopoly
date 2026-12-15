@@ -109,15 +109,27 @@ test("the host calls a rematch in the middle of a game", async ({ browser }) => 
   const ben = await join(browser, joinLink, "Ben", /Tricycle/);
   await startGame(ana, ben);
   await tab(ana, /Options/).click();
-  await ana.getByRole("button", { name: "Play again with everyone" }).click();
+  await ana.getByRole("button", { name: "New game with same players" }).click();
   await fits(ana);
   await ana.getByRole("button", { name: "Keep playing" }).click();
   await expect(board.getByRole("grid", { name: "Game board" })).toBeVisible();
 
-  await ana.getByRole("button", { name: "Play again with everyone" }).click();
+  // The TV's settings ask the host, whose phone can be on any tab.
+  await tab(ana, /Hand/).click();
+  await board.getByRole("button", { name: "Settings" }).click();
+  await board.getByRole("button", { name: "New game with same players" }).click();
+  await expect(board.getByText("Ana, answer on your phone.")).toBeVisible();
+  await expect(ana.getByRole("dialog")).toContainText("Someone asked for this on the TV.");
   await ana.getByRole("button", { name: "End and play again" }).click();
   await ben.getByRole("button", { name: "Yes, I'm in!" }).click();
   await expect(board.getByRole("heading", { name: "Rematch! 2 are in" })).toBeVisible();
+  // Ben takes another name and ride before the start.
+  await ben.getByRole("button", { name: "Change my name or ride" }).click();
+  await fits(ben);
+  await ben.getByLabel("Your name").fill("Benjie");
+  await ben.getByRole("button", { name: /Taxi/ }).click();
+  await ben.getByRole("button", { name: "Save" }).click();
+  await expect(board.getByRole("list", { name: "Players" })).toContainText("Benjie");
   await startGame(ana, ben);
   await expect(board.getByRole("grid", { name: "Game board" })).toBeVisible();
 });

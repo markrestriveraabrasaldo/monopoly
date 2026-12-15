@@ -28,3 +28,8 @@
 - [x] 4.3 Browser test: a rematch in the middle of a game
 - [x] 4.4 Compare with the approved samples and show the owner
 - [x] 4.5 `pnpm check` and `pnpm e2e` pass
+
+## 5. Changes the owner asked for after trying it
+
+- [x] 5.1 Change a name or vehicle in the rematch lobby; tests for taken, kept and too late
+- [x] 5.2 "New game with same players" in the TV's settings asks the host's phone, and the same name on the phone; tests for an offline host and a phone that asks

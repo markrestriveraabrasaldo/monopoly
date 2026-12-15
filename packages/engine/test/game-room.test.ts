@@ -66,6 +66,22 @@ describe("lobby settings and moderation", () => {
     g.refuse("p1", { type: "setSettings", turnSeconds: 1.5 }, "invalid_setting");
   });
 
+  it("lets players change their own name and vehicle until the start", () => {
+    const g = lobby(3);
+    g.do("p2", { type: "changeMe", nickname: " Benjie ", token: "taxi" });
+    expect(g.p("p2")).toMatchObject({ nickname: "Benjie", token: "taxi" });
+    g.do("p2", { type: "changeMe", nickname: "benjie", token: "taxi" });
+    expect(g.p("p2").nickname).toBe("benjie");
+    g.do("p1", { type: "changeMe", nickname: "Ana", token: "tricycle" });
+    g.refuse("p2", { type: "changeMe", nickname: "carla", token: "taxi" }, "nickname_taken");
+    g.refuse("p2", { type: "changeMe", nickname: "Ben", token: "bangka" }, "token_taken");
+    g.refuse("p2", { type: "changeMe", nickname: " ", token: "taxi" }, "nickname_invalid");
+    g.refuse("p2", { type: "changeMe", nickname: "Ben", token: "spaceship" }, "token_invalid");
+    expect(g.p("p2")).toMatchObject({ nickname: "benjie", token: "taxi" });
+    g.do("p1", { type: "start" });
+    g.refuse("p2", { type: "changeMe", nickname: "Ben", token: "bus" }, "wrong_phase");
+  });
+
   it("lets the host rename and kick, frees the token, and refuses non-hosts", () => {
     const g = lobby(3);
     g.refuse("p2", { type: "kick", seat: "p3" }, "not_host");

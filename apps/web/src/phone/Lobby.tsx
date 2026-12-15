@@ -83,7 +83,7 @@ export function Lobby({ pub, seat, act, music, invited = null }: { pub: PublicVi
   if (invited)
     return (
       <>
-        <RematchAnswers pub={pub} seat={seat} invited={invited} start={() => void act({ type: "start" })} />
+        <RematchAnswers pub={pub} seat={seat} invited={invited} start={() => void act({ type: "start" })} change={(nickname, token) => act({ type: "changeMe", nickname, token })} />
         <div className="panel rematch-settings">
           <h2>Game settings</h2>
           <p>{isHost ? "Kept from the last game. Change them here if you like." : "Kept from the last game. The host can change them."}</p>

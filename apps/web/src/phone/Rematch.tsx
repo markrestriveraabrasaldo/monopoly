@@ -1,4 +1,5 @@
-import { useState, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { useConfirm } from "../components/ConfirmDialog";
 import { manilaContent as C, type InvitedPlayer, type PublicView, type RematchAnswer, type SeatId, type ServerError } from "@mte/engine";
 import { Drawn, TokenArt } from "../art";
 import { bunting } from "../art/moments";
@@ -56,6 +57,53 @@ function ResultLine({ pub, seat, onResults }: { pub: PublicView; seat: SeatId; o
       </button>
     </div>
   );
+}
+
+/** Asks the host, then ends the running game and calls the same players to a new one. */
+export function useSamePlayers(pub: PublicView, seat: SeatId, rematch?: (confirmed: boolean) => Promise<Ack>) {
+  const confirm = useConfirm();
+  const [calling, setCalling] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const latest = useRef({ pub, rematch });
+  latest.current = { pub, rematch };
+  const call = useCallback(
+    async (fromTv = false) => {
+      const everyone = comrades(latest.current.pub);
+      const called = everyone.filter((p) => p.id !== seat).map((p) => p.nickname);
+      const ok = await confirm("New game with the same players?", {
+        art: <VehicleRoad players={everyone} />,
+        body: `${fromTv ? "Someone asked for this on the TV. " : ""}This game ends now and nobody wins. ${listNames(called)} ${called.length > 1 ? "choose on their phones if they join" : "chooses on their phone whether to join"} the next one.`,
+        cancelLabel: "Keep playing",
+        confirmLabel: "End and play again",
+      });
+      if (!ok || !latest.current.rematch) return;
+      setCalling(true);
+      setError(null);
+      const r = await latest.current.rematch(true);
+      // On success the phone moves to the new lobby, so it stays busy until then.
+      if (r.ok) return;
+      setCalling(false);
+      setError(`${reasonText(r.reason)} This game carries on.`);
+    },
+    [confirm, seat],
+  );
+  return { call, calling, error };
+}
+
+/** On the host's phone during a game: answers "New game with same players" pressed on the TV, whatever tab is open. */
+export function TvAsk({ asked, pub, seat, rematch }: { asked: number; pub: PublicView; seat: SeatId; rematch: (confirmed: boolean) => Promise<Ack> }) {
+  const { call, error } = useSamePlayers(pub, seat, rematch);
+  const seen = useRef(asked);
+  useEffect(() => {
+    if (asked === seen.current) return;
+    seen.current = asked;
+    void call(true);
+  }, [asked, call]);
+  return error ? (
+    <p className="banner warn" role="alert">
+      {error}
+    </p>
+  ) : null;
 }
 
 /** The host's phone after a game: call everyone back with one tap. */
@@ -176,7 +224,7 @@ export function RematchInvite({ pub, seat, invite, refused, answer, onResults }:
     body = (
       <>
         <h3>Want to play again?</h3>
-        <p>No need to scan. You keep your name and ride.</p>
+        <p>No need to scan. You keep your name and ride, and can change them after you join.</p>
         <div className="rm-me">
           <Vehicle token={me.token} />
           <div>
@@ -209,13 +257,38 @@ export function RematchInvite({ pub, seat, invite, refused, answer, onResults }:
 }
 
 /** In a rematch's lobby: who is in, who is deciding and who said no, and whether the host can start. */
-export function RematchAnswers({ pub, seat, invited, start }: { pub: PublicView; seat: SeatId; invited: InvitedPlayer[]; start: () => void }) {
+export function RematchAnswers({ pub, seat, invited, start, change }: { pub: PublicView; seat: SeatId; invited: InvitedPlayer[]; start: () => void; change: (nickname: string, token: string) => Promise<Ack> }) {
+  const [changing, setChanging] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+  const me = pub.players.find((p) => p.id === seat);
   const isHost = pub.host === seat;
   const host = nameOf(pub)(pub.host);
   const n = pub.players.length;
   const deciding = invited.filter((i) => i.answer === "deciding").map((i) => i.nickname);
   const waitFor = listNames(deciding);
   const ready = n >= 2;
+  if (changing && me)
+    return (
+      <section className="rematch" aria-label="Rematch">
+        <RematchSign top={isHost ? "You're the host" : "You're in!"} sub="New look?" />
+        <JoinScreen
+          pub={null}
+          taken={[...pub.players.map((p) => p.token), ...heldTokens(pub, invited)].filter((t) => t !== me.token)}
+          initialName={me.nickname}
+          initialToken={me.token}
+          title="Change your name or ride"
+          submitLabel="Save"
+          serverError={problem}
+          onCancel={() => setChanging(false)}
+          onJoin={async (nickname, token) => {
+            setProblem(null);
+            const r = await change(nickname, token);
+            if (r.ok) setChanging(false);
+            else setProblem(r.reason ?? "try_again");
+          }}
+        />
+      </section>
+    );
   return (
     <section className="rematch" aria-label="Rematch">
       <RematchSign top={isHost ? "You're the host" : "You're in!"} sub="Who's in?" />
@@ -236,6 +309,9 @@ export function RematchAnswers({ pub, seat, invited, start }: { pub: PublicView;
             </li>
           ))}
         </ul>
+        <button type="button" className="big rm-change" onClick={() => (setProblem(null), setChanging(true))}>
+          Change my name or ride
+        </button>
       </div>
       <div className="rm-card">
         <h3>{ready ? `${n} players are ready` : "One more player is needed"}</h3>

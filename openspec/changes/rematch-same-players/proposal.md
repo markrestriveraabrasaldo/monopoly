@@ -7,14 +7,14 @@ Every new game has its own room, so after each game everyone must scan a new QR 
 ## What Changes
 
 1. **Only the host starts a rematch, from their phone.** After a game, "Play again" is on the host's result screen.
-2. **It also works in the middle of a game.** In Host controls, "Start over" gets two choices: "Play again with everyone" (same players, no scanning) and "New game with a new QR code" (a different group). Both ask first, because the current game ends without a winner.
-3. **Every other phone gets an invitation in the tab it already has:** "Yes, I'm in!" or "Not this time". One tap joins with the same name and vehicle. A player who said no can still join until the game starts.
+2. **It also works in the middle of a game.** In Host controls, "Start over" gets two choices: "New game with same players" (same players, no scanning) and "New game with a new QR code" (a different group). Both ask first, because the current game ends without a winner.
+3. **Every other phone gets an invitation in the tab it already has:** "Yes, I'm in!" or "Not this time". One tap joins with the same name and vehicle, and each player can change both in the lobby. A player who said no can still join until the game starts.
 4. **The TV and the host's phone show everyone's answer:** in, deciding or not this time.
 5. **Nobody has to wait.** The host can start once two players are in. Someone who never answered is left out.
 6. **The turn timer, the time limit, the sound and the music playlist carry over.** The host can still change them in the lobby.
 7. **A look of its own:** a blue "REMATCH!" sign with the players' vehicles lined up on the road.
 
-The TV's own "New game" button stays, and opens an empty lobby that everyone scans, for when no host's phone is around.
+The TV's settings also offer "New game with same players", which asks the host on their phone. The TV's own "New game" button stays, and opens an empty lobby that everyone scans, for when no host's phone is around.
 
 ## Decisions by the owner (2026-12-16)
 
@@ -22,6 +22,8 @@ The TV's own "New game" button stays, and opens an empty lobby that everyone sca
 - The TV shows who agrees and who does not.
 - The host can start without someone who never answers.
 - The rematch screens get a richer design; samples were made for each.
+- Players can change their name and vehicle for the rematch.
+- Starting with the same players is also offered in the TV's settings.
 
 ## Who it is for
 

@@ -15,6 +15,7 @@ const confirmed = z.boolean().optional();
 const action = z.discriminatedUnion("type", [
   z.object({ type: z.literal("setSettings"), turnSeconds: z.number().int().optional(), timeLimitMinutes: z.number().int().optional() }),
   z.object({ type: z.literal("rename"), seat, nickname: z.string().max(64) }),
+  z.object({ type: z.literal("changeMe"), nickname: z.string().max(64), token: z.string().max(32) }),
   z.object({ type: z.literal("kick"), seat, confirmed }),
   z.object({ type: z.literal("start") }),
   z.object({ type: z.literal("rollForRest"), confirmed }),
@@ -54,6 +55,7 @@ const message = z.discriminatedUnion("t", [
   z.object({ t: z.literal("sound"), on: z.boolean() }),
   z.object({ t: z.literal("closeForNewGame") }),
   z.object({ t: z.literal("rematch"), id: z.string().min(1).max(64), confirmed }),
+  z.object({ t: z.literal("askRematch") }),
   z.object({ t: z.literal("rematchAnswer"), yes: z.boolean(), nickname: z.string().max(64).optional(), token: z.string().max(32).optional() }),
   z.object({ t: z.literal("music"), on: z.boolean().optional(), playlist: z.string().regex(PLAYLIST_ID).nullable().optional() }),
   z.object({ t: z.literal("musicControl"), cmd: z.enum(["play", "pause", "next", "previous"]) }),

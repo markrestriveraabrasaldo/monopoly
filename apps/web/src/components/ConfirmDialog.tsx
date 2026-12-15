@@ -18,7 +18,7 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
   const [pending, setPending] = useState<Pending | null>(null);
   const ask = useCallback<Ask>(
     (title, opts) =>
-      new Promise<boolean>((resolve) => setPending({ title, body: opts?.body, confirmLabel: opts?.confirmLabel ?? "Confirm", cancelLabel: opts?.cancelLabel ?? "Cancel", art: opts?.art, resolve })),
+      new Promise<boolean>((resolve) => setPending((old) => (old?.resolve(false), { title, body: opts?.body, confirmLabel: opts?.confirmLabel ?? "Confirm", cancelLabel: opts?.cancelLabel ?? "Cancel", art: opts?.art, resolve }))),
     [],
   );
   const close = (ok: boolean) => {
