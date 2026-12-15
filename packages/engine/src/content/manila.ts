@@ -9,12 +9,12 @@ import type { Card, ColorSet, GameContent, Square, Token } from "./types";
 const sets: ColorSet[] = [
   { id: "maroon", name: "Maroon", color: "#7a2e2e", buildingCost: 500 },
   { id: "leaf", name: "Leaf", color: "#3f9b4f", buildingCost: 500 },
-  { id: "sky", name: "Sky", color: "#5fb3d9", buildingCost: 500 },
+  { id: "sky", name: "Sky", color: "#5fb3d9", buildingCost: 750 },
   { id: "rose", name: "Rose", color: "#d9628f", buildingCost: 1000 },
   { id: "mango", name: "Mango", color: "#f0a030", buildingCost: 1000 },
-  { id: "chili", name: "Chili", color: "#d63a2f", buildingCost: 1500 },
-  { id: "gold", name: "Gold", color: "#d9b92b", buildingCost: 1500 },
-  { id: "navy", name: "Navy", color: "#24346b", buildingCost: 2000 },
+  { id: "chili", name: "Chili", color: "#d63a2f", buildingCost: 1000 },
+  { id: "gold", name: "Gold", color: "#d9b92b", buildingCost: 1000 },
+  { id: "navy", name: "Navy", color: "#24346b", buildingCost: 1000 },
 ];
 
 const d = (
@@ -28,8 +28,8 @@ const d = (
 const squares: Square[] = [
   // Bottom, from right to left
   { kind: "start", index: 0, name: "Kilometer Zero" },
-  d(1, "Tondo", "maroon", 600, [40, 200, 560, 1520, 2000, 2480]),
-  d(2, "Paco", "maroon", 600, [40, 200, 560, 1520, 2000, 2480]),
+  d(1, "Tondo", "maroon", 600, [60, 300, 840, 2280, 3000, 3720]),
+  d(2, "Paco", "maroon", 600, [60, 300, 840, 2280, 3000, 3720]),
   { kind: "card", index: 3, name: "Tsismis", deck: "tsismis" },
   d(4, "Pandacan", "leaf", 800, [60, 300, 840, 2280, 3000, 3720]),
   { kind: "tax", index: 5, name: "Barangay Clearance Fee", amount: 2000 },

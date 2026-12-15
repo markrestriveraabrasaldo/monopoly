@@ -38,7 +38,7 @@ describe("property management (11.4)", () => {
     );
     fireEvent.click(btn(/Lift mortgage \(₱550\)/));
     expect(act).toHaveBeenCalledWith({ type: "liftMortgage", square: place("Santa Mesa") });
-    expect(btn(/Build \(₱500\)/)).toBeTruthy();
+    expect(btn(/Build \(₱750\)/)).toBeTruthy();
   });
 });
 

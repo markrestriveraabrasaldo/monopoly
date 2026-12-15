@@ -1,11 +1,12 @@
-import { act as settle, fireEvent, render, screen, within } from "@testing-library/react";
+import { act as settle, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { manilaContent as C } from "@mte/engine";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Board } from "../src/board/Board";
 import { CenterPanel } from "../src/board/BoardApp";
 import { PING_MS, PingLayer } from "../src/board/PingLayer";
 import { ConfirmProvider } from "../src/components/ConfirmDialog";
 import { nextStep } from "../src/lib/explain";
-import { decidingLine, nudgeText } from "../src/lib/format";
+import { decidingLine, money, nudgeText } from "../src/lib/format";
 import type { Ack } from "../src/lib/net";
 import { Hand } from "../src/phone/Hand";
 import { Manage } from "../src/phone/Manage";
@@ -177,7 +178,27 @@ describe("property cards (phone-presentation)", () => {
     expect(within(dialog).getAllByRole("listitem").map((l) => l.textContent)).toEqual([
       "Land only₱70", "All 3 in the colour₱140", "1 house₱350", "2 housesnow₱980", "3 houses₱2,660", "4 houses₱3,500", "Tower₱4,340",
     ]);
-    for (const t of ["You own this", "₱1,000", "₱500", "₱250", "Lifting a mortgage costs₱550", "With all 3 Sky places the rent doubles and you can build houses."]) expect(dialog.textContent).toContain(t);
+    for (const t of ["You own this", "₱1,000", "₱750", "₱375", "Lifting a mortgage costs₱550", "With all 3 Sky places the rent doubles and you can build houses."]) expect(dialog.textContent).toContain(t);
+  });
+
+  it("every colour's card and Properties show the amounts the game charges (balance-rents-and-houses)", () => {
+    for (const set of C.sets) {
+      const places = C.squares.flatMap((s) => (s.kind === "district" && s.set === set.id ? [s] : []));
+      const f = own(started(3), "s1", places.map((s) => s.index));
+      const before = f.priv("s1").cash;
+      const { dialog } = card(f, places[0]!.index);
+      for (const rent of places[0]!.rent) expect(dialog.textContent).toContain(money(rent));
+      cleanup();
+      render(<ConfirmProvider><Manage pub={f.pub()} priv={f.priv("s1")} act={fakeAct()} /></ConfirmProvider>);
+      f.do("s1", { type: "build", square: places[0]!.index, confirmed: true });
+      const paid = before - f.priv("s1").cash;
+      expect(screen.getAllByRole("button", { name: `Build (${money(paid)})` })).toHaveLength(places.length);
+      expect(dialog.textContent).toContain(money(paid));
+      f.do("s1", { type: "sellBuilding", square: places[0]!.index });
+      const back = f.priv("s1").cash - (before - paid);
+      expect(screen.getAllByRole("button", { name: `Sell building (+${money(back)})` })).toHaveLength(places.length);
+      cleanup();
+    }
   });
 
   it("marks the full set", () => {

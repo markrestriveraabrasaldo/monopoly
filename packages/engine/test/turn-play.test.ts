@@ -185,6 +185,29 @@ describe("rent", () => {
     expect(both.p("p1").cash).toBe(START - 120);
   });
 
+  it.each(["Tondo", "Paco"])("%s charges ₱60 alone, ₱120 as a pair, the listed rent with houses, and nothing when mortgaged", (name) => {
+    const land = (prepare: (g: ReturnType<typeof started>) => void) => {
+      const g = started(3);
+      g.give("p2", place(name));
+      prepare(g);
+      // Tondo is the first square, so reaching it with two dice passes Kilometer Zero and collects pay.
+      const from = place(name) - 3;
+      g.setPos("p1", (from + C.squares.length) % C.squares.length);
+      const pay = from < 0 ? C.startPay : 0;
+      g.roll(1, 2);
+      return START + pay - g.p("p1").cash;
+    };
+    expect(land(() => {})).toBe(60);
+    expect(land((g) => g.give("p2", place("Tondo"), place("Paco")))).toBe(120);
+    [300, 840, 2280, 3000, 3720].forEach((rent, i) =>
+      expect(land((g) => {
+        g.give("p2", place("Tondo"), place("Paco"));
+        g.prop(place(name)).level = i + 1;
+      })).toBe(rent),
+    );
+    expect(land((g) => (g.prop(place(name)).mortgaged = true))).toBe(0);
+  });
+
   it("charges nothing on a mortgaged or own property", () => {
     const g = started(3);
     g.give("p2", place("Sampaloc"));
