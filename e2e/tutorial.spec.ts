@@ -22,12 +22,12 @@ test("the host plays the tutorial: the board spotlights and captions, phones fol
 
   // The phone chapter: the board draws the phone; the phones show the tabs.
   await host.getByRole("button", { name: "Next chapter" }).click();
-  await expect(caption).toContainText("Your phone is your hand.");
+  await expect(caption).toContainText("You roll, buy, and trade on your phone.");
   await expect(board.locator("[data-tutorial-phone]")).toBeVisible();
   await expect(other.getByRole("navigation", { name: "Phone sections in the tutorial" })).toBeVisible();
 
   await host.getByLabel("Language").selectOption("tl");
-  await expect(caption).toContainText("Ang phone mo ang hawak mong baraha.");
+  await expect(caption).toContainText("Sa phone mo ka magro-roll, bibili, at makikipag-trade.");
 
   await host.getByRole("button", { name: "Pause" }).click();
   await expect(caption).toContainText("Naka-pause muna ang tutorial");

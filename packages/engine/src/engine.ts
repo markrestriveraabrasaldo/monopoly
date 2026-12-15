@@ -39,8 +39,10 @@ export const TURN_SECONDS_MIN = 30;
 export const TURN_SECONDS_MAX = 300;
 
 class Refusal extends Error {
-  constructor(public reason: Reason) {
+  reason: Reason;
+  constructor(reason: Reason) {
     super(reason);
+    this.reason = reason;
   }
 }
 function refuse(reason: Reason): never {

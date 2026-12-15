@@ -1,193 +1,193 @@
 {
   "en/build": {
-    "hash": "c3c6f7bb233e7789",
-    "bytes": 19766,
-    "seconds": 4.9
+    "hash": "4f9db075fbc4ae3a",
+    "bytes": 22900,
+    "seconds": 5.7
   },
   "en/debt": {
-    "hash": "710347ff0a1b80bb",
-    "bytes": 31677,
-    "seconds": 7.9
+    "hash": "e629739eedfc7e9b",
+    "bytes": 31155,
+    "seconds": 7.8
   },
   "en/doubles": {
-    "hash": "848e15cae7483ada",
-    "bytes": 18721,
-    "seconds": 4.7
+    "hash": "7bc0a2c4686079d4",
+    "bytes": 23214,
+    "seconds": 5.8
   },
   "en/end-1": {
-    "hash": "ebc7c0f18e57dbc8",
-    "bytes": 21124,
-    "seconds": 5.3
-  },
-  "en/end-2": {
-    "hash": "0dcb381dc77adf69",
-    "bytes": 27602,
-    "seconds": 6.9
-  },
-  "en/end-3": {
-    "hash": "62deb479f2d51a6d",
-    "bytes": 20706,
+    "hash": "98d273a8d364c26e",
+    "bytes": 20602,
     "seconds": 5.2
   },
+  "en/end-2": {
+    "hash": "4ca219b4dc8eb174",
+    "bytes": 26035,
+    "seconds": 6.5
+  },
+  "en/end-3": {
+    "hash": "91360e0236f18f27",
+    "bytes": 11720,
+    "seconds": 2.9
+  },
   "en/goal-1": {
-    "hash": "2e26f2c39bf53e78",
-    "bytes": 30006,
-    "seconds": 7.5
+    "hash": "084c525ce6cf2ef3",
+    "bytes": 32200,
+    "seconds": 8.1
   },
   "en/goal-2": {
-    "hash": "74c30094096d4f01",
-    "bytes": 33872,
-    "seconds": 8.5
+    "hash": "638d862427d0b251",
+    "bytes": 37633,
+    "seconds": 9.4
   },
   "en/goal-3": {
-    "hash": "2db5e86a65404f95",
-    "bytes": 27080,
-    "seconds": 6.8
+    "hash": "6ac3241122f617ee",
+    "bytes": 30842,
+    "seconds": 7.7
   },
   "en/help-bank": {
-    "hash": "1b9cfadb7a05e6c2",
-    "bytes": 40455,
-    "seconds": 10.1
+    "hash": "2c9f0e058297dee8",
+    "bytes": 41082,
+    "seconds": 10.3
   },
   "en/money-1": {
-    "hash": "98b3ef442f2e2779",
-    "bytes": 26662,
-    "seconds": 6.7
+    "hash": "4c377a44e99a0f58",
+    "bytes": 28334,
+    "seconds": 7.1
   },
   "en/money-2": {
-    "hash": "dba77afc88d20086",
-    "bytes": 33872,
-    "seconds": 8.5
+    "hash": "95a203b63e786031",
+    "bytes": 37006,
+    "seconds": 9.3
   },
   "en/money-3": {
-    "hash": "9f09656da807eed1",
-    "bytes": 25408,
-    "seconds": 6.4
-  },
-  "en/money-4": {
-    "hash": "999d4f9a15e34ce0",
-    "bytes": 26871,
-    "seconds": 6.7
-  },
-  "en/offer": {
-    "hash": "e6bdd187f8ad9ee6",
-    "bytes": 20497,
-    "seconds": 5.1
-  },
-  "en/phone-1": {
-    "hash": "58bf7ebf101aa326",
-    "bytes": 32827,
-    "seconds": 8.2
-  },
-  "en/phone-2": {
-    "hash": "a2852254ff174bd9",
-    "bytes": 21437,
-    "seconds": 5.4
-  },
-  "en/phone-3": {
-    "hash": "dc0208ab0f714f61",
-    "bytes": 40559,
-    "seconds": 10.1
-  },
-  "en/phone-4": {
-    "hash": "1177827ed49d41a3",
-    "bytes": 20497,
-    "seconds": 5.1
-  },
-  "en/phone-5": {
-    "hash": "9346d45a9047da0e",
-    "bytes": 27184,
-    "seconds": 6.8
-  },
-  "en/presinto": {
-    "hash": "505b627b8b12ff40",
-    "bytes": 25408,
-    "seconds": 6.4
-  },
-  "en/property-1": {
-    "hash": "75f010b92d51f615",
+    "hash": "4a38d272bc102700",
     "bytes": 30215,
     "seconds": 7.6
   },
+  "en/money-4": {
+    "hash": "04c396a7233341bc",
+    "bytes": 27080,
+    "seconds": 6.8
+  },
+  "en/offer": {
+    "hash": "34dd4ca26fbc3f16",
+    "bytes": 22587,
+    "seconds": 5.6
+  },
+  "en/phone-1": {
+    "hash": "d51b3b714a760315",
+    "bytes": 34394,
+    "seconds": 8.6
+  },
+  "en/phone-2": {
+    "hash": "438e572dcf3b5e3d",
+    "bytes": 24781,
+    "seconds": 6.2
+  },
+  "en/phone-3": {
+    "hash": "6450d6b4ffef9de2",
+    "bytes": 45888,
+    "seconds": 11.5
+  },
+  "en/phone-4": {
+    "hash": "68622b7fba5047b1",
+    "bytes": 23841,
+    "seconds": 6
+  },
+  "en/phone-5": {
+    "hash": "15b057bacb2aaa9e",
+    "bytes": 26453,
+    "seconds": 6.6
+  },
+  "en/presinto": {
+    "hash": "3eea50196240e740",
+    "bytes": 30528,
+    "seconds": 7.6
+  },
+  "en/property-1": {
+    "hash": "93cac5185cf1a0ba",
+    "bytes": 26453,
+    "seconds": 6.6
+  },
   "en/property-2": {
-    "hash": "a36b0dcbc262def3",
-    "bytes": 26139,
+    "hash": "db670ac6b1d5c995",
+    "bytes": 26035,
     "seconds": 6.5
   },
   "en/property-3": {
-    "hash": "838112db49424f79",
-    "bytes": 27184,
-    "seconds": 6.8
+    "hash": "5fc606751831f62f",
+    "bytes": 31573,
+    "seconds": 7.9
   },
   "en/property-4": {
-    "hash": "0bcd64481214dc27",
-    "bytes": 19975,
-    "seconds": 5
-  },
-  "en/special-1": {
-    "hash": "e7acfcf2f2d8f33f",
-    "bytes": 22587,
-    "seconds": 5.6
-  },
-  "en/special-2": {
-    "hash": "a8d9897a2b1c0544",
-    "bytes": 14959,
-    "seconds": 3.7
-  },
-  "en/special-3": {
-    "hash": "d780e7ab4eda4eb1",
-    "bytes": 13496,
-    "seconds": 3.4
-  },
-  "en/special-4": {
-    "hash": "da80e3a564906373",
-    "bytes": 25199,
-    "seconds": 6.3
-  },
-  "en/special-5": {
-    "hash": "094c892c11cfc900",
-    "bytes": 14228,
-    "seconds": 3.6
-  },
-  "en/trade-1": {
-    "hash": "3deb7d4945c763b1",
-    "bytes": 34081,
-    "seconds": 8.5
-  },
-  "en/trade-2": {
-    "hash": "629086cff648a417",
-    "bytes": 33036,
-    "seconds": 8.3
-  },
-  "en/trade-3": {
-    "hash": "bef5bc22caa9bc36",
-    "bytes": 22169,
+    "hash": "7bd8321bc3ac1806",
+    "bytes": 21960,
     "seconds": 5.5
   },
+  "en/special-1": {
+    "hash": "9ed957e4c55788f5",
+    "bytes": 27080,
+    "seconds": 6.8
+  },
+  "en/special-2": {
+    "hash": "d8bc007d40dc59dd",
+    "bytes": 20288,
+    "seconds": 5.1
+  },
+  "en/special-3": {
+    "hash": "241512b337cd37c7",
+    "bytes": 17780,
+    "seconds": 4.4
+  },
+  "en/special-4": {
+    "hash": "31989bbb60969c3d",
+    "bytes": 33454,
+    "seconds": 8.4
+  },
+  "en/special-5": {
+    "hash": "17b2b37d936c5de2",
+    "bytes": 23214,
+    "seconds": 5.8
+  },
+  "en/trade-1": {
+    "hash": "1813b4f1850748f7",
+    "bytes": 36693,
+    "seconds": 9.2
+  },
+  "en/trade-2": {
+    "hash": "647030b4e84e32d1",
+    "bytes": 37633,
+    "seconds": 9.4
+  },
+  "en/trade-3": {
+    "hash": "8bb1ef048613b493",
+    "bytes": 25722,
+    "seconds": 6.4
+  },
   "en/turn-1": {
-    "hash": "0d914b3e1413e962",
-    "bytes": 38887,
-    "seconds": 9.7
+    "hash": "8d06e17d8f6216dd",
+    "bytes": 41395,
+    "seconds": 10.3
   },
   "en/turn-2": {
-    "hash": "1286af91ed7e1ffc",
-    "bytes": 20915,
-    "seconds": 5.2
+    "hash": "d4338fbd94234392",
+    "bytes": 31886,
+    "seconds": 8
   },
   "en/turn-3": {
-    "hash": "0ff973e717774b96",
-    "bytes": 17049,
-    "seconds": 4.3
+    "hash": "67cdeef3ec657309",
+    "bytes": 22900,
+    "seconds": 5.7
   },
   "en/turn-4": {
-    "hash": "066f7267662bfd9d",
-    "bytes": 22587,
-    "seconds": 5.6
+    "hash": "15e8850abb07e472",
+    "bytes": 25408,
+    "seconds": 6.4
   },
   "en/turn-5": {
-    "hash": "29373b29b77f25c3",
-    "bytes": 30946,
-    "seconds": 7.7
+    "hash": "7e187fc35758c388",
+    "bytes": 41395,
+    "seconds": 10.3
   },
   "tl/build": {
     "hash": "67fe93fe94cf42e7",
@@ -205,9 +205,9 @@
     "seconds": 5.9
   },
   "tl/end-1": {
-    "hash": "3ff3e17c9dda7144",
-    "bytes": 22587,
-    "seconds": 5.6
+    "hash": "85e265a45e6714d6",
+    "bytes": 23214,
+    "seconds": 5.8
   },
   "tl/end-2": {
     "hash": "ea88da595cfd457f",
@@ -215,24 +215,24 @@
     "seconds": 8.7
   },
   "tl/end-3": {
-    "hash": "249426cb70f1be05",
-    "bytes": 25408,
-    "seconds": 6.4
+    "hash": "9c7ca5fb1e3b037d",
+    "bytes": 14228,
+    "seconds": 3.6
   },
   "tl/goal-1": {
     "hash": "cddc025ba85c8572",
-    "bytes": 37320,
-    "seconds": 9.3
+    "bytes": 36693,
+    "seconds": 9.2
   },
   "tl/goal-2": {
     "hash": "6938ce9ceb6c8077",
-    "bytes": 41395,
-    "seconds": 10.3
+    "bytes": 42126,
+    "seconds": 10.5
   },
   "tl/goal-3": {
     "hash": "c20f5c7022713952",
-    "bytes": 35648,
-    "seconds": 8.9
+    "bytes": 34081,
+    "seconds": 8.5
   },
   "tl/help-bank": {
     "hash": "be1b393feb7849f9",
@@ -251,8 +251,8 @@
   },
   "tl/money-3": {
     "hash": "f5fc827e1c367ff6",
-    "bytes": 38574,
-    "seconds": 9.6
+    "bytes": 37947,
+    "seconds": 9.5
   },
   "tl/money-4": {
     "hash": "f076e9768e46fe7b",
@@ -265,29 +265,29 @@
     "seconds": 7
   },
   "tl/phone-1": {
-    "hash": "af96270592eabd91",
-    "bytes": 35648,
-    "seconds": 8.9
+    "hash": "f0c7a70e24a0b687",
+    "bytes": 42126,
+    "seconds": 10.5
   },
   "tl/phone-2": {
     "hash": "ef93a89057c2fa70",
-    "bytes": 29274,
-    "seconds": 7.3
+    "bytes": 28961,
+    "seconds": 7.2
   },
   "tl/phone-3": {
     "hash": "306c0cdb4a679bee",
-    "bytes": 46515,
+    "bytes": 46202,
     "seconds": 11.6
   },
   "tl/phone-4": {
     "hash": "6fb2805c5f024fb5",
-    "bytes": 25408,
+    "bytes": 25722,
     "seconds": 6.4
   },
   "tl/phone-5": {
     "hash": "372bcd5a56f69806",
-    "bytes": 32827,
-    "seconds": 8.2
+    "bytes": 33140,
+    "seconds": 8.3
   },
   "tl/presinto": {
     "hash": "0a5e54107e40d5e8",
@@ -296,13 +296,13 @@
   },
   "tl/property-1": {
     "hash": "dd0c94da8ca2239f",
-    "bytes": 28647,
+    "bytes": 28961,
     "seconds": 7.2
   },
   "tl/property-2": {
     "hash": "23cb50d6f49be697",
-    "bytes": 33140,
-    "seconds": 8.3
+    "bytes": 32513,
+    "seconds": 8.1
   },
   "tl/property-3": {
     "hash": "0d09133c5221e1d5",
@@ -311,18 +311,18 @@
   },
   "tl/property-4": {
     "hash": "bb37bca4f15b0dab",
-    "bytes": 26766,
-    "seconds": 6.7
+    "bytes": 26035,
+    "seconds": 6.5
   },
   "tl/special-1": {
     "hash": "2c51f7ef0f8deca8",
-    "bytes": 31573,
-    "seconds": 7.9
+    "bytes": 31155,
+    "seconds": 7.8
   },
   "tl/special-2": {
     "hash": "3d858cc00be264fe",
-    "bytes": 26035,
-    "seconds": 6.5
+    "bytes": 25722,
+    "seconds": 6.4
   },
   "tl/special-3": {
     "hash": "6bd1b76fdd454bf1",
@@ -356,27 +356,27 @@
   },
   "tl/turn-1": {
     "hash": "9f911e8b91c9fca3",
-    "bytes": 45261,
-    "seconds": 11.3
+    "bytes": 46202,
+    "seconds": 11.6
   },
   "tl/turn-2": {
     "hash": "e5e498dab45488ad",
-    "bytes": 32827,
-    "seconds": 8.2
+    "bytes": 33140,
+    "seconds": 8.3
   },
   "tl/turn-3": {
     "hash": "afbd5f73f5682dbf",
-    "bytes": 22900,
-    "seconds": 5.7
+    "bytes": 21646,
+    "seconds": 5.4
   },
   "tl/turn-4": {
     "hash": "9e2f33f659ee38be",
-    "bytes": 30842,
-    "seconds": 7.7
+    "bytes": 31155,
+    "seconds": 7.8
   },
   "tl/turn-5": {
     "hash": "94e450993bc89240",
-    "bytes": 44948,
-    "seconds": 11.2
+    "bytes": 45575,
+    "seconds": 11.4
   }
 }

@@ -21,13 +21,17 @@ While the room is in the lobby, the host SHALL be able to start a guided tour th
 - **WHEN** the narrator explains Find my token and Show on board
 - **THEN** the board shows an example ping at a made-up player's vehicle and keeps it up until the line ends
 
+#### Scenario: Whose turn it is and what happened
+- **WHEN** the narrator explains ending a turn
+- **THEN** the sign saying whose turn it is and the history are both lit and not covered by the caption, and the history matches what the example game shows
+
 #### Scenario: Rent a player cannot afford
 - **WHEN** the narrator explains rent that is more than a player's cash
 - **THEN** the drawn phone shows an example of how much is still needed, and then Pay rent once there is enough
 
 #### Scenario: Tour ends
 - **WHEN** the last line of the last chapter finishes
-- **THEN** the board says the players are ready, that the host can start the game, and credits the voice, and the lobby is shown again
+- **THEN** the board says the players are ready and that the host can start the game, and the lobby is shown again
 
 #### Scenario: Tour during a game
 - **WHEN** the host tries to start the tour while a game is in progress
