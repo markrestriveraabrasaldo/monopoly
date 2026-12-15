@@ -736,7 +736,7 @@ p.setting-hint { margin: 0.2rem 0 0.5rem; }
 .winner-stand:is(.n5, .n6, .n7, .n8) .stand-card { flex: 1 1 0; min-width: 0; box-sizing: border-box; container-type: inline-size; padding-inline: calc(8 * var(--u)); }
 .winner-stand:is(.n5, .n6, .n7, .n8) .stand-card.first { transform: translateY(calc(-22 * var(--u))) scale(1.03); }
 .winner-stand:is(.n5, .n6, .n7, .n8) .stand-card > svg { width: min(calc(110 * var(--u)), 80cqi); }
-.winner-stand:is(.n5, .n6, .n7, .n8) .stand-name { font-size: min(calc(34 * var(--u)), calc(138cqi / var(--len))); line-height: 1.15; }
+.winner-stand:is(.n5, .n6, .n7, .n8) .stand-name { font-size: min(calc(34 * var(--u)), calc(124cqi / var(--len))); line-height: 1.15; }
 .winner-stand:is(.n5, .n6, .n7, .n8) .stand-worth { font-size: min(calc(26 * var(--u)), 16cqi); }
 .stand-card svg { width: calc(110 * var(--u)); height: auto; }
 .stand-place { font-family: var(--display); font-size: calc(34 * var(--u)); height: calc(62 * var(--u)); display: grid; place-items: center; }

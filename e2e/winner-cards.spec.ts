@@ -22,18 +22,18 @@ test("with eight players and long names, everyone's card fits on the winner scre
   await expect(board.getByRole("button", { name: "New game", exact: true })).toBeVisible({ timeout: 40_000 });
   for (const size of [{ width: 1280, height: 720 }, { width: 1920, height: 1080 }, { width: 1440, height: 820 }, { width: 1024, height: 768 }]) {
     await board.setViewportSize(size);
-    await board.waitForTimeout(300);
-    const wrong = await board.evaluate(() => {
+    // The cards slide in from below first, so look until they have arrived.
+    const wrong = () => board.evaluate(() => {
       const out: string[] = [];
       const cards = [...document.querySelectorAll<HTMLElement>(".stand-card")];
       if (cards.length !== 8) out.push(`${cards.length} cards`);
       for (const c of cards) {
         const r = c.getBoundingClientRect();
-        if (r.left < 0 || r.right > innerWidth || r.bottom > innerHeight) out.push(`${c.textContent} is cut off`);
+        if (r.left < 0 || r.right > innerWidth || r.bottom > innerHeight) out.push(`${c.querySelector(".stand-name")?.textContent} is cut off: ${[r.left, r.right, r.bottom].map(Math.round)}`);
         for (const t of c.querySelectorAll<HTMLElement>(".stand-name, .stand-worth")) if (t.scrollWidth > t.clientWidth + 1) out.push(`${t.textContent} is wider than its card`);
       }
       return out;
     });
-    expect(wrong, `${size.width}x${size.height}`).toEqual([]);
+    await expect.poll(wrong, { message: `${size.width}x${size.height}` }).toEqual([]);
   }
 });
