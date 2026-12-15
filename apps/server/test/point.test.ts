@@ -60,7 +60,10 @@ describe("pinging the board (board-ping)", () => {
     expect(await point(ana!.client, "token")).toMatchObject({ ok: false, reason: "paused" });
     await ana!.client.act({ type: "resume" });
     await carla!.client.act({ type: "leave", confirmed: true });
-    expect(await point(carla!.client, "token")).toMatchObject({ ok: false, reason: "not_your_turn" });
+    // Someone who left has no seat any more, so they are turned away before anything else.
+    carla!.client.clear();
+    carla!.client.send({ t: "point", id: "gone", at: "token" });
+    expect((await carla!.client.next("error")).reason).toBe("seat_invalid");
     await ben!.client.act({ type: "leave", confirmed: true });
     expect(await point(ana!.client, "token")).toMatchObject({ ok: false, reason: "wrong_phase" });
     expect(pointed(b)).toEqual([]);
