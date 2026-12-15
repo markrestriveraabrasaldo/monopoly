@@ -3,15 +3,15 @@
 ## ADDED Requirements
 
 ### Requirement: Pinging the board
-The system SHALL let the current player point at their own token or at any property from their phone, and the board SHALL mark that place for about 3 seconds in the player's colour with their name. A ping SHALL NOT change the game, be saved, or appear in the history.
+The system SHALL let the current player point at their own token or at a property's card from their phone, and the board SHALL mark that place for about 3 seconds in the player's colour with their name. A ping SHALL NOT change the game, be saved, or appear in the history.
 
 #### Scenario: Finding a token
 - **WHEN** the current player presses Find my token
-- **THEN** the board pulses rings around their token and says it is theirs
+- **THEN** the board outlines the square their token is on and a small sign with their vehicle points at it and says it is theirs
 
 #### Scenario: Showing a property
 - **WHEN** the current player presses Show on board on Cubao's card
-- **THEN** the board pulses rings around Cubao with the player's name and "Cubao"
+- **THEN** the board outlines Cubao and a small sign with the player's vehicle, name and "Cubao" points at it from the middle of the board
 
 #### Scenario: Looking without pinging
 - **WHEN** a player opens a property's card and presses nothing else
@@ -19,7 +19,7 @@ The system SHALL let the current player point at their own token or at any prope
 
 #### Scenario: Simple motion or animations off
 - **WHEN** a ping arrives while the board uses Simple motion or animations are off
-- **THEN** the place is marked with a still ring or outline and the label, without pulsing
+- **THEN** the place is marked with a still outline and the sign, without moving
 
 #### Scenario: Board refreshes
 - **WHEN** the board reloads after a ping

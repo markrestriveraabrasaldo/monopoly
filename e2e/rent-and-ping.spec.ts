@@ -64,7 +64,7 @@ test("a player short on rent raises it, sees the gap shrink, pays when ready and
   await expect(o.getByText("It's your turn.")).toBeVisible();
   await o.setViewportSize({ width: 320, height: 568 });
   await tab(o, /Properties/).click();
-  await o.getByRole("region", { name: "All properties" }).getByRole("button", { name: /Bonifacio/ }).click();
+  await o.getByRole("button", { name: "Bonifacio Global City details" }).click();
   const card = o.getByRole("dialog", { name: "Bonifacio Global City" });
   await expect(card.getByRole("button", { name: "Close" })).toBeInViewport({ ratio: 1 });
   expect(await card.evaluate((d) => [...d.querySelectorAll("*")].every((e) => e.getBoundingClientRect().right <= innerWidth))).toBe(true);
@@ -81,8 +81,8 @@ test("a player short on rent raises it, sees the gap shrink, pays when ready and
   await board.getByRole("button", { name: /Settings/ }).click();
   await board.getByLabel("Motion").selectOption("off");
   await card.getByRole("button", { name: "Show on board" }).click();
-  await expect(board.locator('[data-ping="34"] .ping-label')).toBeVisible();
-  expect(await board.evaluate(() => [...document.querySelectorAll(".ping-ring")].filter((r) => getComputedStyle(r).display !== "none").map((r) => getComputedStyle(r).animationName))).toEqual(["none"]);
+  await expect(board.locator('[data-ping="34"] .ping-plate')).toBeVisible();
+  expect(await board.evaluate(() => [...document.querySelectorAll(".ping-square, .ping-plate")].map((r) => getComputedStyle(r).animationName))).toEqual(["none", "none"]);
   await card.getByRole("button", { name: "Close" }).click();
   // Not this player's turn any more: their phone says when they can.
   await tab(p, /Hand/).click();

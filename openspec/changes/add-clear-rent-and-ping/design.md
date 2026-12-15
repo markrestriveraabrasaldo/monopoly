@@ -26,7 +26,7 @@ Split `rentFor()` into `rentQuote(properties, square)`, which returns `{ kind: "
 The badge keeps its line and the rent goes beside it as a small word over the amount ("Rent" over "₱13,640"), in the square names' narrow lettering. This keeps the word "Rent" for new players and fits every square at the TV minimum. The Mortgaged stamp moves onto the colour band (or the picture) so it never covers "No rent". The readability browser test covers the highest rent on the longest name.
 
 ### 5. Property card
-A new `PropertyCard` sheet in `apps/web/src/phone/` reads everything from `manilaContent`, the public view and `rentQuote()`. Its layout is our own painted route-sign style with the square's drawing, not another game's title deed. The Hand signs and the "All properties" rows become buttons that open it.
+A new `PropertyCard` sheet in `apps/web/src/phone/` reads everything from `manilaContent`, the public view and `rentQuote()`. Its layout is our own painted route-sign style with the square's drawing, not another game's title deed. The Hand signs and a Details button on each Manage row open it.
 
 ### 6. Rent to pay panel
 A `RentDue` component is shown on Hand and Properties when the player's own debt is for rent. It uses the private view's cash, so no new data is sent. Sell and Mortgage buttons show the amount they bring in at all times. Motion is limited to the existing cash counter.
@@ -34,7 +34,7 @@ A `RentDue` component is shown on Hand and Properties when the player's own debt
 ### 7. Ping is a room message, not a game action
 Client to server: `{ t: "point", at: "token" | number }`. Server to the board: `{ t: "pointed", seat, at }`. It is named `point` in code because `ping` is taken. The server checks the seat, that the game is being played and not paused, that it is this seat's turn, that the number is an ownable square, and the 2-second gap (kept in memory; losing it on a restart is harmless). It answers the phone with an acknowledgement or a reason.
 - *Why not an engine action:* it changes no game state, so it must not be saved, replayed or put in the history.
-- The board draws it in its own layer above the tokens. Full pulses three rings, Simple and reduce-motion show one still ring, and Off shows only the label and outline. A new ping replaces the previous one. It plays one short existing horn sound if board sound is on.
+- The board draws it in its own layer above the tokens: the square outlined in the player's colour, and a small route sign with their vehicle pointing at it from the middle of the board. (The first version's large pulsing rings were replaced at the owner's request.) On Full the outline breathes and the sign nudges towards the square; Simple, reduce-motion and Off show both still. A new ping replaces the previous one. It plays one short existing horn sound if board sound is on.
 
 ### 8. Versions
 `PROTOCOL_VERSION` goes up by one so a page left open from before is asked to reload. If the voice tutorial merges first, this takes the next number after it.

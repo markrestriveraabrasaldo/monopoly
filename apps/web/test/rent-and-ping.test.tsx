@@ -1,6 +1,5 @@
 import { act as settle, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { manilaContent as C, isOwnable } from "@mte/engine";
 import { Board } from "../src/board/Board";
 import { CenterPanel } from "../src/board/BoardApp";
 import { PING_MS, PingLayer } from "../src/board/PingLayer";
@@ -8,7 +7,6 @@ import { ConfirmProvider } from "../src/components/ConfirmDialog";
 import { nextStep } from "../src/lib/explain";
 import { decidingLine, nudgeText } from "../src/lib/format";
 import type { Ack } from "../src/lib/net";
-import { AllProperties } from "../src/phone/AllProperties";
 import { Hand } from "../src/phone/Hand";
 import { Manage } from "../src/phone/Manage";
 import { PropertyCard } from "../src/phone/PropertyCard";
@@ -51,7 +49,7 @@ describe("pings on the board (board-ping)", () => {
     expect(at()).toBeNull();
     rerender(<PingLayer ping={{ seat: "s2", at: 19, n: 1 }} pub={pub} onPing={honk} />);
     expect(screen.getByRole("status").textContent).toBe("Ben: Cubao");
-    expect(document.querySelectorAll(".ping-ring")).toHaveLength(3);
+    expect(document.querySelector(".ping-plate svg.token-art")).toBeTruthy();
     // A new one replaces it and gets its own 3 seconds.
     settle(() => void vi.advanceTimersByTime(PING_MS - 500));
     rerender(<PingLayer ping={{ seat: "s1", at: "token", n: 2 }} pub={pub} onPing={honk} />);
@@ -65,6 +63,16 @@ describe("pings on the board (board-ping)", () => {
     rerender(<PingLayer ping={{ seat: "s1", at: "token", n: 3 }} pub={pub} onPing={honk} />);
     expect(at()).toBe("token");
     expect(honk).toHaveBeenCalledTimes(3);
+  });
+
+  it.each([
+    [1, "from-top"],
+    [13, "from-right"],
+    [19, "from-bottom"],
+    [34, "from-left"],
+  ])("on square %i the sign stands towards the middle of the board", (at, side) => {
+    render(<PingLayer ping={{ seat: "s2", at, n: 1 }} pub={started(3).pub()} />);
+    expect(document.querySelector("[data-ping]")!.className).toContain(side);
   });
 
   it("draws nothing for a player who is out", () => {
@@ -197,14 +205,16 @@ describe("property cards (phone-presentation)", () => {
     expect(now(dialog)).toBeNull();
   });
 
-  it("the list has every property with its owner and rent, and opens its card", () => {
-    const f = own(started(3), "s2", [7]);
+  it("Properties lists only the player's own, and Details opens the card", () => {
+    const f = own(own(started(3), "s1", [7]), "s2", [8]);
     const open = vi.fn();
-    render(<AllProperties pub={f.pub()} priv={f.priv("s1")} openCard={open} />);
-    expect(screen.getAllByRole("button")).toHaveLength(C.squares.filter(isOwnable).length);
-    expect(screen.getByRole("button", { name: /Sampaloc/ }).textContent).toContain("Ben, rent ₱70");
-    expect(screen.getByRole("button", { name: /Tondo/ }).textContent).toContain("For sale, ₱600");
-    fireEvent.click(screen.getByRole("button", { name: /Sampaloc/ }));
+    render(
+      <ConfirmProvider>
+        <Manage pub={f.pub()} priv={f.priv("s1")} act={fakeAct()} openCard={open} />
+      </ConfirmProvider>,
+    );
+    expect(screen.getAllByRole("button", { name: / details$/ }).map((b) => b.getAttribute("aria-label"))).toEqual(["Sampaloc details"]);
+    fireEvent.click(screen.getByRole("button", { name: "Sampaloc details" }));
     expect(open).toHaveBeenCalledWith(7);
   });
 

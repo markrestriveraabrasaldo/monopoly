@@ -146,9 +146,6 @@ tr.winner { font-weight: 800; color: var(--green); }
 .times { font-family: var(--body); font-style: normal; font-weight: 800; }
 .gain { white-space: nowrap; }
 .manage .details { margin-left: auto; padding: 0.2rem 0.7rem; font-size: 0.9rem; }
-.all-props { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.5rem; }
-.all-props button { width: 100%; display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; text-align: left; column-gap: 0.2rem; }
-.all-props .all-who { grid-column: 2; font-weight: 700; font-size: 0.9rem; color: var(--muted); }
 
 /* What the player can do right now, in plain words. */
 .next-step { margin: 0.35rem 0 0.5rem; padding: 0.55rem 0.75rem; border-radius: 10px; background: #fff0c2; border: 2px solid var(--ink); font-size: 0.95rem; line-height: 1.35; text-align: left; }
@@ -275,22 +272,28 @@ tr.winner { font-weight: 800; color: var(--green); }
 .square.side-right .mortgage-mark { left: 10%; top: 50%; transform: translate(-50%, -50%) rotate(-90deg); }
 .square.transit .mortgage-mark, .square.utility .mortgage-mark { left: 50%; top: 13%; transform: translate(-50%, -50%) rotate(-4deg); }
 
-/* A ping: rings in the player's colour around a token or a property, with their name. */
-.ping { position: absolute; z-index: 6; pointer-events: none; }
-.ping-ring { position: absolute; left: -6.5cqw; top: -6.5cqw; width: 13cqw; height: 13cqw; border-radius: 50%; border: 0.7cqw solid var(--who); box-shadow: 0 0 0 0.3cqw var(--cream), inset 0 0 0 0.3cqw var(--cream), 0 0 0 0.5cqw var(--ink); }
-.ping-ring + .ping-ring { display: none; }
-.ping-label { position: absolute; bottom: 7.6cqw; left: 0; transform: translateX(-50%); padding: 0.5cqw 1.4cqw; border: 0.35cqw solid var(--ink); border-radius: 0.8cqw; box-shadow: 0 0.5cqw 0 rgba(0, 0, 0, 0.35); font-family: var(--display); font-size: clamp(14px, 3.1cqw, 62px); line-height: 1.1; white-space: nowrap; }
-.ping-label.below { bottom: auto; top: 7.6cqw; }
-.ping-label.at-left { left: -5cqw; transform: none; }
-.ping-label.at-right { left: auto; right: -5cqw; transform: none; }
-.motion-full .ping-ring { display: block; animation: ping-pulse 1s ease-out 3 both; }
-.motion-full .ping-ring + .ping-ring { animation-delay: 0.2s; animation-iteration-count: 2; }
-.motion-full .ping-ring + .ping-ring + .ping-ring { animation-delay: 0.4s; }
-@keyframes ping-pulse { 0% { transform: scale(0.35); opacity: 0; } 25% { opacity: 1; } 100% { transform: scale(1.25); opacity: 0; } }
-.motion-off .ping-ring { width: 10cqw; height: 10cqw; left: -5cqw; top: -5cqw; border-radius: 0.8cqw; }
+/* A ping: the square is outlined in the player's colour, and a small route sign with their vehicle points at it
+   from the middle of the board, so it never covers another square. */
+.ping { position: absolute; inset: 0; z-index: 6; pointer-events: none; overflow: hidden; border-radius: 0.6cqw; }
+.ping-square { position: absolute; border: 0.5cqw solid var(--who); border-radius: 0.8cqw; box-shadow: 0 0 0 0.22cqw var(--cream), 0 0 1.6cqw 0.5cqw var(--who); }
+.ping-sign { position: absolute; transform: translate(var(--tx), var(--ty)); }
+.ping-plate { position: relative; display: flex; align-items: center; gap: 0.8cqw; padding: 0.5cqw 1.3cqw 0.5cqw 0.8cqw; background: var(--cream); color: var(--ink); border: 0.32cqw solid var(--ink); border-radius: 0.8cqw; box-shadow: inset 0 0 0 0.3cqw var(--who), 0 0.45cqw 0 rgba(0, 0, 0, 0.3); font-family: var(--sign); font-size: clamp(14px, 2.4cqw, 48px); line-height: 1.1; letter-spacing: 0.02em; white-space: nowrap; }
+.ping-plate .token-art { width: 5.2cqw; height: auto; flex: none; }
+.ping-point { position: absolute; width: 1.5cqw; height: 1.5cqw; background: var(--who); border: 0.32cqw solid var(--ink); border-top: 0; border-left: 0; }
+.ping.from-top .ping-point { left: var(--at); bottom: -0.95cqw; transform: translateX(-50%) rotate(45deg); }
+.ping.from-bottom .ping-point { left: var(--at); top: -0.95cqw; transform: translateX(-50%) rotate(225deg); }
+.ping.from-left .ping-point { right: -0.95cqw; top: 50%; transform: translateY(-50%) rotate(-45deg); }
+.ping.from-right .ping-point { left: -0.95cqw; top: 50%; transform: translateY(-50%) rotate(135deg); }
+.ping.from-top { --dy: -0.7cqw; }
+.ping.from-bottom { --dy: 0.7cqw; }
+.ping.from-left { --dx: -0.7cqw; }
+.ping.from-right { --dx: 0.7cqw; }
+.motion-full .ping-square { animation: ping-breathe 1s ease-in-out 3 both; }
+.motion-full .ping-plate { animation: ping-nudge 3s ease-in-out both; }
+@keyframes ping-breathe { 0%, 100% { opacity: 0.35; } 50% { opacity: 1; } }
+@keyframes ping-nudge { 0% { opacity: 0; transform: translate(var(--dx, 0), var(--dy, 0)) scale(0.85); } 8%, 33%, 58%, 92% { opacity: 1; transform: none; } 20%, 45% { transform: translate(var(--dx, 0), var(--dy, 0)); } 100% { opacity: 0; transform: none; } }
 @media (prefers-reduced-motion: reduce) {
-  .motion-full .ping-ring { animation: none; }
-  .motion-full .ping-ring + .ping-ring { display: none; }
+  .motion-full .ping-square, .motion-full .ping-plate { animation: none; }
 }
 
 .houses { display: flex; gap: 0.25cqw; align-items: center; justify-content: center; }

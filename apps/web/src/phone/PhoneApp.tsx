@@ -19,7 +19,6 @@ import { RejoinScreen } from "./RejoinScreen";
 import { GoingOut, PhoneMomentCard, ResultScreen, usePhoneMoment } from "./Moments";
 import { Session } from "./Session";
 import { Trade } from "./Trade";
-import { AllProperties } from "./AllProperties";
 import { PropertyCard } from "./PropertyCard";
 import type { Tab } from "./types";
 import { useTurnPulse } from "./useTurnPulse";
@@ -177,12 +176,7 @@ export function PhoneApp({ roomId, joinSecret, moveCode }: { roomId: string; joi
         ) : (
           <>
             {tab === "hand" && <Hand {...props} />}
-            {tab === "manage" && (
-              <>
-                <Manage {...props} />
-                <AllProperties {...props} />
-              </>
-            )}
+            {tab === "manage" && <Manage {...props} />}
             {tab === "trade" && <Trade {...props} />}
             {tab === "options" && (
               <Session

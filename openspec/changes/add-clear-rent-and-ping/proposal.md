@@ -29,11 +29,11 @@ This applies only when a player lands on rent they cannot afford.
 
 ### 3. Property cards on every phone
 - Tapping a property opens a full card: colour, picture, price, owner, every rent step with today's rent highlighted, the cost of a house or tower, what selling a building returns, and the mortgage value and cost to lift it.
-- Players reach it from their own properties on the Hand tab and from a new "All properties" list on the Properties tab, so they can look up any property, not only their own.
+- Players reach it from their own properties on the Hand and Properties tabs. (A list of every property was built and then removed at the owner's request.)
 
 ### 4. Ping
-- On their own turn, a player can ping the board from their phone: **Find my token**, or **Show on board** on any property's card.
-- The board pulses rings in that player's colour around the token or square for about 3 seconds, with a label such as "Ben is here" or "Ben: Cubao".
+- On their own turn, a player can ping the board from their phone: **Find my token**, or **Show on board** on one of their properties' cards.
+- The board outlines that square in the player's colour for about 3 seconds, and a small sign with their vehicle points at it, such as "Ben is here" or "Ben: Cubao".
 - Opening a card never pings by itself, so a player can look something up in private. A player can ping once every 2 seconds.
 
 **Out of scope:** making animations lighter for TVs (being discussed with the owner as its own change), auctions, pinging on another player's turn, and free-form pointing or chat.

@@ -21,7 +21,7 @@
 ## 4. Phones
 
 - [x] 4.1 Build the Rent to pay panel with Pay rent on Hand and Properties, and amounts on the Sell and Mortgage buttons; verify tests for short, enough, nothing left to sell, reconnecting and a non-rent debt
-- [x] 4.2 Build the property card and the All properties list; verify tests for a district, station, utility, unowned, someone else's and mortgaged property, and a 320-pixel browser test
+- [x] 4.2 Build the property card, opened from the player's own properties; verify tests for a district, station, utility, unowned, someone else's and mortgaged property, and a 320-pixel browser test
 - [x] 4.3 Add Find my token and Show on board; verify tests for my turn, not my turn with the reason, and that opening a card sends nothing
 - [x] 4.4 Update the "what you can do now" and history words for paying rent; verify a test per message
 
