@@ -25,7 +25,7 @@ The system SHALL show, on the current player's phone, one plain line saying what
 
 #### Scenario: Offers waiting on the player's turn
 - **WHEN** it is Ana's turn, Ana still has to roll, and two trade offers are waiting
-- **THEN** Ana's phone says to roll the dice, and also that 2 trade offers are waiting in Trade and close when the turn ends
+- **THEN** Ana's phone still says to roll the dice, and the offer notice says 2 offers are waiting and close when the turn ends
 
 #### Scenario: Offer waiting for a player who is not on turn
 - **WHEN** Ana, on turn, sends Bob an offer

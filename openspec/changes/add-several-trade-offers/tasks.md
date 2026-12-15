@@ -15,7 +15,8 @@
 ## 3. Phones and board, copied from `samples/`
 
 - [ ] 3.1 Trade tab with the list, the number on the tab, closed offers and who can be traded with; tests for each state
-- [ ] 3.2 Hand: the next step stays, plus the line about waiting offers; tests on turn and waiting
+- [ ] 3.2 The offer notice on every tab but Trade, with its buzz, and Hand keeping its next step; tests for one and several offers, a counter, reconnecting without a buzz, no vibration support, reduce motion, and taps ignored while it drops in
+- [ ] 3.6 The turn sign; tests that it shows once when the turn starts on any tab, not on reconnect or on an extra roll, and that it does not block taps
 - [ ] 3.3 The completed-trade card uses the offer that was accepted; test with two offers from different players
 - [ ] 3.4 Board line for one, three and more than three traders; tests
 - [ ] 3.5 Trade topic in Paano 'to?; tests that both languages say it and that the recorded lines did not change

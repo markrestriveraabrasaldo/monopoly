@@ -27,7 +27,10 @@ The public `offerClosed` event gets the outcome `closed` with no reason, and the
 ### Phones
 - **Trade tab:** "Offers for you" first, then "Offers you sent", then closed ones, then buttons for players with no open offer. The tab shows the number waiting.
 - If the receiver does not have the cash an offer asks for, their own phone says so on that offer and Accept is off. Only they see it.
-- **Hand:** the usual next step, then a line with the number of offers and that they close at End turn.
+- **Notice:** one component above the panel in `PhoneApp`, so every tab but Trade has it. It compares the ids of offers to this player with the ones it has already seen: a new id plays the drop and the buzz `[60, 50, 60, 50, 60]`; the first state after opening or reconnecting only fills the list. Hand keeps the usual next step and no longer replaces it with the offer.
+- **Turn sign:** `useTurnPulse` already knows when a turn starts and buzzes. It now also shows the sign for 2.5 seconds, with `pointer-events: none`. If an offer arrives in the same moment, the sign goes first.
+- **Reduce motion:** the notice and the sign appear without moving.
+- **Vibration:** `navigator.vibrate` where it exists. Safari and every other iPhone browser lack it, and there is no reliable replacement on the web, so the picture has to be enough by itself.
 - A counter opens the form already filled in, as today. If the offer closes while the form is open, the form stays and says it is now a new offer.
 
 ### Board
