@@ -162,7 +162,7 @@ describe("what the topics say is what the game does (1.2)", () => {
     expect(me(play(s, { type: "roll" }, [1, 2])).cash - me(s).cash).toBe(2000);
     says("bank", "+₱2,000");
     own(s, SKY, "s1", 1);
-    expect(me(play(s, { type: "sellBuilding", square: EXAMPLE })).cash - me(s).cash).toBe(250);
+    expect(me(play(s, { type: "sellBuilding", square: EXAMPLE })).cash - me(s).cash).toBe(375);
     for (const q of C.squares) if (q.kind === "tax") says("bank", `−₱${q.amount.toLocaleString("en-PH")}`);
   });
 
@@ -185,7 +185,7 @@ describe("what the topics say is what the game does (1.2)", () => {
     own(s, ["Quiapo"]);
     const quiapo = C.squares.findIndex((q) => q.name === "Quiapo");
     s.properties[quiapo]!.mortgaged = true;
-    expect(netWorth(s, "s1")).toBe(me(s).cash + 1000 + 2 * 500 + (C.squares[quiapo] as { price: number }).price / 2);
+    expect(netWorth(s, "s1")).toBe(me(s).cash + 1000 + 2 * 750 + (C.squares[quiapo] as { price: number }).price / 2);
   });
 });
 

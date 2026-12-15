@@ -232,9 +232,9 @@ describe("time limit", () => {
   it("computes net worth from cash, property value and building cost", () => {
     const g = started(3);
     g.give("p1", place("Sampaloc"), place("Santa Mesa"), place("Quiapo"));
-    g.prop(place("Sampaloc")).level = 2; // 2 x 500
+    g.prop(place("Sampaloc")).level = 2; // 2 x 750
     g.prop(place("Santa Mesa")).mortgaged = true; // half of 1000
-    expect(netWorth(g.state, "p1")).toBe(START + 1000 + 500 + 1200 + 1000);
+    expect(netWorth(g.state, "p1")).toBe(START + 1000 + 500 + 1200 + 1500);
   });
 
   it("declares joint winners on a tie", () => {
