@@ -2,7 +2,7 @@
  * Bump when the messages or views change shape. A screen still running an older page (opened before a
  * deploy) is told to reload, so it never shows a game it doesn't understand.
  */
-export const PROTOCOL_VERSION = 13;
+export const PROTOCOL_VERSION = 14;
 
 import type { Action, GameEvent, Reason, SeatId } from "./types";
 import type { PrivateView, PublicView } from "./views";
@@ -35,6 +35,10 @@ export type ClientMessage =
   | { t: "point"; id: string; at: PointAt }
   /** From the board: close this game because the screen is starting a new one. */
   | { t: "closeForNewGame" }
+  /** Host only: open a new room with the same players, after a game or (confirmed) in the middle of one. Answered with an ack. */
+  | { t: "rematch"; id: string; confirmed?: boolean }
+  /** From an invited player's phone, over the finished game's connection. A name or token is only sent to replace a taken one. */
+  | { t: "rematchAnswer"; yes: boolean; nickname?: string; token?: string }
   /** Host only: control the voice tutorial. Start only in the lobby. */
   | { t: "tutorial"; cmd: TutorialCommand }
   /** Host only: the tutorial's and the tips' language. */
@@ -98,7 +102,25 @@ export type ServerMessage =
   | { t: "pointed"; seat: SeatId; at: PointAt }
   /** To the board and every seat: where the voice tutorial is, its language and whether tips are on. */
   | { t: "tutorial"; state: TutorialState }
+  /** To an invited phone: who asks for a rematch, this player's answer so far, and whether the new game has begun. */
+  | { t: "rematchInvite"; roomId: string; from: string; answer: RematchAnswer; started: boolean }
+  /** To the host's phone, or one that said yes: its seat in the rematch. */
+  | { t: "rematchSeat"; roomId: string; seatSecret: string }
+  /** To the board only: the rematch's room, which it opens. */
+  | ({ t: "rematchBoard" } & CreatedRoom)
+  /** To an invited phone: its yes could not be used, and which names and tokens are gone. */
+  | { t: "rematchRefused"; reason: ServerError; taken: { nicknames: string[]; tokens: string[] } }
+  /** In a rematch's lobby, to everyone there: invited players who are not seated. Null once the game starts. */
+  | { t: "rematchLobby"; invited: InvitedPlayer[] | null }
   | { t: "pong" };
+
+export type RematchAnswer = "deciding" | "in" | "no";
+
+export interface InvitedPlayer {
+  nickname: string;
+  token: string;
+  answer: "deciding" | "no";
+}
 
 export type TutorialCommand = "start" | "pause" | "resume" | "next" | "prev" | "stop";
 export type TutorialLang = "en" | "tl";

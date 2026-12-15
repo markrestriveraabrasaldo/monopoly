@@ -240,7 +240,7 @@ function advanceClocks(s: GameState, now: number, events: GameEvent[], random: (
 
   const host = findPlayer(s, s.host);
   if (host && !host.connected && host.disconnectedAt !== null && now - host.disconnectedAt >= HOST_HANDOVER_MS) {
-    const next = nextConnectedAfter(s, host.id);
+    const next = hostSuccessor(s);
     if (next) setHost(s, next.id, events);
   }
 
@@ -267,6 +267,15 @@ function seatedAfter(s: GameState, id: SeatId): Player[] {
 
 function nextConnectedAfter(s: GameState, id: SeatId): Player | undefined {
   return seatedAfter(s, id).find((p) => p.inGame && p.connected);
+}
+
+/**
+ * Who takes over from an absent host: the next connected player. After the game, players who went
+ * bankrupt count too, so someone can always start the rematch.
+ */
+export function hostSuccessor(s: GameState): Player | undefined {
+  if (!s.host) return undefined;
+  return seatedAfter(s, s.host).find((p) => p.connected && (p.inGame || (s.phase === "ended" && p.outReason === "bankrupt")));
 }
 
 function nextInGameAfter(s: GameState, id: SeatId): Player | undefined {
