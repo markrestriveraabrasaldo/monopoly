@@ -17,7 +17,7 @@ import { gameClockRunning, turnTimerRunning } from "../lib/clocks";
 import { money, nameOf, reasonText, setColor, tokenOf, tradingLine } from "../lib/format";
 import { joinLink } from "../lib/routes";
 import { useRoom } from "../lib/useRoom";
-import { Celebration, MomentLayer, Nudge, TopFlags } from "./Moments";
+import { Celebration, LobbyFlags, MomentLayer, Nudge, TopFlags } from "./Moments";
 import { Board } from "./Board";
 import { PingLayer } from "./PingLayer";
 import { History, useHistory } from "./History";
@@ -90,13 +90,16 @@ export function BoardApp({ roomId, boardSecret, joinSecret, origin = location.or
     );
   if (latestPub.phase === "lobby")
     return (
-      <LobbyBoard pub={latestPub} link={link}>
-        <div className="lobby-music">
-          <button type="button" aria-pressed={music.on} onClick={() => setMusic(!music.on)}>
+      <LobbyBoard
+        pub={latestPub}
+        link={link}
+        corner={
+          <button type="button" className="lobby-music" aria-pressed={music.on} onClick={() => setMusic(!music.on)}>
             {music.on ? "Music on" : "Music off"}
           </button>
-          {musicCard}
-        </div>
+        }
+      >
+        {musicCard}
       </LobbyBoard>
     );
 
@@ -257,26 +260,35 @@ export function BoardControls(props: {
   );
 }
 
-export function LobbyBoard({ pub, link, children }: { pub: PublicView; link: string | null; children?: React.ReactNode }) {
+/** The screen everyone looks at while joining: the code, the eight seats and what happens next. */
+export function LobbyBoard({ pub, link, corner, children }: { pub: PublicView; link: string | null; corner?: React.ReactNode; children?: React.ReactNode }) {
+  const n = pub.players.length;
+  const host = pub.players.find((p) => p.id === pub.host)?.nickname;
   return (
     <main className="board-page lobby-board">
+      <LobbyFlags />
+      {corner}
       <FullscreenButton className="lobby-fullscreen" />
-      <h1 className="script-title">{C.title}</h1>
-      <div className="lobby-cols">
-        <div className="panel center">
-          <h2>Scan to join</h2>
-          {link ? <Qr text={link} label="Join QR code" size={320} /> : <p>Open this board from the device that created the room to show the join code.</p>}
-          <p className="muted">2 to 8 players. The first player to join is the host.</p>
-        </div>
-        <div className="panel">
-          <h2>Players ({pub.players.length}/8)</h2>
-          <PlayerList pub={pub} />
-          <p className="muted">
+      <TitleSign />
+      <section className="lobby-join">
+        <h2>Scan to join</h2>
+        {link ? <Qr text={link} label="Join QR code" size={320} /> : <p>Open this board from the device that created the room to show the join code.</p>}
+        <p>Point your phone's camera at the code</p>
+      </section>
+      <section className="lobby-side">
+        <header>
+          <h2>Players ({n}/8)</h2>
+          <p>
             Turn timer: {pub.settings.turnSeconds ? `${pub.settings.turnSeconds} s` : "off"} · Time limit:{" "}
             {pub.settings.timeLimitMinutes ? `${pub.settings.timeLimitMinutes} min` : "none"}
           </p>
-        </div>
-      </div>
+        </header>
+        <SeatList pub={pub} />
+        {children}
+        <p className="lobby-next" role="status">
+          {n === 0 ? "The first player to join is the host." : n === 1 ? `${host} is the host. One more player and you can start.` : n === 8 ? `All seats are taken. ${host} starts the game on their phone.` : `Ready when you are! ${host} starts the game on their phone.`}
+        </p>
+      </section>
       <aside className="tv-reminder" aria-label="Keep the TV on">
         <Drawn d={sleepyTv} />
         <div>
@@ -284,8 +296,37 @@ export function LobbyBoard({ pub, link, children }: { pub: PublicView; link: str
           <span>In the TV's settings, look for screen saver, sleep timer or auto power off. If the TV still goes idle while you play, wake it with the remote.</span>
         </div>
       </aside>
-      {children}
+      <div className="route-stripe" aria-hidden="true" />
     </main>
+  );
+}
+
+/** The eight seats: who has joined, in their colour, and the ones still free. */
+function SeatList({ pub }: { pub: PublicView }) {
+  return (
+    <ul className="seats" aria-label="Players">
+      {pub.players.map((p) => {
+        const color = tokenOf(p.token)?.color ?? "#888";
+        // Names stay on one line and whole: a long one is written smaller, and a tag beside it takes its share.
+        const len = [...p.nickname.toUpperCase()].reduce((t, c) => t + (/[IJ1.,' ]/.test(c) ? 0.5 : /[A-Z0-9]/.test(c) && !/[MW]/.test(c) ? 0.8 : 1), 0);
+        const room = 64 - (pub.host === p.id ? 14 : 0) - (p.connected ? 0 : 20);
+        return (
+          <li key={p.id} className="seat" style={{ "--who": color, "--name": `${(room / Math.max(1, len)).toFixed(2)}cqi` } as CSSProperties}>
+            <TokenArt id={p.token} color={color} className="seat-token" />
+            <span className="seat-text">
+              <span className="pname">{p.nickname}</span>
+              {pub.host === p.id && <span className="tag">host</span>}
+              {!p.connected && <span className="tag warn">offline</span>}
+            </span>
+          </li>
+        );
+      })}
+      {Array.from({ length: Math.max(0, 8 - pub.players.length) }, (_, i) => (
+        <li key={`free-${i}`} className="seat free">
+          Free seat
+        </li>
+      ))}
+    </ul>
   );
 }
 

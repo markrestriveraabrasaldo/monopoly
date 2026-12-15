@@ -37,6 +37,19 @@ describe("board page and lobby (12.1)", () => {
     expect(screen.getByText("host")).toBeTruthy();
   });
 
+  it("shows the free seats and says what happens next", () => {
+    const say = (n: number) => {
+      const { unmount } = render(<LobbyBoard pub={lobby(n).pub()} link="https://game.test/#/join/r/s" />);
+      const out = [screen.queryAllByText("Free seat").length, screen.getByRole("status").textContent];
+      unmount();
+      return out;
+    };
+    expect(say(0)).toEqual([8, "The first player to join is the host."]);
+    expect(say(1)).toEqual([7, "Ana is the host. One more player and you can start."]);
+    expect(say(3)).toEqual([5, "Ready when you are! Ana starts the game on their phone."]);
+    expect(say(8)).toEqual([0, "All seats are taken. Ana starts the game on their phone."]);
+  });
+
   it("reminds the room to stop the TV from going idle", () => {
     render(<LobbyBoard pub={lobby(2).pub()} link="https://game.test/#/join/r/s" />);
     const note = screen.getByRole("complementary", { name: "Keep the TV on" });
