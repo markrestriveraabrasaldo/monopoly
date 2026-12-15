@@ -150,6 +150,15 @@ export function TopFlags() {
   );
 }
 
+/** The same flags, hanging still, over the screen where players join. */
+export function LobbyFlags() {
+  return (
+    <div className="lobby-flags" aria-hidden="true">
+      <Drawn d={bunting({ w: 1920, h: 42, n: 52, sag: 0, top: 4, half: 16, drop: 32, colors: 5 })} stretch />
+    </div>
+  );
+}
+
 /** The friendly reminder after 20 seconds, with the player's name in red. */
 export function Nudge({ text, name }: { text: string; name: string }) {
   const named = name && text.startsWith(name);

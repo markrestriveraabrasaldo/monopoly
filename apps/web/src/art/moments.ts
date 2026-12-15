@@ -84,4 +84,11 @@ export function bunting({ w = 1000, h = 110, n = 26, sag = 40, top = 8, half = 1
 }
 
 /** Every moment drawing, for the content checks. */
-export const MOMENT_DRAWINGS: readonly Drawing[] = [crown, medal(1), medal(2), medal(3), coin, banknote, towTruck, bunting(), releaseKey];
+/** A television that has dozed off: a moon and a small star on its dark screen. */
+export const sleepyTv: Drawing = {
+  vb: "0 0 72 60",
+  label: "Sleeping TV",
+  art: `<path d="M24 52 L20 57 M48 52 L52 57" fill="none" ${O(4)}></path><rect x="4" y="5" width="64" height="47" rx="7" fill="${P.red}" ${O(3)}></rect><rect x="11" y="12" width="50" height="33" rx="3" fill="${P.blue}" ${O(2.5)}></rect><path d="M39 17 A12 12 0 1 0 45 35 A10 10 0 0 1 39 17 Z" fill="${P.yellow}" ${O(2)}></path><path d="M51 17 l1.8 3.7 l3.7 1.8 l-3.7 1.8 l-1.8 3.7 l-1.8 -3.7 l-3.7 -1.8 l3.7 -1.8 Z" fill="${P.cream}"></path>`,
+};
+
+export const MOMENT_DRAWINGS: readonly Drawing[] = [sleepyTv, crown, medal(1), medal(2), medal(3), coin, banknote, towTruck, bunting(), releaseKey];
