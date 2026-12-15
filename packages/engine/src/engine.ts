@@ -20,11 +20,13 @@ import {
   type DebtFor,
   type GameEvent,
   type GameState,
+  type OfferEnd,
   type OpeningRoll,
   type Player,
   type Reason,
   type Result,
   type SeatId,
+  type TradeOffer,
 } from "./types";
 
 const BOARD_SIZE = C.squares.length;
@@ -67,7 +69,8 @@ export function createGame(now: number): GameState {
     turn: null,
     paused: false,
     finalTurn: false,
-    offer: null,
+    offers: [],
+    closedOffers: [],
     nextOfferId: 1,
     clocks: { turnRemainingMs: null, gameRemainingMs: null, lastSeenAt: now },
     winners: [],
@@ -286,7 +289,10 @@ function startTurn(s: GameState, id: SeatId, events: GameEvent[]): void {
 function finishTurn(s: GameState, events: GameEvent[]): void {
   if (s.phase !== "playing" || !s.turn) return;
   const was = s.turn.player;
-  cancelOffer(s, "cancelled", events);
+  // Offers closed during the turn before this one have been shown long enough.
+  s.closedOffers = s.closedOffers.filter((c) => !c.old);
+  for (const o of [...s.offers]) closeOffer(s, o, "cancelled", "turnEnded", events);
+  for (const c of s.closedOffers) c.old = true;
   if (s.finalTurn) {
     endByTimeLimit(s, events);
     return;
@@ -612,7 +618,7 @@ function goOut(s: GameState, p: Player, reason: "bankrupt" | "removed" | "left",
   p.outDetail = { creditor: reason === "bankrupt" ? creditor : null, properties: owned, owed };
   events.push({ type: "out", player: p.id, reason, creditor: reason === "bankrupt" ? creditor : null, properties: owned, owed });
   if (creditor !== "bank") chargeInheritFee(s, player(s, creditor), inherited, events);
-  if (s.offer && (s.offer.from === p.id || s.offer.to === p.id)) cancelOffer(s, "cancelled", events);
+  for (const o of s.offers.filter((x) => x.from === p.id || x.to === p.id)) closeOffer(s, o, "cancelled", "left", events);
   handOffHost(s, p.id, events);
   if (inGamePlayers(s).length <= 1) {
     endLastStanding(s, events);
@@ -649,7 +655,7 @@ function endGame(s: GameState, winners: SeatId[], reason: "lastStanding" | "time
   s.phase = "ended";
   s.turn = null;
   s.opening = null;
-  s.offer = null;
+  s.offers = [];
   s.winners = winners;
   s.endReason = reason;
   s.clocks.turnRemainingMs = null;
@@ -669,10 +675,46 @@ function endByTimeLimit(s: GameState, events: GameEvent[]): void {
 
 // ---------------------------------------------------------------- trading
 
-function cancelOffer(s: GameState, outcome: "cancelled" | "withdrawn" | "declined" | "countered" | "failed", events: GameEvent[]): void {
-  if (!s.offer) return;
-  events.push({ type: "offerClosed", from: s.offer.from, to: s.offer.to, outcome });
-  s.offer = null;
+type OfferOutcome = Extract<GameEvent, { type: "offerClosed" }>["outcome"];
+
+/** Closes one offer without a trade. Everyone learns that it closed; only its two players get the reason. */
+function closeOffer(s: GameState, o: TradeOffer, outcome: OfferOutcome, why: OfferEnd, events: GameEvent[], square: number | null = null, holder: SeatId | null = null): void {
+  s.offers = s.offers.filter((x) => x.id !== o.id);
+  s.closedOffers.push({ id: o.id, from: o.from, to: o.to, give: o.give, get: o.get, why, square, holder, old: false });
+  events.push({ type: "offerClosed", from: o.from, to: o.to, outcome });
+}
+
+function samePair(a: { from: SeatId; to: SeatId }, b: { from: SeatId; to: SeatId }): boolean {
+  return (a.from === b.from && a.to === b.to) || (a.from === b.to && a.to === b.from);
+}
+
+/** The open offer an answer names. A number that is closed or never existed is refused before asking whose it was. */
+function findOffer(s: GameState, id: unknown, actor: SeatId | null, role: "from" | "to"): TradeOffer {
+  const o = s.offers.find((x) => x.id === id);
+  if (!o) refuse("no_offer");
+  if (o[role] !== actor) refuse("not_party");
+  return o;
+}
+
+/**
+ * Closes offers that can no longer happen: a listed property or card changed owner, was mortgaged or had
+ * its mortgage lifted, or its colour got a building. Cash is never a reason here, because closing for it
+ * would tell the sender that the other player has less than that amount.
+ */
+function closeImpossibleOffers(s: GameState, events: GameEvent[]): void {
+  for (const o of [...s.offers]) {
+    for (const [seat, b] of [[o.from, o.give], [o.to, o.get]] as const) {
+      const gone = b.properties.find((i) => s.properties[i]!.owner !== seat);
+      const built = b.properties.find((i) => setHasBuildings(s, i));
+      const changed = b.properties.find((i) => s.properties[i]!.mortgaged !== o.mortgaged.includes(i));
+      if (gone !== undefined) closeOffer(s, o, "closed", "gone", events, gone, seat);
+      else if (!b.releaseCards.every((c) => player(s, seat).releaseCards.includes(c))) closeOffer(s, o, "closed", "gone", events, null, seat);
+      else if (built !== undefined) closeOffer(s, o, "closed", "built", events, built, seat);
+      else if (changed !== undefined) closeOffer(s, o, "closed", s.properties[changed]!.mortgaged ? "mortgaged" : "lifted", events, changed, seat);
+      else continue;
+      break;
+    }
+  }
 }
 
 function cleanBundle(raw: unknown): Bundle {
@@ -702,17 +744,19 @@ function openOffer(s: GameState, fromId: SeatId, toId: SeatId, giveRaw: unknown,
   const to = findPlayer(s, toId);
   if (!to || !to.inGame || !from.inGame || to.id === from.id) refuse("offer_invalid");
   if (s.turn?.player !== from.id && s.turn?.player !== to.id) refuse("not_your_turn");
-  if (s.offer) refuse("offer_open");
+  if (s.offers.some((o) => samePair(o, { from: from.id, to: to.id }))) refuse("offer_open");
   const give = cleanBundle(giveRaw);
   const get = cleanBundle(getRaw);
   if (isEmpty(give) && isEmpty(get)) refuse("offer_invalid");
   if (!bundleValid(s, from, give) || !bundleValid(s, to, get)) refuse("offer_invalid");
-  s.offer = { id: s.nextOfferId++, from: from.id, to: to.id, give, get };
+  const mortgaged = [...give.properties, ...get.properties].filter((i) => s.properties[i]!.mortgaged);
+  const o: TradeOffer = { id: s.nextOfferId++, from: from.id, to: to.id, give, get, mortgaged };
+  s.offers.push(o);
+  s.closedOffers = s.closedOffers.filter((c) => !samePair(c, o));
   events.push({ type: "offerOpened", from: from.id, to: to.id });
 }
 
-function executeOffer(s: GameState, events: GameEvent[], random: () => number): void {
-  const o = s.offer!;
+function executeOffer(s: GameState, o: TradeOffer, events: GameEvent[], random: () => number): void {
   const a = player(s, o.from);
   const b = player(s, o.to);
   const ok = a.inGame && b.inGame && bundleValid(s, a, o.give) && bundleValid(s, b, o.get);
@@ -724,7 +768,7 @@ function executeOffer(s: GameState, events: GameEvent[], random: () => number): 
   // Rent money already raised can't be traded away. It closes like any trade that can't go through, so the other player learns nothing.
   const dodges = (p: Player, left: number) => canPayRent(p) && !canPayRent(p, left);
   if (!ok || aCashAfter < aFee || bCashAfter < bFee || dodges(a, aCashAfter - aFee) || dodges(b, bCashAfter - bFee)) {
-    cancelOffer(s, "failed", events);
+    closeOffer(s, o, "failed", "failed", events);
     return;
   }
   for (const i of o.give.properties) s.properties[i]!.owner = b.id;
@@ -733,7 +777,7 @@ function executeOffer(s: GameState, events: GameEvent[], random: () => number): 
   b.cash = bCashAfter - bFee;
   a.releaseCards = a.releaseCards.filter((c) => !o.give.releaseCards.includes(c)).concat(o.get.releaseCards);
   b.releaseCards = b.releaseCards.filter((c) => !o.get.releaseCards.includes(c)).concat(o.give.releaseCards);
-  s.offer = null;
+  s.offers = s.offers.filter((x) => x.id !== o.id);
   events.push({
     type: "traded",
     a: a.id,
@@ -751,15 +795,22 @@ function executeOffer(s: GameState, events: GameEvent[], random: () => number): 
 
 /**
  * Brings a state saved by an older version up to date. Debt used to live on the turn (only the
- * current player could owe money); it now lives on the player.
+ * current player could owe money); it now lives on the player. There used to be one open offer; now there is a list.
  */
 export function upgradeState(state: GameState): GameState {
-  const s = state as GameState & { turn: (GameState["turn"] & { debt?: Player["debt"] }) | null };
+  const s = state as GameState & { turn: (GameState["turn"] & { debt?: Player["debt"] }) | null; offer?: Omit<TradeOffer, "mortgaged"> | null };
   for (const p of s.players) {
     if (p.debt === undefined) p.debt = null;
     if (p.outOrder === undefined) p.outOrder = null;
     if (p.outDetail === undefined) p.outDetail = null;
   }
+  // Only one offer could be open at a time before.
+  if (s.offers === undefined) {
+    const o = s.offer ?? null;
+    s.offers = o ? [{ ...o, mortgaged: [...o.give.properties, ...o.get.properties].filter((i) => s.properties[i]?.mortgaged) }] : [];
+    delete s.offer;
+  }
+  if (s.closedOffers === undefined) s.closedOffers = [];
   if (s.turn && "debt" in s.turn) {
     const old = s.turn.debt ?? null;
     delete s.turn.debt;
@@ -797,6 +848,7 @@ export function apply(state: GameState, action: Action, ctx: Context): Result {
     (HANDLERS[type] as Handler<typeof action>)(s, action, ctx, events);
     // Someone leaving or being removed can finish the opening roll.
     if (s.opening) settleOpening(s, events);
+    if (s.phase === "playing") closeImpossibleOffers(s, events);
     return { ok: true, state: s, events };
   } catch (e) {
     if (e instanceof Refusal) return { ok: false, reason: e.reason };
@@ -935,7 +987,8 @@ const HANDLERS: Handlers = {
     s.closedBy = ctx.actor ?? "board";
     s.phase = "ended";
     s.turn = null;
-    s.offer = null;
+    s.offers = [];
+    s.closedOffers = [];
     s.opening = null;
     s.paused = false;
     s.winners = [];
@@ -1077,28 +1130,21 @@ const HANDLERS: Handlers = {
     openOffer(s, ctx.actor!, a.to, a.give, a.get, events);
   },
   acceptOffer(s, a, ctx, events) {
-    if (!s.offer) refuse("no_offer");
-    if (s.offer.to !== ctx.actor) refuse("not_party");
+    const o = findOffer(s, a.offer, ctx.actor, "to");
     requireConfirmed(a);
-    executeOffer(s, events, ctx.random);
+    executeOffer(s, o, events, ctx.random);
   },
-  declineOffer(s, _a, ctx, events) {
-    if (!s.offer) refuse("no_offer");
-    if (s.offer.to !== ctx.actor) refuse("not_party");
-    cancelOffer(s, "declined", events);
+  declineOffer(s, a, ctx, events) {
+    closeOffer(s, findOffer(s, a.offer, ctx.actor, "to"), "declined", "declined", events);
   },
   counterOffer(s, a, ctx, events) {
-    if (!s.offer) refuse("no_offer");
-    if (s.offer.to !== ctx.actor) refuse("not_party");
-    const original = s.offer;
-    s.offer = null;
+    const original = findOffer(s, a.offer, ctx.actor, "to");
+    s.offers = s.offers.filter((x) => x.id !== original.id);
     openOffer(s, original.to, original.from, a.give, a.get, events);
     events.splice(events.length - 1, 0, { type: "offerClosed", from: original.from, to: original.to, outcome: "countered" });
   },
-  withdrawOffer(s, _a, ctx, events) {
-    if (!s.offer) refuse("no_offer");
-    if (s.offer.from !== ctx.actor) refuse("not_party");
-    cancelOffer(s, "withdrawn", events);
+  withdrawOffer(s, a, ctx, events) {
+    closeOffer(s, findOffer(s, a.offer, ctx.actor, "from"), "withdrawn", "withdrawn", events);
   },
 
   // ---- end

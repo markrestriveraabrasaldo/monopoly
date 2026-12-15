@@ -54,9 +54,9 @@ test("one board and three phones play a game to a time-limit result", async ({ b
   await a.getByLabel("Sampaloc").check();
   await a.getByLabel("Cash you get").fill("1500");
   await a.getByRole("button", { name: "Send offer" }).click();
-  await expect(c.getByText(/offers you/)).toHaveCount(0);
+  await expect(c.getByText(/wants to trade|1,500/)).toHaveCount(0);
   await tab(b, /Trade/).click();
-  await expect(b.getByLabel("Incoming offer")).toContainText(`${A} offers you Sampaloc for ₱1,500.`);
+  await expect(b.getByRole("group", { name: `Offer from ${A}` })).toContainText(/You get\s*Sampaloc\s*You give\s*₱1,500/);
   await b.getByRole("button", { name: "Accept" }).click();
   await b.getByRole("dialog").getByRole("button", { name: "Accept" }).click();
   await expect(board.getByLabel("Game history")).toContainText(`${A} and ${B} traded: ${A} gave Sampaloc · ${B} gave cash`);

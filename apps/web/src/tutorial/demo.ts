@@ -135,13 +135,14 @@ export function sceneFor(id: string | null): Scene {
     case "trade-2":
       // Nena's phone, answering the offer Lito just sent.
       seat = NENA;
-      s.offer = {
+      s.offers = [{
         id: 1,
         from: LITO,
         to: NENA,
         give: { properties: [at("LRT-1 Carriedo")], cash: 500, releaseCards: [] },
         get: { properties: [at("Kuryente Co-op")], cash: 0, releaseCards: [] },
-      };
+        mortgaged: [],
+      }];
       break;
     case "end-1":
       gameMs = 60_000;
@@ -156,7 +157,7 @@ export const DEMO_DRAFT = {
   to: NENA,
   give: { properties: [at("LRT-1 Carriedo")], cash: 500, releaseCards: [] },
   get: { properties: [at("Kuryente Co-op")], cash: 0, releaseCards: [] },
-  counter: false,
+  counters: null,
 };
 
 /** History lines for the example game, newest first. */

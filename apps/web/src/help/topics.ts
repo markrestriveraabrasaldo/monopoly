@@ -325,10 +325,10 @@ export const TOPICS: Topic[] = [
             },
           },
           {
-            title: { en: "One offer at a time", tl: "Isang offer lang muna" },
+            title: { en: "One offer per player", tl: "Isang offer bawat player" },
             text: {
-              en: "Wait until the open offer is answered or withdrawn before sending another. It is gone when the turn ends.",
-              tl: "Hintaying masagot o mabawi ang offer bago magpadala ng bago. Mawawala ito pag natapos ang turn.",
+              en: "Different players can have offers open at the same time. The player on turn chooses. Unanswered offers are gone when the turn ends.",
+              tl: "Puwedeng sabay-sabay ang offer ng iba't ibang player. Ang naka-turn ang pipili. Mawawala ang hindi nasagot pag natapos ang turn.",
             },
           },
           {

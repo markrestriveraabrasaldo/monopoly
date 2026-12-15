@@ -173,10 +173,10 @@ describe("turn pulse", () => {
     const vibrate = vi.fn(() => true);
     Object.defineProperty(navigator, "vibrate", { value: vibrate, configurable: true });
     const { result, rerender } = renderHook(({ mine }) => useTurnPulse(mine, false), { initialProps: { mine: false } });
-    expect(result.current).toBe(false);
+    expect(result.current).toEqual({ pulse: false, sign: false });
     rerender({ mine: true });
     expect(vibrate).toHaveBeenCalledWith(TURN_VIBRATION);
-    expect(result.current).toBe(true);
+    expect(result.current).toEqual({ pulse: true, sign: true });
     rerender({ mine: true });
     expect(vibrate).toHaveBeenCalledTimes(1);
   });
@@ -185,15 +185,15 @@ describe("turn pulse", () => {
     Object.defineProperty(navigator, "vibrate", { value: undefined, configurable: true });
     const { result, rerender } = renderHook(({ mine }) => useTurnPulse(mine, false), { initialProps: { mine: false } });
     rerender({ mine: true });
-    expect(result.current).toBe(true);
+    expect(result.current).toEqual({ pulse: true, sign: true });
   });
 
-  it("calm mode buzzes but does not pulse", () => {
+  it("calm mode buzzes and shows the sign but does not pulse", () => {
     const vibrate = vi.fn(() => true);
     Object.defineProperty(navigator, "vibrate", { value: vibrate, configurable: true });
     const { result, rerender } = renderHook(({ mine }) => useTurnPulse(mine, true), { initialProps: { mine: false } });
     rerender({ mine: true });
     expect(vibrate).toHaveBeenCalledTimes(1);
-    expect(result.current).toBe(false);
+    expect(result.current).toEqual({ pulse: false, sign: true });
   });
 });

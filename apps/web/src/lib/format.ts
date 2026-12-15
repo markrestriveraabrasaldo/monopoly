@@ -24,6 +24,19 @@ export function nameOf(pub: PublicView): (id: SeatId | "bank" | null) => string 
   };
 }
 
+/** "Ana", "Ana and Ben", "Ana, Ben and Carla". */
+export const listNames = (names: string[], last = "and"): string =>
+  names.length < 2 ? (names[0] ?? "") : `${names.slice(0, -1).join(", ")} ${last} ${names[names.length - 1]}`;
+
+/** The board's line about open trade offers: who is trading with the player on turn, never what is in them. */
+export function tradingLine(pub: PublicView): string | null {
+  const on = pub.turn?.player;
+  if (!on || !pub.openOffers.length) return null;
+  const name = nameOf(pub);
+  const who = pub.openOffers.map((o) => name(o.from === on ? o.to : o.from));
+  return `${who.length > 3 ? `${who.length} players` : listNames(who)} ${who.length > 1 ? "are" : "is"} trading with ${name(on)}`;
+}
+
 /** One line of public history. Never includes cash balances or trade cash. */
 export function describeEvent(e: GameEvent, name: (id: SeatId | "bank" | null) => string): string | null {
   switch (e.type) {
@@ -430,7 +443,8 @@ export const REASON_TEXT: Record<string, string> = {
   uneven_building: "Build and sell evenly across the set.",
   set_has_buildings: "Sell the buildings in this set first.",
   offer_invalid: "That offer isn't valid.",
-  offer_open: "Another offer is already open.",
+  offer_open: "You two already have an offer open. Answer it or withdraw it first.",
+  no_offer: "That offer is already closed.",
   kick_not_allowed: "You can only kick a player after 3 timed-out turns.",
   player_connected: "That player is still connected.",
   game_over: "This game is over. Scan the QR code on the board to join the new one.",

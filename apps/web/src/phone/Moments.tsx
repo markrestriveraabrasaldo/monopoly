@@ -17,10 +17,10 @@ export type PhoneMoment =
   | { kind: "received"; text: string };
 
 /**
- * Works out which card to show from one batch of events. `offer` is the last open offer this phone
- * saw (only its two parties ever have it); it is how a trader knows the cash amounts.
+ * Works out which card to show from one batch of events. `offers` are the open offers this phone
+ * last saw (only their two parties ever have them); the one between these two traders holds the cash amounts.
  */
-export function momentFor(events: readonly GameEvent[], pub: PublicView, seat: SeatId, offer: TradeOffer | null, before: PublicView | null): PhoneMoment | null {
+export function momentFor(events: readonly GameEvent[], pub: PublicView, seat: SeatId, offers: readonly TradeOffer[], before: PublicView | null): PhoneMoment | null {
   const name = nameOf(pub);
   for (const e of events) {
     if (e.type === "traded") {
@@ -33,10 +33,11 @@ export function momentFor(events: readonly GameEvent[], pub: PublicView, seat: S
         });
         return { kind: "tradeNote", a: name(e.a), b: name(e.b), aGave: gaveText(e.aGave), bGave: gaveText(e.bGave), fees };
       }
-      const sameDeal = offer && ((offer.from === e.a && offer.to === e.b) || (offer.from === e.b && offer.to === e.a));
-      const iAmFrom = sameDeal ? offer!.from === seat : e.a === seat;
-      const gaveB: Bundle = sameDeal ? (iAmFrom ? offer!.give : offer!.get) : { properties: e.a === seat ? e.aGave.properties : e.bGave.properties, cash: 0, releaseCards: [] };
-      const gotB: Bundle = sameDeal ? (iAmFrom ? offer!.get : offer!.give) : { properties: e.a === seat ? e.bGave.properties : e.aGave.properties, cash: 0, releaseCards: [] };
+      // A pair has at most one open offer, and the event names its sender first.
+      const deal = offers.find((o) => o.from === e.a && o.to === e.b);
+      const iAmFrom = e.a === seat;
+      const gaveB: Bundle = deal ? (iAmFrom ? deal.give : deal.get) : { properties: e.a === seat ? e.aGave.properties : e.bGave.properties, cash: 0, releaseCards: [] };
+      const gotB: Bundle = deal ? (iAmFrom ? deal.get : deal.give) : { properties: e.a === seat ? e.bGave.properties : e.aGave.properties, cash: 0, releaseCards: [] };
       const feeEvent = events.find((x) => x.type === "paidBank" && x.player === seat && x.reason === "tradeFee");
       const mortgagedGot = gotB.properties.filter((i) => before?.properties[i]?.mortgaged);
       return {
@@ -61,20 +62,19 @@ export function momentFor(events: readonly GameEvent[], pub: PublicView, seat: S
   return null;
 }
 
-/** Keeps the latest card for this phone, and the last offer it saw, across states from the server. */
+/** Keeps the latest card for this phone, and the open offers it last saw, across states from the server. */
 export function usePhoneMoment(snap: RoomSnapshot | null): [PhoneMoment | null, () => void] {
-  const offer = useRef<TradeOffer | null>(null);
+  const offers = useRef<readonly TradeOffer[]>([]);
   const before = useRef<PublicView | null>(null);
   const [moment, setMoment] = useState<PhoneMoment | null>(null);
   useEffect(() => {
     if (!snap) return;
     const seat = snap.private?.seat;
     if (seat && !snap.fresh) {
-      const m = momentFor(snap.events, snap.public, seat, offer.current, before.current);
+      const m = momentFor(snap.events, snap.public, seat, offers.current, before.current);
       if (m) setMoment(m);
     }
-    if (snap.private?.offer) offer.current = snap.private.offer;
-    else if (snap.events.some((e) => e.type === "traded" || e.type === "offerClosed")) offer.current = null;
+    offers.current = snap.private?.offers ?? [];
     before.current = snap.public;
   }, [snap]);
   // A note about someone else's trade goes away on its own.

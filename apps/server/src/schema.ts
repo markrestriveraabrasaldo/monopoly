@@ -9,6 +9,7 @@ const bundle = z.object({
   cash: z.number().int().min(0).max(100_000_000),
   releaseCards: z.array(z.string().max(16)).max(10),
 });
+const offerId = z.number().int().min(1).max(Number.MAX_SAFE_INTEGER);
 const confirmed = z.boolean().optional();
 
 const action = z.discriminatedUnion("type", [
@@ -29,10 +30,10 @@ const action = z.discriminatedUnion("type", [
   z.object({ type: z.literal("mortgage"), square, confirmed }),
   z.object({ type: z.literal("liftMortgage"), square }),
   z.object({ type: z.literal("offer"), to: seat, give: bundle, get: bundle }),
-  z.object({ type: z.literal("acceptOffer"), confirmed }),
-  z.object({ type: z.literal("declineOffer") }),
-  z.object({ type: z.literal("counterOffer"), give: bundle, get: bundle }),
-  z.object({ type: z.literal("withdrawOffer") }),
+  z.object({ type: z.literal("acceptOffer"), offer: offerId, confirmed }),
+  z.object({ type: z.literal("declineOffer"), offer: offerId }),
+  z.object({ type: z.literal("counterOffer"), offer: offerId, give: bundle, get: bundle }),
+  z.object({ type: z.literal("withdrawOffer"), offer: offerId }),
   z.object({ type: z.literal("payDebt") }),
   z.object({ type: z.literal("declareBankruptcy"), confirmed }),
   z.object({ type: z.literal("leave"), confirmed }),

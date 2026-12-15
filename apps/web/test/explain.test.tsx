@@ -63,6 +63,10 @@ describe("telling players what they can do (add-turn-explanations)", () => {
     expect(nextStep(f.pub(), "s3")).toBe("You're out of this game. You can keep watching the board.");
     f.do("s1", { type: "offer", to: "s2", give: { cash: 100, properties: [], releaseCards: [] }, get: { cash: 0, properties: [], releaseCards: [] } });
     expect(nextStep(f.pub(), "s2")).toBe("Ana sent you a trade offer. Answer it in Trade.");
+    // On their own turn the next step stays: the notice says an offer is waiting.
+    f.do("s2", { type: "declineOffer", offer: 1 });
+    f.do("s2", { type: "offer", to: "s1", give: { cash: 100, properties: [], releaseCards: [] }, get: { cash: 0, properties: [], releaseCards: [] } });
+    expect(nextStep(f.pub(), "s1")).toBe("Roll the dice to move.");
   });
 
   it("history lines say why", () => {

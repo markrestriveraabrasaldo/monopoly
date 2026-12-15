@@ -13,7 +13,7 @@ import { fromPublic, type MotionLevel, type Shown } from "../anim/plan";
 import { formatClock, useCountdown } from "../components/Countdown";
 import { Qr } from "../components/Qr";
 import { gameClockRunning, turnTimerRunning } from "../lib/clocks";
-import { money, nameOf, reasonText, setColor, tokenOf } from "../lib/format";
+import { money, nameOf, reasonText, setColor, tokenOf, tradingLine } from "../lib/format";
 import { joinLink } from "../lib/routes";
 import { useRoom } from "../lib/useRoom";
 import { Celebration, MomentLayer, Nudge, TopFlags } from "./Moments";
@@ -350,6 +350,7 @@ export function CenterPanel({ pub, shown, latest = null }: { pub: PublicView; sh
   const dice = stagePub.turn?.lastDice ?? null;
   const tok = current ? tokenOf(current.token) : undefined;
   const hint = boardHint(stagePub);
+  const trading = tradingLine(pub);
   return (
     <div className="center-panel">
       <TitleSign />
@@ -397,11 +398,7 @@ export function CenterPanel({ pub, shown, latest = null }: { pub: PublicView; sh
       {view.payment && <PaymentRibbon payment={view.payment} pub={stagePub} />}
       {latest && !view.payment && <p className="latest-event">{latest}</p>}
       {pub.turn?.debt && <p className="notice">{name(pub.turn.player)} must raise {money(pub.turn.debt.amount)} for {name(pub.turn.debt.creditor)}</p>}
-      {pub.openOffer && (
-        <p className="muted">
-          {name(pub.openOffer.from)} is negotiating with {name(pub.openOffer.to)}
-        </p>
-      )}
+      {trading && <p className="trading-line">{trading}</p>}
     </div>
   );
 }

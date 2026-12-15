@@ -196,7 +196,44 @@ tr.winner { font-weight: 800; color: var(--green); }
 .tabs { position: fixed; bottom: 0; left: 0; right: 0; display: grid; grid-template-columns: repeat(4, 1fr); background: var(--ink); padding: 0.4rem 0.4rem calc(0.4rem + env(safe-area-inset-bottom)); gap: 0.35rem; }
 .tabs button { min-width: 0; padding: 0.45rem 0.15rem; font-size: clamp(0.85rem, 3.9vw, 1.1rem); white-space: nowrap; overflow: hidden; border-color: var(--cream); background: var(--teal-dark); color: var(--cream); box-shadow: none; font-family: var(--sign); font-weight: 400; letter-spacing: 0.02em; text-transform: uppercase; }
 .tabs button[aria-current="true"] { background: var(--yellow); color: var(--ink); }
-.offer { border: 3px dashed var(--red); border-radius: 12px; padding: 0.75rem; margin: 0.5rem 0; }
+/* Trade offers: one card each, with their own buttons. */
+.trades .stack { justify-items: start; }
+.offer-card { background: #fffaf0; border: 3px solid var(--ink); border-radius: 14px; padding: 0.7rem 0.8rem; margin: 0 0 0.7rem; }
+.offer-who { display: flex; align-items: center; gap: 0.5rem; font-weight: 800; margin: 0 0 0.4rem; }
+.offer-who i { flex: none; width: 15px; height: 15px; border-radius: 50%; border: 3px solid var(--ink); }
+.offer-card dl { display: grid; grid-template-columns: auto 1fr; gap: 0.15rem 0.7rem; margin: 0 0 0.65rem; }
+.offer-card dt { color: var(--muted); font-weight: 700; }
+.offer-card dd { margin: 0; font-weight: 800; min-width: 0; overflow-wrap: anywhere; }
+.offer-card p:not(.offer-who) { margin: 0.1rem 0 0.55rem; }
+.offer-card .row { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 0.4rem; }
+.offer-card .row button { padding: 0.5rem 0.2rem; width: 100%; min-height: 44px; }
+.offer-card .need-cash { color: var(--red); font-weight: 800; }
+.offer-card.closed { border-style: dashed; background: transparent; color: var(--muted); }
+.offer-card.closed p:not(.offer-who) { margin: 0; }
+.offer-card.closed b { color: var(--ink); }
+.trades .stack + .trade-who { margin-top: 0.7rem; }
+.tab-count { display: inline-grid; place-items: center; min-width: 1.35em; height: 1.35em; border-radius: 99px; background: var(--red); color: var(--cream); border: 2px solid var(--cream); font-size: 0.85em; line-height: 1; }
+/* The notice that an offer is waiting. It stays in view when the page is scrolled. */
+.offer-notice { position: sticky; top: 0.5rem; z-index: 8; display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 0.7rem; margin: 0 0 0.8rem; padding: 0.7rem 0.8rem; background: var(--yellow); border: 4px solid var(--ink); border-radius: 16px; box-shadow: 0 6px 0 var(--ink); color: var(--ink); }
+.offer-notice-count { display: grid; place-items: center; width: 2.6rem; height: 2.6rem; border-radius: 50%; background: var(--red); color: var(--cream); border: 3px solid var(--ink); font-family: var(--display); font-size: 1.35rem; line-height: 1; }
+.offer-notice b { display: block; font-family: var(--display); font-weight: 400; font-size: 1.12rem; line-height: 1.15; }
+.offer-notice-text { display: block; font-weight: 700; font-size: 0.9rem; line-height: 1.25; margin-top: 0.15rem; }
+.offer-notice button { background: var(--red); color: var(--cream); white-space: nowrap; }
+@media (max-width: 359px) { .offer-notice { gap: 0.5rem; padding: 0.6rem; } .offer-notice-count { width: 2rem; height: 2rem; font-size: 1.1rem; } .offer-notice b { font-size: 1rem; } .offer-notice-text { font-size: 0.85rem; } .offer-notice button { padding: 0.45rem 0.55rem; font-size: 0.9rem; } }
+.offer-notice.arriving { animation: offer-in 0.7s cubic-bezier(0.2, 1.2, 0.3, 1) both; }
+.offer-notice.arriving .offer-notice-count { animation: offer-count 0.5s 0.6s ease-in-out 3; }
+@keyframes offer-in { 0% { transform: translateY(-70px) scale(0.9); opacity: 0; } 45% { transform: none; opacity: 1; } 58% { transform: translateX(-7px); } 70% { transform: translateX(7px); } 82% { transform: translateX(-4px); } 100% { transform: none; } }
+@keyframes offer-count { 50% { transform: scale(1.22); } }
+/* Catches taps for a moment while the notice pushes the buttons down. */
+.tap-shield { position: fixed; inset: 0; z-index: 50; }
+/* "It's your turn!" over any tab. Taps go through it. */
+.turn-sign { position: fixed; left: 50%; top: 84px; width: calc(100% - 48px); max-width: 27rem; box-sizing: border-box; z-index: 30; pointer-events: none; display: grid; justify-items: center; gap: 0.2rem; padding: 1rem; background: var(--red); border: 4px solid var(--ink); outline: 4px solid var(--cream); outline-offset: -10px; border-radius: 14px; box-shadow: 0 8px 0 var(--ink); color: var(--cream); transform: translateX(-50%) rotate(-2deg); animation: turn-sign-in 2.6s both; }
+.turn-sign svg { width: 96px; height: auto; }
+.turn-sign b { font-family: var(--display); font-weight: 400; font-size: 1.75rem; line-height: 1.1; text-shadow: 2px 2px 0 var(--ink); }
+@keyframes turn-sign-in { 0% { transform: translate(-50%, -200px) rotate(-8deg); opacity: 0; } 14% { transform: translate(-50%, 0) rotate(2deg); opacity: 1; } 20%, 86% { transform: translate(-50%, 0) rotate(-2deg); opacity: 1; } 100% { transform: translate(-50%, -30px) rotate(-2deg); opacity: 0; } }
+.turn-flash { position: fixed; inset: 0; z-index: 29; pointer-events: none; box-shadow: inset 0 0 0 10px var(--yellow); animation: turn-flash 0.6s 4 both; }
+@keyframes turn-flash { 50% { opacity: 0.15; } }
+.turn-sign.still, .turn-flash.still { animation: none; }
 .transfer { text-align: center; }
 .coin-burst { position: absolute; left: 50%; top: 50%; width: 1rem; height: 1rem; border-radius: 50%; background: var(--yellow); border: 2px solid var(--ink); pointer-events: none; animation: coin-out 600ms ease-out forwards; }
 @keyframes coin-out { from { transform: translate(-50%, -50%) scale(0.6); opacity: 1; } to { transform: translate(calc(-50% + var(--dx)), calc(-50% + var(--dy))) scale(1); opacity: 0; } }
@@ -397,6 +434,7 @@ tr.winner { font-weight: 800; color: var(--green); }
 .deck-name { font-family: var(--display); font-size: clamp(16px, 2.8cqw, 54px); color: var(--blue); }
 .card-text { font-size: clamp(14px, 2.2cqw, 42px); line-height: 1.2; }
 .latest-event { margin: 0; font-size: clamp(14px, 2.05cqw, 42px); max-width: 70cqw; }
+.trading-line { margin: 0.4rem 0; font-weight: 800; font-size: clamp(16px, 2.72cqw, 56px); max-width: 80cqw; color: var(--cream); }
 .center-panel .notice { color: var(--ink); margin: 0; }
 .center-panel .muted { color: #d8e8e2; margin: 0; }
 .center-panel .results { color: var(--ink); }
