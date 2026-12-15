@@ -248,6 +248,28 @@ describe("help in Options (2.1 to 2.5)", () => {
   });
 });
 
+describe("help follows the host's tutorial language", () => {
+  const at = (hostLang: "en" | "tl" | null) => <HelpTopics myTurn={false} hostLang={hostLang} onClose={vi.fn()} goToHand={vi.fn()} />;
+
+  it("uses the host's pick, also when it changes while help is open, and Taglish when nobody picked", () => {
+    const { rerender } = render(at(null));
+    expect(btn(/^Sangla/)).toBeTruthy();
+    rerender(at("en"));
+    expect(btn(/^Mortgage/)).toBeTruthy();
+    rerender(at("tl"));
+    expect(btn(/^Sangla/)).toBeTruthy();
+    expect(localStorage.getItem("mte.helpLang")).toBeNull();
+  });
+
+  it("a player's own choice wins over the host's", () => {
+    const { rerender } = render(at("en"));
+    fireEvent.click(screen.getByRole("radio", { name: "Taglish" }));
+    expect(btn(/^Sangla/)).toBeTruthy();
+    rerender(at("en"));
+    expect(btn(/^Sangla/)).toBeTruthy();
+  });
+});
+
 describe("Listen (3.1, 3.2)", () => {
   function fakeNarrator() {
     const made: VoiceEl[] = [];

@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 import { join } from "node:path";
 // @ts-expect-error: a plain JavaScript build script
 import { findSecrets } from "../scripts/check-secrets.mjs";
-import { join as joinRoom, openBoard } from "./helpers";
+import { join as joinRoom, openBoard, startGame, tab } from "./helpers";
 
 test("the host plays the tutorial: the board spotlights and captions, phones follow, Taglish, and Start game ends it", async ({ browser }) => {
   const { board, joinLink } = await openBoard(browser);
@@ -13,6 +13,8 @@ test("the host plays the tutorial: the board spotlights and captions, phones fol
   await expect(other.getByRole("button", { name: "Play tutorial" })).toHaveCount(0);
 
   await host.getByRole("button", { name: "Play tutorial" }).click();
+  await expect(board.locator("[data-tutorial]")).toHaveCount(0);
+  await host.getByRole("button", { name: "English" }).click();
   const caption = board.locator(".tutorial-caption");
   await expect(caption).toContainText("Welcome to Manila Tycoon Exposed!");
   await expect(board.locator("[data-lit]")).toHaveCount(1);
@@ -34,6 +36,25 @@ test("the host plays the tutorial: the board spotlights and captions, phones fol
 
   await host.getByRole("button", { name: /Start game/ }).click();
   await expect(board.locator("[data-tutorial]")).toHaveCount(0);
+});
+
+test("help on every phone starts in the language the host picked, also after a reload, and a player can switch", async ({ browser }) => {
+  const { joinLink } = await openBoard(browser);
+  const host = await joinRoom(browser, joinLink, "Ana", /Jeepney/);
+  const other = await joinRoom(browser, joinLink, "Ben", /Tricycle/);
+  await host.getByRole("button", { name: "Play tutorial" }).click();
+  await host.getByRole("button", { name: "English" }).click();
+  await expect(other.getByText(/Now playing chapter 1/)).toBeVisible();
+  await startGame(host, other);
+  await other.reload();
+  await tab(other, /Options/).click();
+  await other.getByRole("button", { name: /Paano 'to/ }).click();
+  await expect(other.getByRole("button", { name: /^Mortgage/ })).toBeVisible();
+  await other.getByRole("radio", { name: "Taglish" }).click();
+  await expect(other.getByRole("button", { name: /^Sangla/ })).toBeVisible();
+  await tab(host, /Options/).click();
+  await host.getByRole("button", { name: /Paano 'to/ }).click();
+  await expect(host.getByRole("button", { name: /^Mortgage/ })).toBeVisible();
 });
 
 test("the built web app never names the voice service's address or key", () => {

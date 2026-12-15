@@ -117,12 +117,14 @@ export interface TutorialState {
   chapter: number;
   step: number;
   lang: TutorialLang;
+  /** Whether a host picked the language. Until then `lang` is only the default, and help on the phones does not follow it. */
+  langChosen: boolean;
   tips: boolean;
   /** Tips already played in the current game. */
   tipsPlayed: TipId[];
 }
 
-export const TUTORIAL_DEFAULT: TutorialState = { playing: false, paused: false, chapter: 0, step: 0, lang: "en", tips: true, tipsPlayed: [] };
+export const TUTORIAL_DEFAULT: TutorialState = { playing: false, paused: false, chapter: 0, step: 0, lang: "en", langChosen: false, tips: true, tipsPlayed: [] };
 
 /** How much the board animates: everything, a simpler version, or nothing. */
 export type MotionLevel = "full" | "simple" | "off";

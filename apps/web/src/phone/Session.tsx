@@ -1,7 +1,7 @@
 import { HelpButton, HelpTopics } from "../help/HelpTopics";
 import { HostMusic, type HostMusicProps } from "./HostMusic";
 import { useState } from "react";
-import { KICK_AFTER_AUTO_TURNS, type MotionLevel } from "@mte/engine";
+import { KICK_AFTER_AUTO_TURNS, type MotionLevel, type TutorialLang } from "@mte/engine";
 import { SettingRow, Toggle } from "../components/Toggle";
 import { useConfirm } from "../components/ConfirmDialog";
 import { Qr } from "../components/Qr";
@@ -25,6 +25,8 @@ export interface SessionProps extends PhoneProps {
   /** How much the board animates, which the host may change. */
   motion?: MotionLevel | null;
   setMotion?: (level: MotionLevel) => void;
+  /** The language the host picked for the tutorial: help starts in it. */
+  hostLang?: TutorialLang | null;
 }
 
 const MOTION_CHOICES: { level: MotionLevel; label: string }[] = [
@@ -38,7 +40,7 @@ const MOTION_CHOICES: { level: MotionLevel; label: string }[] = [
 export const NEWGAME_BODY =
   "Everyone's phone will say the host started a new game. The board shows a new QR code, and everyone joins again from it. This game can't be continued.";
 
-export function Session({ pub, priv, act, roomId, transfer, requestTransfer, origin = location.origin, sound = null, setSound, music, motion = null, setMotion, goTo }: SessionProps) {
+export function Session({ pub, priv, act, roomId, transfer, requestTransfer, origin = location.origin, sound = null, setSound, music, motion = null, setMotion, goTo, hostLang = null }: SessionProps) {
   const confirm = useConfirm();
   const { run, busy, error } = useAction(act);
   const isHost = pub.host === priv.seat;
@@ -52,7 +54,7 @@ export function Session({ pub, priv, act, roomId, transfer, requestTransfer, ori
   const canPay = debt?.for === "rent" && priv.cash >= debt.amount;
   const others = pub.players.filter((p) => p.inGame && p.id !== priv.seat);
 
-  if (help) return <HelpTopics myTurn={turn?.player === priv.seat} onClose={() => setHelp(false)} goToHand={() => goTo?.("hand")} />;
+  if (help) return <HelpTopics myTurn={turn?.player === priv.seat} hostLang={hostLang} onClose={() => setHelp(false)} goToHand={() => goTo?.("hand")} />;
 
   return (
     <section className="panel" aria-label="Game options">

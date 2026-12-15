@@ -25,7 +25,7 @@ Options is `apps/web/src/phone/Session.tsx`. The tutorial script, the recordings
 
 ### Opening help is local to the phone
 
-`Session` keeps which topic is open. Nothing is sent. Back goes from a topic to the list, then to Options. Changing tab closes help. The language is kept in `localStorage`, starting with Taglish. The room's tutorial language is not used: it is English until a host changes it, so it does not say what anyone chose.
+`Session` keeps which topic is open. Nothing is sent. Back goes from a topic to the list, then to Options. Changing tab closes help. The language is kept in `localStorage`, which wins once a player chooses. Until then help follows the language the host picked for the tutorial, or Taglish if nobody picked one. The room remembers whether a host really picked (`langChosen`), because its default is English.
 
 ### English wording
 

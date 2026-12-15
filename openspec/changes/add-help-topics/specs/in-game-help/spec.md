@@ -56,15 +56,23 @@ Opening, reading or listening to a topic SHALL affect only that player's phone a
 - **THEN** it shows only made-up examples, with no player's cash or private offers
 
 ### Requirement: Help language
-The system SHALL offer every topic in Taglish and English, with button names and square names as they appear on screen. The choice SHALL be saved on that phone only.
+The system SHALL offer every topic in Taglish and English, with button names and square names as they appear on screen. Help SHALL start in the language the host picked for the tutorial, or in Taglish if nobody picked one. A player SHALL be able to switch, and that choice SHALL be saved on that phone only and SHALL win over the host's.
 
 #### Scenario: Language remembered
 - **WHEN** a player picks English, closes help and opens it again
 - **THEN** help is in English, and other players' phones are unchanged
 
+#### Scenario: Host picked a language
+- **WHEN** the host picked English for the tutorial and a player who never chose opens help
+- **THEN** help is in English
+
+#### Scenario: Player switches
+- **WHEN** the host picked English and a player switches help to Taglish
+- **THEN** that player's help stays in Taglish, and other phones are unchanged
+
 #### Scenario: Saved choice cannot be read
 - **WHEN** the phone's saved choice is missing or not a known language
-- **THEN** help opens in Taglish
+- **THEN** help follows the host's pick, or opens in Taglish if there is none
 
 ### Requirement: Listening to a topic
 The system SHALL play a topic's recordings on the player's own phone when they press Listen, and SHALL stop them when they press Stop, go back, change tab or leave the page. Listen SHALL be shown only when every recording of the topic exists in the chosen language.

@@ -61,7 +61,7 @@ describe("host controls (1.2)", () => {
     host.client.send({ t: "tutorialTips", on: false });
     await tut(b, (s) => !s.tips);
     host.client.send({ t: "tutorial", cmd: "stop" });
-    expect(await tut(b, (s) => !s.playing)).toMatchObject({ playing: false, chapter: 0, step: 0, lang: "tl", tips: false });
+    expect(await tut(b, (s) => !s.playing)).toMatchObject({ playing: false, chapter: 0, step: 0, lang: "tl", langChosen: true, tips: false });
   });
 
   it("next on the last chapter ends the tour", async () => {

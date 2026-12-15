@@ -66,11 +66,19 @@ Only the host SHALL be able to start, pause, resume, go to the next or previous 
 - **THEN** the tour stops, the lobby is shown, and the new host can start it again
 
 ### Requirement: Language
-The host SHALL choose friendly Taglish or English for the tour and the tips; English SHALL be the default. Taglish SHALL use short everyday sentences, with lines about good news spoken in a happy or excited voice, and SHALL keep the game's own words and button names exactly as they appear on screen. The choice SHALL apply to the board and every phone in the room.
+The host SHALL choose friendly Taglish or English for the tour and the tips, for the board and every phone in the room. Play tutorial SHALL ask for the language first, and the tour SHALL start only after one is picked. Tips SHALL be in English when no language was ever picked.
 
 #### Scenario: Taglish chosen
 - **WHEN** the host picks Taglish and starts the tour
 - **THEN** the narrator and captions are in Taglish, and words such as Suerte, Presinto and Buy appear as they do on screen
+
+#### Scenario: Asked before the tour
+- **WHEN** the host taps Play tutorial
+- **THEN** the phone asks for Taglish or English, and the tour starts in the one they tap
+
+#### Scenario: Host changes their mind
+- **WHEN** the host taps Cancel instead of a language
+- **THEN** the tour does not start and the language is unchanged
 
 #### Scenario: Language changed mid-tour
 - **WHEN** the host changes the language during a chapter
@@ -79,6 +87,13 @@ The host SHALL choose friendly Taglish or English for the tour and the tips; Eng
 #### Scenario: Not a language
 - **WHEN** a message sets the language to anything other than Taglish or English
 - **THEN** it is refused
+
+### Requirement: Friendly Taglish
+Taglish SHALL use short everyday sentences, with lines about good news spoken in a happy or excited voice, and SHALL keep the game's own words and button names exactly as they appear on screen.
+
+#### Scenario: A button is named
+- **WHEN** a Taglish line tells the player to press a button
+- **THEN** it names the button as it is written on the phone, such as Buy or Roll dice
 
 ### Requirement: Captions and sound
 Every spoken line SHALL also show as a caption on the board. When the browser blocks sound, the board SHALL ask for a tap on the board to turn it on, and captions SHALL keep running. When a line's audio cannot load, the tour SHALL continue with captions only, timed by the length of the text, and the board SHALL say the voice could not load. The room's sound setting SHALL also mute the narrator.

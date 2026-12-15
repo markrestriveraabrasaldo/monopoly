@@ -43,6 +43,8 @@ export function HelpButton({ onClick }: { onClick: () => void }) {
 export interface HelpProps {
   /** Whether it is this player's turn now: if it starts while they read, the page tells them. */
   myTurn: boolean;
+  /** The language the host picked for the tutorial, or null if nobody picked one. A choice made on this phone wins. */
+  hostLang?: Lang | null;
   onClose: () => void;
   goToHand: () => void;
   makeNarrator?: () => Narrator;
@@ -50,8 +52,9 @@ export interface HelpProps {
 }
 
 /** The help topics, on this phone only: the list, then one topic at a time. Nothing here is sent to the room. */
-export function HelpTopics({ myTurn, onClose, goToHand, makeNarrator, manifest }: HelpProps) {
-  const [lang, setLang] = useState<Lang>(() => helpLangStore.get() ?? "tl");
+export function HelpTopics({ myTurn, hostLang = null, onClose, goToHand, makeNarrator, manifest }: HelpProps) {
+  const [own, setOwn] = useState<Lang | null>(() => helpLangStore.get());
+  const lang = own ?? hostLang ?? "tl";
   const [openId, setOpenId] = useState<string | null>(null);
   const topic = TOPICS.find((t) => t.id === openId);
   const wasMyTurn = useRef(myTurn);
@@ -67,7 +70,7 @@ export function HelpTopics({ myTurn, onClose, goToHand, makeNarrator, manifest }
   }, [openId]);
 
   const choose = (l: Lang) => {
-    setLang(l);
+    setOwn(l);
     helpLangStore.set(l);
   };
 

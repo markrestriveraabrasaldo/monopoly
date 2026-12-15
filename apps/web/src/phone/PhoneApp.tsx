@@ -192,6 +192,7 @@ export function PhoneApp({ roomId, joinSecret, moveCode }: { roomId: string; joi
                 motion={room.motion}
                 setMotion={(level) => room.conn!.send({ t: "motion", level })}
                 music={hostMusic}
+                hostLang={room.tutorial?.langChosen ? room.tutorial.lang : null}
               />
             )}
             <nav className="tabs" aria-label="Phone sections">

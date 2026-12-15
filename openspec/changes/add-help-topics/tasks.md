@@ -16,6 +16,7 @@
 - [x] 2.3 Language choice saved on the phone; tests including a missing and a wrong saved value
 - [x] 2.4 The "It's your turn" line with a button to Hand; tests that it appears when the turn starts while reading, and not before
 - [x] 2.5 Test that opening help sends nothing to the server, and that the help page shows no private amount
+- [x] 2.6 Ask the host for the language before the tour starts, and start help in it unless the player chose their own; tests for the question, Cancel, the host's pick, a reload and a player who switches
 
 ## 3. Listen
 
