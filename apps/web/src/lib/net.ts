@@ -1,4 +1,4 @@
-import { PROTOCOL_VERSION, type Action, type ClientMessage, type PrivateView, type PublicView, type ServerError, type ServerMessage, type GameEvent } from "@mte/engine";
+import { PROTOCOL_VERSION, type Action, type ClientMessage, type PrivateView, type PublicView, type ServerError, type ServerMessage, type GameEvent, type PointAt } from "@mte/engine";
 
 export type Hello = Omit<Extract<ClientMessage, { t: "hello" }>, "t">;
 
@@ -58,7 +58,7 @@ export function newActionId(): string {
  */
 export class RoomConnection {
   private ws: SocketLike | null = null;
-  private pending = new Map<string, { msg: ClientMessage; resolve: (a: Ack) => void }>();
+  private pending = new Map<string, { msg: ClientMessage; resolve: (a: Ack) => void; once?: boolean }>();
   private listeners = new Set<Listener>();
   private retry = 0;
   private stopped = false;
@@ -106,6 +106,16 @@ export class RoomConnection {
     });
   }
 
+  /** Pings the board. Unlike an action it is sent once or not at all: a ping that arrives late would only confuse. */
+  point(at: PointAt, id = newActionId()): Promise<Ack> {
+    if (!this.authenticated) return Promise.resolve({ ok: false, reason: "try_again" });
+    return new Promise((resolve) => {
+      const msg: ClientMessage = { t: "point", id, at };
+      this.pending.set(id, { msg, resolve, once: true });
+      this.send(msg);
+    });
+  }
+
   close(): void {
     this.stopped = true;
     if (this.timer) clearTimeout(this.timer);
@@ -145,6 +155,11 @@ export class RoomConnection {
     this.stopHeartbeat();
     if (!this.authenticated) this.failures++;
     this.authenticated = false;
+    for (const [id, p] of this.pending)
+      if (p.once) {
+        this.pending.delete(id);
+        p.resolve({ ok: false, reason: "try_again" });
+      }
     if (this.stopped) return;
     this.setStatus(this.failures >= UNREACHABLE_AFTER_FAILURES ? "unreachable" : "reconnecting");
     const delay = Math.min(10_000, 500 * 2 ** Math.min(this.retry++, 5));

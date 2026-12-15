@@ -2,7 +2,7 @@
  * Bump when the messages or views change shape. A screen still running an older page (opened before a
  * deploy) is told to reload, so it never shows a game it doesn't understand.
  */
-export const PROTOCOL_VERSION = 7;
+export const PROTOCOL_VERSION = 8;
 
 import type { Action, GameEvent, Reason, SeatId } from "./types";
 import type { PrivateView, PublicView } from "./views";
@@ -31,12 +31,21 @@ export type ClientMessage =
   | { t: "sound"; on: boolean }
   /** Board or host: how much the board animates. */
   | { t: "motion"; level: MotionLevel }
+  /** The current player's phone: point at their own token or a property on the board. Answered with an ack. */
+  | { t: "point"; id: string; at: PointAt }
   /** From the board: close this game because the screen is starting a new one. */
   | { t: "closeForNewGame" }
   | { t: "ping" };
 
+/** What a ping points at: the player's own token, or a property's square. ("ping" itself is the connection keep-alive.) */
+export type PointAt = "token" | number;
+/** The least time between two pings from a player. */
+export const POINT_GAP_MS = 2000;
+
 export type ServerError =
   | Reason
+  | "not_property"
+  | "too_fast"
   | "room_not_found"
   | "game_in_progress"
   | "too_many_attempts"
@@ -75,6 +84,8 @@ export type ServerMessage =
   | { t: "sound"; on: boolean }
   /** To the board and every seat: how much the board animates (null: the board's own choice). */
   | { t: "motion"; level: MotionLevel | null }
+  /** To the board only: a player points at their token or a property. Never saved or replayed. */
+  | { t: "pointed"; seat: SeatId; at: PointAt }
   | { t: "pong" };
 
 /** How much the board animates: everything, a simpler version, or nothing. */

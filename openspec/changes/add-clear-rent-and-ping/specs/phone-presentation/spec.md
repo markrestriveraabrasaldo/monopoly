@@ -30,22 +30,22 @@ While a player owes rent they could not afford, their phone SHALL show the rent,
 - **THEN** the panel shows the current amounts again
 
 ### Requirement: Property cards
-Every player's phone SHALL let them open a full card for any property: name, colour, picture, price, owner, every rent step with the current one marked, building cost and what selling a building returns where it applies, mortgage value, and the cost to lift a mortgage. Opening a card SHALL NOT tell anyone else.
+Every player's phone SHALL let them open a full card for each property they own, from Hand and from Properties, which list only their own properties. The card shows: name, colour, picture, price, owner, every rent step with the current one marked, building cost and what selling a building returns where it applies, mortgage value, and the cost to lift a mortgage. Opening a card SHALL NOT tell anyone else.
 
 #### Scenario: Own district
 - **WHEN** a player taps one of their districts that has 2 houses
 - **THEN** the card lists the rent for the land, the full set, 1 to 4 houses and the tower, with 2 houses marked as today's rent
 
 #### Scenario: Station and utility
-- **WHEN** a player opens a station or a utility
+- **WHEN** a player opens a station or a utility they own
 - **THEN** the card shows rent by the number owned, or the dice multiplier with a worked example, and says it cannot be built on
 
-#### Scenario: Someone else's or unowned property
-- **WHEN** a player opens a property they do not own
-- **THEN** the card shows its details and its owner, or that nobody owns it yet, with no buttons to sell or mortgage it
+#### Scenario: Only their own
+- **WHEN** a player opens Properties
+- **THEN** it lists only the properties they own, and nothing about the others
 
 #### Scenario: Mortgaged property
-- **WHEN** a player opens a mortgaged property
+- **WHEN** a player opens one of their mortgaged properties
 - **THEN** the card says it charges no rent until the mortgage is lifted, and what lifting costs
 
 #### Scenario: Small phone

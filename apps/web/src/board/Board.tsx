@@ -1,9 +1,9 @@
-import { manilaContent as C, type PublicView } from "@mte/engine";
+import { manilaContent as C, rentQuote, type PublicView, type RentQuote } from "@mte/engine";
 import { Buildings } from "../components/Buildings";
 import { Fragment, type CSSProperties, type ReactNode } from "react";
 import { SquarePicture, TokenArt, signTilt } from "../art";
 import { textOn } from "../art/palette";
-import { money, setColor, tokenOf } from "../lib/format";
+import { money, rentWords, setColor, tokenOf } from "../lib/format";
 import { cellOf, tokenSpot } from "./geometry";
 
 const KIND_CLASS: Record<string, string> = { start: "corner", detention: "corner", rest: "corner", goToDetention: "corner" };
@@ -35,6 +35,7 @@ function Square({ index, pub }: { index: number; pub: PublicView }) {
   const prop = pub.properties[index];
   const owner = prop?.owner ? pub.players.find((p) => p.id === prop.owner) : undefined;
   const ownerColor = owner ? (tokenOf(owner.token)?.color ?? "#555") : null;
+  const rent = rentQuote(pub.properties, index);
   const style = { gridRow: row, gridColumn: col, "--tilt": `${signTilt(index)}deg` } as CSSProperties;
   return (
     <div
@@ -42,7 +43,7 @@ function Square({ index, pub }: { index: number; pub: PublicView }) {
       style={style}
       data-square={index}
       role="gridcell"
-      aria-label={`${sq.name}${owner ? `, owned by ${owner.nickname}` : ""}${prop?.mortgaged ? ", mortgaged" : ""}`}
+      aria-label={`${sq.name}${owner ? `, owned by ${owner.nickname}` : ""}${prop?.mortgaged ? ", mortgaged" : ""}${owner ? `, ${rentWords(rent)}` : ""}`}
     >
       <SignFace
         square={sq}
@@ -51,13 +52,30 @@ function Square({ index, pub }: { index: number; pub: PublicView }) {
         mortgaged={!!prop?.mortgaged}
         owner={
           owner && ownerColor ? (
-            <span className="owner" style={{ background: ownerColor, color: textOn(ownerColor) }} title={`Owner: ${owner.nickname}`} data-owner={owner.id} aria-hidden="true">
-              {owner.nickname.slice(0, 1).toUpperCase()}
-            </span>
+            <div className="sq-owned">
+              <span className="owner" style={{ background: ownerColor, color: textOn(ownerColor) }} title={`Owner: ${owner.nickname}`} data-owner={owner.id} aria-hidden="true">
+                {owner.nickname.slice(0, 1).toUpperCase()}
+              </span>
+              <RentTag quote={rent} />
+            </div>
           ) : null
         }
       />
     </div>
+  );
+}
+
+/** What landing on an owned square costs now: a short word over the amount, so both stay big enough for a TV. */
+function RentTag({ quote }: { quote: RentQuote }) {
+  const [word, amount] = quote.kind === "amount" ? ["Rent", money(quote.amount)] : quote.kind === "perPip" ? ["Dice", money(quote.multiplier)] : ["No", "rent"];
+  return (
+    <span className="sq-rent" data-rent aria-hidden="true">
+      <span>
+        {word}
+        {quote.kind === "perPip" && <i className="times"> ×</i>}
+      </span>{" "}
+      <strong>{amount}</strong>
+    </span>
   );
 }
 

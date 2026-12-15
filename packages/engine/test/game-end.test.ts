@@ -18,16 +18,83 @@ function inDebtToP2(cash = 1000) {
 }
 
 describe("debt settlement", () => {
-  it("pays automatically once the player raises the money", () => {
+  it("rent waits until the player chooses to pay, and is paid once", () => {
     const g = inDebtToP2(1200);
     g.give("p1", 31, 34); // mortgage values 1600 each
+    g.refuse("p1", { type: "payDebt" }, "not_enough_cash");
     g.do("p1", { type: "mortgage", square: 31, confirmed: true });
-    expect(g.p("p1").debt).not.toBeNull();
     const ev = g.do("p1", { type: "mortgage", square: 34, confirmed: true });
-    expect(ev).toContainEqual({ type: "debtPaid", player: "p1", creditor: "p2", amount: 4340 });
-    expect(g.p("p1").cash).toBe(1200 + 3200 - 4340);
-    expect(g.p("p2").cash).toBe(START + 4340);
+    expect(types(ev)).toEqual(["mortgaged"]);
+    expect(g.p("p1")).toMatchObject({ cash: 4400, debt: { amount: 4340, for: "rent", square: 7 } });
+    expect(g.p("p2").cash).toBe(START);
+    g.refuse("p1", { type: "endTurn" }, "in_debt");
+    g.refuse("p2", { type: "payDebt" }, "not_your_turn");
+    g.refuse(null, { type: "payDebt" });
+    const paid = g.do("p1", { type: "payDebt" });
+    expect(paid).toEqual([{ type: "debtPaid", player: "p1", creditor: "p2", amount: 4340 }]);
+    expect([g.p("p1").cash, g.p("p2").cash]).toEqual([60, START + 4340]);
+    g.refuse("p1", { type: "payDebt" }, "not_in_debt");
     g.do("p1", { type: "endTurn" });
+  });
+
+  it("after paying, doubles still give the player their next roll", () => {
+    const g = started(3);
+    g.give("p2", 8);
+    g.prop(8).level = 5;
+    g.give("p1", 31, 34, 35);
+    g.p("p1").cash = 1200;
+    g.roll(4, 4);
+    for (const square of [31, 34]) g.do("p1", { type: "mortgage", square, confirmed: true });
+    const owed = g.p("p1").debt!.amount;
+    g.p("p1").cash = owed;
+    g.do("p1", { type: "payDebt" });
+    expect(g.p("p1").cash).toBe(0);
+    expect(g.state.turn!.rollOwed).toBe(true);
+    g.roll(1, 2);
+  });
+
+  it("rent the player can afford is still paid on landing", () => {
+    const g = inDebtToP2(4340);
+    expect(g.events).toContainEqual({ type: "rentPaid", from: "p1", to: "p2", square: 7, amount: 4340 });
+    expect(g.p("p1").debt).toBeNull();
+    g.refuse("p1", { type: "payDebt" }, "not_in_debt");
+  });
+
+  it("any other debt is still paid by itself once covered", () => {
+    const g = started(3);
+    const tax = C.squares.find((q) => q.kind === "tax")!;
+    g.setPos("p1", tax.index - 3);
+    g.p("p1").cash = 0;
+    g.give("p1", 31, 34, 35);
+    g.roll(1, 2);
+    expect(g.p("p1").debt).toMatchObject({ creditor: "bank", for: "tax" });
+    const paid = [31, 34, 35].flatMap((square) => (g.p("p1").debt ? g.do("p1", { type: "mortgage", square, confirmed: true }) : []));
+    expect(types(paid)).toContain("debtPaid");
+    expect(g.p("p1").debt).toBeNull();
+  });
+
+  it("a player who holds enough can't declare bankruptcy", () => {
+    const g = inDebtToP2();
+    g.p("p1").cash = 4340;
+    g.refuse("p1", { type: "declareBankruptcy", confirmed: true }, "can_pay");
+    g.p("p1").cash = 4339;
+    g.do("p1", { type: "declareBankruptcy", confirmed: true });
+    expect(g.p("p1").inGame).toBe(false);
+  });
+
+  it.each(["timer", "host"] as const)("the %s pays rent already raised and sells nothing more", (by) => {
+    const g = inDebtToP2();
+    g.give("p1", 12, 13, 15);
+    g.prop(15).level = 1;
+    g.p("p1").cash = 5000;
+    if (by === "timer") g.tick(90_000);
+    else {
+      g.do(null, { type: "disconnect", seat: "p1" });
+      g.do(g.state.host, { type: "skipTurn" });
+    }
+    expect(g.p("p1")).toMatchObject({ inGame: true, cash: 660, debt: null });
+    expect([g.prop(12).mortgaged, g.prop(13).mortgaged, g.prop(15).level]).toEqual([false, false, 1]);
+    expect(g.turnPlayer).toBe("p2");
   });
 
   it("refuses rolling and ending the turn while in debt", () => {

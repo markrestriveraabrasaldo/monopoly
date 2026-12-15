@@ -212,3 +212,43 @@ describe("the room's motion level (game-animation)", () => {
     expect([result.current.motion, result.current.motionChosen]).toEqual(["simple", 2]);
   });
 });
+
+describe("pinging the board (board-ping)", () => {
+  beforeEach(() => {
+    FakeSocket.all = [];
+    vi.useFakeTimers();
+  });
+  afterEach(() => vi.useRealTimers());
+
+  it("sends a ping once, gets its answer, and never sends it again after a reconnect", async () => {
+    const conn = new RoomConnection("room", { seat: "secret" }, factory, "ws://x");
+    const sent = (s: FakeSocket) => s.sent.filter((m) => (m as { t: string }).t === "point") as { id: string; at: unknown }[];
+    await expect(conn.point("token")).resolves.toEqual({ ok: false, reason: "try_again" });
+    const first = FakeSocket.all[0]!;
+    first.open();
+    first.receive({ t: "welcome", role: "seat", seat: "s1" });
+    const answered = conn.point(7);
+    expect(sent(first)).toMatchObject([{ at: 7 }]);
+    first.receive({ t: "ack", id: sent(first)[0]!.id, ok: false, reason: "too_fast" });
+    await expect(answered).resolves.toEqual({ ok: false, reason: "too_fast" });
+    const lost = conn.point("token");
+    first.drop();
+    await expect(lost).resolves.toEqual({ ok: false, reason: "try_again" });
+    vi.advanceTimersByTime(2000);
+    const second = FakeSocket.all[1]!;
+    second.open();
+    second.receive({ t: "welcome", role: "seat", seat: "s1" });
+    expect(sent(second)).toEqual([]);
+    conn.close();
+  });
+
+  it("the board hears each ping, even the same place twice", () => {
+    const { result } = renderHook(() => useRoom("room", { board: "b" }, factory));
+    const ws = FakeSocket.all.at(-1)!;
+    act(() => ws.open());
+    expect(result.current.pointed).toBeNull();
+    act(() => ws.receive({ t: "pointed", seat: "s1", at: 7 }));
+    act(() => ws.receive({ t: "pointed", seat: "s1", at: 7 }));
+    expect(result.current.pointed).toEqual({ seat: "s1", at: 7, n: 2 });
+  });
+});

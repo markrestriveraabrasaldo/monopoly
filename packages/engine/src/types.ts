@@ -167,6 +167,8 @@ export type Action =
   | { type: "counterOffer"; give: Bundle; get: Bundle }
   | { type: "withdrawOffer" }
   // end
+  /** Pays rent the player could not afford on landing, once they have raised enough. */
+  | { type: "payDebt" }
   | { type: "declareBankruptcy"; confirmed?: boolean }
   // session / host
   | { type: "leave"; confirmed?: boolean }
@@ -260,6 +262,7 @@ export type Reason =
   | "not_enough_cash"
   | "in_debt"
   | "not_in_debt"
+  | "can_pay"
   | "not_detained"
   | "no_release_card"
   | "pending_purchase"

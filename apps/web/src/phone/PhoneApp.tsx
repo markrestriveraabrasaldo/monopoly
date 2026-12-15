@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import type { MusicCommand } from "@mte/engine";
 import { ConfirmProvider } from "../components/ConfirmDialog";
 import { formatClock, useCountdown } from "../components/Countdown";
@@ -19,10 +19,10 @@ import { RejoinScreen } from "./RejoinScreen";
 import { GoingOut, PhoneMomentCard, ResultScreen, usePhoneMoment } from "./Moments";
 import { Session } from "./Session";
 import { Trade } from "./Trade";
+import { PropertyCard } from "./PropertyCard";
+import type { Tab } from "./types";
 import { useTurnPulse } from "./useTurnPulse";
 import { Icon } from "../components/Icon";
-
-type Tab = "hand" | "manage" | "trade" | "options";
 
 export function PhoneApp({ roomId, joinSecret, moveCode }: { roomId: string; joinSecret?: string; moveCode?: string }) {
   const hello: Hello | null = useMemo(() => {
@@ -35,6 +35,8 @@ export function PhoneApp({ roomId, joinSecret, moveCode }: { roomId: string; joi
   }, [roomId, joinSecret, moveCode]);
   const room = useRoom(roomId, hello);
   const [tab, setTab] = useState<Tab>("hand");
+  const [card, setCard] = useState<number | null>(null);
+  const closeCard = useCallback(() => setCard(null), []);
   const [joinError, setJoinError] = useState<string | null>(null);
 
   // A new seat secret (after joining or moving phones) is saved on this device only.
@@ -133,7 +135,7 @@ export function PhoneApp({ roomId, joinSecret, moveCode }: { roomId: string; joi
   }
 
   const me = pub.players.find((p) => p.id === priv.seat);
-  const props = { pub, priv, act };
+  const props = { pub, priv, act, point: room.conn.point.bind(room.conn), openCard: setCard, goTo: setTab };
   // The result and going-out screens fill the phone, with nothing above them.
   const fullScreen = (pub.phase === "ended" && pub.endReason !== "newGame") || (pub.phase === "playing" && !!me && !me.inGame);
   return (
@@ -203,6 +205,7 @@ export function PhoneApp({ roomId, joinSecret, moveCode }: { roomId: string; joi
                 </button>
               ))}
             </nav>
+            {card !== null && <PropertyCard index={card} {...props} onClose={closeCard} />}
           </>
         )}
       </main>

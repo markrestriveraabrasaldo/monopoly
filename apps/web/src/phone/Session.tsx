@@ -6,6 +6,7 @@ import { useConfirm } from "../components/ConfirmDialog";
 import { Qr } from "../components/Qr";
 import { moveLink } from "../lib/routes";
 import type { PhoneProps } from "./types";
+import { reasonText } from "../lib/format";
 import { useAction } from "./useAction";
 import { Icon } from "../components/Icon";
 
@@ -44,7 +45,9 @@ export function Session({ pub, priv, act, roomId, transfer, requestTransfer, ori
   const current = pub.players.find((p) => p.id === turn?.player);
   const [showTransfer, setShowTransfer] = useState(false);
   // A player can owe money off their own turn too (the fee on inherited mortgaged properties).
-  const inDebt = pub.players.find((p) => p.id === priv.seat)?.debt != null;
+  const debt = pub.players.find((p) => p.id === priv.seat)?.debt ?? null;
+  const inDebt = debt !== null;
+  const canPay = debt?.for === "rent" && priv.cash >= debt.amount;
   const others = pub.players.filter((p) => p.inGame && p.id !== priv.seat);
 
   return (
@@ -182,7 +185,8 @@ export function Session({ pub, priv, act, roomId, transfer, requestTransfer, ori
       )}
       <h2>You</h2>
       <div className="settings-card you-actions">
-        {inDebt && (
+        {canPay && <p className="setting-hint">{reasonText("can_pay")} Press Pay rent in Hand.</p>}
+        {inDebt && !canPay && (
           <button
             type="button"
             className="danger"

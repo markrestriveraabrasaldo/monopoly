@@ -18,6 +18,7 @@ import { joinLink } from "../lib/routes";
 import { useRoom } from "../lib/useRoom";
 import { Celebration, MomentLayer, Nudge, TopFlags } from "./Moments";
 import { Board } from "./Board";
+import { PingLayer } from "./PingLayer";
 import { History, useHistory } from "./History";
 import { ScreenCheck } from "./ScreenCheck";
 import { PlayerList } from "./PlayerList";
@@ -118,6 +119,7 @@ export function BoardApp({ roomId, boardSecret, joinSecret, origin = location.or
           overlay={
             <>
               <MomentLayer shown={shown} level={anim.level} />
+              {pub.phase === "playing" && <PingLayer ping={room.pointed} pub={pub} onPing={anim.honk} />}
               {nudge && !shown.moment && (
                 <Nudge text={nudge} name={nameOf(latestPub)(latestPub.turn?.player ?? null)} />
               )}

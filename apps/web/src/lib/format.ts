@@ -1,6 +1,10 @@
-import { manilaContent as C, MAX_DETENTION_ATTEMPTS, transferFee, type DebtFor, type GameEvent, type PublicView, type SeatId } from "@mte/engine";
+import { manilaContent as C, MAX_DETENTION_ATTEMPTS, transferFee, type DebtFor, type GameEvent, type PublicView, type RentQuote, type SeatId } from "@mte/engine";
 
 export const money = (n: number): string => `${C.currency}${n.toLocaleString("en-PH")}`;
+
+/** The rent in words, for screen readers and the property card. */
+export const rentWords = (q: RentQuote): string =>
+  q.kind === "amount" ? `rent ${money(q.amount)}` : q.kind === "perPip" ? `rent is the dice total × ${money(q.multiplier)}` : "no rent";
 
 export const squareName = (i: number): string => C.squares[i]?.name ?? `Square ${i}`;
 
@@ -416,6 +420,10 @@ export const REASON_TEXT: Record<string, string> = {
   not_enough_players: "You need at least 2 players to start.",
   not_enough_cash: "You don't have enough cash.",
   in_debt: "Pay what you owe first.",
+  not_in_debt: "You don't owe anything now.",
+  can_pay: "You have enough to pay the rent, so you can't declare bankruptcy.",
+  not_property: "Only properties can be shown on the board.",
+  too_fast: "Wait a moment before you ping again.",
   roll_owed: "You still have a roll to make.",
   pending_purchase: "Decide whether to buy first.",
   incomplete_set: "You need the whole colour set first.",

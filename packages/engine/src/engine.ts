@@ -118,11 +118,6 @@ function setHasBuildings(s: GameState, i: number): boolean {
   return !!members && members.some((m) => s.properties[m]!.level > 0);
 }
 
-function ownsWholeSet(s: GameState, owner: SeatId, i: number): boolean {
-  const members = setOf(i);
-  return !!members && members.every((m) => s.properties[m]!.owner === owner);
-}
-
 function buildingCost(i: number): number {
   const sq = C.squares[i];
   if (sq?.kind !== "district") return 0;
@@ -163,18 +158,27 @@ export function netWorth(s: GameState, id: SeatId): number {
   return total;
 }
 
-export function rentFor(s: GameState, i: number, diceTotal: number): number {
-  const sq = ownable(i);
-  const prop = s.properties[i]!;
-  const owner = prop.owner;
-  if (!owner || prop.mortgaged) return 0;
+/** What landing on a property costs now, from public ownership alone: an amount, or the dice total times a number. */
+export type RentQuote = { kind: "amount"; amount: number } | { kind: "perPip"; multiplier: number } | { kind: "none" };
+
+/** The one place rent is worked out, so the rent the screens show is the rent the game charges. */
+export function rentQuote(properties: GameState["properties"], i: number): RentQuote {
+  const sq = C.squares[i];
+  const prop = properties[i];
+  if (!isOwnable(sq) || !prop?.owner || prop.mortgaged) return { kind: "none" };
+  const owns = (q: number) => properties[q]?.owner === prop.owner;
   if (sq.kind === "district") {
-    if (prop.level > 0) return sq.rent[prop.level]!;
-    return ownsWholeSet(s, owner, i) ? sq.rent[0] * 2 : sq.rent[0];
+    if (prop.level > 0) return { kind: "amount", amount: sq.rent[prop.level]! };
+    return { kind: "amount", amount: setMembers(sq.set).every(owns) ? sq.rent[0] * 2 : sq.rent[0] };
   }
-  const sameKind = C.squares.filter((q) => q.kind === sq.kind && s.properties[q.index]!.owner === owner).length;
-  if (sq.kind === "transit") return C.transitRent[sameKind - 1]!;
-  return diceTotal * C.utilityMultiplier[sameKind - 1]!;
+  const sameKind = C.squares.filter((q) => q.kind === sq.kind && owns(q.index)).length;
+  if (sq.kind === "transit") return { kind: "amount", amount: C.transitRent[sameKind - 1]! };
+  return { kind: "perPip", multiplier: C.utilityMultiplier[sameKind - 1]! };
+}
+
+export function rentFor(s: GameState, i: number, diceTotal: number): number {
+  const q = rentQuote(s.properties, i);
+  return q.kind === "amount" ? q.amount : q.kind === "perPip" ? diceTotal * q.multiplier : 0;
 }
 
 function inGamePlayers(s: GameState): Player[] {
@@ -489,11 +493,22 @@ function charge(
   return false;
 }
 
-/** After a sale, mortgage or trade: pays the player's debt automatically once cash covers it. */
+/**
+ * After a sale, mortgage or trade: pays the player's debt automatically once cash covers it. Rent is the
+ * exception: it waits until the player chooses to pay it, so they can keep raising money first.
+ */
 function settleDebtIfCovered(s: GameState, p: Player, events: GameEvent[], random: () => number): void {
+  if (!p.debt || p.debt.for === "rent") return;
+  payDebtNow(s, p, events, random);
+}
+
+/** True while a player owes rent and already holds enough to pay it. */
+const canPayRent = (p: Player, cash = p.cash): boolean => p.debt?.for === "rent" && cash >= p.debt.amount;
+
+/** Pays what the player owes, if their cash covers it, and carries on with the turn. */
+function payDebtNow(s: GameState, p: Player, events: GameEvent[], random: () => number): void {
   const debt = p.debt;
-  if (!debt) return;
-  if (p.cash < debt.amount) return;
+  if (!debt || p.cash < debt.amount) return;
   p.cash -= debt.amount;
   if (debt.creditor !== "bank") player(s, debt.creditor).cash += debt.amount;
   p.debt = null;
@@ -545,7 +560,7 @@ function autoFinishTurn(s: GameState, by: "timer" | "host", events: GameEvent[],
   for (let guard = 0; guard < 50 && s.turn === t && s.phase === "playing"; guard++) {
     if (p.debt) {
       liquidate(s, p, events);
-      if (p.cash >= p.debt.amount) settleDebtIfCovered(s, p, events, random);
+      if (p.cash >= p.debt.amount) payDebtNow(s, p, events, random);
       else goOut(s, p, "bankrupt", p.debt.creditor, events);
     } else if (t.pendingBuy !== null) {
       events.push({ type: "declined", player: p.id, square: t.pendingBuy });
@@ -706,7 +721,9 @@ function executeOffer(s: GameState, events: GameEvent[], random: () => number): 
   const bFee = feeFor(o.give.properties);
   const aCashAfter = a.cash - o.give.cash + o.get.cash;
   const bCashAfter = b.cash - o.get.cash + o.give.cash;
-  if (!ok || aCashAfter < aFee || bCashAfter < bFee) {
+  // Rent money already raised can't be traded away. It closes like any trade that can't go through, so the other player learns nothing.
+  const dodges = (p: Player, left: number) => canPayRent(p) && !canPayRent(p, left);
+  if (!ok || aCashAfter < aFee || bCashAfter < bFee || dodges(a, aCashAfter - aFee) || dodges(b, bCashAfter - bFee)) {
     cancelOffer(s, "failed", events);
     return;
   }
@@ -1085,10 +1102,17 @@ const HANDLERS: Handlers = {
   },
 
   // ---- end
+  payDebt(s, _a, ctx, events) {
+    const p = requireTurnOrDebt(s, ctx);
+    if (!p.debt) refuse("not_in_debt");
+    if (p.cash < p.debt.amount) refuse("not_enough_cash");
+    payDebtNow(s, p, events, ctx.random);
+  },
   declareBankruptcy(s, a, ctx, events) {
     const p = requireTurnOrDebt(s, ctx);
     const debt = p.debt;
     if (!debt) refuse("not_in_debt");
+    if (canPayRent(p)) refuse("can_pay");
     requireConfirmed(a);
     goOut(s, p, "bankrupt", debt.creditor, events);
   },
