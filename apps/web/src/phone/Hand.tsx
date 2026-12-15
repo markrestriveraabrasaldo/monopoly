@@ -8,13 +8,15 @@ import { useReducedMotion } from "../lib/useReducedMotion";
 import { CashCounter } from "./CashCounter";
 import { GameButton } from "./GameButton";
 import type { PhoneProps } from "./types";
+import { PingButton } from "./PingButton";
+import { owesRent, RentDue } from "./RentDue";
 import { useAction } from "./useAction";
 
 /** How long the phone shakes the dice before showing a roll it made itself. */
 export const DICE_REVEAL_MS = 1200;
 
 /** Own cash, properties, held cards and the turn actions. */
-export function Hand({ pub, priv, act }: PhoneProps) {
+export function Hand({ pub, priv, act, point, openCard, goTo }: PhoneProps) {
   const confirm = useConfirm();
   const { run, busy, error, setError } = useAction(act);
   const reduce = useReducedMotion();
@@ -55,6 +57,7 @@ export function Hand({ pub, priv, act }: PhoneProps) {
     !turn?.rolled || turn.rollOwed ? "Roll the dice first." : turn.pendingBuy !== null ? "Decide whether to buy first." : turn.debt !== null ? "Pay what you owe first." : null,
   );
 
+  const rentDue = owesRent(pub, priv.seat);
   const hint = nextStep(pub, priv.seat, priv.releaseCards.length);
   const opening = openingLine(pub, priv.seat);
   const tryNo = detentionTry(pub, priv.seat);
@@ -64,7 +67,8 @@ export function Hand({ pub, priv, act }: PhoneProps) {
       <CashCounter value={priv.cash} />
       <p className={`turn-line${myTurn ? " mine" : ""}`}>{myTurn ? "It's your turn." : turn ? `${name(turn.player)}'s turn` : ""}</p>
       {opening && <p className="opening-line">{opening}</p>}
-      {hint && (
+      <RentDue pub={pub} priv={priv} act={act} goTo={goTo} />
+      {hint && !rentDue && (
         <p className={`next-step${myTurn ? " mine" : ""}`} role="status" aria-label="What you can do now">
           {hint}
         </p>
@@ -120,8 +124,10 @@ export function Hand({ pub, priv, act }: PhoneProps) {
           {error}
         </p>
       )}
+      <PingButton at="token" label="Find my token on the board" pub={pub} priv={priv} point={point} />
       <h3>Your properties</h3>
-      <OwnedSigns owned={owned} />
+      {owned.length > 0 && openCard && <p className="muted">Tap one for its rent and prices.</p>}
+      <OwnedSigns owned={owned} onOpen={openCard} />
       {priv.releaseCards.length > 0 && (
         <>
           <h3>Cards you hold</h3>
@@ -139,7 +145,7 @@ export function Hand({ pub, priv, act }: PhoneProps) {
 type Owned = { index: number; level: number; mortgaged: boolean };
 
 /** The player's properties as little route signs. A new one gets a SOLD stamp; a new building pops on. */
-export function OwnedSigns({ owned }: { owned: Owned[] }) {
+export function OwnedSigns({ owned, onOpen }: { owned: Owned[]; onOpen?: (square: number) => void }) {
   const seen = useRef<Map<number, number> | null>(null);
   const [fresh, setFresh] = useState<{ bought: number[]; built: number[] }>({ bought: [], built: [] });
   const key = owned.map((o) => `${o.index}:${o.level}`).join(",");
@@ -173,6 +179,7 @@ export function OwnedSigns({ owned }: { owned: Owned[] }) {
               )}
               {p.mortgaged && <span className="tag warn">mortgaged</span>}
             </div>
+            {onOpen && <button type="button" className="sign-open" aria-label={`${squareName(p.index)} details`} onClick={() => onOpen(p.index)} />}
           </li>
         );
       })}

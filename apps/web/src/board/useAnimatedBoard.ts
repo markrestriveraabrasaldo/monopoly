@@ -34,6 +34,8 @@ export interface AnimatedBoard {
   /** The browser is holding sound back until someone taps the board. */
   soundBlocked: boolean;
   unlockSound: () => void;
+  /** A jeepney horn, for a ping. */
+  honk: () => void;
 }
 
 /** Feeds each state from the server through the animator, and plays sound for the steps that run. */
@@ -146,5 +148,7 @@ export function useAnimatedBoard(snap: RoomSnapshot | null, soundOn: boolean | n
   const busy = useCallback(() => stageRef.current?.busy ?? false, []);
   const ignoreFrames = useCallback((on: boolean) => void (ignoring.current = on), []);
 
-  return { rootRef, shown, level, setLevel, trimmed, reason, smoothness, busy, ignoreFrames, slowNotice, soundBlocked, unlockSound };
+  const honk = useCallback(() => void sfx.play("turn"), [sfx]);
+
+  return { rootRef, shown, level, setLevel, trimmed, reason, smoothness, busy, ignoreFrames, slowNotice, soundBlocked, unlockSound, honk };
 }

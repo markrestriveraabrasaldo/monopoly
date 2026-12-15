@@ -97,7 +97,8 @@ describe("a player raising the rent (phone-presentation, other screens)", () => 
         c.msgs.map((m) => {
           if (m.t !== "state") return m;
           const { properties, clocks, ...pub } = m.public;
-          void properties, clocks;
+          void properties;
+          void clocks;
           return { pub, private: m.private, events: m.events.map((e) => ({ ...e, square: 0 })) };
         });
       await settle();

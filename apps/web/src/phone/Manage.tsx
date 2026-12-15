@@ -2,10 +2,11 @@ import { manilaContent as C, liftCost } from "@mte/engine";
 import { useConfirm } from "../components/ConfirmDialog";
 import { money, setColor, squareName } from "../lib/format";
 import type { PhoneProps } from "./types";
+import { RentDue } from "./RentDue";
 import { useAction } from "./useAction";
 
 /** Build, sell, mortgage and lift on the player's own properties. The engine checks every rule. */
-export function Manage({ pub, priv, act }: PhoneProps) {
+export function Manage({ pub, priv, act, openCard }: PhoneProps) {
   const confirm = useConfirm();
   const { run, busy, error } = useAction(act);
   const disabled = busy || pub.paused || pub.phase !== "playing";
@@ -25,6 +26,7 @@ export function Manage({ pub, priv, act }: PhoneProps) {
 
   return (
     <section className="panel" aria-label="Manage properties">
+      <RentDue pub={pub} priv={priv} act={act} />
       <h2>Manage properties</h2>
       {owned.length === 0 && <p className="muted">You don't own any properties yet.</p>}
       <ul className="manage">
@@ -36,6 +38,11 @@ export function Manage({ pub, priv, act }: PhoneProps) {
                 <span className="swatch" style={{ background: setColor(p.index) ?? "#888" }} />
                 <strong>{squareName(p.index)}</strong> {p.mortgaged && <span className="tag warn">mortgaged</span>}
                 {p.level > 0 && <span className="tag">level {p.level}</span>}
+                {openCard && (
+                  <button type="button" className="details" aria-label={`${squareName(p.index)} details`} onClick={() => openCard(p.index)}>
+                    Details
+                  </button>
+                )}
               </div>
               <div className="row small">
                 {cost !== null && !p.mortgaged && (
@@ -51,7 +58,7 @@ export function Manage({ pub, priv, act }: PhoneProps) {
                       Build ({money(cost)})
                     </button>
                     <button type="button" disabled={disabled || p.level === 0} onClick={() => run({ type: "sellBuilding", square: p.index })}>
-                      Sell building
+                      Sell building <span className="gain">(+{money(cost / 2)})</span>
                     </button>
                   </>
                 )}
@@ -69,7 +76,7 @@ export function Manage({ pub, priv, act }: PhoneProps) {
                         await run({ type: "mortgage", square: p.index, confirmed: true });
                     }}
                   >
-                    Mortgage
+                    Mortgage <span className="gain">(+{money(mortgageValue(p.index))})</span>
                   </button>
                 ) : (
                   <button type="button" disabled={disabled} onClick={() => run({ type: "liftMortgage", square: p.index })}>

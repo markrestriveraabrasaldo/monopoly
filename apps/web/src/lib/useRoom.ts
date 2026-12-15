@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import type { MotionLevel, MusicCommand, NowPlaying, SeatId, ServerError, ServerMessage } from "@mte/engine";
+import type { MotionLevel, MusicCommand, NowPlaying, PointAt, SeatId, ServerError, ServerMessage } from "@mte/engine";
 import { RoomConnection, type ConnectionStatus, type Hello, type RoomSnapshot, type SocketFactory } from "./net";
 
 export interface RejoinRequest {
@@ -36,6 +36,8 @@ export interface RoomHandle {
   musicCommand: { cmd: MusicCommand; n: number } | null;
   /** On the host's phone: what the board's playlist plays now. */
   nowPlaying: NowPlaying | null;
+  /** On the board: the last place a player pointed at, numbered so the same place twice is seen twice. */
+  pointed: { seat: SeatId; at: PointAt; n: number } | null;
 }
 
 /** Opens (and owns) one room connection for the lifetime of the component. */
@@ -59,6 +61,7 @@ export function useRoom(roomId: string, hello: Hello | null, factory?: SocketFac
   const motionSaved = useRef<{ next: boolean; known: MotionLevel | null | undefined }>({ next: false, known: undefined });
   const [musicCommand, setMusicCommand] = useState<RoomHandle["musicCommand"]>(null);
   const [nowPlaying, setNowPlaying] = useState<NowPlaying | null>(null);
+  const [pointed, setPointed] = useState<RoomHandle["pointed"]>(null);
   const helloRef = useRef(hello);
 
   useEffect(() => {
@@ -118,6 +121,9 @@ export function useRoom(roomId: string, hello: Hello | null, factory?: SocketFac
           case "nowPlaying":
             setNowPlaying({ title: m.title, artist: m.artist, playing: m.playing, needsTap: m.needsTap });
             return;
+          case "pointed":
+            setPointed((p) => ({ seat: m.seat, at: m.at, n: (p?.n ?? 0) + 1 }));
+            return;
           case "rejoinClosed":
             setRejoinRequests((xs) => xs.filter((x) => x.requestId !== m.requestId));
             return;
@@ -133,5 +139,5 @@ export function useRoom(roomId: string, hello: Hello | null, factory?: SocketFac
     };
   }, [roomId, factory]);
 
-  return { conn, snap, status, role, seat, fatal, lastError, messages, rejoinOptions, rejoinPending, rejoinRequests, sound, music, motion, motionChosen, musicCommand, nowPlaying };
+  return { conn, snap, status, role, seat, fatal, lastError, messages, rejoinOptions, rejoinPending, rejoinRequests, sound, music, motion, motionChosen, musicCommand, nowPlaying, pointed };
 }

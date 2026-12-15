@@ -118,11 +118,6 @@ function setHasBuildings(s: GameState, i: number): boolean {
   return !!members && members.some((m) => s.properties[m]!.level > 0);
 }
 
-function ownsWholeSet(s: GameState, owner: SeatId, i: number): boolean {
-  const members = setOf(i);
-  return !!members && members.every((m) => s.properties[m]!.owner === owner);
-}
-
 function buildingCost(i: number): number {
   const sq = C.squares[i];
   if (sq?.kind !== "district") return 0;

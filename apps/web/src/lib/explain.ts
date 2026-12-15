@@ -39,7 +39,10 @@ export function nextStep(pub: PublicView, seat: SeatId, releaseCards = 0): strin
   if (t.player !== seat)
     return `While you wait, you can manage your properties or offer ${name(t.player)} a trade.`;
 
-  if (t.debt) return `You owe ${money(t.debt.amount)} to ${name(t.debt.creditor)}. Sell buildings, mortgage or trade to raise it, or declare bankruptcy.`;
+  if (t.debt)
+    return `You owe ${money(t.debt.amount)} to ${name(t.debt.creditor)}. Sell buildings, mortgage or trade to raise it, or declare bankruptcy. ${
+      t.debt.for === "rent" ? "When you have enough, press Pay rent." : "It is paid by itself as soon as you have enough."
+    }`;
   const tryNo = detentionTry(pub, seat);
   if (tryNo !== null && !t.rolled) {
     const pay = `pay ${money(C.releaseFee)}${releaseCards > 0 ? " or use your release card" : ""}`;
