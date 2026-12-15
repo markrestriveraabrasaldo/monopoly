@@ -62,4 +62,4 @@ New meta fields default to `{ playing: false, lang: "en", tips: true }`. `PROTOC
 
 ## Open Questions
 
-None. The script's exact wording will be drafted in English and formal Tagalog and shown to the owner before the audio is generated (task 2.2).
+None. The owner approved the script on 2026-12-15 and asked for the latest changes to be in it: rolling for who goes first, the rent on each square, property details, the ping and Pay rent.

@@ -21,7 +21,7 @@ export function TutorialCard({ t, isHost, send }: { t: TutorialState; isHost: bo
           {t.paused ? "Paused at" : "Now playing"} chapter {t.chapter + 1} of {CHAPTERS.length}: {chapter.title.en}
         </p>
       ) : (
-        <p className="muted">A 4-minute guided tour on the TV, with a voice, for anyone new to the game.</p>
+        <p className="muted">A guided tour on the TV, 4 to 5 minutes long, with a voice, for anyone new to the game.</p>
       )}
       {tab !== undefined && (
         <nav className="tabs tutorial-tabs" aria-label="Phone sections in the tutorial">

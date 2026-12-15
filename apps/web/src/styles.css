@@ -896,6 +896,12 @@ p.setting-hint { margin: 0.2rem 0 0.5rem; }
 .dp-head { margin: 0; font-family: var(--display); color: var(--ink); font-size: clamp(12px, 1.15vw, 28px); }
 .dp-prop { width: 90%; display: flex; align-items: center; gap: 0.5vw; border: 0.18vw solid var(--ink); border-radius: 0.6vw; overflow: hidden; font-weight: 800; font-size: clamp(11px, 1vw, 24px); background: #fff; color: var(--ink); }
 .dp-prop i { align-self: stretch; width: 1vw; min-height: 2vw; background: #5bb0dc; border-right: 0.18vw solid var(--ink); }
+.dp-prop em { margin-left: auto; padding-right: 0.4vw; font-style: normal; font-size: 0.75em; text-decoration: underline; }
+.dp-sum { margin: 0; width: 90%; display: flex; justify-content: space-between; font-weight: 700; font-size: clamp(11px, 0.95vw, 24px); color: var(--ink); }
+.dp-sum.gap { color: var(--red); }
+/* In the tour the spotlight already dims the board, and the example ping stays still while the voice explains it. */
+.tutorial-page .ping-square { box-shadow: none; }
+.tutorial-page .ping-square, .tutorial-page .ping-plate { animation: none; }
 .dp-btn.primary { background: var(--yellow); }
 .dp-tabs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.3vw; }
 .dp-tab { text-align: center; font-family: var(--sign); text-transform: uppercase; font-size: clamp(8px, 0.62vw, 16px); color: var(--cream); border: 0.15vw solid var(--cream); border-radius: 0.5vw; padding: 0.35vw 0.1vw; background: var(--teal-dark); }

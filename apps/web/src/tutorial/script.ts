@@ -7,6 +7,8 @@
 
 export type Lang = "en" | "tl";
 export type PhoneTab = "hand" | "manage" | "trade" | "options";
+/** What the drawn phone shows when it is not just the tab's usual screen: rent still short, or enough to pay it. */
+export type PhoneView = "short" | "ready";
 
 /** What a step lights up. */
 export type Target =
@@ -18,7 +20,9 @@ export type Target =
   | { kind: "clock" }
   | { kind: "history" }
   | { kind: "board" }
-  | { kind: "phone"; tab: PhoneTab | null };
+  /** The example player's ping: their square and the sign that points at it. */
+  | { kind: "ping" }
+  | { kind: "phone"; tab: PhoneTab | null; view?: PhoneView };
 
 export interface Line {
   id: string;
@@ -41,7 +45,7 @@ export interface Tip extends Line {
 }
 
 const sq = (index: number): Target => ({ kind: "square", index });
-const phone = (tab: PhoneTab | null): Target => ({ kind: "phone", tab });
+const phone = (tab: PhoneTab | null, view?: PhoneView): Target => (view ? { kind: "phone", tab, view } : { kind: "phone", tab });
 
 export const CHAPTERS: Chapter[] = [
   {
@@ -87,8 +91,8 @@ export const CHAPTERS: Chapter[] = [
       {
         id: "phone-3",
         target: phone("manage"),
-        en: "Properties lists what you own. Here you build houses, sell them, and mortgage places for cash.",
-        tl: "Nakalista sa Properties ang inyong mga pag-aari. Dito kayo nagtatayo ng mga bahay, nagbebenta ng mga ito, at nagsasangla ng mga lugar kapalit ng pera.",
+        en: "Properties lists what you own. Here you build houses, sell them, and mortgage places for cash. Tap Details to see a place's full card, with its price and every rent.",
+        tl: "Nakalista sa Properties ang inyong mga pag-aari. Dito kayo nagtatayo ng mga bahay, nagbebenta ng mga ito, at nagsasangla ng mga lugar kapalit ng pera. Pindutin ang Details upang makita ang buong kard ng isang lugar, kasama ang presyo at ang lahat ng upa nito.",
       },
       {
         id: "phone-4",
@@ -111,8 +115,8 @@ export const CHAPTERS: Chapter[] = [
       {
         id: "turn-1",
         target: { kind: "dice" },
-        en: "On your turn, tap Roll dice. Your vehicle moves that many squares around the board.",
-        tl: "Sa inyong tira, pindutin ang Roll dice. Uusad ang inyong sasakyan nang ganoong karaming parisukat sa board.",
+        en: "First, everyone rolls to see who goes first, and ties roll again. Then, on your turn, tap Roll dice, and your vehicle moves that many squares.",
+        tl: "Una, titira ang lahat upang malaman kung sino ang mauuna, at titirang muli ang mga magkapareho. Pagkatapos, sa inyong tira, pindutin ang Roll dice, at uusad ang inyong sasakyan nang ganoong karaming parisukat.",
       },
       {
         id: "turn-2",
@@ -125,6 +129,12 @@ export const CHAPTERS: Chapter[] = [
         target: sq(0),
         en: "Every time you pass Kilometer Zero, you collect two thousand pesos.",
         tl: "Tuwing lalampas kayo sa Kilometer Zero, tatanggap kayo ng dalawang libong piso.",
+      },
+      {
+        id: "turn-5",
+        target: { kind: "ping" },
+        en: "Cannot find your vehicle? On your turn, tap Find my token, and the board points at it. On a place's card, Show on board points at that place.",
+        tl: "Hindi ninyo makita ang inyong sasakyan? Sa inyong tira, pindutin ang Find my token, at ituturo ito ng board. Sa kard ng isang lugar, ituturo naman ng Show on board ang lugar na iyon.",
       },
       {
         id: "turn-4",
@@ -147,8 +157,8 @@ export const CHAPTERS: Chapter[] = [
       {
         id: "property-2",
         target: sq(7),
-        en: "Once it is yours, it shows your badge. Anyone else who lands here pays you rent.",
-        tl: "Kapag sa inyo na ito, makikita rito ang inyong tsapa. Ang sinumang ibang tumapak dito ay magbabayad sa inyo ng upa.",
+        en: "Once it is yours, the square shows your badge and its rent right now. Anyone else who lands here pays you that rent.",
+        tl: "Kapag sa inyo na ito, makikita sa parisukat ang inyong tsapa at ang kasalukuyang upa nito. Ang sinumang ibang tumapak dito ay magbabayad sa inyo ng upang iyon.",
       },
       {
         id: "property-3",
@@ -206,15 +216,21 @@ export const CHAPTERS: Chapter[] = [
     steps: [
       {
         id: "money-1",
-        target: phone("manage"),
-        en: "If you owe more cash than you have, the game waits while you raise it on the Properties tab.",
-        tl: "Kapag higit ang inyong utang kaysa sa inyong pera, maghihintay ang laro habang nag-iipon kayo sa Properties.",
+        target: phone("manage", "short"),
+        en: "If your rent is more than your cash, the game waits while you raise it. Your phone shows how much you still need.",
+        tl: "Kapag higit ang upa kaysa sa inyong pera, maghihintay ang laro habang nag-iipon kayo. Ipinapakita ng inyong telepono kung magkano pa ang kulang.",
       },
       {
         id: "money-2",
         target: phone("manage"),
         en: "Sell buildings back for half their cost, or mortgage a place for half its price. A mortgaged place earns no rent until you lift the mortgage.",
         tl: "Ibenta ang mga gusali sa kalahati ng halaga nito, o isangla ang isang lugar sa kalahati ng presyo nito. Ang nakasanglang lugar ay walang upa hanggang tubusin ninyo ito.",
+      },
+      {
+        id: "money-4",
+        target: phone("hand", "ready"),
+        en: "When you have enough for the rent, your phone shows Pay rent, and how much you will have left. Tap it when you are ready.",
+        tl: "Kapag sapat na ang inyong pera para sa upa, lilitaw sa inyong telepono ang Pay rent at kung magkano ang matitira sa inyo. Pindutin ito kapag handa na kayo.",
       },
       {
         id: "money-3",
@@ -297,8 +313,8 @@ export const TIPS: Tip[] = [
   {
     id: "debt",
     target: { kind: "placard" },
-    en: "Not enough cash. Sell buildings or mortgage places on the Properties tab to pay what you owe.",
-    tl: "Kulang ang pera. Magbenta ng gusali o magsangla ng lugar sa Properties upang mabayaran ang utang.",
+    en: "Not enough cash. Sell buildings or mortgage places on the Properties tab. If you owe rent, tap Pay rent when you are ready.",
+    tl: "Kulang ang pera. Magbenta ng gusali o magsangla ng lugar sa Properties. Kung upa ang utang, pindutin ang Pay rent kapag handa na kayo.",
   },
   {
     id: "offer",

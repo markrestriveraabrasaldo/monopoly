@@ -45,6 +45,12 @@ function voices(...results: ("ok" | "blocked" | "fail")[]) {
 
 const playing = (over: Partial<TutorialState> = {}): TutorialState => ({ ...TUTORIAL_DEFAULT, playing: true, ...over });
 
+/** The tour at the line with this id. */
+function stepOf(id: string): TutorialState {
+  const chapter = CHAPTERS.findIndex((c) => c.steps.some((l) => l.id === id));
+  return playing({ chapter, step: CHAPTERS[chapter]!.steps.findIndex((l) => l.id === id) });
+}
+
 describe("the script (add-voice-tutorial 2.1)", () => {
   it("has 8 chapters in order with the room's step counts, and the 5 tips", () => {
     expect(CHAPTERS.map((c) => c.id)).toEqual(["goal", "phone", "turn", "property", "special", "money", "trade", "end"]);
@@ -64,17 +70,36 @@ describe("the script (add-voice-tutorial 2.1)", () => {
   });
 
   it("Tagalog keeps the game's own words as they are on screen", () => {
-    const words = ["Presinto", "Suerte", "Tsismis", "Kilometer Zero", "Huli Ka!", "Roll dice", "End turn", "Buy", "Hand", "Properties", "Trade", "Options", "Luneta Rest Stop", "Sampaloc"];
+    const words = ["Presinto", "Suerte", "Tsismis", "Kilometer Zero", "Huli Ka!", "Roll dice", "End turn", "Buy", "Hand", "Properties", "Trade", "Options", "Luneta Rest Stop", "Sampaloc", "Pay rent", "Find my token", "Show on board", "Details"];
     for (const l of allLines()) for (const w of words) if (l.en.includes(w)) expect(l.tl, `${l.id}: ${w}`).toContain(w);
   });
 
   it("every target is on the tutorial board, and the phone tabs are on the drawn phone", () => {
     const { container } = render(<TutorialBoard t={playing()} sound={false} onStep={() => {}} />);
     const phone = render(<DrawnPhone tab={null} lang="en" />).container;
+    const ping = render(<TutorialBoard t={stepOf("turn-5")} sound={false} onStep={() => {}} />).container;
     for (const l of allLines()) {
-      const root = l.target.kind === "phone" ? phone : container;
+      const root = l.target.kind === "phone" ? phone : l.target.kind === "ping" ? ping : container;
       for (const sel of targetSelectors(l.target)) expect(root.querySelector(sel), `${l.id}: ${sel}`).not.toBeNull();
     }
+  });
+
+  it("the ping line shows the example player's ping, and it stays while the voice explains it", () => {
+    vi.useFakeTimers();
+    render(<TutorialBoard t={stepOf("turn-5")} sound={false} onStep={() => {}} />);
+    act(() => void vi.advanceTimersByTime(4000));
+    expect(document.querySelector(".ping-plate")?.textContent).toContain("Lito is here");
+    expect(document.querySelector('[data-ping="token"]')).not.toBeNull();
+  });
+
+  it("the rent lines show the phone short of the rent, then ready to pay it", () => {
+    const { rerender } = render(<TutorialBoard t={stepOf("money-1")} sound={false} onStep={() => {}} />);
+    const phone = () => document.querySelector("[data-tutorial-phone]")!;
+    expect(phone().textContent).toContain("Still needed ₱700");
+    expect(phone().textContent).not.toContain("Pay rent");
+    rerender(<TutorialBoard t={stepOf("money-4")} sound={false} onStep={() => {}} />);
+    expect(phone().textContent).toContain("Left after paying ₱150");
+    expect(phone().textContent).toContain("Pay rent ₱1,200");
   });
 
   it("works out the next step, across chapters and past the end", () => {
@@ -441,6 +466,6 @@ describe("the example board matches what the line says", () => {
   });
   it("draws the Properties screen when that tab is lit", () => {
     const { container } = render(<DrawnPhone tab="manage" lang="en" />);
-    expect(container.textContent).toContain("Your properties");
+    expect(container.textContent).toContain("Manage properties");
   });
 });

@@ -2,12 +2,13 @@ import { TUTORIAL_CHAPTER_STEPS, type TutorialState } from "@mte/engine";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Die } from "../components/Die";
 import { PHONE_TABS } from "../phone/tabs";
-import { CHAPTERS, type Lang, type Line, type PhoneTab, type Target } from "../tutorial/script";
+import { CHAPTERS, type Lang, type Line, type PhoneTab, type PhoneView, type Target } from "../tutorial/script";
 import { DEMO_HISTORY, demoView } from "../tutorial/demo";
 import { Narrator, type VoiceStatus } from "../tutorial/narrator";
 import { Board } from "./Board";
 import { SideHeader, TitleSign } from "./BoardApp";
 import { History } from "./History";
+import { PingLayer } from "./PingLayer";
 import { PlayerList } from "./PlayerList";
 
 /** The step after this one: the next line, the next chapter's first line, or past the end (the tour is over). */
@@ -70,6 +71,8 @@ export function targetSelectors(target: Target): string[] {
       return ['[aria-label="Game history"]'];
     case "board":
       return ["[data-board]"];
+    case "ping":
+      return [".ping-square", ".ping-plate"];
     case "phone":
       // The whole phone stays lit, and the tab the line is about has its own ring on it.
       return ["[data-tutorial-phone]"];
@@ -129,15 +132,30 @@ export function captionSpot(holes: Hole[], caption: { w: number; h: number }, sc
 }
 
 /** What the drawn phone shows on each tab, so the tour looks like the phone in the player's hand. */
-function PhoneScreen({ tab }: { tab: PhoneTab | null }) {
+function PhoneScreen({ tab, view }: { tab: PhoneTab | null; view?: PhoneView }) {
+  if (view)
+    return (
+      <>
+        <p className="dp-head">Rent to pay</p>
+        <p className="dp-sum">
+          You have <b>{view === "short" ? "₱500" : "₱1,350"}</b>
+        </p>
+        <p className={`dp-sum${view === "short" ? " gap" : ""}`}>
+          {view === "short" ? "Still needed" : "Left after paying"} <b>{view === "short" ? "₱700" : "₱150"}</b>
+        </p>
+        <span className="dp-btn primary">{view === "short" ? "Sell or mortgage" : "Pay rent ₱1,200"}</span>
+        {view === "short" && <span className="dp-btn">Offer a trade</span>}
+      </>
+    );
   if (tab === "manage")
     return (
       <>
-        <p className="dp-head">Your properties</p>
+        <p className="dp-head">Manage properties</p>
         {["Sampaloc", "Quiapo"].map((n) => (
           <span key={n} className="dp-prop">
             <i />
             {n}
+            <em>Details</em>
           </span>
         ))}
         <span className="dp-btn">Build</span>
@@ -166,16 +184,17 @@ function PhoneScreen({ tab }: { tab: PhoneTab | null }) {
       <p className="dp-turn">It's your turn.</p>
       <span className="dp-btn primary">Roll dice</span>
       <span className="dp-btn">End turn</span>
+      <span className="dp-btn">Find my token</span>
     </>
   );
 }
 
 /** The phone as the board draws it in the phone chapter: the real tab labels, one of them lit. */
-export function DrawnPhone({ tab, lang }: { tab: PhoneTab | null; lang: Lang }) {
+export function DrawnPhone({ tab, view, lang }: { tab: PhoneTab | null; view?: PhoneView; lang: Lang }) {
   return (
     <div className="drawn-phone" data-tutorial-phone aria-label={lang === "tl" ? "Halimbawang telepono" : "Example phone"}>
       <div className="dp-screen">
-        <PhoneScreen tab={tab} />
+        <PhoneScreen tab={tab} view={view} />
       </div>
       <nav className="dp-tabs">
         {PHONE_TABS.map(([id, label]) => (
@@ -241,6 +260,9 @@ export function TutorialLayer({
   );
 }
 
+/** Lito's ping, as "Find my token" would show it. */
+const EXAMPLE_PING = { seat: "d1", at: "token", n: 1 } as const;
+
 /** The board during the tour: a made-up game with the spotlight, the caption and the voice. */
 export function TutorialBoard({
   t,
@@ -263,7 +285,7 @@ export function TutorialBoard({
   // The line about buying needs a place nobody owns yet, with its price showing.
   const buying = line?.id === "property-1";
   const pub = useMemo(() => demoView(buying), [buying]);
-  const phoneTab = line?.target.kind === "phone" ? line.target.tab : undefined;
+  const phone = line?.target.kind === "phone" ? line.target : null;
   // Any tap on the board turns the sound on when the browser held it back.
   useEffect(() => {
     if (status !== "blocked") return;
@@ -277,9 +299,9 @@ export function TutorialBoard({
   return (
     <main className="board-page tutorial-page" ref={setRoot}>
       <div className="board-layout">
-        <Board pub={pub}>
-          {phoneTab !== undefined ? (
-            <DrawnPhone tab={phoneTab} lang={t.lang} />
+        <Board pub={pub} overlay={line?.target.kind === "ping" && <PingLayer ping={EXAMPLE_PING} pub={pub} hold />}>
+          {phone ? (
+            <DrawnPhone tab={phone.tab} view={phone.view} lang={t.lang} />
           ) : (
             <div className="tutorial-center">
               <TitleSign />

@@ -1,0 +1,372 @@
+{
+  "en/build": {
+    "hash": "c3c6f7bb233e7789",
+    "bytes": 19766,
+    "seconds": 4.9
+  },
+  "en/debt": {
+    "hash": "710347ff0a1b80bb",
+    "bytes": 31677,
+    "seconds": 7.9
+  },
+  "en/doubles": {
+    "hash": "848e15cae7483ada",
+    "bytes": 18721,
+    "seconds": 4.7
+  },
+  "en/end-1": {
+    "hash": "ebc7c0f18e57dbc8",
+    "bytes": 21124,
+    "seconds": 5.3
+  },
+  "en/end-2": {
+    "hash": "0dcb381dc77adf69",
+    "bytes": 27602,
+    "seconds": 6.9
+  },
+  "en/end-3": {
+    "hash": "62deb479f2d51a6d",
+    "bytes": 20706,
+    "seconds": 5.2
+  },
+  "en/goal-1": {
+    "hash": "2e26f2c39bf53e78",
+    "bytes": 30006,
+    "seconds": 7.5
+  },
+  "en/goal-2": {
+    "hash": "74c30094096d4f01",
+    "bytes": 33872,
+    "seconds": 8.5
+  },
+  "en/goal-3": {
+    "hash": "2db5e86a65404f95",
+    "bytes": 27080,
+    "seconds": 6.8
+  },
+  "en/money-1": {
+    "hash": "98b3ef442f2e2779",
+    "bytes": 26662,
+    "seconds": 6.7
+  },
+  "en/money-2": {
+    "hash": "dba77afc88d20086",
+    "bytes": 33872,
+    "seconds": 8.5
+  },
+  "en/money-3": {
+    "hash": "9f09656da807eed1",
+    "bytes": 25408,
+    "seconds": 6.4
+  },
+  "en/money-4": {
+    "hash": "999d4f9a15e34ce0",
+    "bytes": 26871,
+    "seconds": 6.7
+  },
+  "en/offer": {
+    "hash": "e6bdd187f8ad9ee6",
+    "bytes": 20497,
+    "seconds": 5.1
+  },
+  "en/phone-1": {
+    "hash": "58bf7ebf101aa326",
+    "bytes": 32827,
+    "seconds": 8.2
+  },
+  "en/phone-2": {
+    "hash": "a2852254ff174bd9",
+    "bytes": 21437,
+    "seconds": 5.4
+  },
+  "en/phone-3": {
+    "hash": "dc0208ab0f714f61",
+    "bytes": 40559,
+    "seconds": 10.1
+  },
+  "en/phone-4": {
+    "hash": "1177827ed49d41a3",
+    "bytes": 20497,
+    "seconds": 5.1
+  },
+  "en/phone-5": {
+    "hash": "1d467a8b8c159bd3",
+    "bytes": 17049,
+    "seconds": 4.3
+  },
+  "en/presinto": {
+    "hash": "505b627b8b12ff40",
+    "bytes": 25408,
+    "seconds": 6.4
+  },
+  "en/property-1": {
+    "hash": "75f010b92d51f615",
+    "bytes": 30215,
+    "seconds": 7.6
+  },
+  "en/property-2": {
+    "hash": "a36b0dcbc262def3",
+    "bytes": 26139,
+    "seconds": 6.5
+  },
+  "en/property-3": {
+    "hash": "838112db49424f79",
+    "bytes": 27184,
+    "seconds": 6.8
+  },
+  "en/property-4": {
+    "hash": "0bcd64481214dc27",
+    "bytes": 19975,
+    "seconds": 5
+  },
+  "en/special-1": {
+    "hash": "e7acfcf2f2d8f33f",
+    "bytes": 22587,
+    "seconds": 5.6
+  },
+  "en/special-2": {
+    "hash": "a8d9897a2b1c0544",
+    "bytes": 14959,
+    "seconds": 3.7
+  },
+  "en/special-3": {
+    "hash": "d780e7ab4eda4eb1",
+    "bytes": 13496,
+    "seconds": 3.4
+  },
+  "en/special-4": {
+    "hash": "da80e3a564906373",
+    "bytes": 25199,
+    "seconds": 6.3
+  },
+  "en/special-5": {
+    "hash": "094c892c11cfc900",
+    "bytes": 14228,
+    "seconds": 3.6
+  },
+  "en/trade-1": {
+    "hash": "eb0812822f79d4c7",
+    "bytes": 35544,
+    "seconds": 8.9
+  },
+  "en/trade-2": {
+    "hash": "629086cff648a417",
+    "bytes": 33036,
+    "seconds": 8.3
+  },
+  "en/trade-3": {
+    "hash": "bef5bc22caa9bc36",
+    "bytes": 22169,
+    "seconds": 5.5
+  },
+  "en/turn-1": {
+    "hash": "0d914b3e1413e962",
+    "bytes": 38887,
+    "seconds": 9.7
+  },
+  "en/turn-2": {
+    "hash": "1286af91ed7e1ffc",
+    "bytes": 20915,
+    "seconds": 5.2
+  },
+  "en/turn-3": {
+    "hash": "0ff973e717774b96",
+    "bytes": 17049,
+    "seconds": 4.3
+  },
+  "en/turn-4": {
+    "hash": "066f7267662bfd9d",
+    "bytes": 22587,
+    "seconds": 5.6
+  },
+  "en/turn-5": {
+    "hash": "29373b29b77f25c3",
+    "bytes": 30946,
+    "seconds": 7.7
+  },
+  "tl/build": {
+    "hash": "f3c294f77a268fc5",
+    "bytes": 23736,
+    "seconds": 5.9
+  },
+  "tl/debt": {
+    "hash": "5fdf35fb7a24ed44",
+    "bytes": 35753,
+    "seconds": 8.9
+  },
+  "tl/doubles": {
+    "hash": "6be3cab0e8ec68fc",
+    "bytes": 23841,
+    "seconds": 6
+  },
+  "tl/end-1": {
+    "hash": "4c8ab57d73748ee6",
+    "bytes": 27184,
+    "seconds": 6.8
+  },
+  "tl/end-2": {
+    "hash": "5c9248e19a8072f3",
+    "bytes": 35439,
+    "seconds": 8.9
+  },
+  "tl/end-3": {
+    "hash": "bb817da0e7aa72ac",
+    "bytes": 26662,
+    "seconds": 6.7
+  },
+  "tl/goal-1": {
+    "hash": "1bc5f2344cbbaff9",
+    "bytes": 41708,
+    "seconds": 10.4
+  },
+  "tl/goal-2": {
+    "hash": "948c967a54302006",
+    "bytes": 49336,
+    "seconds": 12.3
+  },
+  "tl/goal-3": {
+    "hash": "1bc3e8d56709f92d",
+    "bytes": 32827,
+    "seconds": 8.2
+  },
+  "tl/money-1": {
+    "hash": "3074bf4df3596a13",
+    "bytes": 37842,
+    "seconds": 9.5
+  },
+  "tl/money-2": {
+    "hash": "ed81ff84fac6b3ac",
+    "bytes": 40977,
+    "seconds": 10.2
+  },
+  "tl/money-3": {
+    "hash": "ca2a58fc85924705",
+    "bytes": 40977,
+    "seconds": 10.2
+  },
+  "tl/money-4": {
+    "hash": "4ee2d46f096e63a2",
+    "bytes": 39305,
+    "seconds": 9.8
+  },
+  "tl/offer": {
+    "hash": "3b87c2e263e42cca",
+    "bytes": 25930,
+    "seconds": 6.5
+  },
+  "tl/phone-1": {
+    "hash": "7faaa38aa755ec00",
+    "bytes": 51217,
+    "seconds": 12.8
+  },
+  "tl/phone-2": {
+    "hash": "13d86225ec21ee7a",
+    "bytes": 31468,
+    "seconds": 7.9
+  },
+  "tl/phone-3": {
+    "hash": "59b659073921c9a3",
+    "bytes": 69607,
+    "seconds": 17.4
+  },
+  "tl/phone-4": {
+    "hash": "0664dea768483d95",
+    "bytes": 21855,
+    "seconds": 5.5
+  },
+  "tl/phone-5": {
+    "hash": "1c6d9160af42df3f",
+    "bytes": 19034,
+    "seconds": 4.8
+  },
+  "tl/presinto": {
+    "hash": "4f6e8f3c041e020d",
+    "bytes": 36902,
+    "seconds": 9.2
+  },
+  "tl/property-1": {
+    "hash": "832a180b979890f5",
+    "bytes": 36379,
+    "seconds": 9.1
+  },
+  "tl/property-2": {
+    "hash": "e174df64df8e8f6e",
+    "bytes": 41708,
+    "seconds": 10.4
+  },
+  "tl/property-3": {
+    "hash": "92afe9b4c1b5d71c",
+    "bytes": 40246,
+    "seconds": 10.1
+  },
+  "tl/property-4": {
+    "hash": "2bfca3db5d88a20a",
+    "bytes": 32409,
+    "seconds": 8.1
+  },
+  "tl/special-1": {
+    "hash": "389a2f432a6f9f22",
+    "bytes": 31677,
+    "seconds": 7.9
+  },
+  "tl/special-2": {
+    "hash": "e6d4ce518606fcd6",
+    "bytes": 17362,
+    "seconds": 4.3
+  },
+  "tl/special-3": {
+    "hash": "431b12fc7f172afa",
+    "bytes": 15168,
+    "seconds": 3.8
+  },
+  "tl/special-4": {
+    "hash": "bc06f4efcb4e3a9f",
+    "bytes": 41395,
+    "seconds": 10.3
+  },
+  "tl/special-5": {
+    "hash": "aaae4ccc17cc3050",
+    "bytes": 17571,
+    "seconds": 4.4
+  },
+  "tl/trade-1": {
+    "hash": "9dba4aef2ce48e28",
+    "bytes": 39828,
+    "seconds": 10
+  },
+  "tl/trade-2": {
+    "hash": "a8db09b1f51c9162",
+    "bytes": 42231,
+    "seconds": 10.6
+  },
+  "tl/trade-3": {
+    "hash": "e2b9eac476e30827",
+    "bytes": 32200,
+    "seconds": 8.1
+  },
+  "tl/turn-1": {
+    "hash": "df2243af7ee1779c",
+    "bytes": 57486,
+    "seconds": 14.4
+  },
+  "tl/turn-2": {
+    "hash": "ba534557e4931b55",
+    "bytes": 31155,
+    "seconds": 7.8
+  },
+  "tl/turn-3": {
+    "hash": "af414560f665cae1",
+    "bytes": 19452,
+    "seconds": 4.9
+  },
+  "tl/turn-4": {
+    "hash": "8bf0be9c7b25e3a3",
+    "bytes": 32409,
+    "seconds": 8.1
+  },
+  "tl/turn-5": {
+    "hash": "5f4a072188b05705",
+    "bytes": 47664,
+    "seconds": 11.9
+  }
+}

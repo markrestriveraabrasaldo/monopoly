@@ -11,6 +11,14 @@ While the room is in the lobby, the host SHALL be able to start a guided tour th
 - **WHEN** the narrator explains Presinto
 - **THEN** the Presinto square is lit, the rest of the board is dimmed, and the caption says what Presinto is and how to get out
 
+#### Scenario: Finding your token
+- **WHEN** the narrator explains Find my token and Show on board
+- **THEN** the board shows an example ping at a made-up player's vehicle and keeps it up until the line ends
+
+#### Scenario: Rent a player cannot afford
+- **WHEN** the narrator explains rent that is more than a player's cash
+- **THEN** the drawn phone shows an example of how much is still needed, and then Pay rent once there is enough
+
 #### Scenario: Tour ends
 - **WHEN** the last line of the last chapter finishes
 - **THEN** the board says the players are ready, that the host can start the game, and credits the voice, and the lobby is shown again

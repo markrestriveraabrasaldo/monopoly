@@ -109,7 +109,7 @@ export const TIP_IDS: readonly TipId[] = ["doubles", "presinto", "build", "debt"
  * How many lines each tutorial chapter has, in order. The words live in the web app's script, which a
  * test keeps in step with this; the room only needs the shape to check which step comes next.
  */
-export const TUTORIAL_CHAPTER_STEPS: readonly number[] = [3, 5, 4, 4, 5, 3, 3, 3];
+export const TUTORIAL_CHAPTER_STEPS: readonly number[] = [3, 5, 5, 4, 5, 4, 3, 3];
 
 export interface TutorialState {
   playing: boolean;
