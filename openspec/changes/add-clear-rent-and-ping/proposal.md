@@ -33,7 +33,7 @@ This applies only when a player lands on rent they cannot afford.
 
 ### 4. Ping
 - On their own turn, a player can ping the board from their phone: **Find my token**, or **Show on board** on one of their properties' cards.
-- The board outlines that square in the player's colour for about 3 seconds, and a small sign with their vehicle points at it, such as "Ben is here" or "Ben: Cubao".
+- For about 3 seconds the rest of the board dims, that square is outlined in the player's colour, and a small sign with their vehicle points at it, such as "Ben is here" or "Ben: Cubao".
 - Opening a card never pings by itself, so a player can look something up in private. A player can ping once every 2 seconds.
 
 **Out of scope:** making animations lighter for TVs (being discussed with the owner as its own change), auctions, pinging on another player's turn, and free-form pointing or chat.

@@ -7,11 +7,11 @@ The system SHALL let the current player point at their own token or at a propert
 
 #### Scenario: Finding a token
 - **WHEN** the current player presses Find my token
-- **THEN** the board outlines the square their token is on and a small sign with their vehicle points at it and says it is theirs
+- **THEN** the rest of the board dims, the square their token is on is outlined, and a small sign with their vehicle points at it and says it is theirs
 
 #### Scenario: Showing a property
 - **WHEN** the current player presses Show on board on Cubao's card
-- **THEN** the board outlines Cubao and a small sign with the player's vehicle, name and "Cubao" points at it from the middle of the board
+- **THEN** the rest of the board dims, Cubao is outlined, and a small sign with the player's vehicle, name and "Cubao" points at it from the middle of the board
 
 #### Scenario: Looking without pinging
 - **WHEN** a player opens a property's card and presses nothing else

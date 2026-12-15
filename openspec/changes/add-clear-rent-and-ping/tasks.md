@@ -27,7 +27,7 @@
 
 ## 5. Wrap-up
 
-- [ ] 5.1 Show the owner samples of the square with rent, the panel, the card and the ping before finishing the look, and match what is accepted
+- [x] 5.1 Show the owner samples of the square with rent, the panel, the card and the ping before finishing the look, and match what is accepted
 - [x] 5.2 Browser test: a player short on rent raises it, sees the gap shrink, pays, and plays on; another pings a property
 - [x] 5.3 Check the tutorial script's money and phone chapters against the new behaviour and list any line that must change
   - Result: no line becomes false. Two should gain the new step: `money-1` and the `debt` tip should say that you press Pay rent once you have enough (other debts still pay by themselves). `phone-3` could mention the property cards and Show on board.

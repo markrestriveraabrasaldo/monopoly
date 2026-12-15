@@ -30,8 +30,8 @@ function place(square: number): { from: From; x: number; y: number; along: numbe
 }
 
 /**
- * A player points at their token or a property from their phone: the square is outlined in their colour and a
- * small sign with their vehicle points at it.
+ * A player points at their token or a property from their phone: the rest of the board dims, the square is
+ * outlined in their colour and a small sign with their vehicle points at it.
  * Shown once for a few seconds and then gone; it is never part of the game's state.
  */
 export function PingLayer({ ping, pub, onPing }: { ping: Ping | null; pub: PublicView; onPing?: () => void }) {

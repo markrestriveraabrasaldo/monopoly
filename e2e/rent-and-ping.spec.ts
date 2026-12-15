@@ -83,6 +83,8 @@ test("a player short on rent raises it, sees the gap shrink, pays when ready and
   await card.getByRole("button", { name: "Show on board" }).click();
   await expect(board.locator('[data-ping="34"] .ping-plate')).toBeVisible();
   expect(await board.evaluate(() => [...document.querySelectorAll(".ping-square, .ping-plate")].map((r) => getComputedStyle(r).animationName))).toEqual(["none", "none"]);
+  // The rest of the board is dimmed around the square.
+  expect(await board.evaluate(() => getComputedStyle(document.querySelector(".ping-square")!).boxShadow)).toContain("rgba(10, 28, 24, 0.5)");
   await card.getByRole("button", { name: "Close" }).click();
   // Not this player's turn any more: their phone says when they can.
   await tab(p, /Hand/).click();
