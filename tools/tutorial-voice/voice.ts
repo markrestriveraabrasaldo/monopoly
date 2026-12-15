@@ -6,13 +6,11 @@
 import { createHash } from "node:crypto";
 
 export const VOICE_ID = "hpp4J3VqNfWAUOO0d1Us"; // Bella, a built-in ElevenLabs voice
-export const MODEL_ID = "eleven_multilingual_v2";
+/** This model can be told how to sound: a tag such as [excited] at the start of the text. */
+export const MODEL_ID = "eleven_v4";
 export const OUTPUT_FORMAT = "mp3_22050_32";
 const KBPS = 32;
 const API = "https://api.elevenlabs.io/v1/text-to-speech";
-
-/** The Tagalog lines use the model that can be told how to sound: a tag such as [excited] at the start of the text. */
-export const TL_MODEL_ID = "eleven_v4";
 
 export type Lang = "en" | "tl";
 export type Mood = "happy" | "excited" | "sad";
@@ -27,7 +25,7 @@ export interface ScriptLine {
 
 /** What is sent for one line. The tag is only a direction: it is not spoken and never shows in the caption. */
 export function request(lang: Lang, line: ScriptLine): { text: string; model_id: string } {
-  return lang === "en" ? { text: line.en, model_id: MODEL_ID } : { text: `[${line.mood ?? "friendly"}] ${line.tlSay ?? line.tl}`, model_id: TL_MODEL_ID };
+  return { text: `[${line.mood ?? "friendly"}] ${lang === "en" ? line.en : (line.tlSay ?? line.tl)}`, model_id: MODEL_ID };
 }
 
 export interface ManifestEntry {

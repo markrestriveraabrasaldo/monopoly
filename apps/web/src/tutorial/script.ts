@@ -23,7 +23,7 @@ export type Target =
   /** The example phone. `press` is the start of the label of the button the line is about, which gets its own ring. */
   | { kind: "phone"; tab: PhoneTab | null; press?: string };
 
-/** How a Tagalog line should sound. Lines without one are spoken in a calm, friendly voice. */
+/** How a line should sound, in both languages. Lines without one are spoken in a calm, friendly voice. */
 export type Mood = "happy" | "excited" | "sad";
 
 export interface Line {
@@ -33,7 +33,7 @@ export interface Line {
   center?: true;
   en: string;
   tl: string;
-  /** What the voice is given instead of `tl`, when it says a word wrong: the same words, with that one in IPA between slashes. The caption still shows `tl`. */
+  /** What the voice is given instead of `tl`, when it says a word wrong: the same words, with that one respelled, or in IPA between slashes. The caption still shows `tl`. */
   tlSay?: string;
   mood?: Mood;
 }
@@ -64,20 +64,20 @@ export const CHAPTERS: Chapter[] = [
       {
         id: "goal-1",
         target: { kind: "board" },
-        en: "Welcome to Manila Tycoon Exposed! You travel around Manila, buy places, and collect rent from everyone who lands on them.",
+        en: "Welcome to Manila Tycoon Exposed! Travel around Manila, buy places, and collect rent from everyone who lands on them!",
         tl: "Welcome sa Manila Tycoon Exposed! Iikot ka sa buong Maynila, bibili ng mga lugar, at kikita ng renta kapag may ibang napadpad doon!",
         mood: "excited",
       },
       {
         id: "goal-2",
         target: { kind: "placard" },
-        en: "Everyone starts with fifteen thousand pesos. Each player's vehicle and name are on these cards, but your cash stays private on your own phone.",
+        en: "Everyone starts with fifteen thousand pesos. Your vehicle and name are on these cards, but your cash is a secret. Only your own phone shows it.",
         tl: "May fifteen thousand pesos ang bawat player sa simula. Nasa mga card na 'to ang sasakyan at pangalan ninyo. Pero secret ang pera mo, sa phone mo lang makikita.",
       },
       {
         id: "goal-3",
         target: { kind: "center" },
-        en: "The richest player when time runs out wins. Or be the last one standing when everyone else goes bankrupt.",
+        en: "How do you win? Be the richest player when time runs out! Or be the last one standing when everyone else goes bankrupt!",
         tl: "Paano manalo? Dapat ikaw ang pinakamayaman pag naubos ang oras. O kaya, ikaw na lang ang natitira kasi bankrupt na ang lahat!",
         mood: "excited",
       },
@@ -90,7 +90,7 @@ export const CHAPTERS: Chapter[] = [
       {
         id: "phone-1",
         target: phone(null),
-        en: "Your phone is your hand. The board shows what everyone can see; your phone shows what only you can see, and the buttons you can press.",
+        en: "You roll, buy, and trade on your phone. Your cash is there too, so don't let anyone peek! What's on the board, everyone can see.",
         tl: "Sa phone mo ka magro-roll, bibili, at makikipag-trade. Nandoon din ang pera mo, kaya 'wag mong ipapasilip sa iba! 'Yung nasa board naman, kita ng lahat.",
       },
       {
@@ -108,7 +108,7 @@ export const CHAPTERS: Chapter[] = [
       {
         id: "phone-4",
         target: phone("trade", "Trade with"),
-        en: "Trade is where you make offers to other players: places, cash, or a release card.",
+        en: "Want a place someone else owns? In Trade, you can offer places, cash, or a release card!",
         tl: "May gusto kang lugar ng iba? Sa Trade, puwede kang mag-offer ng lugar, cash, o release card.",
         mood: "happy",
       },
@@ -127,14 +127,14 @@ export const CHAPTERS: Chapter[] = [
       {
         id: "turn-1",
         target: { kind: "center" },
-        en: "First, everyone rolls to see who goes first, and ties roll again. Then, on your turn, tap Roll dice, and your vehicle moves that many squares.",
+        en: "First, everyone rolls, and the highest goes first! If it's a tie, roll again. Then, on your turn, tap Roll dice, and off your vehicle goes!",
         tl: "Una, magro-roll ang lahat. Ang pinakamataas, siya ang mauuna! Pag tie, roll ulit. Pag turn mo na, i-tap ang Roll dice at aandar na ang sasakyan mo.",
         mood: "happy",
       },
       {
         id: "turn-2",
         target: { kind: "dice" },
-        en: "Roll doubles, and you roll again. But three doubles in a row send you straight to Presinto.",
+        en: "Both dice the same? That's doubles! Roll again! But careful: three doubles in a row, and you go straight to Presinto.",
         tl: "Pag pareho ang dalawang dice, doubles 'yan! Roll ka ulit! Pero ingat, pag tatlong sunod na doubles, diretso ka sa Presinto.",
         mood: "excited",
       },
@@ -142,20 +142,20 @@ export const CHAPTERS: Chapter[] = [
         id: "turn-3",
         target: sq("Kilometer Zero"),
         center: true,
-        en: "Every time you pass Kilometer Zero, you collect two thousand pesos.",
+        en: "Every time you pass Kilometer Zero, you collect two thousand pesos. It's payday!",
         tl: "Tuwing dadaan ka sa Kilometer Zero, may two thousand pesos ka. Sweldo day!",
         mood: "excited",
       },
       {
         id: "turn-5",
         target: { kind: "ping" },
-        en: "Cannot find your vehicle? On your turn, tap Find my token, and the board points at it. On a place's card, Show on board points at that place.",
+        en: "Can't find your vehicle? On your turn, tap Find my token, and the board points right at it. Looking for a place? Open its card and tap Show on board.",
         tl: "Nawawala ang sasakyan mo? Pag turn mo, i-tap ang Find my token at ituturo 'yan ng board. Pag lugar naman ang hanap mo, buksan ang card nito at i-tap ang Show on board.",
       },
       {
         id: "turn-4",
         target: { kind: "history" },
-        en: "When you are done, tap End turn. The board always says whose turn it is and what just happened.",
+        en: "All done? Tap End turn. The board always says whose turn it is and what just happened.",
         tl: "Tapos ka na? I-tap ang End turn. Dito sa board, makikita mo palagi kung kaninong turn na at kung ano ang nangyari.",
       },
     ],
@@ -168,7 +168,7 @@ export const CHAPTERS: Chapter[] = [
         id: "property-1",
         target: sq("Sampaloc"),
         center: true,
-        en: "Land on a place nobody owns, and you may buy it for the price shown. Here, Sampaloc costs one thousand pesos.",
+        en: "Landed on a place nobody owns? You can buy it! Sampaloc here is only one thousand pesos.",
         tl: "Napunta ka sa lugar na wala pang may-ari? Puwede mo 'yang bilhin! Itong Sampaloc, one thousand pesos lang.",
         mood: "happy",
       },
@@ -176,21 +176,21 @@ export const CHAPTERS: Chapter[] = [
         id: "property-2",
         target: sq("Sampaloc"),
         center: true,
-        en: "Once it is yours, the square shows your badge and its rent right now. Anyone else who lands here pays you that rent.",
+        en: "Once it's yours, the square shows your badge and its rent right now. Anyone else who lands here pays you!",
         tl: "Pag nabili mo na, lalabas dito ang badge mo at kung magkano ang renta. Lahat ng ibang mapapadpad dito, magbabayad sa 'yo!",
         mood: "excited",
       },
       {
         id: "property-3",
         target: sqs("Sampaloc", "Santa Mesa", "Quiapo"),
-        en: "Own every place of one colour, and the rent doubles. Then you can build houses on them, evenly, up to a tower.",
+        en: "Own every place of one colour, and the rent doubles! Then you can build houses on them, evenly, all the way up to a tower!",
         tl: "Pag nakumpleto mo ang isang kulay, doble na ang renta! Puwede ka na ring magtayo ng mga bahay. Pantay-pantay lang dapat, hanggang maging tower.",
         mood: "excited",
       },
       {
         id: "property-4",
         target: sqs("LRT-1 Carriedo", "Kuryente Co-op"),
-        en: "Train stations and utilities can be bought too. Their rent grows the more of them you own.",
+        en: "You can buy train stations and utilities too. The more of them you own, the bigger the rent.",
         tl: "Puwede mo ring bilhin ang mga train station at utility. Pag mas marami kang hawak, mas malaki ang renta.",
       },
     ],
@@ -203,7 +203,7 @@ export const CHAPTERS: Chapter[] = [
         id: "special-1",
         target: sqs("Tsismis", "Suerte"),
         center: true,
-        en: "Suerte and Tsismis give you a card. It might pay you, cost you, or move you somewhere else.",
+        en: "Suerte or Tsismis? You get a card! It might pay you, cost you, or move you somewhere else.",
         tl: "Suerte o Tsismis? Kukuha ka ng card! Baka magkapera ka, baka magbayad ka, o baka mapunta ka sa ibang lugar.",
         mood: "happy",
       },
@@ -211,7 +211,7 @@ export const CHAPTERS: Chapter[] = [
         id: "special-2",
         target: sqs("Barangay Clearance Fee", "Traffic Fine"),
         center: true,
-        en: "Barangay Clearance Fee and Traffic Fine are paid to the bank.",
+        en: "On Barangay Clearance Fee and Traffic Fine, you pay the bank. That's life!",
         tl: "Sa Barangay Clearance Fee at Traffic Fine, magbabayad ka sa bangko. Ganyan talaga ang buhay!",
         mood: "happy",
       },
@@ -219,21 +219,21 @@ export const CHAPTERS: Chapter[] = [
         id: "special-3",
         target: sq("Huli Ka!"),
         center: true,
-        en: "Land on Huli Ka!, and you go straight to Presinto.",
+        en: "Uh oh! Land on Huli Ka!, and you go straight to Presinto!",
         tl: "Naku! Pag napunta ka sa Huli Ka!, diretso ka sa Presinto.",
         mood: "excited",
       },
       {
         id: "special-4",
         target: sq("Presinto"),
-        en: "In Presinto, you get three tries to roll doubles. Or pay five hundred pesos, or use a release card, to get out at once.",
+        en: "How do you get out of Presinto? You have three tries to roll doubles. Don't want to wait? Pay five hundred pesos, or use a release card.",
         tl: "Paano lumabas sa Presinto? May tatlong try ka para maka-doubles. Kung ayaw mong maghintay, magbayad ng five hundred pesos o gumamit ng release card.",
       },
       {
         id: "special-5",
         target: sq("Luneta Rest Stop"),
         center: true,
-        en: "Luneta Rest Stop is a free stop. Nothing happens there.",
+        en: "Luneta Rest Stop is a free stop. Take a break! Nothing to pay, and nothing happens.",
         tl: "Sa Luneta Rest Stop, pahinga ka muna. Walang bayad, walang mangyayari.",
         mood: "happy",
       },
@@ -246,26 +246,26 @@ export const CHAPTERS: Chapter[] = [
       {
         id: "money-1",
         target: phone("hand", "Sell or mortgage"),
-        en: "If your rent is more than your cash, the game waits while you raise it. Your phone shows how much you still need.",
+        en: "Not enough cash for the rent? Don't worry, the game waits while you raise it. Your phone shows how much you still need.",
         tl: "Kulang ang pera mo sa renta? Okay lang 'yan, hihintayin ka ng game habang nag-iipon ka. Nasa phone mo kung magkano pa ang kulang.",
       },
       {
         id: "money-2",
         target: phone("manage", "Sell building"),
-        en: "Sell buildings back for half their cost, or mortgage a place for half its price. A mortgaged place earns no rent until you lift the mortgage.",
+        en: "You can sell buildings back for half their cost, or mortgage a place for half its price. But a mortgaged place earns no rent until you lift the mortgage.",
         tl: "Puwede mong ibenta ang mga bahay sa kalahati ng presyo. Puwede mo ring isangla ang lugar mo, kalahati rin ng presyo ang makukuha mo. Pero walang renta ang nakasangla hangga't hindi mo natutubos.",
       },
       {
         id: "money-4",
         target: phone("hand", "Pay rent"),
-        en: "When you have enough for the rent, your phone shows Pay rent, and how much you will have left. Tap it when you are ready.",
+        en: "Got enough for the rent? Great! Your phone shows Pay rent, and how much you'll have left. Tap it when you're ready.",
         tl: "May pambayad ka na? Ayos! Lalabas sa phone mo ang Pay rent at kung magkano ang matitira sa 'yo. I-tap mo pag ready ka na.",
         mood: "happy",
       },
       {
         id: "money-3",
         target: { kind: "placard" },
-        en: "If you still cannot pay, you are bankrupt and out of the game. Everything you own goes to the player you owed.",
+        en: "If you really can't pay, you're bankrupt and out of the game. Everything you own goes to the player you owe.",
         tl: "Pag hindi mo talaga kayang bayaran, bankrupt ka na at out ka na sa game. Lahat ng sa 'yo, mapupunta sa player na pinagkakautangan mo.",
         mood: "sad",
       },
@@ -278,20 +278,20 @@ export const CHAPTERS: Chapter[] = [
       {
         id: "trade-1",
         target: phone("trade", "Send offer"),
-        en: "Even when it is not your turn, you can offer a trade to the player whose turn it is. Choose what you give and what you get, and send the offer.",
+        en: "Let's trade! Even when it's not your turn, you can make an offer to the player whose turn it is. Choose what you give and what you get, and send the offer!",
         tl: "Trade tayo! Kahit hindi mo turn, puwede kang mag-offer sa player na naka-turn. Piliin ang ibibigay mo at ang gusto mong makuha, tapos i-send ang offer.",
         mood: "happy",
       },
       {
         id: "trade-2",
         target: phone("trade", "Accept"),
-        en: "They can accept, decline, or send a counter offer. Cash in a trade stays private: the board only says that cash was included.",
+        en: "They can accept, decline, or send a counter offer. Cash is a secret too: the board only says that cash was included, not how much.",
         tl: "Puwede nilang i-accept, i-decline, o sagutin ng ibang offer. Secret din ang cash. Sasabihin lang ng board na may kasamang cash, pero hindi kung magkano.",
       },
       {
         id: "trade-3",
         target: sq("Ermita"),
-        en: "If you receive a mortgaged place, you pay the bank a fee of ten percent of its mortgage value.",
+        en: "Remember: if you receive a mortgaged place, you pay the bank a fee of ten percent of its mortgage value.",
         tl: "Tandaan lang: pag nakatanggap ka ng lugar na nakasangla, may fee sa bangko. Ten percent 'yon ng mortgage value.",
       },
     ],
@@ -303,22 +303,22 @@ export const CHAPTERS: Chapter[] = [
       {
         id: "end-1",
         target: { kind: "clock" },
-        en: "The game clock counts down. When it reaches zero, the current turn is the final turn.",
+        en: "Watch the clock! When it reaches zero, the current turn is the final turn!",
         tl: "Bantayan ang orasan! Pag naubos na ang oras, ang turn na 'yon ang huling turn.",
-        tlSay: "/bantaˈjan/ ang orasan! Pag naubos na ang oras, ang turn na 'yon ang huling turn.",
+        tlSay: "Ban-tayan ang orasan! Pag naubos na ang oras, ang turn na 'yon ang huling turn.",
         mood: "excited",
       },
       {
         id: "end-2",
         target: { kind: "placard" },
-        en: "Then everyone's net worth is counted: cash, plus the value of places and buildings. The highest wins.",
+        en: "Then everyone's wealth is counted: cash, places, and buildings. The richest player wins!",
         tl: "Tapos, bibilangin ang yaman ng bawat isa: cash, mga lugar, at mga bahay. Ang pinakamayaman, siya ang panalo!",
         mood: "excited",
       },
       {
         id: "end-3",
         target: { kind: "center" },
-        en: "You are ready! The host can start the game.",
+        en: "You're ready! Host, start the game!",
         tl: "Ready ka na! Host, simulan mo na ang game!",
         mood: "excited",
       },
@@ -331,33 +331,33 @@ export const TIPS: Tip[] = [
   {
     id: "doubles",
     target: { kind: "dice" },
-    en: "Doubles! Roll again. But three doubles in a row send you to Presinto.",
+    en: "Doubles! Roll again! But careful: three in a row, and it's straight to Presinto.",
     tl: "Doubles! Roll ka ulit! Pero ingat, pag tatlong sunod, diretso sa Presinto.",
     mood: "excited",
   },
   {
     id: "presinto",
     target: sq("Presinto"),
-    en: "In Presinto, try to roll doubles, up to three tries. Or pay five hundred pesos, or use a release card.",
+    en: "You're in Presinto! Try to roll doubles, you have three tries. Or pay five hundred pesos, or use a release card.",
     tl: "Nasa Presinto ka! Subukan mong maka-doubles, may tatlong try ka. O magbayad ng five hundred pesos, o gumamit ng release card.",
   },
   {
     id: "build",
     target: { kind: "placard" },
-    en: "A full colour set! Rent doubles, and you can now build houses on the Properties tab.",
+    en: "Wow, a full colour! The rent doubles, and you can now build houses in Properties!",
     tl: "Wow, kumpleto ang kulay! Doble na ang renta, at puwede nang magtayo ng mga bahay sa Properties.",
     mood: "excited",
   },
   {
     id: "debt",
     target: { kind: "placard" },
-    en: "Not enough cash. Sell buildings or mortgage places on the Properties tab. If you owe rent, tap Pay rent when you are ready.",
+    en: "Not enough cash! Sell buildings or mortgage places in Properties. If you owe rent, tap Pay rent when you're ready.",
     tl: "Kulang ang cash! Magbenta ng bahay o magsangla ng lugar sa Properties. Kung renta ang utang mo, i-tap ang Pay rent pag ready ka na.",
   },
   {
     id: "offer",
     target: { kind: "center" },
-    en: "A trade offer! Open the Trade tab to accept, decline, or send a counter offer.",
+    en: "Ooh, a trade offer! Open Trade to accept, decline, or send a counter offer.",
     tl: "Uy, may trade offer! Buksan ang Trade para i-accept, i-decline, o sagutin ng ibang offer.",
     mood: "happy",
   },
@@ -368,7 +368,7 @@ export const HELP_LINES: Line[] = [
   {
     id: "help-bank",
     target: { kind: "center" },
-    en: "The bank pays you when you pass Kilometer Zero, sell a house, or mortgage a place. You pay the bank when you buy, and for fees and fines. But it never lends money.",
+    en: "The bank pays you when you pass Kilometer Zero, sell a house, or mortgage a place. You pay the bank when you buy, and for fees and fines. But it never lends money!",
     tl: "Sa bangko galing ang pera pag dumaan ka sa Kilometer Zero, nagbenta ng bahay, o nagsangla. Sa bangko ka rin magbabayad pag bumili ka, o pag may fee at multa. Pero hindi ito nagpapautang!",
   },
 ];

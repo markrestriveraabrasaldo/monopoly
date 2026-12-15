@@ -239,7 +239,7 @@ describe("the narrator (3.2, 3.3)", () => {
 describe("the tutorial on the board (3.1, 3.2, 3.5)", () => {
   it("lights the target, dims the rest, and shows the caption of the line being spoken", () => {
     render(<TutorialBoard t={playing({ chapter: 4, step: 3 })} sound={false} onStep={() => {}} />);
-    expect(document.querySelector(".tutorial-caption")!.textContent).toContain("In Presinto, you get three tries to roll doubles.");
+    expect(document.querySelector(".tutorial-caption")!.textContent).toContain("How do you get out of Presinto?");
     expect(screen.getByText(/Chapter 5 \/ 8: Special squares/)).toBeTruthy();
     expect(document.querySelector("[data-tutorial] mask rect[fill='black']")).not.toBeNull();
     expect(document.querySelectorAll("[data-lit]").length).toBe(1);
@@ -299,7 +299,7 @@ describe("the tutorial on the board (3.1, 3.2, 3.5)", () => {
     render(<TutorialBoard t={playing({ chapter: 3, step: 1 })} sound onStep={() => {}} onUnlockSound={unlockSound} narrator={new Narrator({ makeAudio: v.make })} />);
     await act(async () => void (await vi.advanceTimersByTimeAsync(0)));
     const tap = screen.getByRole("button", { name: "Tap the board to turn on sound" });
-    expect(document.querySelector(".tutorial-caption")!.textContent).toContain("Once it is yours");
+    expect(document.querySelector(".tutorial-caption")!.textContent).toContain("Once it's yours");
     fireEvent.pointerDown(window);
     await act(async () => void (await vi.advanceTimersByTimeAsync(0)));
     expect(unlockSound).toHaveBeenCalled();
