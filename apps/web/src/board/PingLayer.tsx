@@ -32,17 +32,17 @@ function place(square: number): { from: From; x: number; y: number; along: numbe
 /**
  * A player points at their token or a property from their phone: the rest of the board dims, the square is
  * outlined in their colour and a small sign with their vehicle points at it.
- * Shown once for a few seconds and then gone; it is never part of the game's state.
+ * Shown once for a few seconds and then gone (the tutorial holds its example); it is never part of the game's state.
  */
-export function PingLayer({ ping, pub, onPing }: { ping: Ping | null; pub: PublicView; onPing?: () => void }) {
+export function PingLayer({ ping, pub, onPing, hold = false }: { ping: Ping | null; pub: PublicView; onPing?: () => void; hold?: boolean }) {
   const [over, setOver] = useState(0);
   const n = ping?.n ?? 0;
   useEffect(() => {
-    if (!n) return;
+    if (!n || hold) return;
     onPing?.();
     const t = setTimeout(() => setOver(n), PING_MS);
     return () => clearTimeout(t);
-  }, [n, onPing]);
+  }, [n, onPing, hold]);
 
   const who = pub.players.find((p) => p.id === ping?.seat);
   if (!ping || over === n || !who) return null;

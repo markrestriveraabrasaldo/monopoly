@@ -37,7 +37,7 @@ The room stores `tutorial: { playing, paused, chapter, step, lang, tips }` in it
 Who advances steps: the board does. When a line ends, the board sends `{t:"tutorialStep", chapter, step}`; the room accepts it only from a board connection and only if it is the next step of the current state, so two boards cannot skip ahead twice. If no board is connected, the tour stays on its step.
 
 ### 4. Playing a step on the board
-A `TutorialLayer` over the board dims everything with a mask cut around the target's rectangle, draws a soft yellow outline, and shows the caption at the bottom. The phone chapter shows a drawn phone (reusing the phone's real tab labels) in the centre. Audio plays through one `HTMLAudioElement`; while it plays, the music player's volume drops (`game-sound` change). If the file errors, the step uses a timer of about 60 ms per character, minimum 2.5 s, and the layer says the voice could not load.
+A `TutorialLayer` over the board dims everything with a mask cut around the target's rectangle, draws a soft yellow outline, and shows the caption at the bottom, or in the middle or at the top when the bottom would cover what is lit. The phone chapter shows a drawn phone (reusing the phone's real tab labels) in the centre. Audio plays through one `HTMLAudioElement`; while it plays, the music player's volume drops (`game-sound` change). If the file errors, the step uses a timer of about 60 ms per character, minimum 2.5 s, and the layer says the voice could not load.
 
 ### 5. Phones
 In the lobby, phones show the current chapter name and, for the host, the controls card (play/pause, previous, next, stop, language, tips). During the phone chapter, each phone adds a highlight ring to the tab named by the current step.
@@ -62,4 +62,10 @@ New meta fields default to `{ playing: false, lang: "en", tips: true }`. `PROTOC
 
 ## Open Questions
 
-None. The script's exact wording will be drafted in English and formal Tagalog and shown to the owner before the audio is generated (task 2.2).
+None. The owner approved the script on 2026-12-15 and asked for the latest changes to be in it: rolling for who goes first, the rent on each square, property details, the ping and Pay rent.
+
+## Changes after the owner's first listen (2026-12-15)
+
+- **Taglish with moods.** Each line can carry a `mood` (happy, excited or sad; friendly otherwise). It is sent as a tag before the text, with the `eleven_v4` model, and never shows in the caption. English lines stay on the multilingual model, so their recordings are kept.
+- **Real screens instead of copies.** The drawn phone and the simplified middle of the board were copies that fell behind the game. The tour now draws the game's own phone screens and centre panel with the example game, set up per line by `sceneFor`. The phone is inert, so nothing on it can be pressed, and the button the voice names has a ring.
+- **Two English lines corrected.** Options said every player can change sound and motion, and trading said any player can trade at any time. Both now match the rules.

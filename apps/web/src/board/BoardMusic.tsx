@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { MusicCommand, NowPlaying } from "@mte/engine";
 import { sharedMusic, type Music } from "../sound/music";
+import { DUCK_SHARE, isDucked, onDuck } from "../sound/duck";
 
 /** The parts of YouTube's IFrame API player this screen uses. */
 interface YtPlayer {
@@ -169,7 +170,7 @@ function YouTubeCard({
           events: {
             onReady: (e) => {
               playerRef.current = e.target;
-              e.target.setVolume(PLAYLIST_VOLUME);
+              e.target.setVolume(isDucked() ? PLAYLIST_VOLUME * DUCK_SHARE : PLAYLIST_VOLUME);
               e.target.setShuffle(true);
               e.target.setLoop(true);
               e.target.playVideo();
@@ -210,6 +211,9 @@ function YouTubeCard({
       player?.destroy();
     };
   }, [playlist, load]);
+
+  // Quieter while the tutorial narrator speaks.
+  useEffect(() => onDuck((on) => playerRef.current?.setVolume(on ? PLAYLIST_VOLUME * DUCK_SHARE : PLAYLIST_VOLUME)), []);
 
   // Nothing has played for a while on a Wi-Fi address: say why, since YouTube often refuses those.
   useEffect(() => {

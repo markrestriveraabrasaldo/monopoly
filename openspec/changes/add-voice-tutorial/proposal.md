@@ -2,18 +2,18 @@
 
 ## Why
 
-Many players have never played a property-trading board game, and the rules are a lot to take in from text. The owner wants the game to teach itself on the shared screen, with a voice, in formal Tagalog or English, so a room of new players can learn by watching before they play.
+Many players have never played a property-trading board game, and the rules are a lot to take in from text. The owner wants the game to teach itself on the shared screen, with a voice, in friendly Taglish or English, so a room of new players can learn by watching before they play.
 
 ## What Changes
 
 **Who it is for.** Everyone in the room. The host starts and controls the tutorial from their phone; everyone watches the TV and their own phone. No new roles.
 
 - **A guided tour on the TV.** From the lobby, the host taps "Play tutorial". The board dims everything except one element at a time (a property square, the dice, a player placard, Presinto, the centre sign) and a narrator explains what it does, with captions matching the voice. Nobody has to tap anything to follow it.
-- **Eight chapters, about 4 minutes:** the goal; your phone; your turn (dice, moving, doubles, Kilometer Zero); properties and rent (price, owner badge, colour sets, buildings); special squares (Suerte, Tsismis, taxes, transit, utilities, Presinto, Huli Ka!); money trouble (mortgaging, selling, bankruptcy); trading (offers, mortgage fee, private cash); how it ends (game clock, winner).
-- **The phone chapter shows on both screens.** The TV shows a large drawn phone with the spotlight moving over its tabs, and every player's own phone highlights the same tab at the same moment.
-- **Host controls on the phone:** play, pause, next chapter, previous chapter, stop, and the language (formal Tagalog or English). Other phones say that the host controls the tutorial.
+- **Eight chapters, about 4 minutes in English and 5 in Tagalog:** the goal; your phone; your turn (who goes first, dice, moving, doubles, Kilometer Zero, finding your token); properties and rent (price, owner badge, today's rent, colour sets, buildings); special squares (Suerte, Tsismis, taxes, transit, utilities, Presinto, Huli Ka!); money trouble (raising rent, mortgaging, selling, Pay rent, bankruptcy); trading (offers, mortgage fee, private cash); how it ends (game clock, winner).
+- **The phone chapter shows on both screens.** The TV shows a large phone, with the game's own phone screens on it so it cannot go out of date, and the spotlight moving over its tabs, and every player's own phone highlights the same tab at the same moment.
+- **Host controls on the phone:** play, pause, next chapter, previous chapter, stop, and the language (Taglish or English). Other phones say that the host controls the tutorial.
 - **Short first-time tips during a game.** The first time something happens in a game (first doubles, first visit to Presinto, first chance to build, first debt, first trade offer), the board plays a voiced tip of 5 to 10 seconds with captions, in the room's tutorial language, without pausing the game. The host can turn tips off.
-- **The voice.** Lines are generated once with ElevenLabs' "Bella" voice (multilingual model) and shipped with the game as audio files. Formal Tagalog keeps the game's own words exactly as they appear on screen (Suerte, Presinto, Huli Ka!, Kilometer Zero, and button names like Buy). The last screen credits the voice.
+- **The voice.** Lines are generated once with ElevenLabs' "Bella" voice (multilingual model for English; for Taglish a newer model that can be told to sound happy, excited or sad, line by line) and shipped with the game as audio files. Taglish keeps the game's own words exactly as they appear on screen (Suerte, Presinto, Huli Ka!, Kilometer Zero, and button names like Buy). The last screen credits the voice.
 - **Captions always.** Every spoken line is also on screen, so the tour works with the sound off.
 
 **Out of scope:** a practice round where players tap along (the owner chose a watch-only tour), other languages, the look-and-feel moments (separate change), auctions, and recording a human narrator.
@@ -71,7 +71,7 @@ Many players have never played a property-trading board game, and the rules are 
 - When: the host starts a full tour from the lobby; short first-time tips during the game, which can be turned off; host can pause, skip, stop and pick the language.
 - "Interactive" means the narrator goes to each element and spotlights it while explaining; not a practice round where players must tap.
 - Voice: generated once and shipped with the game (option 1), with ElevenLabs. The free plan cannot use the Voice Library's Filipino voices through the API, so the owner chose the built-in "Bella" after hearing samples in both languages.
-- Language: formal Tagalog, not Taglish, and English. Game words stay as on screen.
+- Language: friendly Taglish and English. The first version was in formal Tagalog; the owner found it confusing and asked for simpler Taglish with a friendlier tone (2026-12-15). Game words stay as on screen.
 - Chapters: the 8 listed above, about 4 minutes, each skippable.
 - The phone chapter is shown on the TV as well, to avoid confusion.
 - Failures: tap-for-sound first, captions always, late joiners see the current step, phones catch up, host leaving stops the tour, Start game ends it, captions only if the audio fails ("i like this").

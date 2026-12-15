@@ -11,6 +11,14 @@ While the room is in the lobby, the host SHALL be able to start a guided tour th
 - **WHEN** the narrator explains Presinto
 - **THEN** the Presinto square is lit, the rest of the board is dimmed, and the caption says what Presinto is and how to get out
 
+#### Scenario: Finding your token
+- **WHEN** the narrator explains Find my token and Show on board
+- **THEN** the board shows an example ping at a made-up player's vehicle and keeps it up until the line ends
+
+#### Scenario: Rent a player cannot afford
+- **WHEN** the narrator explains rent that is more than a player's cash
+- **THEN** the drawn phone shows an example of how much is still needed, and then Pay rent once there is enough
+
 #### Scenario: Tour ends
 - **WHEN** the last line of the last chapter finishes
 - **THEN** the board says the players are ready, that the host can start the game, and credits the voice, and the lobby is shown again
@@ -20,7 +28,7 @@ While the room is in the lobby, the host SHALL be able to start a guided tour th
 - **THEN** the request is refused and the game is unchanged
 
 ### Requirement: The phone chapter on both screens
-In the chapter about the phone, the board SHALL show a large drawing of the phone screen and spotlight the same tab or button the narrator is explaining, and every seated player's phone SHALL highlight that same tab or button at the same step.
+In the chapter about the phone, the board SHALL show a large phone with the game's own phone screens on it, filled with the example game, and spotlight the same tab or button the narrator is explaining, and every seated player's phone SHALL highlight that same tab or button at the same step.
 
 #### Scenario: Explaining the Trade tab
 - **WHEN** the narrator explains the Trade tab
@@ -58,18 +66,18 @@ Only the host SHALL be able to start, pause, resume, go to the next or previous 
 - **THEN** the tour stops, the lobby is shown, and the new host can start it again
 
 ### Requirement: Language
-The host SHALL choose formal Tagalog or English for the tour and the tips; English SHALL be the default. Formal Tagalog SHALL keep the game's own words and button names exactly as they appear on screen. The choice SHALL apply to the board and every phone in the room.
+The host SHALL choose friendly Taglish or English for the tour and the tips; English SHALL be the default. Taglish SHALL use short everyday sentences, with lines about good news spoken in a happy or excited voice, and SHALL keep the game's own words and button names exactly as they appear on screen. The choice SHALL apply to the board and every phone in the room.
 
-#### Scenario: Tagalog chosen
-- **WHEN** the host picks Tagalog and starts the tour
-- **THEN** the narrator and captions are in formal Tagalog, and words such as Suerte, Presinto and Buy appear as they do on screen
+#### Scenario: Taglish chosen
+- **WHEN** the host picks Taglish and starts the tour
+- **THEN** the narrator and captions are in Taglish, and words such as Suerte, Presinto and Buy appear as they do on screen
 
 #### Scenario: Language changed mid-tour
 - **WHEN** the host changes the language during a chapter
 - **THEN** the current line restarts in the new language
 
 #### Scenario: Not a language
-- **WHEN** a message sets the language to anything other than Tagalog or English
+- **WHEN** a message sets the language to anything other than Taglish or English
 - **THEN** it is refused
 
 ### Requirement: Captions and sound
