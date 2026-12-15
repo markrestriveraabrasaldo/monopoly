@@ -8,6 +8,8 @@ import { Qr } from "../components/Qr";
 import { moveLink } from "../lib/routes";
 import type { PhoneProps } from "./types";
 import { reasonText } from "../lib/format";
+import type { Ack } from "../lib/net";
+import { useSamePlayers } from "./Rematch";
 import { useAction } from "./useAction";
 import { Icon } from "../components/Icon";
 
@@ -27,6 +29,8 @@ export interface SessionProps extends PhoneProps {
   setMotion?: (level: MotionLevel) => void;
   /** The language the host picked for the tutorial: help starts in it. */
   hostLang?: TutorialLang | null;
+  /** Calls everyone to a new game. */
+  rematch?: (confirmed: boolean) => Promise<Ack>;
 }
 
 const MOTION_CHOICES: { level: MotionLevel; label: string }[] = [
@@ -40,7 +44,7 @@ const MOTION_CHOICES: { level: MotionLevel; label: string }[] = [
 export const NEWGAME_BODY =
   "Everyone's phone will say the host started a new game. The board shows a new QR code, and everyone joins again from it. This game can't be continued.";
 
-export function Session({ pub, priv, act, roomId, transfer, requestTransfer, origin = location.origin, sound = null, setSound, music, motion = null, setMotion, goTo, hostLang = null }: SessionProps) {
+export function Session({ pub, priv, act, roomId, transfer, requestTransfer, origin = location.origin, sound = null, setSound, music, motion = null, setMotion, goTo, hostLang = null, rematch }: SessionProps) {
   const confirm = useConfirm();
   const { run, busy, error } = useAction(act);
   const isHost = pub.host === priv.seat;
@@ -53,6 +57,8 @@ export function Session({ pub, priv, act, roomId, transfer, requestTransfer, ori
   const inDebt = debt !== null;
   const canPay = debt?.for === "rent" && priv.cash >= debt.amount;
   const others = pub.players.filter((p) => p.inGame && p.id !== priv.seat);
+
+  const { call: samePlayers, calling, error: callError } = useSamePlayers(pub, priv.seat, rematch);
 
   if (help) return <HelpTopics myTurn={turn?.player === priv.seat} hostLang={hostLang} onClose={() => setHelp(false)} goToHand={() => goTo?.("hand")} />;
 
@@ -84,18 +90,34 @@ export function Session({ pub, priv, act, roomId, transfer, requestTransfer, ori
                 </button>
               </SettingRow>
             )}
-            <SettingRow title="Start over" hint="Closes this game for everyone.">
-              <button
-                type="button"
-                className="danger"
-                disabled={busy}
-                onClick={async () => {
-                  if (await confirm("Start a new game?", { body: NEWGAME_BODY, confirmLabel: "Start a new game" })) await run({ type: "newGame", confirmed: true });
-                }}
-              >
-                New game
-              </button>
-            </SettingRow>
+          </section>
+          <section className="settings-card start-over" aria-label="Start over">
+            <h3 className="settings-card-title">Start over</h3>
+            <p>Ends this game for everyone, with no winner.</p>
+            {rematch && (
+              <>
+                <button type="button" className="primary big" disabled={busy || calling} onClick={() => samePlayers()}>
+                  {calling ? "Calling everyone…" : "New game with same players"}
+                </button>
+                <p className="start-over-hint">Each one gets an invitation, no scanning.</p>
+                {callError && (
+                  <p className="error" role="alert">
+                    {callError}
+                  </p>
+                )}
+              </>
+            )}
+            <button
+              type="button"
+              className="big"
+              disabled={busy || calling}
+              onClick={async () => {
+                if (await confirm("Start a new game?", { body: NEWGAME_BODY, confirmLabel: "Start a new game" })) await run({ type: "newGame", confirmed: true });
+              }}
+            >
+              New game with a new QR code
+            </button>
+            <p className="start-over-hint">For a different group. Everyone scans.</p>
           </section>
           <section className="settings-card" aria-label="Board screen">
             <h3 className="settings-card-title">

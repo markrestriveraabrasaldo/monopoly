@@ -5,6 +5,7 @@ import {
   createGame,
   findPlayer,
   HOST_HANDOVER_MS,
+  hostSuccessor,
   MAX_MESSAGE_BYTES,
   privateView,
   PROTOCOL_VERSION,
@@ -24,6 +25,9 @@ import {
   type ClientMessage,
   type MotionLevel,
   type MusicCommand,
+  type CreatedRoom,
+  type InvitedPlayer,
+  type RematchAnswer,
   type GameEvent,
   type GameState,
   type SeatId,
@@ -56,6 +60,31 @@ interface JournalRow {
   reason?: ServerError;
 }
 
+/** What the finished game's room keeps about its rematch, so a screen that connects later still gets there. */
+interface RematchRecord {
+  room: CreatedRoom;
+  host: SeatId;
+  from: string;
+  started: boolean;
+  /** Each invited seat's answer, and the secret of its seat in the new room (made at the first yes). */
+  invited: Record<SeatId, { answer: RematchAnswer; secret?: string }>;
+  hostSecret: string;
+}
+
+/** What a new room takes over from the game before it. Passed between rooms only, never from a client. */
+export interface RematchSetup {
+  from: string;
+  settings: { turnSeconds: number; timeLimitMinutes: number };
+  prefs: Record<string, string>;
+  host: { nickname: string; token: string; secret: string };
+  invited: { id: string; nickname: string; token: string }[];
+}
+
+export type RematchReply = { ok: true } | { ok: false; reason: ServerError; taken: { nicknames: string[]; tokens: string[] } };
+
+/** Display choices that carry over to a rematch. */
+const CARRIED_PREFS = ["sound", "music", "playlist", "motion"];
+
 /**
  * One game room. Processes one message at a time, saves after every accepted
  * action, and sends each socket only what it is allowed to see.
@@ -82,6 +111,7 @@ export class RoomObject extends DurableObject<Env> {
       CREATE TABLE IF NOT EXISTS journal (key TEXT PRIMARY KEY, result TEXT NOT NULL, events TEXT NOT NULL, at INTEGER NOT NULL);
       CREATE TABLE IF NOT EXISTS transfers (code_hash TEXT PRIMARY KEY, seat TEXT NOT NULL, expires_at INTEGER NOT NULL);
       CREATE TABLE IF NOT EXISTS rejoins (id TEXT PRIMARY KEY, seat TEXT NOT NULL, expires_at INTEGER NOT NULL);
+      CREATE TABLE IF NOT EXISTS invites (id TEXT PRIMARY KEY, nickname TEXT NOT NULL, token TEXT NOT NULL, answer TEXT NOT NULL, seat TEXT);
     `);
     const row = ctx.storage.sql.exec<{ state: string; last_activity: number }>("SELECT state, last_activity FROM snapshot WHERE id = 1").toArray()[0];
     if (row) this.snap = { state: upgradeState(JSON.parse(row.state) as GameState), lastActivity: row.last_activity };
@@ -145,7 +175,7 @@ export class RoomObject extends DurableObject<Env> {
   async advanceForTest(ms: number): Promise<void> {
     for (let left = ms; left > 0 && this.snap; left -= TICK_MS) {
       this.clockOffset += Math.min(TICK_MS, left);
-      if (this.snap.state.phase === "ended") break;
+      if (this.snap.state.phase === "ended" && !this.handoverDue()) break;
       await this.system({ type: "tick" });
     }
   }
@@ -291,8 +321,19 @@ export class RoomObject extends DurableObject<Env> {
       if (att.role !== "board") return this.send(ws, { t: "error", reason: "not_allowed" });
       // Only a game in progress needs closing; a lobby or finished game is simply left behind.
       if (this.snap?.state.phase === "playing") await this.system({ type: "newGame" });
+      // The board is gone from a finished game: a rematch from here would have no screen.
+      else if (this.snap?.state.phase === "ended") this.ctx.storage.sql.exec("INSERT INTO meta (key, value) VALUES ('board_left', '1') ON CONFLICT(key) DO NOTHING");
       return;
     }
+    if (msg.t === "rematch") return this.startRematch(ws, att, msg.id, msg.confirmed === true);
+    if (msg.t === "askRematch") {
+      if (att.role !== "board") return this.send(ws, { t: "error", reason: "not_allowed" });
+      const s = this.snap!.state;
+      if (s.phase === "lobby" || s.endReason === "newGame" || !s.host) return;
+      for (const phone of this.socketsFor(s.host)) this.send(phone, { t: "rematchAsk" });
+      return;
+    }
+    if (msg.t === "rematchAnswer") return this.answerRematch(ws, att, msg);
     if (msg.t === "join") return this.join(ws, att, msg.nickname, msg.token);
     if (msg.t === "rejoin" && att.role === "joiner") return this.requestRejoin(ws, att, msg.seat);
     if (att.role === "board" || att.role === "joiner") {
@@ -328,11 +369,13 @@ export class RoomObject extends DurableObject<Env> {
     if (msg.board) {
       if (sameHash(await sha256(msg.board), this.meta("board_hash") ?? "")) {
         ws.serializeAttachment({ role: "board", client: att.client } satisfies Attachment);
+        if (this.meta("board_left")) this.ctx.storage.sql.exec("DELETE FROM meta WHERE key = 'board_left'");
         this.send(ws, { t: "welcome", role: "board", roomId });
         this.send(ws, { t: "sound", on: this.soundOn() });
     this.send(ws, this.musicMessage());
     this.send(ws, this.motionMessage());
         this.send(ws, this.tutorialMessage());
+        this.sendRematch(ws);
         this.sendState(ws, []);
         return;
       }
@@ -369,6 +412,7 @@ export class RoomObject extends DurableObject<Env> {
       }
       ws.serializeAttachment({ role: "joiner", client: att.client } satisfies Attachment);
       this.send(ws, { t: "welcome", role: "joiner", roomId });
+      this.sendRematch(ws);
       this.sendState(ws, []);
       return;
     }
@@ -390,6 +434,7 @@ export class RoomObject extends DurableObject<Env> {
     this.send(ws, this.motionMessage());
     this.send(ws, this.tutorialMessage());
     this.sendNowPlaying(ws, seat);
+    this.sendRematch(ws);
     const p = findPlayer(this.snap!.state, seat);
     // A reconnecting phone always gets the game, even if marking it connected could not be saved.
     if (!(p && !p.connected && p.inGame && (await this.system({ type: "connect", seat })))) this.sendState(ws, []);
@@ -711,6 +756,12 @@ export class RoomObject extends DurableObject<Env> {
       this.send(ws, { t: "error", reason: "not_allowed" });
       return;
     }
+    // An invited player's name and vehicle wait for them until they say no or the game starts.
+    const held = this.held(nickname, token);
+    if (held) {
+      this.send(ws, { t: "error", reason: held });
+      return;
+    }
     const seat = randomId(16);
     const now = this.now();
     const r = apply(this.snap!.state, { type: "join", seat, nickname, token }, { actor: null, now, random: this.random });
@@ -739,6 +790,7 @@ export class RoomObject extends DurableObject<Env> {
     this.send(ws, this.musicMessage());
     this.send(ws, this.motionMessage());
     this.send(ws, this.tutorialMessage());
+    this.sendRematch(ws);
     this.broadcast(r.events);
     await this.scheduleAlarm();
   }
@@ -750,6 +802,12 @@ export class RoomObject extends DurableObject<Env> {
       const res = JSON.parse(prior.result) as JournalRow;
       this.send(ws, { t: "ack", id, ok: res.ok, ...(res.reason ? { reason: res.reason } : {}) });
       return;
+    }
+    if (action.type === "changeMe") {
+      // The same rule as for joining: what undecided players had is kept for them. What this player has already is theirs.
+      const me = findPlayer(this.snap!.state, seat);
+      const held = this.held(me?.nickname === action.nickname.trim() ? "" : action.nickname, me?.token === action.token ? "" : action.token);
+      if (held) return this.send(ws, { t: "ack", id, ok: false, reason: held });
     }
     const now = this.now();
     const r = apply(this.snap!.state, action, { actor: seat, now, random: this.random });
@@ -790,6 +848,282 @@ export class RoomObject extends DurableObject<Env> {
     await this.closeRemovedSeats();
     await this.scheduleAlarm();
     return true;
+  }
+
+  // ------------------------------------------------------------ rematch: the finished game's side
+
+  private rematching: Promise<ServerError | null> | null = null;
+
+  private rematch(): RematchRecord | null {
+    const raw = this.meta("rematch");
+    return raw ? (JSON.parse(raw) as RematchRecord) : null;
+  }
+
+  private saveRematch(r: RematchRecord): void {
+    this.ctx.storage.sql.exec("INSERT INTO meta (key, value) VALUES ('rematch', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value", JSON.stringify(r));
+  }
+
+  /** Host only. A second tap finds the room that was already made. */
+  private async startRematch(ws: WebSocket, att: Attachment, id: string, confirmed: boolean): Promise<void> {
+    const refuse = (reason: ServerError) => this.send(ws, { t: "ack", id, ok: false, reason });
+    if (att.role !== "seat") return refuse("not_allowed");
+    const s = this.snap!.state;
+    const done = this.rematch();
+    if (s.host !== att.seat && done?.host !== att.seat) return refuse("not_host");
+    if (!done) {
+      if (s.phase === "lobby") return refuse("wrong_phase");
+      // The board already opened another game, so there is nothing to call everyone back to.
+      if (s.phase === "ended" && (s.endReason === "newGame" || this.meta("board_left"))) return refuse("game_over");
+      if (s.phase === "playing" && !confirmed) return refuse("needs_confirmation");
+      this.rematching ??= this.openRematch(att.seat).finally(() => (this.rematching = null));
+      const failed = await this.rematching;
+      if (failed) return refuse(failed);
+    }
+    this.send(ws, { t: "ack", id, ok: true });
+    this.sendRematch(ws);
+  }
+
+  /** Makes the new room, and only then closes a running game and tells everyone. Returns why it failed, if it did. */
+  private async openRematch(host: SeatId): Promise<ServerError | null> {
+    const before = this.snap!.state;
+    const me = findPlayer(before, host)!;
+    const invited = before.players.filter((p) => p.id !== host && (p.inGame || p.outReason === "bankrupt"));
+    const tutorial = this.tutorialState();
+    const prefs: Record<string, string> = { tutorial: JSON.stringify({ ...TUTORIAL_DEFAULT, lang: tutorial.lang, langChosen: tutorial.langChosen, tips: tutorial.tips }) };
+    for (const key of CARRIED_PREFS) {
+      const v = this.meta(key);
+      if (v !== null) prefs[key] = v;
+    }
+    const hostSecret = randomSecret();
+    const setup: RematchSetup = {
+      from: this.roomId!,
+      settings: { ...before.settings },
+      prefs,
+      host: { nickname: me.nickname, token: me.token, secret: hostSecret },
+      invited: invited.map((p) => ({ id: p.id, nickname: p.nickname, token: p.token })),
+    };
+    let room: CreatedRoom | null = null;
+    try {
+      for (let attempt = 0; attempt < 3 && !room; attempt++) {
+        const next: CreatedRoom = { roomId: randomId(24), joinSecret: randomSecret(), boardSecret: randomSecret() };
+        if (await this.env.ROOMS.getByName(next.roomId).createRematch(next, setup)) room = next;
+      }
+    } catch (err) {
+      logError({ room: this.roomId ?? undefined, event: "rematch_failed" }, err);
+    }
+    if (!room || !this.snap) return "try_again";
+
+    const record: RematchRecord = { room, host, from: me.nickname, started: false, hostSecret, invited: Object.fromEntries(invited.map((p) => [p.id, { answer: "deciding" as const }])) };
+    const now = this.now();
+    let state = this.snap.state;
+    let events: GameEvent[] = [];
+    let failed: ServerError | null = null;
+    if (state.phase === "playing") {
+      const r = apply(state, { type: "newGame", confirmed: true }, { actor: host, now, random: this.random });
+      if (r.ok) ({ state, events } = r);
+      else failed = r.reason;
+    }
+    const snap: Snapshot = { state, lastActivity: now };
+    if (!failed) {
+      try {
+        this.ctx.storage.transactionSync(() => {
+          this.writeRows(snap);
+          this.saveRematch(record);
+        });
+      } catch (err) {
+        logError({ room: this.roomId ?? undefined, event: "save_failed" }, err);
+        failed = "try_again";
+      }
+    }
+    if (failed) {
+      // The game carries on, so the room nobody was told about goes away again.
+      await this.env.ROOMS.getByName(room.roomId).destroy();
+      return failed;
+    }
+    this.snap = snap;
+    // The invitation goes first: a phone or board that sees the game close already knows where to go.
+    for (const other of this.ctx.getWebSockets()) this.sendRematch(other);
+    if (events.length) this.broadcast(events);
+    await this.scheduleAlarm();
+    return null;
+  }
+
+  private async answerRematch(ws: WebSocket, att: Attachment, msg: Extract<ClientMessage, { t: "rematchAnswer" }>): Promise<void> {
+    const rec = this.rematch();
+    const mine = att.role === "seat" ? rec?.invited[att.seat] : undefined;
+    if (att.role !== "seat" || !rec || !mine) return this.send(ws, { t: "error", reason: "not_allowed" });
+    const seat = att.seat;
+    const me = findPlayer(this.snap!.state, seat)!;
+    if (msg.yes && !mine.secret) {
+      mine.secret = randomSecret();
+      this.saveRematch(rec);
+    }
+    let reply: RematchReply;
+    try {
+      const room = this.env.ROOMS.getByName(rec.room.roomId);
+      reply = msg.yes ? await room.acceptInvite(seat, mine.secret!, msg.nickname ?? me.nickname, msg.token ?? me.token) : await room.declineInvite(seat);
+    } catch (err) {
+      logError({ room: this.roomId ?? undefined, event: "rematch_answer_failed" }, err);
+      reply = { ok: false, reason: "try_again", taken: { nicknames: [], tokens: [] } };
+    }
+    if (!reply.ok) return this.send(ws, { t: "rematchRefused", reason: reply.reason, taken: reply.taken });
+    // Others may have answered while this one waited, so start from what is saved now.
+    const now = this.rematch()!;
+    now.invited[seat]!.answer = msg.yes ? "in" : "no";
+    this.saveRematch(now);
+    if (msg.yes) this.send(ws, { t: "rematchSeat", roomId: now.room.roomId, seatSecret: now.invited[seat]!.secret! });
+    for (const s of this.socketsFor(seat)) this.sendRematch(s);
+  }
+
+  /** From the new room: its game began, so nobody can join it any more. */
+  async rematchStarted(roomId: string): Promise<void> {
+    const rec = this.snap && this.rematch();
+    if (!rec || rec.room.roomId !== roomId || rec.started) return;
+    this.saveRematch({ ...rec, started: true });
+    for (const ws of this.ctx.getWebSockets()) this.sendRematch(ws);
+  }
+
+  /** Tells one screen what it needs: where the rematch is (finished game), or who is invited (the rematch's lobby). */
+  private sendRematch(ws: WebSocket): void {
+    const att = ws.deserializeAttachment() as Attachment;
+    if (att.role === "pending") return;
+    const rec = this.rematch();
+    if (rec && att.role === "board") this.send(ws, { t: "rematchBoard", ...rec.room });
+    if (rec && att.role === "seat") {
+      const mine = rec.invited[att.seat];
+      if (att.seat === rec.host) this.send(ws, { t: "rematchSeat", roomId: rec.room.roomId, seatSecret: rec.hostSecret });
+      else if (mine) this.send(ws, { t: "rematchInvite", roomId: rec.room.roomId, from: rec.from, answer: mine.answer, started: rec.started });
+    }
+    if (!rec && this.meta("rematch_from") && this.snap?.state.phase === "lobby") this.send(ws, this.lobbyMessage());
+  }
+
+  // ------------------------------------------------------------ rematch: the new room's side
+
+  /** Creates this room with the host seated and the others invited. Returns false if the id is in use. */
+  async createRematch(room: CreatedRoom, setup: RematchSetup): Promise<boolean> {
+    if (this.snap) return false;
+    const now = this.now();
+    const seat = randomId(16);
+    const [joinHash, boardHash, seatHash] = await Promise.all([sha256(room.joinSecret), sha256(room.boardSecret), sha256(setup.host.secret)]);
+    let state = createGame(now);
+    const steps: [Action, SeatId | null][] = [
+      [{ type: "join", seat, nickname: setup.host.nickname, token: setup.host.token }, null],
+      [{ type: "setSettings", ...setup.settings }, seat],
+      // Their phone connects in a moment. If it never does, the role passes on as usual.
+      [{ type: "disconnect", seat }, null],
+    ];
+    for (const [action, actor] of steps) {
+      const r = apply(state, action, { actor, now, random: this.random });
+      if (!r.ok) throw new Error(`rematch refused: ${r.reason}`);
+      state = r.state;
+    }
+    const snap: Snapshot = { state, lastActivity: now };
+    this.ctx.storage.transactionSync(() => {
+      const sql = this.ctx.storage.sql;
+      const meta = { ...setup.prefs, room_id: room.roomId, join_hash: joinHash, board_hash: boardHash, version: String(STATE_VERSION), rematch_from: setup.from };
+      for (const [key, value] of Object.entries(meta)) sql.exec("INSERT INTO meta (key, value) VALUES (?, ?)", key, value);
+      sql.exec("INSERT INTO seats (seat, secret_hash) VALUES (?, ?)", seat, seatHash);
+      for (const p of setup.invited) sql.exec("INSERT INTO invites (id, nickname, token, answer, seat) VALUES (?, ?, ?, 'deciding', NULL)", p.id, p.nickname, p.token);
+      this.writeRows(snap);
+    });
+    this.snap = snap;
+    this.roomId = room.roomId;
+    await this.scheduleAlarm();
+    return true;
+  }
+
+  private invites(): { id: string; nickname: string; token: string; answer: string; seat: string | null }[] {
+    return this.ctx.storage.sql.exec<{ id: string; nickname: string; token: string; answer: string; seat: string | null }>("SELECT id, nickname, token, answer, seat FROM invites ORDER BY rowid").toArray();
+  }
+
+  private lobbyMessage(): Extract<ServerMessage, { t: "rematchLobby" }> {
+    const invited = this.invites()
+      .filter((i) => !i.seat)
+      .map((i): InvitedPlayer => ({ nickname: i.nickname, token: i.token, answer: i.answer === "no" ? "no" : "deciding" }));
+    return { t: "rematchLobby", invited };
+  }
+
+  private sendLobby(msg: ServerMessage = this.lobbyMessage()): void {
+    for (const ws of this.ctx.getWebSockets()) if ((ws.deserializeAttachment() as Attachment).role !== "pending") this.send(ws, msg);
+  }
+
+  /** Why a name or vehicle is kept for an invited player who has not answered yet (other than `except`). */
+  private held(nickname: string, token: string, except?: string): ServerError | null {
+    const waiting = this.invites().filter((i) => !i.seat && i.answer === "deciding" && i.id !== except);
+    const name = nickname.trim().toLowerCase();
+    if (waiting.some((i) => i.nickname.toLowerCase() === name)) return "nickname_taken";
+    if (!waiting.some((i) => i.token === token)) return null;
+    // There are as many vehicles as seats: once only kept ones are left, keeping them would keep the seats too.
+    const used = new Set([...(this.snap?.state.players ?? []), ...waiting].map((p) => p.token));
+    return manilaContent.tokens.some((t) => !used.has(t.id)) ? "token_taken" : null;
+  }
+
+  async acceptInvite(id: string, secret: string, nickname: string, token: string): Promise<RematchReply> {
+    const hash = await sha256(secret);
+    const s = this.snap?.state;
+    const refuse = (reason: ServerError): RematchReply => {
+      const waiting = this.snap ? this.invites().filter((i) => !i.seat && i.answer === "deciding" && i.id !== id) : [];
+      const all = [...(s?.players ?? []), ...waiting];
+      return { ok: false, reason, taken: { nicknames: all.map((p) => p.nickname), tokens: all.map((p) => p.token) } };
+    };
+    if (!s) return refuse("room_not_found");
+    // Saying yes again (a double tap, or back on the old page) leads to the seat they already have.
+    const old = this.ctx.storage.sql.exec<{ seat: string }>("SELECT seat FROM seats WHERE secret_hash = ?", hash).toArray()[0];
+    if (old && findPlayer(s, old.seat)) return { ok: true };
+    if (s.phase !== "lobby") return refuse(s.phase === "ended" ? "game_over" : "game_in_progress");
+    if (!this.invites().some((i) => i.id === id)) return refuse("not_allowed");
+    const held = this.held(nickname, token, id);
+    if (held) return refuse(held);
+    const seat = randomId(16);
+    const now = this.now();
+    const joined = apply(s, { type: "join", seat, nickname, token }, { actor: null, now, random: this.random });
+    if (!joined.ok) return refuse(joined.reason);
+    const away = apply(joined.state, { type: "disconnect", seat }, { actor: null, now, random: this.random });
+    const snap: Snapshot = { state: away.ok ? away.state : joined.state, lastActivity: now };
+    this.ctx.storage.transactionSync(() => {
+      this.ctx.storage.sql.exec("DELETE FROM seats WHERE secret_hash = ?", hash);
+      this.ctx.storage.sql.exec("INSERT INTO seats (seat, secret_hash) VALUES (?, ?)", seat, hash);
+      this.ctx.storage.sql.exec("UPDATE invites SET answer = 'in', seat = ? WHERE id = ?", seat, id);
+      this.writeRows(snap);
+    });
+    this.snap = snap;
+    this.sendLobby();
+    this.broadcast(joined.events);
+    await this.scheduleAlarm();
+    return { ok: true };
+  }
+
+  async declineInvite(id: string): Promise<RematchReply> {
+    const none = { nicknames: [], tokens: [] };
+    if (!this.snap) return { ok: false, reason: "room_not_found", taken: none };
+    if (this.snap.state.phase !== "lobby") return { ok: false, reason: "game_in_progress", taken: none };
+    const mine = this.invites().find((i) => i.id === id);
+    if (!mine || mine.seat) return { ok: false, reason: "not_allowed", taken: none };
+    this.ctx.storage.sql.exec("UPDATE invites SET answer = 'no' WHERE id = ?", id);
+    this.sendLobby();
+    return { ok: true };
+  }
+
+  /** Keeps the invitations in step: someone removed from the lobby counts as a no, and the start ends them all. */
+  private rematchAfter(): void {
+    const from = this.meta("rematch_from");
+    const open = from ? this.invites() : [];
+    if (!from || !this.snap) return;
+    if (this.snap.state.phase !== "lobby") {
+      if (this.meta("rematch_begun")) return;
+      this.ctx.storage.transactionSync(() => {
+        this.ctx.storage.sql.exec("DELETE FROM invites");
+        this.ctx.storage.sql.exec("INSERT INTO meta (key, value) VALUES ('rematch_begun', '1')");
+      });
+      this.sendLobby({ t: "rematchLobby", invited: null });
+      const told = this.env.ROOMS.getByName(from).rematchStarted(this.roomId!);
+      this.ctx.waitUntil(told.catch((err: unknown) => logError({ room: this.roomId ?? undefined, event: "rematch_started_failed" }, err)));
+      return;
+    }
+    const gone = open.filter((i) => i.seat && !findPlayer(this.snap!.state, i.seat));
+    if (!gone.length) return;
+    for (const i of gone) this.ctx.storage.sql.exec("UPDATE invites SET answer = 'no', seat = NULL WHERE id = ?", i.id);
+    this.sendLobby();
   }
 
   // ------------------------------------------------------------ seat transfer
@@ -838,7 +1172,7 @@ export class RoomObject extends DurableObject<Env> {
       await this.destroy();
       return;
     }
-    if (this.snap.state.phase !== "ended") await this.system({ type: "tick" });
+    if (this.snap.state.phase !== "ended" || this.handoverDue()) await this.system({ type: "tick" });
     else await this.scheduleAlarm();
   }
 
@@ -849,10 +1183,18 @@ export class RoomObject extends DurableObject<Env> {
     let next = this.snap.lastActivity + ROOM_TTL_MS;
     if (s.phase !== "ended" && clocksRunning(s)) next = Math.min(next, now + TICK_MS);
     const host = findPlayer(s, s.host);
-    if (s.phase !== "ended" && host && !host.connected && host.disconnectedAt !== null) {
+    // Only with someone there to take over: an empty room must not wake up every second until it expires.
+    if (host && !host.connected && host.disconnectedAt !== null && hostSuccessor(s)) {
       next = Math.min(next, Math.max(now + 1000, host.disconnectedAt + HOST_HANDOVER_MS + 500));
     }
     return next;
+  }
+
+  /** The host is away and someone is there to take over, now or once the wait is over. */
+  private handoverDue(): boolean {
+    const s = this.snap?.state;
+    const host = s && findPlayer(s, s.host);
+    return !!s && !!host && !host.connected && host.disconnectedAt !== null && !!hostSuccessor(s);
   }
 
   private async scheduleAlarm(): Promise<void> {
@@ -916,6 +1258,7 @@ export class RoomObject extends DurableObject<Env> {
   private broadcast(events: GameEvent[]): void {
     for (const ws of this.ctx.getWebSockets()) this.sendState(ws, events);
     this.tutorialAfter(events);
+    this.rematchAfter();
     if (events.some((e) => e.type === "hostChanged")) {
       const open = this.openRejoins();
       for (const h of this.hostSockets()) for (const r of open) this.send(h, { t: "rejoinRequest", requestId: r.id, seat: r.seat, expiresAt: r.expires_at });

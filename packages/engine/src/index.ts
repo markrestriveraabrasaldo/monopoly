@@ -9,6 +9,7 @@ export {
   content,
   createGame,
   findPlayer,
+  hostSuccessor,
   isOwnable,
   liftCost,
   MAX_DETENTION_ATTEMPTS,

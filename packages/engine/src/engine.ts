@@ -240,7 +240,7 @@ function advanceClocks(s: GameState, now: number, events: GameEvent[], random: (
 
   const host = findPlayer(s, s.host);
   if (host && !host.connected && host.disconnectedAt !== null && now - host.disconnectedAt >= HOST_HANDOVER_MS) {
-    const next = nextConnectedAfter(s, host.id);
+    const next = hostSuccessor(s);
     if (next) setHost(s, next.id, events);
   }
 
@@ -267,6 +267,15 @@ function seatedAfter(s: GameState, id: SeatId): Player[] {
 
 function nextConnectedAfter(s: GameState, id: SeatId): Player | undefined {
   return seatedAfter(s, id).find((p) => p.inGame && p.connected);
+}
+
+/**
+ * Who takes over from an absent host: the next connected player. After the game, players who went
+ * bankrupt count too, so someone can always start the rematch.
+ */
+export function hostSuccessor(s: GameState): Player | undefined {
+  if (!s.host) return undefined;
+  return seatedAfter(s, s.host).find((p) => p.connected && (p.inGame || (s.phase === "ended" && p.outReason === "bankrupt")));
 }
 
 function nextInGameAfter(s: GameState, id: SeatId): Player | undefined {
@@ -875,7 +884,7 @@ function moveToBoard(s: GameState): void {
 
 // ---------------------------------------------------------------- reducer
 
-const LOBBY_ACTIONS = new Set(["join", "setSettings", "rename", "kick", "start", "leave", "handHost", "connect", "disconnect", "tick"]);
+const LOBBY_ACTIONS = new Set(["join", "setSettings", "rename", "changeMe", "kick", "start", "leave", "handHost", "connect", "disconnect", "tick"]);
 const ALWAYS_ALLOWED = new Set(["connect", "disconnect", "tick"]);
 const ALLOWED_WHILE_PAUSED = new Set(["resume", "handHost", "newGame", "connect", "disconnect", "tick"]);
 
@@ -993,6 +1002,19 @@ const HANDLERS: Handlers = {
     if (nicknameTaken(s, nickname, target.id)) refuse("nickname_taken");
     target.nickname = nickname;
     events.push({ type: "renamed", player: target.id, nickname });
+  },
+  changeMe(s, a, ctx, events) {
+    if (s.phase !== "lobby") refuse("wrong_phase");
+    const me = player(s, ctx.actor);
+    const nickname = validNickname(a.nickname);
+    if (!nickname) refuse("nickname_invalid");
+    if (nicknameTaken(s, nickname, me.id)) refuse("nickname_taken");
+    if (!C.tokens.some((t) => t.id === a.token)) refuse("token_invalid");
+    if (s.players.some((p) => p.id !== me.id && p.token === a.token)) refuse("token_taken");
+    me.token = a.token;
+    if (me.nickname === nickname) return;
+    me.nickname = nickname;
+    events.push({ type: "renamed", player: me.id, nickname });
   },
   kick(s, a, ctx, events) {
     const host = requireHost(s, ctx);

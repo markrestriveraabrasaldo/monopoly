@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
-import type { MotionLevel, MusicCommand, NowPlaying, PointAt, SeatId, ServerError, ServerMessage, TutorialState } from "@mte/engine";
+import type { CreatedRoom, InvitedPlayer, MotionLevel, MusicCommand, NowPlaying, PointAt, SeatId, ServerError, ServerMessage, TutorialState } from "@mte/engine";
+import type { Invite, Refused } from "../phone/Rematch";
 import { RoomConnection, type ConnectionStatus, type Hello, type RoomSnapshot, type SocketFactory } from "./net";
 
 export interface RejoinRequest {
@@ -40,6 +41,18 @@ export interface RoomHandle {
   nowPlaying: NowPlaying | null;
   /** On the board: the last place a player pointed at, numbered so the same place twice is seen twice. */
   pointed: { seat: SeatId; at: PointAt; n: number } | null;
+  /** On an invited phone: the rematch it is asked to join. */
+  rematchInvite: (Invite & { roomId: string }) | null;
+  /** On the host's phone, or one that said yes: its seat in the rematch. */
+  rematchSeat: { roomId: string; seatSecret: string } | null;
+  /** On the host's phone: how often the board asked for a game with the same players. */
+  rematchAsk: number;
+  /** Why a yes could not be used, numbered so the same reason twice is seen twice. */
+  rematchRefused: Refused | null;
+  /** On the board: the rematch's room. */
+  rematchBoard: CreatedRoom | null;
+  /** In a rematch's lobby: invited players who are not seated. Null in any other room. */
+  invited: InvitedPlayer[] | null;
 }
 
 /** Opens (and owns) one room connection for the lifetime of the component. */
@@ -65,6 +78,12 @@ export function useRoom(roomId: string, hello: Hello | null, factory?: SocketFac
   const [musicCommand, setMusicCommand] = useState<RoomHandle["musicCommand"]>(null);
   const [nowPlaying, setNowPlaying] = useState<NowPlaying | null>(null);
   const [pointed, setPointed] = useState<RoomHandle["pointed"]>(null);
+  const [rematchInvite, setRematchInvite] = useState<RoomHandle["rematchInvite"]>(null);
+  const [rematchSeat, setRematchSeat] = useState<RoomHandle["rematchSeat"]>(null);
+  const [rematchAsk, setRematchAsk] = useState(0);
+  const [rematchRefused, setRematchRefused] = useState<Refused | null>(null);
+  const [rematchBoard, setRematchBoard] = useState<CreatedRoom | null>(null);
+  const [invited, setInvited] = useState<InvitedPlayer[] | null>(null);
   const helloRef = useRef(hello);
 
   useEffect(() => {
@@ -130,6 +149,24 @@ export function useRoom(roomId: string, hello: Hello | null, factory?: SocketFac
           case "pointed":
             setPointed((p) => ({ seat: m.seat, at: m.at, n: (p?.n ?? 0) + 1 }));
             return;
+          case "rematchInvite":
+            setRematchInvite({ roomId: m.roomId, from: m.from, answer: m.answer, started: m.started });
+            return;
+          case "rematchSeat":
+            setRematchSeat({ roomId: m.roomId, seatSecret: m.seatSecret });
+            return;
+          case "rematchAsk":
+            setRematchAsk((n) => n + 1);
+            return;
+          case "rematchRefused":
+            setRematchRefused((r) => ({ reason: m.reason, taken: m.taken, n: (r?.n ?? 0) + 1 }));
+            return;
+          case "rematchBoard":
+            setRematchBoard({ roomId: m.roomId, boardSecret: m.boardSecret, joinSecret: m.joinSecret });
+            return;
+          case "rematchLobby":
+            setInvited(m.invited);
+            return;
           case "rejoinClosed":
             setRejoinRequests((xs) => xs.filter((x) => x.requestId !== m.requestId));
             return;
@@ -145,5 +182,5 @@ export function useRoom(roomId: string, hello: Hello | null, factory?: SocketFac
     };
   }, [roomId, factory]);
 
-  return { conn, snap, status, role, seat, fatal, lastError, messages, rejoinOptions, rejoinPending, rejoinRequests, sound, music, motion, motionChosen, tutorial, musicCommand, nowPlaying, pointed };
+  return { conn, snap, status, role, seat, fatal, lastError, messages, rejoinOptions, rejoinPending, rejoinRequests, sound, music, motion, motionChosen, tutorial, musicCommand, nowPlaying, pointed, rematchInvite, rematchSeat, rematchAsk, rematchRefused, rematchBoard, invited };
 }

@@ -106,6 +106,15 @@ export class RoomConnection {
     });
   }
 
+  /** Host only: call everyone to a new game. Resent after a reconnect like an action; the room makes only one. */
+  rematch(confirmed = false, id = newActionId()): Promise<Ack> {
+    return new Promise((resolve) => {
+      const msg: ClientMessage = { t: "rematch", id, ...(confirmed ? { confirmed } : {}) };
+      this.pending.set(id, { msg, resolve });
+      if (this.authenticated) this.send(msg);
+    });
+  }
+
   /** Pings the board. Unlike an action it is sent once or not at all: a ping that arrives late would only confuse. */
   point(at: PointAt, id = newActionId()): Promise<Ack> {
     if (!this.authenticated) return Promise.resolve({ ok: false, reason: "try_again" });

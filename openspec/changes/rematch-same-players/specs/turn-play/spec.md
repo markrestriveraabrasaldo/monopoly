@@ -4,7 +4,7 @@
 The system SHALL let the board, or the host from their phone, end a game in progress so everyone can start a new one, SHALL confirm first, and SHALL tell every phone who started the new game. The host SHALL choose between playing again with everyone, which invites the same players, and a new game for a different group, which everyone joins with the new QR code. The board's own button SHALL always do the latter.
 
 #### Scenario: The host plays again with everyone in the middle of a game
-- **WHEN** the host taps "Play again with everyone" in Host controls and confirms
+- **WHEN** the host taps "New game with same players" in Host controls and confirms
 - **THEN** the game ends without a winner, every other phone is invited to the next one, and the board opens the rematch lobby
 
 #### Scenario: The host starts a new game from the phone
@@ -12,7 +12,7 @@ The system SHALL let the board, or the host from their phone, end a game in prog
 - **THEN** the game ends without a winner, every phone says "<host> (host) started a new game" and to scan the new QR code, and the board opens a new game with its QR code
 
 #### Scenario: The board starts a new game
-- **WHEN** someone taps New game on the board twice during a game
+- **WHEN** someone taps "New game with a new QR code" in the board's settings twice during a game
 - **THEN** the game ends without a winner, every phone says the board started a new game, and the board shows the new game's QR code
 
 #### Scenario: A screen left open from before an update
@@ -33,8 +33,16 @@ The host, and only the host, SHALL be able to start a rematch from their phone, 
 - **THEN** the board opens the rematch lobby, the host's phone is in it as host, and every other phone is asked whether to join
 
 #### Scenario: Changing their mind
-- **WHEN** the host taps "Play again with everyone" during a game and then "Keep playing"
+- **WHEN** the host taps "New game with same players" during a game and then "Keep playing"
 - **THEN** nothing changes and nobody is told
+
+#### Scenario: Asked from the board
+- **WHEN** someone presses "New game with same players" in the board's settings during a game
+- **THEN** the board says the host must answer on their phone, the host's phone asks whether to end this game and play again, and the game goes on until the host says yes
+
+#### Scenario: Asked from the board while the host is offline
+- **WHEN** the host's phone is offline
+- **THEN** the board's button cannot be pressed and the board says why
 
 #### Scenario: Pressed twice
 - **WHEN** the host's phone sends the request twice
@@ -43,6 +51,10 @@ The host, and only the host, SHALL be able to start a rematch from their phone, 
 #### Scenario: Someone else tries
 - **WHEN** a phone that is not the host's, or the board, asks for a rematch
 - **THEN** it is refused, nobody is invited and the game is unchanged
+
+#### Scenario: The TV already opened another game
+- **WHEN** someone pressed New game on the board after the game ended, and the host then asks for a rematch
+- **THEN** it is refused, and the phone says to scan the QR code on the board
 
 #### Scenario: The new room cannot be created
 - **WHEN** the server cannot create the new room

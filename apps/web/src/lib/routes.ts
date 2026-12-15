@@ -28,6 +28,11 @@ export function moveLink(origin: string, roomId: string, code: string): string {
   return `${origin}/#/move/${encodeURIComponent(roomId)}/${encodeURIComponent(code)}`;
 }
 
+/** Like `go`, but the page left behind is not in the history, so Back does not bounce between two games. */
+export function goInstead(hash: string): void {
+  location.replace(hash);
+}
+
 export function go(hash: string): void {
   location.hash = hash;
 }
