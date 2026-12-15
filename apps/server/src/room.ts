@@ -410,8 +410,8 @@ export class RoomObject extends DurableObject<Env> {
       this.send(ws, { t: "error", reason: "not_host" });
       return;
     }
-    if (this.motionMessage().level === level) return;
-    this.ctx.storage.sql.exec("INSERT INTO meta (key, value) VALUES ('motion', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value", level);
+    // Choosing the same level again is still passed on: the board may have reduced its own motion since.
+    if (this.motionMessage().level !== level) this.ctx.storage.sql.exec("INSERT INTO meta (key, value) VALUES ('motion', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value", level);
     for (const other of this.ctx.getWebSockets()) {
       const a = other.deserializeAttachment() as Attachment;
       if (a.role === "board" || a.role === "seat") this.send(other, this.motionMessage());

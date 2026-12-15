@@ -128,6 +128,16 @@ describe("board motion setting", () => {
     expect((await again.next("motion")).level).toBe("off");
   });
 
+  it("passes on the host's choice even when it is the level already saved, so a board that reduced itself can go back", async () => {
+    const { room, players } = await startedRoom(2);
+    const b = await board(room);
+    await b.next("motion");
+    players[0]!.client.send({ t: "motion", level: "full" });
+    expect((await b.next("motion")).level).toBe("full");
+    players[0]!.client.send({ t: "motion", level: "full" });
+    expect((await b.next("motion")).level).toBe("full");
+  });
+
   it("refuses a player who isn't the host, and anything that isn't a motion level", async () => {
     const { room, players } = await startedRoom(2);
     const b = await board(room);

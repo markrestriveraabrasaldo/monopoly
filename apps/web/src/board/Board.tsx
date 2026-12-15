@@ -160,8 +160,10 @@ export function TokenLayer({ pub }: { pub: PublicView }) {
               data-detained={p.detained || undefined}
               title={`${p.nickname}${p.detained ? " (detained)" : ""}`}
             >
-              <TokenArt id={p.token} color={t?.color ?? "#888"} label={`${p.nickname}'s ${t?.name ?? "token"}${p.detained ? ", detained" : ""}`} />
-              {p.detained && <span className="bars" aria-hidden="true" />}
+              <span className="token-look">
+                <TokenArt id={p.token} color={t?.color ?? "#888"} label={`${p.nickname}'s ${t?.name ?? "token"}${p.detained ? ", detained" : ""}`} />
+                {p.detained && <span className="bars" aria-hidden="true" />}
+              </span>
             </div>
             </Fragment>
           );

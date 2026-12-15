@@ -239,7 +239,7 @@ describe("placards (3.4)", () => {
 
   it("the current player's glow stops while the game is paused", () => {
     const css = readFileSync(join(__dirname, "../src/styles.css"), "utf8");
-    expect(css).toMatch(/\.paused \.placard\.current\s*\{\s*animation:\s*none/);
+    expect(css).toMatch(/\.paused \.placard\.current::before\s*\{\s*animation:\s*none/);
   });
 });
 

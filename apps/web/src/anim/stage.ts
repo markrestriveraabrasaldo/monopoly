@@ -1,5 +1,5 @@
 import { squareCentre } from "../board/geometry";
-import { FrameMonitor } from "./motion";
+import { FrameMonitor, SETTLE_MS, type Smoothness } from "./motion";
 import type { PublicView } from "@mte/engine";
 import { bankruptEffect, celebrateEffect, coinsEffect, tradeEffect, type MomentCtx } from "./moments";
 import type { Step } from "./plan";
@@ -61,15 +61,33 @@ const qs = (root: ParentNode, sel: string) => root.querySelector<HTMLElement>(se
 
 /** Drives the real page. Each step animates the element that the board has already redrawn. */
 export class DomStage implements Stage {
-  private monitor: FrameMonitor;
+  readonly monitor: FrameMonitor;
   private active = 0;
   private lastFrame = 0;
+  private loop = 0;
 
   constructor(
     private root: () => HTMLElement | null,
-    private opts: { simple: () => boolean; onSlow: () => void; view?: () => PublicView | null },
+    private opts: {
+      simple: () => boolean;
+      onSlow: (seen: Smoothness) => void;
+      view?: () => PublicView | null;
+      /** Still Full, but with the small extras left out. */
+      trimmed?: () => boolean;
+      /** True while frames should not be judged, for example during the Screen check's own test. */
+      ignoreFrames?: () => boolean;
+    },
   ) {
     this.monitor = new FrameMonitor(opts.onSlow);
+  }
+
+  /** True while a step's motion is playing. */
+  get busy(): boolean {
+    return this.active > 0;
+  }
+
+  private judging(now: number): boolean {
+    return now >= SETTLE_MS && document.visibilityState !== "hidden" && !this.opts.view?.()?.paused && !this.opts.ignoreFrames?.();
   }
 
   async play(step: Step, rate: number, reveal: Reveal = () => {}): Promise<void> {
@@ -89,10 +107,14 @@ export class DomStage implements Stage {
     this.active += on ? 1 : -1;
     if (on && this.active === 1) {
       this.lastFrame = 0;
+      // One loop at a time: a loop left over from the step before stops at its next frame.
+      const mine = ++this.loop;
       const tick = (t: number) => {
-        if (this.active <= 0) return;
-        if (this.lastFrame) this.monitor.frame(t - this.lastFrame);
-        this.lastFrame = t;
+        if (this.active <= 0 || mine !== this.loop) return;
+        const judging = this.judging(t);
+        if (judging && this.lastFrame) this.monitor.frame(t - this.lastFrame);
+        if (!judging) this.monitor.skip();
+        this.lastFrame = judging ? t : 0;
         requestAnimationFrame(tick);
       };
       requestAnimationFrame(tick);
@@ -100,7 +122,7 @@ export class DomStage implements Stage {
   }
 
   private ctx(reveal: Reveal): MomentCtx {
-    return { simple: this.opts.simple(), view: this.opts.view?.() ?? null, reveal };
+    return { simple: this.opts.simple(), trimmed: () => this.opts.trimmed?.() ?? false, view: this.opts.view?.() ?? null, reveal };
   }
 
   private animate(el: Element | null, frames: Keyframe[], ms: number, easing = "cubic-bezier(.2,.8,.3,1)"): Promise<void> {
@@ -160,6 +182,10 @@ export class DomStage implements Stage {
     const dx = ((a.x - b.x) / 100) * w;
     const dy = ((a.y - b.y) / 100) * w;
     const up = (w / 10.8) * lift;
+    // The turn ring slides along under the vehicle.
+    const ring = qs(root, ".turn-ring");
+    if (ring && el.classList.contains("current") && !this.opts.simple())
+      void ring.animate?.([{ translate: `${dx}px ${dy}px` }, { translate: "0px 0px" }], { duration: Math.min(160, ms), easing: "ease" });
     return this.animate(
       el,
       [

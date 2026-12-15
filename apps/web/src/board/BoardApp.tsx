@@ -6,7 +6,7 @@ import { BoardMusic } from "./BoardMusic";
 import { startNewGame } from "../lib/newGame";
 import { beforeFirstRoll, boardHint, openingOrder, ordinal } from "../lib/explain";
 import { manilaContent as C, type PublicView } from "@mte/engine";
-import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { SquareArt, TokenArt } from "../art";
 import { textOn } from "../art/palette";
 import { fromPublic, type MotionLevel, type Shown } from "../anim/plan";
@@ -19,6 +19,7 @@ import { useRoom } from "../lib/useRoom";
 import { Celebration, MomentLayer, Nudge, TopFlags } from "./Moments";
 import { Board } from "./Board";
 import { History, useHistory } from "./History";
+import { ScreenCheck } from "./ScreenCheck";
 import { PlayerList } from "./PlayerList";
 import { useAnimatedBoard } from "./useAnimatedBoard";
 import { useNudge } from "./useNudge";
@@ -32,8 +33,8 @@ export function BoardApp({ roomId, boardSecret, joinSecret, origin = location.or
   // The host's phone (or this board) set how much the board animates.
   const { setLevel } = anim;
   useEffect(() => {
-    if (room.motion) setLevel(room.motion);
-  }, [room.motion, setLevel]);
+    if (room.motion) setLevel(room.motion, room.motionChosen > 0);
+  }, [room.motion, room.motionChosen, setLevel]);
   const lines = useHistory(room.snap?.events, latestPub);
   const nudge = useNudge(latestPub);
   const receivedAt = room.snap?.receivedAt ?? Date.now();
@@ -41,6 +42,8 @@ export function BoardApp({ roomId, boardSecret, joinSecret, origin = location.or
   const gameMs = useCountdown(latestPub?.clocks.gameRemainingMs ?? null, receivedAt, latestPub ? gameClockRunning(latestPub) : false);
   // The host closed this game from their phone: this screen opens the new game and shows its QR code.
   const hostClosed = latestPub?.endReason === "newGame" && latestPub.closedBy !== "board";
+  const [checking, setChecking] = useState(false);
+  const closeCheck = useCallback(() => setChecking(false), []);
   const [followFailed, setFollowFailed] = useState(false);
   useEffect(() => {
     if (!hostClosed) return;
@@ -100,13 +103,14 @@ export function BoardApp({ roomId, boardSecret, joinSecret, origin = location.or
       onNewGame={() => room.conn?.send({ t: "closeForNewGame" })}
       music={music.on}
       onMusic={setMusic}
+      onScreenCheck={() => setChecking(true)}
     />
   );
 
   return (
-    <main className={`board-page motion-${anim.level}${gameFlags ? " has-flags" : ""}${latestPub.paused ? " paused" : ""}`} ref={(el) => void (anim.rootRef.current = el)}>
+    <main className={`board-page motion-${anim.level}${gameFlags ? " has-flags" : ""}${anim.trimmed ? " trimmed" : ""}${latestPub.paused ? " paused" : ""}`} ref={(el) => void (anim.rootRef.current = el)}>
       {room.status !== "open" && <p className="banner warn">Reconnecting…</p>}
-      {anim.slowNotice && <p className="banner">This screen was struggling, so the board switched to simple motion.</p>}
+      {anim.slowNotice && <p className="banner">This screen was struggling, so the board switched to simple motion. You can choose Full again in Settings.</p>}
       {gameFlags && <TopFlags />}
       <div className="board-layout">
         <Board
@@ -135,6 +139,7 @@ export function BoardApp({ roomId, boardSecret, joinSecret, origin = location.or
       </div>
       <div className="route-stripe" aria-hidden="true" />
       <div className="fx-layer" data-fx aria-hidden="true" />
+      {checking && <ScreenCheck anim={anim} onClose={closeCheck} />}
       {latestPub.phase === "ended" && (
         <Celebration shown={shown} pub={latestPub} level={anim.level}>
           <NewGameButton confirmFirst={false} className="primary big" />
@@ -154,6 +159,7 @@ export function BoardControls(props: {
   onNewGame?: () => void;
   music?: boolean;
   onMusic?: (on: boolean) => void;
+  onScreenCheck?: () => void;
 }) {
   // Everything but the sound prompt sits behind one Settings button, so the sidebar stays calm.
   const [open, setOpen] = useState(false);
@@ -206,6 +212,20 @@ export function BoardControls(props: {
             </select>
             <span className="settings-label">Screen</span>
             <FullscreenButton />
+            {props.onScreenCheck && (
+              <>
+                <span className="settings-label">Slow or jumpy?</span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setOpen(false);
+                    props.onScreenCheck!();
+                  }}
+                >
+                  Screen check
+                </button>
+              </>
+            )}
           </div>
           <div className="settings-new">
             <NewGameButton confirmFirst onLeave={props.onNewGame} />
