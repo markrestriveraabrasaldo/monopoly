@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { join, openBoard, playOrder, setDice, setupRoom, startGame, tab } from "./helpers";
+import { join, openBoard, place, playOrder, setDice, setupRoom, startGame, tab } from "./helpers";
 
 test("four phones: the player on turn chooses between offers, and everyone is told what happened", async ({ browser }) => {
   const { board, joinLink, roomId } = await openBoard(browser);
@@ -11,7 +11,7 @@ test("four phones: the player on turn chooses between offers, and everyone is to
   const [a, b, c, d] = [A, B, C, D].map((n) => phones[n]!) as [Page, Page, Page, Page];
   const errors: string[] = [];
   for (const p of [a, b, c, d, board]) p.on("pageerror", (e) => errors.push(String(e)));
-  await setupRoom(board, roomId, { owners: { 1: A, 7: A, 8: B, 6: C }, cash: { [A]: 8000, [B]: 9000, [C]: 12000, [D]: 9000 } });
+  await setupRoom(board, roomId, { owners: { [place("Tondo")]: A, [place("Sampaloc")]: A, [place("Santa Mesa")]: B, [place("LRT-1 Carriedo")]: C }, cash: { [A]: 8000, [B]: 9000, [C]: 12000, [D]: 9000 } });
 
   const send = async (p: Page, cash: string, ...places: string[]) => {
     await tab(p, /Trade/).click();
@@ -57,7 +57,7 @@ test("four phones: the player on turn chooses between offers, and everyone is to
   await b.getByRole("dialog", { name: "Trade done" }).getByRole("button", { name: "Got it" }).click();
   await tab(b, /Options/).click();
   await tab(a, /Hand/).click();
-  await setDice(a, roomId, 4, 5);
+  await setDice(a, roomId, 4, 6);
   await a.getByRole("button", { name: "Roll dice" }).click();
   await a.waitForTimeout(1500);
   if (await a.getByRole("button", { name: "Don't buy" }).isVisible()) await a.getByRole("button", { name: "Don't buy" }).click();

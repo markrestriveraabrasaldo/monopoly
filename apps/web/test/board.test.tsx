@@ -11,7 +11,7 @@ import { PlayerList } from "../src/board/PlayerList";
 import { Home } from "../src/Home";
 import { joinLink, parseRoute } from "../src/lib/routes";
 import { boardStore } from "../src/lib/storage";
-import { lobby, started } from "./fixtures";
+import { lobby, started, place } from "./fixtures";
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -41,9 +41,9 @@ describe("board page and lobby (12.1)", () => {
 describe("board (12.2, restyled by add-jeepney-look-and-feel)", () => {
   it("draws ownership, buildings, mortgages and detention, and no cash", () => {
     const f = started(3);
-    f.state.properties[7] = { owner: "s2", level: 2, mortgaged: false };
-    f.state.properties[8] = { owner: "s2", level: 0, mortgaged: true };
-    f.player("s3").position = 9;
+    f.state.properties[place("Sampaloc")] = { owner: "s2", level: 2, mortgaged: false };
+    f.state.properties[place("Santa Mesa")] = { owner: "s2", level: 0, mortgaged: true };
+    f.player("s3").position = place("Presinto");
     f.player("s3").detention = 0;
     f.player("s1").cash = 12345;
     f.player("s2").cash = 23456;
@@ -57,13 +57,13 @@ describe("board (12.2, restyled by add-jeepney-look-and-feel)", () => {
         <PlayerList pub={pub} />
       </>,
     );
-    expect(document.querySelectorAll("[data-square]")).toHaveLength(36);
-    const sampaloc = document.querySelector('[data-square="7"]')!;
+    expect(document.querySelectorAll("[data-square]")).toHaveLength(40);
+    const sampaloc = document.querySelector(`[data-square="${place("Sampaloc")}"]`)!;
     expect(sampaloc.getAttribute("aria-label")).toBe("Sampaloc, owned by Ben, rent ₱980");
     expect(sampaloc.querySelector('[aria-label="2 houses"]')).toBeTruthy();
-    expect(document.querySelector('[data-square="8"]')!.getAttribute("aria-label")).toContain("mortgaged");
+    expect(document.querySelector(`[data-square="${place("Santa Mesa")}"]`)!.getAttribute("aria-label")).toContain("mortgaged");
     const carla = document.querySelector('[data-token="s3"]')!;
-    expect(carla.getAttribute("data-at")).toBe("9");
+    expect(carla.getAttribute("data-at")).toBe(String(place("Presinto")));
     expect(carla.getAttribute("data-detained")).toBe("true");
     expect(screen.getByText("detained")).toBeTruthy();
     expect(document.querySelector("[data-turn-banner]")!.textContent!.trim()).toBe("Ana's turn");
@@ -86,8 +86,8 @@ describe("history, banners and results (12.3)", () => {
   it("describes a completed trade with properties and no cash amount", () => {
     const f = started(3);
     const events: GameEvent[] = [
-      { type: "traded", a: "s1", b: "s2", aGave: { properties: [7], releaseCards: 0, cash: false }, bGave: { properties: [1, 3], releaseCards: 1, cash: true } },
-      { type: "rentPaid", from: "s3", to: "s1", square: 7, amount: 70 },
+      { type: "traded", a: "s1", b: "s2", aGave: { properties: [place("Sampaloc")], releaseCards: 0, cash: false }, bGave: { properties: [place("Tondo"), place("Paco")], releaseCards: 1, cash: true } },
+      { type: "rentPaid", from: "s3", to: "s1", square: place("Sampaloc"), amount: 70 },
     ];
     const pub = f.pub();
     const { result } = renderHook(() => useHistory(events, pub));

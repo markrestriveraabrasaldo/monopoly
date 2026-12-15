@@ -7,6 +7,8 @@ export const rentWords = (q: RentQuote): string =>
   q.kind === "amount" ? `rent ${money(q.amount)}` : q.kind === "perPip" ? `rent is the dice total × ${money(q.multiplier)}` : "no rent";
 
 export const squareName = (i: number): string => C.squares[i]?.name ?? `Square ${i}`;
+/** The name of the square that holds detained players. */
+export const PRESINTO: string = C.squares.find((s) => s.kind === "detention")?.name ?? "detention";
 
 export function setColor(i: number): string | null {
   const sq = C.squares[i];
@@ -91,20 +93,20 @@ export function describeEvent(e: GameEvent, name: (id: SeatId | "bank" | null) =
       return `${name(e.player)} drew ${C.decks[e.deck].name}: "${e.text}"`;
     case "detained":
       return e.reason === "threeDoubles"
-        ? `${name(e.player)} rolled doubles three times in a row and went to ${squareName(9)}`
-        : `${name(e.player)} went to ${squareName(9)}`;
+        ? `${name(e.player)} rolled doubles three times in a row and went to ${PRESINTO}`
+        : `${name(e.player)} went to ${PRESINTO}`;
     case "released":
       return e.how === "doubles"
-        ? `${name(e.player)} rolled doubles and got out of ${squareName(9)}`
+        ? `${name(e.player)} rolled doubles and got out of ${PRESINTO}`
         : e.how === "fee"
-          ? `${name(e.player)} paid ${money(C.releaseFee)} to get out of ${squareName(9)}`
+          ? `${name(e.player)} paid ${money(C.releaseFee)} to get out of ${PRESINTO}`
           : e.how === "card"
-            ? `${name(e.player)} used a release card to get out of ${squareName(9)}`
-            : `${name(e.player)} missed a third time, paid ${money(C.releaseFee)} and got out of ${squareName(9)}`;
+            ? `${name(e.player)} used a release card to get out of ${PRESINTO}`
+            : `${name(e.player)} missed a third time, paid ${money(C.releaseFee)} and got out of ${PRESINTO}`;
     case "stayedDetained":
       return e.tries
-        ? `${name(e.player)} missed doubles (try ${e.tries} of ${MAX_DETENTION_ATTEMPTS}) and stays in ${squareName(9)}`
-        : `${name(e.player)} stays in ${squareName(9)}`;
+        ? `${name(e.player)} missed doubles (try ${e.tries} of ${MAX_DETENTION_ATTEMPTS}) and stays in ${PRESINTO}`
+        : `${name(e.player)} stays in ${PRESINTO}`;
     case "inDebt":
       return `${name(e.player)} owes ${money(e.amount)} to ${name(e.creditor)} and must raise the money`;
     case "debtPaid":
@@ -179,7 +181,7 @@ export function debtWhat(d: { amount: number; for: DebtFor; square?: number }): 
     case "card":
       return `the ${money(d.amount)} a card asked for`;
     case "releaseFee":
-      return `the ${money(d.amount)} fee to leave ${squareName(9)}`;
+      return `the ${money(d.amount)} fee to leave ${PRESINTO}`;
     case "inheritFee":
       return `the ${money(d.amount)} fee on mortgaged properties they received`;
     default:
@@ -263,7 +265,7 @@ export function pendingAction(pub: PublicView): string | null {
   if (pub.phase !== "playing" || !t) return null;
   const me = pub.players.find((p) => p.id === t.player);
   if (t.debt) return `pay or raise the ${money(t.debt.amount)} owed to ${nameOf(pub)(t.debt.creditor)}`;
-  if (me?.detained && !t.rolled) return `try for doubles or pay to leave ${squareName(9)}`;
+  if (me?.detained && !t.rolled) return `try for doubles or pay to leave ${PRESINTO}`;
   if (t.pendingBuy !== null) return `buy or skip ${squareName(t.pendingBuy)}`;
   if (t.rollOwed) return "roll the dice";
   return "end the turn";
@@ -276,7 +278,7 @@ export function decidingLine(pub: PublicView): string | null {
   const who = nameOf(pub)(t.player);
   const me = pub.players.find((p) => p.id === t.player);
   if (t.debt) return `${who} is raising ${money(t.debt.amount)} to pay ${nameOf(pub)(t.debt.creditor)}`;
-  if (me?.detained && !t.rolled) return `${who} is deciding how to leave ${squareName(9)}`;
+  if (me?.detained && !t.rolled) return `${who} is deciding how to leave ${PRESINTO}`;
   if (t.pendingBuy !== null) {
     return `${who} is deciding whether to buy ${squareName(t.pendingBuy)}`;
   }

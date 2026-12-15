@@ -7,16 +7,16 @@ Check every change to `packages/engine/src/content/`, `apps/web/src/art/` and `a
 ## Must be our own
 
 - [x] **Game title**: "Manila Tycoon Exposed".
-- [x] **Board layout**: a 36-space loop with 9 spaces per side, 7 colour sets of 3 districts, 3 transit stations, 2 utilities, 2 tax squares and 4 card squares, in an order designed for this game.
+- [x] **Board layout**: a 40-space loop with 10 spaces per side, 8 colour sets (Maroon and Leaf have 2 districts, the others 3), 4 transit stations, 2 utilities, 2 tax squares and 6 card squares, in an order designed for this game.
 - [x] **Square names**: real Metro Manila neighbourhoods and transit stations (public place names), plus invented names for utilities (Kuryente Co-op, Tubig Works), taxes (Barangay Clearance Fee, Traffic Fine) and corners (Kilometer Zero, Presinto, Luneta Rest Stop, Huli Ka!). No real company or brand is used as a square.
-- [x] **Colour set names**: Maroon, Sky, Rose, Mango, Chili, Gold, Navy.
+- [x] **Colour set names**: Maroon, Leaf, Sky, Rose, Mango, Chili, Gold, Navy.
 - [x] **Decks**: "Tsismis" and "Suerte", with card text written for this game and set in Manila. No card reuses the wording of a card from an existing commercial board game.
 - [x] **Tokens**: local vehicles (jeepney, tricycle, bangka, kalesa, pedicab, provincial bus, taxi, habal-habal).
-- [x] **Numbers**: prices, rents, building costs, starting cash and fees were set for this game's 36-space board.
+- [x] **Numbers**: prices, rents, building costs, starting cash and fees were set for this game's 40-space board.
 - [x] **Art**: every drawing was made for this game as simple shapes in code (`apps/web/src/art/drawings.ts`), not traced or copied from any photo, logo or other game:
   - 8 vehicle tokens: jeepney, tricycle, bangka, kalesa, pedicab, provincial bus, taxi, habal-habal.
-  - 11 pictures for the non-district squares: Kilometer Zero marker, Presinto, Luneta Rest Stop, Huli Ka!, train (3 transit stations), Kuryente Co-op, Tubig Works, clearance fee, traffic fine, Tsismis and Suerte.
-  - 21 district landmarks (one per district), each a generic building type for the area (a market stall, a church, a shoreline, towers), not a real company's building, sign or logo.
+  - 11 pictures for the non-district squares: Kilometer Zero marker, Presinto, Luneta Rest Stop, Huli Ka!, train (4 transit stations), Kuryente Co-op, Tubig Works, clearance fee, traffic fine, Tsismis and Suerte.
+  - 22 district landmarks (one per district), each a generic building type for the area (a market stall, a church, a shoreline, towers), not a real company's building, sign or logo.
   - Moment drawings (`apps/web/src/art/moments.ts`): a crown, gold, silver and bronze medals numbered by place, a peso coin, a banknote with no amount, a tow truck and a string of fiesta bunting. The smoke puffs and the cardboard "Sira!" sign are plain CSS shapes. All drawn for this game in the vehicles' style; none is an emoji, a stock icon or another game's winner, money or bankruptcy art.
   - The board's jeepney signboard style (cream signs, colour bands, painted lettering) is a general Filipino street-art look, not another game's board.
 - [x] **Sound**: every effect is generated in the browser from tones and noise (`apps/web/src/sound/sfx.ts`). No recordings or sound files.
@@ -44,3 +44,4 @@ Bundled with the app, unmodified, from the Fontsource packages (Latin subset fil
 - 13 Dec 2026, change `add-playable-core`: reviewed every square name, deck name and card text in `packages/engine/src/content/manila.ts`. Rewrote four card texts during review that echoed well-known phrasing from an existing game (a "bank error" card, "go directly to detention, do not collect" wording, the "get out free" release card wording and the "advance to the nearest station" wording).
 - 13 Dec 2026, change `add-jeepney-look-and-feel`: reviewed every token, square picture and district landmark drawing and every sound effect. All were made for this game; none uses a real brand, a logo or another game's art.
 - 14 Dec 2026, change `finish-look-and-feel`: reviewed the crown, medals, coin, banknote, tow truck, smoke, "Sira!" sign and bunting. All were made for this game; the banknote and coin carry only the peso sign, no design from real currency.
+- 15 Dec 2026, change `add-28-place-board`: reviewed the new order of the 40 squares, the new names (Leaf, Baclaran, PNR Tutuban), the moved card destinations and the Baclaran stall drawing. Forty squares with four stations is a common size for this kind of game; the order is our own. The stations are on squares 6, 13, 24 and 36, the utilities on 9 and 27, the fees on 5 and 37 and the cards on 3, 8, 15, 18, 29 and 34. Baclaran and PNR Tutuban are public place names, and the stall shows plain shirts with no brand.

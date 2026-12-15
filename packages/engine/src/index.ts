@@ -17,6 +17,7 @@ export {
   rentQuote,
   type RentQuote,
   rollForOrder,
+  squareIndex,
   openingWaiting,
   transferFee,
   upgradeState,

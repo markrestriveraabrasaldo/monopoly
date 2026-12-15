@@ -6,9 +6,9 @@ import { manilaContent as C, type DeckId, type GameEvent, type OwedNote, type Pu
  * carry anything a screen is not already allowed to show.
  */
 
-export const BOARD_SIZE = 36;
-export const DETENTION_SQUARE = 9;
-export const HULI_KA_SQUARE = 27;
+export const BOARD_SIZE = C.squares.length;
+export const DETENTION_SQUARE = C.squares.findIndex((s) => s.kind === "detention");
+export const HULI_KA_SQUARE = C.squares.findIndex((s) => s.kind === "goToDetention");
 
 /** Durations in milliseconds at normal speed. */
 export const DUR = {

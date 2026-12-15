@@ -1,4 +1,4 @@
-import { squareCentre } from "../board/geometry";
+import { squareCentre, TRACK } from "../board/geometry";
 import { FrameMonitor, SETTLE_MS, type Smoothness } from "./motion";
 import type { PublicView } from "@mte/engine";
 import { bankruptEffect, celebrateEffect, coinsEffect, tradeEffect, type MomentCtx } from "./moments";
@@ -181,7 +181,7 @@ export class DomStage implements Stage {
     const b = squareCentre(to);
     const dx = ((a.x - b.x) / 100) * w;
     const dy = ((a.y - b.y) / 100) * w;
-    const up = (w / 10.8) * lift;
+    const up = (w / TRACK) * lift;
     // The turn ring slides along under the vehicle.
     const ring = qs(root, ".turn-ring");
     if (ring && el.classList.contains("current") && !this.opts.simple())

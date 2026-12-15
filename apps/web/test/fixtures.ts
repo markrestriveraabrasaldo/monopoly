@@ -1,6 +1,9 @@
-import { apply, createGame, privateView, publicView, type Action, type GameEvent, type GameState, type PrivateView, type PublicView } from "@mte/engine";
+import { apply, createGame, privateView, publicView, squareIndex as place, type Action, type GameEvent, type GameState, type PrivateView, type PublicView } from "@mte/engine";
 import { vi } from "vitest";
 import type { Ack } from "../src/lib/net";
+
+/** The square number of a named place, so tests do not depend on where it is on the board. */
+export { place };
 
 export const keepOrder = () => 0.9999;
 export function dice(...faces: number[]): () => number {
@@ -24,12 +27,21 @@ export class Fixture {
     this.events = r.events;
     return this;
   }
+  /** Puts a player 7 squares (or a + b) before this place and rolls, so they stop on it. */
+  rollTo(seat: string, name: string, a = 3, b = 4): this {
+    this.standBefore(seat, name, a + b);
+    return this.do(seat, { type: "roll" }, dice(a, b));
+  }
+  standBefore(seat: string, name: string, steps = 7): this {
+    this.player(seat).position = place(name) - steps;
+    return this;
+  }
   /** The host rolls for everyone left until who goes first is settled (with keepOrder, ties keep join order). */
   finishOpening(random: () => number = keepOrder): this {
     while (this.state.opening) this.do(this.state.host, { type: "rollForRest", confirmed: true }, random);
     return this;
   }
-    pub(): PublicView {
+  pub(): PublicView {
     return publicView(this.state);
   }
   priv(seat: string): PrivateView {

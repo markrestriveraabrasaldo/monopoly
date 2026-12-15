@@ -1,23 +1,31 @@
-import type { GameContent } from "./types";
+import type { ColorSetId, GameContent } from "./types";
 
 const EFFECT_TYPES = new Set(["gain", "pay", "moveTo", "moveBy", "nearestTransit", "goToDetention", "releaseCard", "repairs"]);
+
+const SQUARES = 40;
+/** Squares on one side, counting the corner it starts with. */
+const SIDE = SQUARES / 4;
+/** How many places each colour has. */
+const SET_SIZE: Record<ColorSetId, number> = { maroon: 2, leaf: 2, sky: 3, rose: 3, mango: 3, chili: 3, gold: 3, navy: 3 };
 
 /** Returns a list of problems; an empty list means the content is usable. */
 export function validateContent(c: GameContent): string[] {
   const problems: string[] = [];
-  if (c.squares.length !== 36) problems.push(`expected 36 squares, got ${c.squares.length}`);
+  if (c.squares.length !== SQUARES) problems.push(`expected ${SQUARES} squares, got ${c.squares.length}`);
   c.squares.forEach((sq, i) => {
     if (sq.index !== i) problems.push(`square ${i} has index ${sq.index}`);
   });
   const count = (k: string) => c.squares.filter((s) => s.kind === k).length;
-  const expected: Record<string, number> = { start: 1, detention: 1, rest: 1, goToDetention: 1, district: 21, transit: 3, utility: 2, tax: 2, card: 4 };
+  const expected: Record<string, number> = { start: 1, detention: 1, rest: 1, goToDetention: 1, district: 22, transit: 4, utility: 2, tax: 2, card: 6 };
   for (const [k, n] of Object.entries(expected)) if (count(k) !== n) problems.push(`expected ${n} ${k} squares, got ${count(k)}`);
-  for (const [i, k] of [[0, "start"], [9, "detention"], [18, "rest"], [27, "goToDetention"]] as const) {
+  for (const [i, k] of [[0, "start"], [SIDE, "detention"], [SIDE * 2, "rest"], [SIDE * 3, "goToDetention"]] as const) {
     if (c.squares[i]?.kind !== k) problems.push(`square ${i} must be ${k}`);
   }
   for (const set of c.sets) {
     const members = c.squares.filter((s) => s.kind === "district" && s.set === set.id);
-    if (members.length !== 3) problems.push(`set ${set.id} has ${members.length} districts, expected 3`);
+    const size = SET_SIZE[set.id];
+    if (members.length !== size) problems.push(`set ${set.id} has ${members.length} districts, expected ${size}`);
+    if (new Set(members.map((s) => Math.floor(s.index / SIDE))).size > 1) problems.push(`set ${set.id} is on more than one side of the board`);
     if (!(set.buildingCost > 0)) problems.push(`set ${set.id} needs a building cost`);
   }
   for (const s of c.squares) {
@@ -30,6 +38,9 @@ export function validateContent(c: GameContent): string[] {
       problems.push(`${s.name} needs a price and mortgage value`);
     }
   }
+  const stations = c.squares.filter((s) => s.kind === "transit");
+  if (c.transitRent.length !== stations.length) problems.push(`expected a rent for each of ${stations.length} stations, got ${c.transitRent.length}`);
+  if (new Set(stations.map((s) => Math.floor(s.index / SIDE))).size !== 4) problems.push("each side needs one station");
   const names = c.squares.filter((s) => s.kind !== "card").map((s) => s.name);
   const dup = names.filter((n, i) => names.indexOf(n) !== i);
   if (dup.length) problems.push(`duplicate square names: ${dup.join(", ")}`);

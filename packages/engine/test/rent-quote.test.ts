@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { manilaContent as C } from "../src/content/manila";
 import { isOwnable, rentQuote } from "../src/engine";
-import { started } from "./helpers";
+import { place, started } from "./helpers";
 
 const ownable = C.squares.filter(isOwnable);
 
@@ -46,9 +46,9 @@ describe("the rent shown is the rent charged (add-clear-rent-and-ping 1.1)", () 
 
   it("a full set doubles the base rent; utilities depend on the dice; other squares have no rent", () => {
     const g = started(3);
-    g.give("p2", 7, 8, 10);
-    const sq = C.squares[7]!;
-    expect(rentQuote(g.state.properties, 7)).toEqual({ kind: "amount", amount: (sq.kind === "district" ? sq.rent[0] : 0) * 2 });
+    g.give("p2", place("Sampaloc"), place("Santa Mesa"), place("Quiapo"));
+    const sq = C.squares[place("Sampaloc")]!;
+    expect(rentQuote(g.state.properties, sq.index)).toEqual({ kind: "amount", amount: (sq.kind === "district" ? sq.rent[0] : 0) * 2 });
     const utility = C.squares.find((q) => q.kind === "utility")!.index;
     g.give("p2", utility);
     expect(rentQuote(g.state.properties, utility)).toEqual({ kind: "perPip", multiplier: C.utilityMultiplier[0] });

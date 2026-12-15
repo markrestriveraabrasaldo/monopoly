@@ -2,7 +2,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/re
 import { describe, expect, it, vi } from "vitest";
 import { ConfirmProvider } from "../src/components/ConfirmDialog";
 import { Session } from "../src/phone/Session";
-import { fakeAct, started, type Fixture } from "./fixtures";
+import { fakeAct, started, type Fixture, place } from "./fixtures";
 
 const btn = (name: string | RegExp) => screen.getByRole("button", { name }) as HTMLButtonElement;
 
@@ -97,7 +97,7 @@ describe("host moderation and session (11.5)", () => {
 
   it("a player who can pay their rent is told so instead of being offered bankruptcy", () => {
     const f = started(3);
-    f.player("s1").debt = { creditor: "s2", amount: 1200, for: "rent", square: 7 };
+    f.player("s1").debt = { creditor: "s2", amount: 1200, for: "rent", square: place("Sampaloc") };
     f.player("s1").cash = 1199;
     renderSession(f, "s1");
     expect(screen.getByRole("button", { name: "Declare bankruptcy" })).toBeTruthy();

@@ -1,7 +1,5 @@
 import { manilaContent as C, isOwnable, MAX_DETENTION_ATTEMPTS, type PublicView, type SeatId } from "@mte/engine";
-import { money, nameOf, squareName } from "./format";
-
-const PRESINTO = 9;
+import { money, nameOf, PRESINTO, squareName } from "./format";
 
 /** True when the current player rolled doubles and owes another roll. */
 export function rollsAgain(pub: PublicView): boolean {
@@ -49,12 +47,12 @@ export function nextStep(pub: PublicView, seat: SeatId, releaseCards = 0): strin
   if (tryNo !== null && !t.rolled) {
     const pay = `pay ${money(C.releaseFee)}${releaseCards > 0 ? " or use your release card" : ""}`;
     const last = tryNo >= MAX_DETENTION_ATTEMPTS ? ` This is your last try: if you miss, you pay ${money(C.releaseFee)} and move.` : " A miss ends your turn.";
-    return `You're in ${squareName(PRESINTO)}. To leave now, ${pay}, then roll. Or roll for doubles (try ${tryNo} of ${MAX_DETENTION_ATTEMPTS}): doubles get you out.${last}`;
+    return `You're in ${PRESINTO}. To leave now, ${pay}, then roll. Or roll for doubles (try ${tryNo} of ${MAX_DETENTION_ATTEMPTS}): doubles get you out.${last}`;
   }
   if (t.pendingBuy !== null)
     return `Buy ${squareName(t.pendingBuy)} for ${money(priceOf(t.pendingBuy))}, or don't buy and it stays unowned.`;
   if (rollsAgain(pub))
-    return t.doubles >= 2 ? `Doubles! Roll again. One more double sends you to ${squareName(PRESINTO)}.` : "Doubles! Roll again.";
+    return t.doubles >= 2 ? `Doubles! Roll again. One more double sends you to ${PRESINTO}.` : "Doubles! Roll again.";
   if (t.rollOwed) return "Roll the dice to move.";
   return "You can build, mortgage or offer a trade, or end your turn.";
 }
@@ -67,9 +65,9 @@ export function boardHint(pub: PublicView): string | null {
   if (t.debt) return `Raising ${money(t.debt.amount)} to pay ${nameOf(pub)(t.debt.creditor)}`;
   const tryNo = detentionTry(pub, t.player);
   if (tryNo !== null && !t.rolled)
-    return `In ${squareName(PRESINTO)}: pays ${money(C.releaseFee)} or rolls for doubles (try ${tryNo} of ${MAX_DETENTION_ATTEMPTS})`;
+    return `In ${PRESINTO}: pays ${money(C.releaseFee)} or rolls for doubles (try ${tryNo} of ${MAX_DETENTION_ATTEMPTS})`;
   if (t.pendingBuy !== null) return `Deciding whether to buy ${squareName(t.pendingBuy)}`;
-  if (rollsAgain(pub)) return t.doubles >= 2 ? `Doubles! ${name} rolls again. One more sends them to ${squareName(PRESINTO)}` : `Doubles! ${name} rolls again`;
+  if (rollsAgain(pub)) return t.doubles >= 2 ? `Doubles! ${name} rolls again. One more sends them to ${PRESINTO}` : `Doubles! ${name} rolls again`;
   return null;
 }
 

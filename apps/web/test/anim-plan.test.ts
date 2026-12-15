@@ -1,54 +1,55 @@
 import type { GameEvent } from "@mte/engine";
 import { describe, expect, it } from "vitest";
 import { DUR, ORDINARY_TURN_BUDGET_MS, applySteps, bankruptMs, coinCount, duringMoment, fromPublic, planTimeline, prioritize, totalMs, type Step } from "../src/anim/plan";
-import { dice, started } from "./fixtures";
+import { dice, started, place } from "./fixtures";
 
 const kinds = (steps: Step[]) => steps.map((s) => s.kind);
 
 describe("planner: dice, movement, landing and turns (add-jeepney-look-and-feel 5.1)", () => {
   it("plans dice, then one hop per square in order, then the landing", () => {
     const f = started(3);
+    f.standBefore("s1", "Sampaloc");
     const before = fromPublic(f.pub());
-    f.do("s1", { type: "roll" }, dice(3, 4));
+    f.rollTo("s1", "Sampaloc");
     const { steps, resync } = planTimeline(f.events, before);
     expect(resync).toBe(false);
     expect(steps[0]).toMatchObject({ kind: "dice", player: "s1", dice: [3, 4] });
     const hops = steps.filter((s) => s.kind === "hop");
     expect(hops).toHaveLength(7);
-    expect(hops.map((h) => (h.kind === "hop" ? h.to : -1))).toEqual([1, 2, 3, 4, 5, 6, 7]);
-    expect(steps.at(-1)).toMatchObject({ kind: "land", square: 7 });
-    expect(applySteps(before, steps).pub.players.find((p) => p.id === "s1")!.position).toBe(7);
+    expect(hops.map((h) => (h.kind === "hop" ? h.to : -1))).toEqual([5, 6, 7, 8, 9, 10, 11]);
+    expect(steps.at(-1)).toMatchObject({ kind: "land", square: place("Sampaloc") });
+    expect(applySteps(before, steps).pub.players.find((p) => p.id === "s1")!.position).toBe(place("Sampaloc"));
   });
 
   it("hops backwards for a go-back card", () => {
     const f = started(2);
     f.player("s1").position = 2;
     const before = fromPublic(f.pub());
-    const events: GameEvent[] = [{ type: "moved", player: "s1", to: 35, steps: -3 }];
+    const events: GameEvent[] = [{ type: "moved", player: "s1", to: place("Forbes Park"), steps: -3 }];
     const { steps } = planTimeline(events, before);
     expect(steps.filter((s) => s.kind === "hop").map((h) => (h.kind === "hop" ? [h.from, h.to] : []))).toEqual([
       [2, 1],
       [1, 0],
-      [0, 35],
+      [0, 39],
     ]);
   });
 
   it("whisks a detained player straight to Presinto with no payout step", () => {
     const f = started(3);
-    f.player("s1").position = 20;
+    f.standBefore("s1", "Huli Ka!");
     const before = fromPublic(f.pub());
-    f.do("s1", { type: "roll" }, dice(3, 4));
+    f.rollTo("s1", "Huli Ka!");
     const { steps } = planTimeline(f.events, before);
     expect(kinds(steps)).toContain("caught");
     const jumps = steps.filter((s) => s.kind === "jump");
-    expect(jumps).toEqual([expect.objectContaining({ to: 9, from: 27 })]);
+    expect(jumps).toEqual([expect.objectContaining({ to: place("Presinto"), from: place("Huli Ka!") })]);
     expect(steps.some((s) => s.kind === "coins")).toBe(false);
     expect(steps.some((s) => s.kind === "land" && s.square === 27)).toBe(false);
   });
 
   it("shows the Kilometer Zero payout after the token passes start", () => {
     const f = started(3);
-    f.player("s1").position = 33;
+    f.player("s1").position = place("Traffic Fine");
     const before = fromPublic(f.pub());
     f.do("s1", { type: "roll" }, dice(2, 3));
     const { steps } = planTimeline(f.events, before);
@@ -61,7 +62,7 @@ describe("planner: dice, movement, landing and turns (add-jeepney-look-and-feel 
   it("takes the forward path for an old movement event without a step count", () => {
     const f = started(2);
     const before = fromPublic(f.pub());
-    const old = { type: "moved", player: "s1", to: 4 } as unknown as GameEvent;
+    const old = { type: "moved", player: "s1", to: place("Pandacan") } as unknown as GameEvent;
     const { steps, resync } = planTimeline([old], before);
     expect(resync).toBe(false);
     expect(steps.filter((s) => s.kind === "hop")).toHaveLength(4);
@@ -72,7 +73,7 @@ describe("planner: dice, movement, landing and turns (add-jeepney-look-and-feel 
     f.player("s2").inGame = false;
     const before = fromPublic(f.pub());
     const events: GameEvent[] = [
-      { type: "moved", player: "s2", to: 5, steps: 5 },
+      { type: "moved", player: "s2", to: place("Barangay Clearance Fee"), steps: 5 },
       { type: "turnStarted", player: "s3" },
     ];
     const { steps, resync } = planTimeline(events, before);
@@ -81,7 +82,7 @@ describe("planner: dice, movement, landing and turns (add-jeepney-look-and-feel 
   });
 
   it("changes the turn banner when the turn passes", () => {
-    const f = started(3).do("s1", { type: "roll" }, dice(3, 4)).do("s1", { type: "decline" });
+    const f = started(3).rollTo("s1", "Sampaloc").do("s1", { type: "decline" });
     const before = fromPublic(f.pub());
     f.do("s1", { type: "endTurn" });
     const { steps } = planTimeline(f.events, before);
@@ -91,8 +92,9 @@ describe("planner: dice, movement, landing and turns (add-jeepney-look-and-feel 
 
   it("uses a single jump instead of hops in simple motion", () => {
     const f = started(3);
+    f.standBefore("s1", "Sampaloc");
     const before = fromPublic(f.pub());
-    f.do("s1", { type: "roll" }, dice(3, 4));
+    f.rollTo("s1", "Sampaloc");
     const { steps } = planTimeline(f.events, before, "simple");
     expect(steps.filter((s) => s.kind === "hop")).toHaveLength(0);
     expect(steps.filter((s) => s.kind === "jump")).toHaveLength(1);
@@ -101,43 +103,44 @@ describe("planner: dice, movement, landing and turns (add-jeepney-look-and-feel 
 
 describe("planner: money, property and card moments (5.2)", () => {
   it("shows rent as coins with the public amount and no balance", () => {
-    const f = started(3).do("s1", { type: "roll" }, dice(3, 4)).do("s1", { type: "buy", confirmed: true }).do("s1", { type: "endTurn" });
+    const f = started(3).rollTo("s1", "Sampaloc").do("s1", { type: "buy", confirmed: true }).do("s1", { type: "endTurn" });
+    f.standBefore("s2", "Sampaloc");
     const before = fromPublic(f.pub());
-    f.do("s2", { type: "roll" }, dice(3, 4));
+    f.rollTo("s2", "Sampaloc");
     const { steps } = planTimeline(f.events, before);
     const coins = steps.find((s) => s.kind === "coins")!;
-    expect(coins).toEqual({ kind: "coins", from: "s2", to: "s1", amount: 70, ms: DUR.coins, square: 7 });
+    expect(coins).toEqual({ kind: "coins", from: "s2", to: "s1", amount: 70, ms: DUR.coins, square: place("Sampaloc") });
     const after = applySteps(before, steps);
-    expect(after.payment).toEqual({ from: "s2", to: "s1", amount: 70, square: 7 });
+    expect(after.payment).toEqual({ from: "s2", to: "s1", amount: 70, square: place("Sampaloc") });
     expect(JSON.stringify(steps)).not.toMatch(/cash/);
   });
 
   it("stamps the owner's badge on a purchase", () => {
-    const f = started(3).do("s1", { type: "roll" }, dice(3, 4));
+    const f = started(3).rollTo("s1", "Sampaloc");
     const before = fromPublic(f.pub());
     f.do("s1", { type: "buy", confirmed: true });
     const { steps } = planTimeline(f.events, before);
-    expect(steps).toEqual([expect.objectContaining({ kind: "stamp", square: 7, owner: "s1" })]);
+    expect(steps).toEqual([expect.objectContaining({ kind: "stamp", square: place("Sampaloc"), owner: "s1" })]);
   });
 
   it("shows no stamp for a declined purchase", () => {
-    const f = started(3).do("s1", { type: "roll" }, dice(3, 4));
+    const f = started(3).rollTo("s1", "Sampaloc");
     const before = fromPublic(f.pub());
     f.do("s1", { type: "decline" });
     const { steps } = planTimeline(f.events, before);
     expect(steps.some((s) => s.kind === "stamp")).toBe(false);
-    expect(applySteps(before, steps).pub.properties[7]!.owner).toBeNull();
+    expect(applySteps(before, steps).pub.properties[place("Sampaloc")]!.owner).toBeNull();
   });
 
   it("shows which properties a trade moved as one trade moment, with no coins and no amount", () => {
     const f = started(3);
     const before = fromPublic(f.pub());
-    const events: GameEvent[] = [{ type: "traded", a: "s1", b: "s2", aGave: { properties: [7], releaseCards: 0, cash: true }, bGave: { properties: [1, 3], releaseCards: 1, cash: false } }];
+    const events: GameEvent[] = [{ type: "traded", a: "s1", b: "s2", aGave: { properties: [place("Sampaloc")], releaseCards: 0, cash: true }, bGave: { properties: [place("Tondo"), place("Paco")], releaseCards: 1, cash: false } }];
     const { steps } = planTimeline(events, before);
     expect(steps.some((s) => s.kind === "coins")).toBe(false);
-    expect(steps).toEqual([expect.objectContaining({ kind: "trade", a: "s1", b: "s2", aGave: { properties: [7], releaseCards: 0, cash: true }, fees: [], ms: DUR.trade })]);
+    expect(steps).toEqual([expect.objectContaining({ kind: "trade", a: "s1", b: "s2", aGave: { properties: [place("Sampaloc")], releaseCards: 0, cash: true }, fees: [], ms: DUR.trade })]);
     const after = applySteps(before, steps).pub.properties;
-    expect([after[7]!.owner, after[1]!.owner, after[3]!.owner]).toEqual(["s2", "s1", "s1"]);
+    expect([after[place("Sampaloc")]!.owner, after[place("Tondo")]!.owner, after[place("Paco")]!.owner]).toEqual(["s2", "s1", "s1"]);
     expect(JSON.stringify(steps)).not.toMatch(/amount/);
   });
 
@@ -152,17 +155,17 @@ describe("planner: money, property and card moments (5.2)", () => {
 
   it("pops buildings up and flips mortgaged signs", () => {
     const f = started(3);
-    f.state.properties[7]!.owner = "s1";
+    f.state.properties[place("Sampaloc")]!.owner = "s1";
     const before = fromPublic(f.pub());
     const events: GameEvent[] = [
-      { type: "built", player: "s1", square: 7, level: 1 },
-      { type: "mortgaged", player: "s1", square: 8 },
+      { type: "built", player: "s1", square: place("Sampaloc"), level: 1 },
+      { type: "mortgaged", player: "s1", square: place("Santa Mesa") },
     ];
     const { steps } = planTimeline(events, before);
     expect(kinds(steps)).toEqual(["build", "mortgage"]);
     const after = applySteps(before, steps);
-    expect(after.pub.properties[7]!.level).toBe(1);
-    expect(after.pub.properties[8]!.mortgaged).toBe(true);
+    expect(after.pub.properties[place("Sampaloc")]!.level).toBe(1);
+    expect(after.pub.properties[place("Santa Mesa")]!.mortgaged).toBe(true);
   });
 });
 
@@ -180,7 +183,7 @@ describe("planner: time budget (5.3)", () => {
     ];
     const { steps } = planTimeline(events, before);
     expect(totalMs(steps)).toBeLessThanOrEqual(ORDINARY_TURN_BUDGET_MS);
-    const withBuy = planTimeline([events[0]!, events[1]!, { type: "bought", player: "s1", square: 7, price: 1000 }], before).steps;
+    const withBuy = planTimeline([events[0]!, events[1]!, { type: "bought", player: "s1", square: place("Sampaloc"), price: 1000 }], before).steps;
     expect(totalMs(withBuy)).toBeLessThanOrEqual(ORDINARY_TURN_BUDGET_MS);
   });
 });
@@ -198,7 +201,7 @@ describe("planner: out-of-step events", () => {
 
   it("asks for a resync when a move does not start where the board shows the token", () => {
     const f = started(2);
-    expect(planTimeline([{ type: "moved", player: "s1", to: 10, steps: 3 }], fromPublic(f.pub())).resync).toBe(true);
+    expect(planTimeline([{ type: "moved", player: "s1", to: place("Quiapo"), steps: 3 }], fromPublic(f.pub())).resync).toBe(true);
   });
 });
 
@@ -206,11 +209,11 @@ describe("planner: big moments (finish-look-and-feel 4.1)", () => {
   /** s1 owes s2 for a tower on Sampaloc and goes bankrupt with Tondo and Paco. */
   function bankrupt(n = 3) {
     const f = started(n);
-    for (const i of [7, 8, 10]) f.state.properties[i] = { owner: "s2", level: 5, mortgaged: false };
-    f.state.properties[1] = { owner: "s1", level: 0, mortgaged: false };
-    f.state.properties[3] = { owner: "s1", level: 0, mortgaged: true };
+    for (const i of [place("Sampaloc"), place("Santa Mesa"), place("Quiapo")]) f.state.properties[i] = { owner: "s2", level: 5, mortgaged: false };
+    f.state.properties[place("Tondo")] = { owner: "s1", level: 0, mortgaged: false };
+    f.state.properties[place("Paco")] = { owner: "s1", level: 0, mortgaged: true };
     f.player("s1").cash = 0;
-    f.do("s1", { type: "roll" }, dice(3, 4));
+    f.rollTo("s1", "Sampaloc");
     const before = fromPublic(f.pub());
     f.do("s1", { type: "declareBankruptcy", confirmed: true });
     return { f, before };
@@ -220,10 +223,10 @@ describe("planner: big moments (finish-look-and-feel 4.1)", () => {
     const { f, before } = bankrupt();
     const { steps } = planTimeline(f.events, before);
     const b = steps.find((s) => s.kind === "bankrupt")!;
-    expect(b).toMatchObject({ player: "s1", creditor: "s2", properties: [1, 3], owed: { amount: 4340, for: "rent", square: 7 }, short: false, ms: bankruptMs(2) });
+    expect(b).toMatchObject({ player: "s1", creditor: "s2", properties: [place("Tondo"), place("Paco")], owed: { amount: 4340, for: "rent", square: place("Sampaloc") }, short: false, ms: bankruptMs(2) });
     const after = applySteps(before, steps).pub;
     expect(after.players.find((p) => p.id === "s1")!.inGame).toBe(false);
-    expect([after.properties[1]!.owner, after.properties[3]!.owner, after.properties[3]!.mortgaged]).toEqual(["s2", "s2", true]);
+    expect([after.properties[place("Tondo")]!.owner, after.properties[place("Paco")]!.owner, after.properties[place("Paco")]!.mortgaged]).toEqual(["s2", "s2", true]);
     // The fee on the inherited mortgage follows as a bank payment.
     expect(steps.find((s) => s.kind === "coins")).toMatchObject({ from: "s2", to: "bank", amount: 30 });
   });
@@ -233,11 +236,11 @@ describe("planner: big moments (finish-look-and-feel 4.1)", () => {
     const b = planTimeline(f.events, before).steps.find((s) => s.kind === "bankrupt")!;
     const at = (squares: number[], out = false) => {
       const { pub, moment } = duringMoment(before, b, { squares: new Set(squares), out });
-      return [moment?.kind, pub.properties[1]!.owner, pub.properties[3]!.owner, pub.players.find((p) => p.id === "s1")!.inGame];
+      return [moment?.kind, pub.properties[place("Tondo")]!.owner, pub.properties[place("Paco")]!.owner, pub.players.find((p) => p.id === "s1")!.inGame];
     };
     expect(at([])).toEqual(["bankrupt", "s1", "s1", true]);
-    expect(at([1])).toEqual(["bankrupt", "s2", "s1", true]);
-    expect(at([1, 3], true)).toEqual(["bankrupt", "s2", "s2", false]);
+    expect(at([place("Tondo")])).toEqual(["bankrupt", "s2", "s1", true]);
+    expect(at([place("Tondo"), place("Paco")], true)).toEqual(["bankrupt", "s2", "s2", false]);
   });
 
   it("stays a bounded length however many properties move", () => {
@@ -270,7 +273,7 @@ describe("planner: big moments (finish-look-and-feel 4.1)", () => {
     const f = started(3);
     const before = fromPublic(f.pub());
     const events: GameEvent[] = [
-      { type: "traded", a: "s1", b: "s2", aGave: { properties: [], releaseCards: 0, cash: true }, bGave: { properties: [3], releaseCards: 0, cash: false } },
+      { type: "traded", a: "s1", b: "s2", aGave: { properties: [], releaseCards: 0, cash: true }, bGave: { properties: [place("Paco")], releaseCards: 0, cash: false } },
       { type: "paidBank", player: "s1", amount: 30, reason: "tradeFee" },
     ];
     const { steps } = planTimeline(events, before);

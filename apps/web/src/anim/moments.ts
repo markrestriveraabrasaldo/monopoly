@@ -2,6 +2,7 @@ import { manilaContent as C, type PublicView } from "@mte/engine";
 import { textOn } from "../art/palette";
 import { tokenArt, fallbackToken } from "../art/drawings";
 import { banknote, coin, crown, FIESTA, towTruck, type Drawing } from "../art/moments";
+import { CORNER, TRACK } from "../board/geometry";
 import { money, nameOf, setColor, squareName, tokenOf } from "../lib/format";
 import { bankruptFlipMs, coinCount, DUR, type Step } from "./plan";
 
@@ -255,7 +256,7 @@ export async function tradeEffect(root: HTMLElement, step: Extract<Step, { kind:
   const { u } = s;
   const b = s.box(s.board)!;
   // The middle of the board, inside the ring of squares.
-  const edge = (b.width * 1.4) / 10.8;
+  const edge = (b.width * CORNER) / TRACK;
   const inner = { l: b.left + edge, r: b.left + b.width - edge, t: b.top + edge, b: b.top + b.height - edge };
   const W = inner.r - inner.l;
   const yV = inner.t + (inner.b - inner.t) * 0.5;

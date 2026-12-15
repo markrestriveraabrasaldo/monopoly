@@ -1,18 +1,26 @@
-/** Grid cell (1-based row, column) of each of the 36 squares on a 10 x 10 ring. Start is bottom-right. */
+import { manilaContent as C } from "@mte/engine";
+
+/** Squares from one corner to the next: the corners are 0, SIDE, 2 x SIDE and 3 x SIDE. */
+const SIDE = C.squares.length / 4;
+/** Rows and columns of the ring the squares are drawn on. */
+export const RING = SIDE + 1;
+
+/** Grid cell (1-based row, column) of each square on the ring. Start is bottom-right and play goes clockwise. */
 export function cellOf(i: number): { row: number; col: number; side: "bottom" | "left" | "top" | "right" } {
-  if (i <= 9) return { row: 10, col: 10 - i, side: "bottom" };
-  if (i <= 18) return { row: 10 - (i - 9), col: 1, side: "left" };
-  if (i <= 27) return { row: 1, col: 1 + (i - 18), side: "top" };
-  return { row: 1 + (i - 27), col: 10, side: "right" };
+  if (i <= SIDE) return { row: RING, col: RING - i, side: "bottom" };
+  if (i <= SIDE * 2) return { row: RING - (i - SIDE), col: 1, side: "left" };
+  if (i <= SIDE * 3) return { row: 1, col: 1 + (i - SIDE * 2), side: "top" };
+  return { row: 1 + (i - SIDE * 3), col: RING, side: "right" };
 }
 
 /** Corner rows and columns are this many times wider than the others. */
 export const CORNER = 1.4;
-const TRACK = CORNER * 2 + 8;
+/** The board's width, counted in ordinary squares. */
+export const TRACK = CORNER * 2 + SIDE - 1;
 
 function span(n: number): { start: number; size: number } {
   const start = n === 1 ? 0 : CORNER + (n - 2);
-  const size = n === 1 || n === 10 ? CORNER : 1;
+  const size = n === 1 || n === RING ? CORNER : 1;
   return { start: (start / TRACK) * 100, size: (size / TRACK) * 100 };
 }
 

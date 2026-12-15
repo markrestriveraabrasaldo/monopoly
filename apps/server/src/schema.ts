@@ -1,9 +1,9 @@
 import { z } from "zod";
-import { PLAYLIST_ID, TUTORIAL_CHAPTER_STEPS, type ClientMessage } from "@mte/engine";
+import { manilaContent, PLAYLIST_ID, TUTORIAL_CHAPTER_STEPS, type ClientMessage } from "@mte/engine";
 
 const secret = z.string().min(10).max(200);
 const seat = z.string().min(1).max(64);
-const square = z.number().int().min(0).max(35);
+const square = z.number().int().min(0).max(manilaContent.squares.length - 1);
 const bundle = z.object({
   properties: z.array(square).max(30),
   cash: z.number().int().min(0).max(100_000_000),

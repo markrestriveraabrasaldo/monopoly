@@ -30,6 +30,8 @@ import {
 } from "./types";
 
 const BOARD_SIZE = C.squares.length;
+/** Goes up when squares move to other numbers; a saved game on an older board is moved by moveToBoard. */
+const BOARD = 2;
 const DETENTION_SQUARE = C.squares.findIndex((s) => s.kind === "detention");
 /** Tries for doubles a detained player gets before they must pay and move. */
 export const MAX_DETENTION_ATTEMPTS = 3;
@@ -56,6 +58,7 @@ export function createGame(now: number): GameState {
   for (const sq of C.squares) if (isOwnable(sq)) properties[sq.index] = { owner: null, level: 0, mortgaged: false };
   return {
     version: 1,
+    board: BOARD,
     phase: "lobby",
     settings: { turnSeconds: TURN_SECONDS_DEFAULT, timeLimitMinutes: TIME_LIMIT_DEFAULT },
     players: [],
@@ -82,6 +85,13 @@ export function createGame(now: number): GameState {
 
 export function isOwnable(sq: Square | undefined): sq is OwnableSquare {
   return !!sq && (sq.kind === "district" || sq.kind === "transit" || sq.kind === "utility");
+}
+
+/** The number of the square with this name. Throws on a wrong name, so nothing can quietly point at another square. */
+export function squareIndex(name: string): number {
+  const i = C.squares.findIndex((s) => s.name === name);
+  if (i < 0) throw new Error(`no square called ${name}`);
+  return i;
 }
 
 function square(i: number): Square {
@@ -116,9 +126,14 @@ function setOf(i: number): number[] | null {
   return sq?.kind === "district" ? setMembers(sq.set) : null;
 }
 
+/**
+ * Whether a place's owner has buildings on its colour. Someone else's do not count: a game moved from the old
+ * board can have houses on Pandacan while Baclaran is still for sale.
+ */
 function setHasBuildings(s: GameState, i: number): boolean {
   const members = setOf(i);
-  return !!members && members.some((m) => s.properties[m]!.level > 0);
+  const owner = s.properties[i]?.owner;
+  return !!members && members.some((m) => s.properties[m]!.level > 0 && s.properties[m]!.owner === owner);
 }
 
 function buildingCost(i: number): number {
@@ -817,7 +832,43 @@ export function upgradeState(state: GameState): GameState {
     const p = s.players.find((x) => x.id === s.turn!.player);
     if (old && p && !p.debt) p.debt = { ...old, for: old.for ?? (old.creditor === "bank" ? "tax" : "rent") };
   }
+  if ((s.board ?? 1) < BOARD) moveToBoard(s);
   return s;
+}
+
+/**
+ * Where each square of the first board (36 squares, numbered from Kilometer Zero) is now: the same named place,
+ * and for Tsismis and Suerte the card square beside the same neighbour.
+ */
+const FROM_36: readonly number[] = [
+  0, 1, 3, 2, 4, 5, 6, 11, 12, // Kilometer Zero, Tondo, Tsismis, Paco, Pandacan, Barangay Clearance Fee, LRT-1 Carriedo, Sampaloc, Santa Mesa
+  10, 14, 9, 16, 17, 18, 19, 21, 22, // Presinto, Quiapo, Kuryente Co-op, Binondo, Intramuros, Suerte, Ermita, Malate, Pasay
+  20, 23, 29, 25, 26, 13, 28, 31, 27, // Luneta Rest Stop, Cubao, Tsismis, Eastwood, Kapitolyo, LRT-2 Recto, Ortigas, Rockwell, Tubig Works
+  30, 32, 33, 34, 35, 36, 37, 38, 39, // Huli Ka!, Greenhills, Alabang, Suerte, Salcedo Village, MRT-3 Ayala, Traffic Fine, Bonifacio Global City, Forbes Park
+];
+
+/** Moves a game saved on the 36-square board to this one, place by place. Places that are new start unowned. */
+function moveToBoard(s: GameState): void {
+  const to = (i: number) => FROM_36[i] ?? i;
+  const properties = createGame(0).properties;
+  for (const [i, prop] of Object.entries(s.properties)) properties[to(Number(i))] = prop;
+  s.properties = properties;
+  for (const p of s.players) {
+    p.position = to(p.position);
+    if (p.debt?.square !== undefined) p.debt.square = to(p.debt.square);
+    if (p.outDetail) {
+      p.outDetail.properties = p.outDetail.properties.map(to);
+      if (p.outDetail.owed?.square !== undefined) p.outDetail.owed.square = to(p.outDetail.owed.square);
+    }
+  }
+  if (s.turn && s.turn.pendingBuy !== null) s.turn.pendingBuy = to(s.turn.pendingBuy);
+  for (const o of [...s.offers, ...s.closedOffers]) {
+    o.give.properties = o.give.properties.map(to);
+    o.get.properties = o.get.properties.map(to);
+  }
+  for (const o of s.offers) o.mortgaged = o.mortgaged.map(to);
+  for (const o of s.closedOffers) if (o.square !== null) o.square = to(o.square);
+  s.board = BOARD;
 }
 
 // ---------------------------------------------------------------- reducer

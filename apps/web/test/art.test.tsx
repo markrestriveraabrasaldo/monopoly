@@ -1,4 +1,4 @@
-import { manilaContent as C } from "@mte/engine";
+import { manilaContent as C, squareIndex } from "@mte/engine";
 import { render } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { DISTRICT_LANDMARKS, Landmark, missingArt, missingTokens, SQUARE_PICTURES, SquareArt, TokenArt } from "../src/art";
@@ -9,6 +9,13 @@ import { Drawn } from "../src/art";
 describe("every square and token has a drawing (board-presentation)", () => {
   it("no square is missing its picture or landmark", () => {
     expect(missingArt()).toEqual([]);
+  });
+
+  it("Baclaran has its own landmark and PNR Tutuban the stations' picture", () => {
+    const keys = Object.values(DISTRICT_LANDMARKS);
+    expect(new Set(keys).size).toBe(22);
+    expect(DISTRICT_LANDMARKS[squareIndex("Baclaran")]).toBe("baclaran");
+    expect(SQUARE_PICTURES[squareIndex("PNR Tutuban")]!.key).toBe("train");
   });
 
   it("names the square whose drawing was removed", () => {

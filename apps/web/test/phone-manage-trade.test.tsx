@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { ConfirmProvider } from "../src/components/ConfirmDialog";
 import { Manage } from "../src/phone/Manage";
 import { Trade } from "../src/phone/Trade";
-import { fakeAct, started, type Fixture } from "./fixtures";
+import { fakeAct, started, type Fixture, place } from "./fixtures";
 
 const btn = (name: string | RegExp) => screen.getByRole("button", { name }) as HTMLButtonElement;
 const own = (f: Fixture, seat: string, ...squares: number[]) => {
@@ -13,7 +13,7 @@ const own = (f: Fixture, seat: string, ...squares: number[]) => {
 
 describe("property management (11.4)", () => {
   it("mortgages only after confirmation", async () => {
-    const f = own(started(3), "s1", 7);
+    const f = own(started(3), "s1", place("Sampaloc"));
     const act = fakeAct();
     render(
       <ConfirmProvider>
@@ -24,12 +24,12 @@ describe("property management (11.4)", () => {
     expect(screen.getByRole("dialog").textContent).toContain("You get ₱500");
     expect(act).not.toHaveBeenCalled();
     fireEvent.click(screen.getAllByRole("button", { name: "Mortgage" }).at(-1)!);
-    await waitFor(() => expect(act).toHaveBeenCalledWith({ type: "mortgage", square: 7, confirmed: true }));
+    await waitFor(() => expect(act).toHaveBeenCalledWith({ type: "mortgage", square: place("Sampaloc"), confirmed: true }));
   });
 
   it("offers lift on a mortgaged property and build on a district", () => {
-    const f = own(started(3), "s1", 7, 8);
-    f.state.properties[8]!.mortgaged = true;
+    const f = own(started(3), "s1", place("Sampaloc"), place("Santa Mesa"));
+    f.state.properties[place("Santa Mesa")]!.mortgaged = true;
     const act = fakeAct();
     render(
       <ConfirmProvider>
@@ -37,15 +37,15 @@ describe("property management (11.4)", () => {
       </ConfirmProvider>,
     );
     fireEvent.click(btn(/Lift mortgage \(₱550\)/));
-    expect(act).toHaveBeenCalledWith({ type: "liftMortgage", square: 8 });
+    expect(act).toHaveBeenCalledWith({ type: "liftMortgage", square: place("Santa Mesa") });
     expect(btn(/Build \(₱500\)/)).toBeTruthy();
   });
 });
 
 describe("trades (11.4)", () => {
   const withOffer = () => {
-    const f = own(started(3), "s1", 7);
-    f.do("s1", { type: "offer", to: "s2", give: { properties: [7], cash: 0, releaseCards: [] }, get: { properties: [], cash: 1500, releaseCards: [] } });
+    const f = own(started(3), "s1", place("Sampaloc"));
+    f.do("s1", { type: "offer", to: "s2", give: { properties: [place("Sampaloc")], cash: 0, releaseCards: [] }, get: { properties: [], cash: 1500, releaseCards: [] } });
     return f;
   };
 
@@ -88,8 +88,8 @@ describe("trades (11.4)", () => {
   });
 
   it("builds and sends a new offer and a counter-offer", async () => {
-    const f = own(started(3), "s1", 7);
-    own(f, "s2", 1);
+    const f = own(started(3), "s1", place("Sampaloc"));
+    own(f, "s2", place("Tondo"));
     const act = fakeAct();
     const { unmount } = render(
       <ConfirmProvider>
@@ -105,13 +105,13 @@ describe("trades (11.4)", () => {
       expect(act).toHaveBeenCalledWith({
         type: "offer",
         to: "s2",
-        give: { properties: [7], cash: 0, releaseCards: [] },
-        get: { properties: [1], cash: 200, releaseCards: [] },
+        give: { properties: [place("Sampaloc")], cash: 0, releaseCards: [] },
+        get: { properties: [place("Tondo")], cash: 200, releaseCards: [] },
       }),
     );
     unmount();
 
-    f.do("s1", { type: "offer", to: "s2", give: { properties: [7], cash: 0, releaseCards: [] }, get: { properties: [1], cash: 0, releaseCards: [] } });
+    f.do("s1", { type: "offer", to: "s2", give: { properties: [place("Sampaloc")], cash: 0, releaseCards: [] }, get: { properties: [place("Tondo")], cash: 0, releaseCards: [] } });
     const act2 = fakeAct();
     render(
       <ConfirmProvider>
@@ -125,8 +125,8 @@ describe("trades (11.4)", () => {
       expect(act2).toHaveBeenCalledWith({
         type: "counterOffer",
         offer: 1,
-        give: { properties: [1], cash: 100, releaseCards: [] },
-        get: { properties: [7], cash: 0, releaseCards: [] },
+        give: { properties: [place("Tondo")], cash: 100, releaseCards: [] },
+        get: { properties: [place("Sampaloc")], cash: 0, releaseCards: [] },
       }),
     );
   });
