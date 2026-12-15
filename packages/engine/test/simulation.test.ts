@@ -46,6 +46,7 @@ function candidateActions(s: GameState, rnd: () => number): { actor: string; act
   const out: { actor: string; action: Action }[] = [];
   if (p.debt) {
     for (const i of mine) out.push({ actor: me, action: { type: "sellBuilding", square: i } }, { actor: me, action: { type: "mortgage", square: i, confirmed: true } });
+    out.push({ actor: me, action: { type: "payDebt" } });
     out.push({ actor: me, action: { type: "declareBankruptcy", confirmed: true } });
     return out;
   }
@@ -89,7 +90,7 @@ function simulate(players: number, seed: number, timeLimitMinutes: number) {
   while (s.phase === "playing" && actions < 200_000) {
     const cands = candidateActions(s, rnd);
     // Pick a mix: mostly progress the turn, sometimes manage property.
-    const progress = cands.filter((c) => ["roll", "endTurn", "buy", "decline", "declareBankruptcy"].includes(c.action.type));
+    const progress = cands.filter((c) => ["roll", "endTurn", "buy", "decline", "payDebt", "declareBankruptcy"].includes(c.action.type));
     const pick = rnd() < 0.75 && progress.length ? progress[Math.floor(rnd() * progress.length)]! : cands[Math.floor(rnd() * cands.length)]!;
     step(pick.actor, pick.action);
     actions++;

@@ -33,6 +33,7 @@ const action = z.discriminatedUnion("type", [
   z.object({ type: z.literal("declineOffer") }),
   z.object({ type: z.literal("counterOffer"), give: bundle, get: bundle }),
   z.object({ type: z.literal("withdrawOffer") }),
+  z.object({ type: z.literal("payDebt") }),
   z.object({ type: z.literal("declareBankruptcy"), confirmed }),
   z.object({ type: z.literal("leave"), confirmed }),
   z.object({ type: z.literal("pause") }),
@@ -55,6 +56,7 @@ const message = z.discriminatedUnion("t", [
   z.object({ t: z.literal("musicControl"), cmd: z.enum(["play", "pause", "next", "previous"]) }),
   z.object({ t: z.literal("nowPlaying"), title: z.string().max(200), artist: z.string().max(200), playing: z.boolean(), needsTap: z.boolean() }),
   z.object({ t: z.literal("motion"), level: z.enum(["full", "simple", "off"]) }),
+  z.object({ t: z.literal("point"), id: z.string().min(1).max(64), at: z.union([z.literal("token"), z.number().int()]) }),
   z.object({ t: z.literal("ping") }),
 ]);
 

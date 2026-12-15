@@ -177,3 +177,45 @@ describe("mortgaged properties", () => {
     expect(g.p("p1").cash).toBe(120);
   });
 });
+
+describe("rent money can't be traded away (add-clear-rent-and-ping)", () => {
+  /** p1 owes p2 1,200 rent on their own turn and holds `cash`. */
+  function owing(cash: number) {
+    const g = setup();
+    g.p("p1").cash = cash;
+    g.p("p1").debt = { creditor: "p2", amount: 1200, for: "rent", square: 7 };
+    return g;
+  }
+  const failed = { type: "offerClosed", from: "p1", to: "p3", outcome: "failed" };
+
+  it("goes through when the rent is still covered, and the rent is still theirs to pay", () => {
+    const g = owing(1500);
+    g.do("p1", { type: "offer", to: "p3", give: b([], 200), get: b([12]) });
+    expect(types(g.do("p3", { type: "acceptOffer", confirmed: true }))).toContain("traded");
+    expect(g.p("p1")).toMatchObject({ cash: 1300, debt: { amount: 1200 } });
+  });
+
+  it("closes as failed when it would leave them short, whoever offered, and tells the other player nothing more", () => {
+    const g = owing(1500);
+    g.do("p1", { type: "offer", to: "p3", give: b([], 301), get: b([12]) });
+    expect(g.do("p3", { type: "acceptOffer", confirmed: true })).toEqual([failed]);
+    expect([g.p("p1").cash, g.prop(12).owner]).toEqual([1500, "p3"]);
+    g.do("p3", { type: "offer", to: "p1", give: b([12]), get: b([], 301) });
+    expect(g.do("p1", { type: "acceptOffer", confirmed: true })).toEqual([{ ...failed, from: "p3", to: "p1" }]);
+    expect(g.p("p1").cash).toBe(1500);
+  });
+
+  it("counts the fee on a mortgaged property they would receive", () => {
+    const g = owing(1200);
+    g.prop(12).mortgaged = true;
+    g.do("p1", { type: "offer", to: "p3", give: b([1]), get: b([12]) });
+    expect(g.do("p3", { type: "acceptOffer", confirmed: true })).toEqual([failed]);
+  });
+
+  it("a player who is still short trades by the normal rules", () => {
+    const g = owing(500);
+    g.do("p1", { type: "offer", to: "p3", give: b([], 100), get: b([12]) });
+    expect(types(g.do("p3", { type: "acceptOffer", confirmed: true }))).toContain("traded");
+    expect(g.p("p1")).toMatchObject({ cash: 400, debt: { amount: 1200 } });
+  });
+});

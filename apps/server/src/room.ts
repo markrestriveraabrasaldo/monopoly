@@ -9,6 +9,9 @@ import {
   privateView,
   PROTOCOL_VERSION,
   publicView,
+  isOwnable,
+  manilaContent,
+  POINT_GAP_MS,
   REJOIN_TTL_MS,
   ROOM_TTL_MS,
   TICK_MS,
@@ -280,6 +283,7 @@ export class RoomObject extends DurableObject<Env> {
       return;
     }
     if (msg.t === "act") return this.act(ws, att.seat, msg.id, msg.action);
+    if (msg.t === "point") return this.point(ws, att.seat, msg);
     if (msg.t === "transfer") return this.issueTransfer(ws, att.seat, msg.seat);
     if (msg.t === "rejoinAnswer") return this.answerRejoin(ws, att.seat, msg.requestId, msg.allow);
     this.send(ws, { t: "error", reason: "not_allowed" });
@@ -394,6 +398,27 @@ export class RoomObject extends DurableObject<Env> {
       const a = other.deserializeAttachment() as Attachment;
       if (a.role === "board" || a.role === "seat") this.send(other, { t: "sound", on });
     }
+  }
+
+  // ------------------------------------------------------------ pinging the board (shown once, never part of the game)
+
+  /** When each seat last pinged. Only in memory: losing it on a restart is harmless. */
+  private lastPoint = new Map<SeatId, number>();
+
+  private point(ws: WebSocket, seat: SeatId, msg: Extract<ClientMessage, { t: "point" }>): void {
+    const s = this.snap!.state;
+    const refuse = (reason: ServerError) => this.send(ws, { t: "ack", id: msg.id, ok: false, reason });
+    if (s.phase !== "playing") return refuse("wrong_phase");
+    if (s.paused) return refuse("paused");
+    if (s.turn?.player !== seat) return refuse("not_your_turn");
+    if (msg.at !== "token" && !isOwnable(manilaContent.squares[msg.at])) return refuse("not_property");
+    const now = this.now();
+    if (now - (this.lastPoint.get(seat) ?? -Infinity) < POINT_GAP_MS) return refuse("too_fast");
+    this.lastPoint.set(seat, now);
+    for (const other of this.ctx.getWebSockets()) {
+      if ((other.deserializeAttachment() as Attachment).role === "board") this.send(other, { t: "pointed", seat, at: msg.at });
+    }
+    this.send(ws, { t: "ack", id: msg.id, ok: true });
   }
 
   // ------------------------------------------------------------ board motion (a display preference, outside the game state)

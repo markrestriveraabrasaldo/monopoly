@@ -14,6 +14,8 @@ export {
   MAX_DETENTION_ATTEMPTS,
   netWorth,
   rentFor,
+  rentQuote,
+  type RentQuote,
   rollForOrder,
   openingWaiting,
   transferFee,
