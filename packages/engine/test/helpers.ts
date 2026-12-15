@@ -2,6 +2,9 @@ import { expect } from "vitest";
 import { apply, createGame } from "../src/engine";
 import type { Action, GameEvent, GameState, Reason, SeatId } from "../src/types";
 
+/** The square number of a named place, so tests do not depend on where it is on the board. */
+export { squareIndex as place } from "../src/engine";
+
 export const T0 = 1_000_000;
 
 /** A random source that keeps shuffles in their original order. */
@@ -46,6 +49,11 @@ export class Game {
   /** Rolls specific dice for the current player. */
   roll(a: number, b: number): GameEvent[] {
     return this.do(this.turnPlayer, { type: "roll" }, diceSeq(a, b));
+  }
+  /** Rolls specific dice for the current player from wherever makes them stop on this square. */
+  rollTo(square: number, a = 3, b = 4): GameEvent[] {
+    this.setPos(this.turnPlayer, square - a - b);
+    return this.roll(a, b);
   }
   /** Advances time in 10 s server ticks. */
   tick(ms: number): void {

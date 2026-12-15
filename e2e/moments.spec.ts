@@ -1,5 +1,5 @@
 import { expect, test, type Browser, type Page } from "@playwright/test";
-import { advance, join, openBoard, playOrder, setDice, setupRoom, startGame, tab } from "./helpers";
+import { advance, join, openBoard, place, playOrder, setDice, setupRoom, startGame, tab } from "./helpers";
 
 /** A game with the turn timer off, at TV size; players in play order. */
 async function game(browser: Browser, n = 3) {
@@ -37,8 +37,8 @@ test("an ordinary turn still plays within 4 seconds", async ({ browser }) => {
 test("rent shows coins and the glowing square, and is over within 2.5 seconds", async ({ browser }) => {
   const g = await game(browser, 2);
   const [p1] = g.inOrder as [Page];
-  await setupRoom(g.board, g.roomId, { owners: { 7: g.order[1]! }, levels: { 7: 2 } });
-  await setDice(p1, g.roomId, 3, 4);
+  await setupRoom(g.board, g.roomId, { owners: { [place("Sampaloc")]: g.order[1]! }, levels: { [place("Sampaloc")]: 2 } });
+  await setDice(p1, g.roomId, 5, 6);
   await p1.getByRole("button", { name: "Roll dice" }).click();
   await expect(g.board.locator(".rent-glow")).toHaveCount(1, { timeout: 6_000 });
   await expect(g.board.getByText(/^RENT ₱/)).toBeVisible();
@@ -50,7 +50,7 @@ test("a trade shows the KASUNDUAN plate without the cash amount and is over with
   const g = await game(browser, 3);
   const [a, b] = g.inOrder as [Page, Page];
   const [A, B] = g.order as [string, string];
-  await setupRoom(g.board, g.roomId, { owners: { 1: A, 6: B } });
+  await setupRoom(g.board, g.roomId, { owners: { [place("Tondo")]: A, [place("LRT-1 Carriedo")]: B } });
   await tab(a, /Trade/).click();
   await a.getByRole("button", { name: `Trade with ${B}` }).click();
   await a.getByLabel("Make an offer").getByLabel("Tondo").check();

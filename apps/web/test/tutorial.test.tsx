@@ -1,4 +1,4 @@
-import { TIP_IDS, TUTORIAL_CHAPTER_STEPS, TUTORIAL_DEFAULT, type ClientMessage, type GameEvent, type TutorialState } from "@mte/engine";
+import { manilaContent as C, TIP_IDS, TUTORIAL_CHAPTER_STEPS, TUTORIAL_DEFAULT, type ClientMessage, type GameEvent, type TutorialState } from "@mte/engine";
 import { act, fireEvent, render, renderHook, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { captionSpot, lineSelectors, nextStep, TutorialBoard } from "../src/board/Tutorial";
@@ -10,7 +10,7 @@ import { isDucked, setDucked } from "../src/sound/duck";
 import { Music, MUSIC_LEVEL } from "../src/sound/music";
 import { CHAPTERS, TIPS, allLines } from "../src/tutorial/script";
 import { captionMs, Narrator, type VoiceEl } from "../src/tutorial/narrator";
-import { dice, started } from "./fixtures";
+import { dice, started, place } from "./fixtures";
 
 afterEach(() => {
   vi.useRealTimers();
@@ -330,10 +330,10 @@ describe("first-time tips (3.4)", () => {
     expect(tipsFor(ev({ type: "inDebt", player: "s1", creditor: "bank", amount: 5 } as GameEvent), pub, pub)).toEqual(["debt"]);
     expect(tipsFor(ev({ type: "offerOpened", from: "s1", to: "s2" }), pub, pub)).toEqual(["offer"]);
     const before = f.pub();
-    f.state.properties[1] = { owner: "s1", level: 0, mortgaged: false };
-    f.state.properties[3] = { owner: "s1", level: 0, mortgaged: false };
-    f.state.properties[4] = { owner: "s1", level: 0, mortgaged: false };
-    expect(tipsFor(ev({ type: "bought", player: "s1", square: 4, price: 800 }), before, f.pub())).toEqual(["build"]);
+    f.state.properties[place("Tondo")] = { owner: "s1", level: 0, mortgaged: false };
+    f.state.properties[place("Paco")] = { owner: "s1", level: 0, mortgaged: false };
+    f.state.properties[place("Pandacan")] = { owner: "s1", level: 0, mortgaged: false };
+    expect(tipsFor(ev({ type: "bought", player: "s1", square: place("Pandacan"), price: 800 }), before, f.pub())).toEqual(["build"]);
   });
 
   it("first doubles plays the tip and tells the room; second doubles plays none", async () => {
@@ -477,10 +477,40 @@ describe("where the caption sits", () => {
 });
 
 describe("the example board matches what the line says", () => {
-  const owner = (id: string) => sceneFor(id).pub.properties[7]?.owner ?? null;
+  it("the trade lines show an offer to the player whose turn it is, as the rule says", () => {
+    for (const id of ["trade-1", "trade-2"]) expect(sceneFor(id).pub.turn?.player, id).toBe("d2");
+    expect(sceneFor("trade-1").priv.seat).toBe("d1");
+    expect(sceneFor("trade-2").priv.seat).toBe("d2");
+    expect(sceneFor("trade-2").priv.offers).toMatchObject([{ from: "d1", to: "d2" }]);
+  });
+
+  it("every line that lights squares lights the places it talks about", () => {
+    const lit: Record<string, string[]> = {
+      "turn-3": ["Kilometer Zero"],
+      "property-1": ["Sampaloc"],
+      "property-2": ["Sampaloc"],
+      "property-3": ["Sampaloc", "Santa Mesa", "Quiapo"],
+      "property-4": ["LRT-1 Carriedo", "Kuryente Co-op"],
+      "special-1": ["Tsismis", "Suerte"],
+      "special-2": ["Barangay Clearance Fee", "Traffic Fine"],
+      "special-3": ["Huli Ka!"],
+      "special-4": ["Presinto"],
+      "special-5": ["Luneta Rest Stop"],
+      "trade-3": ["Ermita"],
+      presinto: ["Presinto"],
+    };
+    const seen = allLines().flatMap((l): { id: string; squares: readonly number[] }[] => {
+      if (l.target.kind === "square") return [{ id: l.id, squares: [l.target.index] }];
+      return l.target.kind === "squares" ? [{ id: l.id, squares: l.target.indexes }] : [];
+    });
+    expect(Object.fromEntries(seen.map(({ id, squares }) => [id, squares.map((i) => C.squares[i]!.name)]))).toEqual(lit);
+  });
+
+
+  const owner = (id: string) => sceneFor(id).pub.properties[place("Sampaloc")]?.owner ?? null;
   it("shows Sampaloc for sale while the tour explains buying, then Lito's with Nena paying its rent", () => {
     expect(owner("property-1")).toBeNull();
-    expect(sceneFor("property-1").pub.turn?.pendingBuy).toBe(7);
+    expect(sceneFor("property-1").pub.turn?.pendingBuy).toBe(place("Sampaloc"));
     expect(owner("property-2")).toBe("d1");
     expect(sceneFor("property-2").shown.payment).toMatchObject({ from: "d2", to: "d1", amount: 70 });
   });

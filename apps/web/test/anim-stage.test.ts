@@ -1,3 +1,4 @@
+import { place } from "./fixtures";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { PublicView } from "@mte/engine";
 import { FrameMonitor, SLOW_WINDOW_MS, SLOW_WINDOWS } from "../src/anim/motion";
@@ -32,7 +33,7 @@ describe("board stage (game-animation 6.5, 6.7)", () => {
     const root = page();
     let simple = false;
     const stage = new DomStage(() => root, { simple: () => simple, onSlow: () => {} });
-    const hop: Step = { kind: "hop", player: "s1", from: 0, to: 1, ms: 180 };
+    const hop: Step = { kind: "hop", player: "s1", from: 0, to: place("Tondo"), ms: 180 };
     await stage.play(hop, 1);
     expect(String(calls.at(-1)!.frames[0]!.transform)).toContain("translate");
     simple = true;
@@ -47,8 +48,8 @@ describe("board stage (game-animation 6.5, 6.7)", () => {
     const stage = new DomStage(() => root, { simple: () => false, onSlow: () => {} });
     for (const step of [
       { kind: "dice", player: "s1", dice: [3, 4], ms: 700 },
-      { kind: "hop", player: "s1", from: 0, to: 1, ms: 180 },
-      { kind: "land", square: 1, ms: 450 },
+      { kind: "hop", player: "s1", from: 0, to: place("Tondo"), ms: 180 },
+      { kind: "land", square: place("Tondo"), ms: 450 },
       { kind: "coins", from: "s1", to: "bank", amount: 100, ms: 700 },
     ] as Step[])
       await expect(stage.play(step, 1)).resolves.toBeUndefined();
@@ -56,7 +57,7 @@ describe("board stage (game-animation 6.5, 6.7)", () => {
 
   it("a page with no board yet is not an error", async () => {
     const stage = new DomStage(() => null, { simple: () => false, onSlow: () => {} });
-    await expect(stage.play({ kind: "land", square: 1, ms: 450 } as Step, 1)).resolves.toBeUndefined();
+    await expect(stage.play({ kind: "land", square: place("Tondo"), ms: 450 } as Step, 1)).resolves.toBeUndefined();
   });
 
   /** Plays one long step with a frame every `ms`, starting `from` ms after the page opened. */

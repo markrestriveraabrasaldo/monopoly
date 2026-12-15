@@ -4,14 +4,14 @@ import { ConfirmProvider } from "../src/components/ConfirmDialog";
 import { boardHint, nextStep } from "../src/lib/explain";
 import { describeEvent, nameOf } from "../src/lib/format";
 import { Hand } from "../src/phone/Hand";
-import { dice, fakeAct, started } from "./fixtures";
+import { dice, fakeAct, started, place } from "./fixtures";
 
 const btn = (name: string | RegExp) => screen.getByRole("button", { name }) as HTMLButtonElement;
 
 /** s1's turn in Presinto, having missed `missed` tries. */
 function detained(missed = 0) {
   const f = started(3);
-  f.player("s1").position = 9;
+  f.player("s1").position = place("Presinto");
   f.player("s1").detention = missed;
   return f;
 }
@@ -25,9 +25,9 @@ describe("telling players what they can do (add-turn-explanations)", () => {
   it("walks the current player through roll, buy and end of turn", () => {
     const f = started(3);
     expect(nextStep(f.pub(), "s1")).toBe("Roll the dice to move.");
-    f.do("s1", { type: "roll" }, dice(1, 2));
-    expect(nextStep(f.pub(), "s1")).toBe("Buy Paco for ₱600, or don't buy and it stays unowned.");
-    expect(boardHint(f.pub())).toBe("Deciding whether to buy Paco");
+    f.do("s1", { type: "roll" }, dice(1, 3));
+    expect(nextStep(f.pub(), "s1")).toBe("Buy Pandacan for ₱800, or don't buy and it stays unowned.");
+    expect(boardHint(f.pub())).toBe("Deciding whether to buy Pandacan");
     f.do("s1", { type: "decline" });
     expect(nextStep(f.pub(), "s1")).toBe("You can build, mortgage or offer a trade, or end your turn.");
     expect(boardHint(f.pub())).toBeNull();
@@ -38,7 +38,7 @@ describe("telling players what they can do (add-turn-explanations)", () => {
     f.do("s1", { type: "roll" }, dice(2, 2)).do("s1", { type: "decline" });
     expect(nextStep(f.pub(), "s1")).toBe("Doubles! Roll again.");
     expect(boardHint(f.pub())).toBe("Doubles! Ana rolls again");
-    f.do("s1", { type: "roll" }, dice(3, 3)).do("s1", { type: "decline" });
+    f.rollTo("s1", "Sampaloc", 3, 3).do("s1", { type: "decline" });
     expect(nextStep(f.pub(), "s1")).toBe("Doubles! Roll again. One more double sends you to Presinto.");
     expect(boardHint(f.pub())).toBe("Doubles! Ana rolls again. One more sends them to Presinto");
   });

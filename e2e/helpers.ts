@@ -1,4 +1,8 @@
+import { squareIndex } from "../packages/engine/src";
 import { expect, type Browser, type Page } from "@playwright/test";
+
+/** The square number of a named place. From Kilometer Zero, 5 and 6 reach Sampaloc. */
+export const place = squareIndex;
 
 export async function openBoard(browser: Browser): Promise<{ board: Page; joinLink: string; roomId: string }> {
   const ctx = await browser.newContext({ viewport: { width: 1400, height: 900 } });

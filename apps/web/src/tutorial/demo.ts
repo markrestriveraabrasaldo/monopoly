@@ -1,4 +1,4 @@
-import { apply, createGame, manilaContent as C, privateView, publicView, type Action, type GameState, type PrivateView, type PublicView } from "@mte/engine";
+import { apply, createGame, manilaContent as C, privateView, publicView, squareIndex as at, type Action, type GameState, type PrivateView, type PublicView } from "@mte/engine";
 import type { Shown } from "../anim/plan";
 
 /**
@@ -18,7 +18,6 @@ export interface Scene {
 const LITO = "d1";
 const NENA = "d2";
 const TSISMIS = C.squares.findIndex((s) => s.kind === "card" && s.deck === "tsismis");
-const at = (name: string) => C.squares.findIndex((s) => s.name === name);
 const SKY = ["Sampaloc", "Santa Mesa", "Quiapo"].map(at);
 const MANGO = ["Malate", "Pasay", "Cubao"].map(at);
 
@@ -132,8 +131,13 @@ export function sceneFor(id: string | null): Scene {
       Object.assign(lito, { inGame: false, outReason: "bankrupt", cash: 0, outOrder: 1 });
       turn.player = NENA;
       break;
+    case "trade-1":
+      // The line is about offering when it is not your turn: Nena is on turn and Lito sends her an offer.
+      turn.player = NENA;
+      break;
     case "trade-2":
-      // Nena's phone, answering the offer Lito just sent.
+      // Nena's phone, on her turn, answering the offer Lito just sent.
+      turn.player = NENA;
       seat = NENA;
       s.offers = [{
         id: 1,

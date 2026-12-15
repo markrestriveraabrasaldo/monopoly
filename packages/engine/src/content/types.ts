@@ -1,6 +1,6 @@
 /** Content types: everything themeable lives in data, not in rules code. */
 
-export type ColorSetId = "maroon" | "sky" | "rose" | "mango" | "chili" | "gold" | "navy";
+export type ColorSetId = "maroon" | "leaf" | "sky" | "rose" | "mango" | "chili" | "gold" | "navy";
 export type DeckId = "tsismis" | "suerte";
 
 export interface ColorSet {
@@ -91,7 +91,8 @@ export interface GameContent {
   startingCash: number;
   startPay: number;
   releaseFee: number;
-  transitRent: readonly [number, number, number];
+  /** Rent for one, two, three and all four stations owned. */
+  transitRent: readonly [number, number, number, number];
   /** Dice multiplier when the owner holds one or both utilities. */
   utilityMultiplier: readonly [number, number];
   sets: readonly ColorSet[];

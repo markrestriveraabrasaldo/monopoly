@@ -43,13 +43,15 @@ export interface Chapter {
 }
 
 export type { TipId } from "@mte/engine";
-import type { TipId } from "@mte/engine";
+import { squareIndex, type TipId } from "@mte/engine";
 
 export interface Tip extends Line {
   id: TipId;
 }
 
-const sq = (index: number): Target => ({ kind: "square", index });
+/** Squares are named, so a line keeps pointing at the place it talks about when the board changes. */
+const sq = (name: string): Target => ({ kind: "square", index: squareIndex(name) });
+const sqs = (...names: string[]): Target => ({ kind: "squares", indexes: names.map(squareIndex) });
 const phone = (tab: PhoneTab | null, press?: string): Target => (press ? { kind: "phone", tab, press } : { kind: "phone", tab });
 
 export const CHAPTERS: Chapter[] = [
@@ -136,7 +138,7 @@ export const CHAPTERS: Chapter[] = [
       },
       {
         id: "turn-3",
-        target: sq(0),
+        target: sq("Kilometer Zero"),
         center: true,
         en: "Every time you pass Kilometer Zero, you collect two thousand pesos.",
         tl: "Tuwing dadaan ka sa Kilometer Zero, may two thousand pesos ka. Sweldo day!",
@@ -162,7 +164,7 @@ export const CHAPTERS: Chapter[] = [
     steps: [
       {
         id: "property-1",
-        target: sq(7),
+        target: sq("Sampaloc"),
         center: true,
         en: "Land on a place nobody owns, and you may buy it for the price shown. Here, Sampaloc costs one thousand pesos.",
         tl: "Napunta ka sa lugar na wala pang may-ari? Puwede mo 'yang bilhin! Itong Sampaloc, one thousand pesos lang.",
@@ -170,7 +172,7 @@ export const CHAPTERS: Chapter[] = [
       },
       {
         id: "property-2",
-        target: sq(7),
+        target: sq("Sampaloc"),
         center: true,
         en: "Once it is yours, the square shows your badge and its rent right now. Anyone else who lands here pays you that rent.",
         tl: "Pag nabili mo na, lalabas dito ang badge mo at kung magkano ang renta. Lahat ng ibang mapapadpad dito, magbabayad sa 'yo!",
@@ -178,14 +180,14 @@ export const CHAPTERS: Chapter[] = [
       },
       {
         id: "property-3",
-        target: { kind: "squares", indexes: [7, 8, 10] },
+        target: sqs("Sampaloc", "Santa Mesa", "Quiapo"),
         en: "Own every place of one colour, and the rent doubles. Then you can build houses on them, evenly, up to a tower.",
         tl: "Pag nakumpleto mo ang isang kulay, doble na ang renta! Puwede ka na ring magtayo ng mga bahay. Pantay-pantay lang dapat, hanggang maging tower.",
         mood: "excited",
       },
       {
         id: "property-4",
-        target: { kind: "squares", indexes: [6, 11] },
+        target: sqs("LRT-1 Carriedo", "Kuryente Co-op"),
         en: "Train stations and utilities can be bought too. Their rent grows the more of them you own.",
         tl: "Puwede mo ring bilhin ang mga train station at utility. Pag mas marami kang hawak, mas malaki ang renta.",
       },
@@ -197,7 +199,7 @@ export const CHAPTERS: Chapter[] = [
     steps: [
       {
         id: "special-1",
-        target: { kind: "squares", indexes: [2, 14] },
+        target: sqs("Tsismis", "Suerte"),
         center: true,
         en: "Suerte and Tsismis give you a card. It might pay you, cost you, or move you somewhere else.",
         tl: "Suerte o Tsismis? Kukuha ka ng card! Baka magkapera ka, baka magbayad ka, o baka mapunta ka sa ibang lugar.",
@@ -205,7 +207,7 @@ export const CHAPTERS: Chapter[] = [
       },
       {
         id: "special-2",
-        target: { kind: "squares", indexes: [5, 33] },
+        target: sqs("Barangay Clearance Fee", "Traffic Fine"),
         center: true,
         en: "Barangay Clearance Fee and Traffic Fine are paid to the bank.",
         tl: "Sa Barangay Clearance Fee at Traffic Fine, magbabayad ka sa bangko. Ganyan talaga ang buhay!",
@@ -213,7 +215,7 @@ export const CHAPTERS: Chapter[] = [
       },
       {
         id: "special-3",
-        target: sq(27),
+        target: sq("Huli Ka!"),
         center: true,
         en: "Land on Huli Ka!, and you go straight to Presinto.",
         tl: "Naku! Pag napunta ka sa Huli Ka!, diretso ka sa Presinto.",
@@ -221,13 +223,13 @@ export const CHAPTERS: Chapter[] = [
       },
       {
         id: "special-4",
-        target: sq(9),
+        target: sq("Presinto"),
         en: "In Presinto, you get three tries to roll doubles. Or pay five hundred pesos, or use a release card, to get out at once.",
         tl: "Paano lumabas sa Presinto? May tatlong try ka para maka-doubles. Kung ayaw mong maghintay, magbayad ng five hundred pesos o gumamit ng release card.",
       },
       {
         id: "special-5",
-        target: sq(18),
+        target: sq("Luneta Rest Stop"),
         center: true,
         en: "Luneta Rest Stop is a free stop. Nothing happens there.",
         tl: "Sa Luneta Rest Stop, pahinga ka muna. Walang bayad, walang mangyayari.",
@@ -286,7 +288,7 @@ export const CHAPTERS: Chapter[] = [
       },
       {
         id: "trade-3",
-        target: sq(15),
+        target: sq("Ermita"),
         en: "If you receive a mortgaged place, you pay the bank a fee of ten percent of its mortgage value.",
         tl: "Tandaan lang: pag nakatanggap ka ng lugar na nakasangla, may fee sa bangko. Ten percent 'yon ng mortgage value.",
       },
@@ -332,7 +334,7 @@ export const TIPS: Tip[] = [
   },
   {
     id: "presinto",
-    target: sq(9),
+    target: sq("Presinto"),
     en: "In Presinto, try to roll doubles, up to three tries. Or pay five hundred pesos, or use a release card.",
     tl: "Nasa Presinto ka! Subukan mong maka-doubles, may tatlong try ka. O magbayad ng five hundred pesos, o gumamit ng release card.",
   },

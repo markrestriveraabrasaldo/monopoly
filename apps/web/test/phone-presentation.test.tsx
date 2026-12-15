@@ -6,7 +6,7 @@ import { GameButton } from "../src/phone/GameButton";
 import { DICE_REVEAL_MS, Hand, OwnedSigns } from "../src/phone/Hand";
 import { TURN_VIBRATION, useTurnPulse } from "../src/phone/useTurnPulse";
 import { renderHook } from "@testing-library/react";
-import { dice, fakeAct, started } from "./fixtures";
+import { fakeAct, started, place } from "./fixtures";
 
 const btn = (name: string | RegExp) => screen.getByRole("button", { name }) as HTMLButtonElement;
 
@@ -140,31 +140,31 @@ describe("cash counter", () => {
 
 describe("property signs", () => {
   it("draws each owned property as a sign with its landmark, and stamps a new one", () => {
-    const { container, rerender } = render(<OwnedSigns owned={[{ index: 7, level: 0, mortgaged: false }]} />);
-    const sign = container.querySelector('[data-sign="7"]')!;
+    const { container, rerender } = render(<OwnedSigns owned={[{ index: place("Sampaloc"), level: 0, mortgaged: false }]} />);
+    const sign = container.querySelector(`[data-sign="${place("Sampaloc")}"]`)!;
     expect(sign.textContent).toContain("Sampaloc");
     expect(sign.querySelector("svg")).toBeTruthy();
     rerender(
       <OwnedSigns
         owned={[
-          { index: 7, level: 1, mortgaged: false },
-          { index: 1, level: 0, mortgaged: true },
+          { index: place("Sampaloc"), level: 1, mortgaged: false },
+          { index: place("Tondo"), level: 0, mortgaged: true },
         ]}
       />,
     );
     expect(container.querySelector('[data-sign="1"]')!.className).toContain("stamped");
     expect(container.querySelector('[data-sign="1"]')!.className).toContain("mortgaged");
-    expect(container.querySelector('[data-sign="7"] .new-house')).toBeTruthy();
+    expect(container.querySelector(`[data-sign="${place("Sampaloc")}"] .new-house`)).toBeTruthy();
   });
 
   it("the hand shows signs for what the player owns", async () => {
-    const f = started(3).do("s1", { type: "roll" }, dice(3, 4)).do("s1", { type: "buy", confirmed: true });
+    const f = started(3).rollTo("s1", "Sampaloc").do("s1", { type: "buy", confirmed: true });
     render(
       <ConfirmProvider>
         <Hand pub={f.pub()} priv={f.priv("s1")} act={fakeAct()} />
       </ConfirmProvider>,
     );
-    await waitFor(() => expect(document.querySelector('[data-sign="7"]')).toBeTruthy());
+    await waitFor(() => expect(document.querySelector(`[data-sign="${place("Sampaloc")}"]`)).toBeTruthy());
   });
 });
 

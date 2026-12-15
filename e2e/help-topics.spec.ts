@@ -32,8 +32,8 @@ test("a player reads every help topic on a 320 pixel phone during another player
   // Help stays open while the turn passes to the reader, who is told and taken to Hand.
   await reader.getByRole("listitem").getByRole("button", { name: /^Doubles/ }).click();
   await expect(reader.getByText("Turn mo na!")).toHaveCount(0);
-  // Nine squares: just visiting Presinto, so there is nothing to buy or pay.
-  await setDice(now, roomId, 4, 5);
+  // Ten squares: just visiting Presinto, so there is nothing to buy or pay.
+  await setDice(now, roomId, 4, 6);
   await now.getByRole("button", { name: "Roll dice" }).click();
   await now.getByRole("button", { name: "End turn" }).and(now.locator(":enabled")).click();
   await expect(reader.getByText("Turn mo na!")).toBeVisible();

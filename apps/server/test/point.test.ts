@@ -1,5 +1,5 @@
 import { runInDurableObject } from "cloudflare:test";
-import { POINT_GAP_MS, type ClientMessage, type PointAt } from "@mte/engine";
+import { squareIndex as place, POINT_GAP_MS, type ClientMessage, type PointAt } from "@mte/engine";
 import { describe, expect, it } from "vitest";
 import type { RoomObject } from "../src/room";
 import { parseClientMessage } from "../src/schema";
@@ -53,7 +53,7 @@ describe("pinging the board (board-ping)", () => {
     const [ana, ben, carla] = players;
     const b = await board(room);
     expect(await point(ben!.client, "token")).toMatchObject({ ok: false, reason: "not_your_turn" });
-    for (const at of [0, 9, 99, -1]) expect(await point(ana!.client, at)).toMatchObject({ ok: false, reason: "not_property" });
+    for (const at of [0, place("Presinto"), 99, -1]) expect(await point(ana!.client, at)).toMatchObject({ ok: false, reason: "not_property" });
     b.send({ t: "point", id: "b", at: "token" });
     expect((await b.next("error")).reason).toBe("not_allowed");
     await ana!.client.act({ type: "pause" });
@@ -75,13 +75,24 @@ describe("pinging the board (board-ping)", () => {
   });
 });
 
+describe("square numbers (add-28-place-board 2.1)", () => {
+  it("accepts the last square of the board and nothing past it, below 0 or between two squares", () => {
+    const build = (square: number) => parseClientMessage(JSON.stringify({ t: "act", id: "a1", action: { type: "build", square, confirmed: true } }));
+    expect(build(39)).not.toBeNull();
+    for (const square of [40, -1, 1.5]) expect(build(square), String(square)).toBeNull();
+    const offer = (square: number) => parseClientMessage(JSON.stringify({ t: "act", id: "a1", action: { type: "offer", to: "x", give: { properties: [square], cash: 0, releaseCards: [] }, get: { properties: [], cash: 0, releaseCards: [] } } }));
+    expect(offer(39)).not.toBeNull();
+    expect(offer(40)).toBeNull();
+  });
+});
+
 describe("a player raising the rent (phone-presentation, other screens)", () => {
   it("the board and other phones are told of each sale, never that the player now has enough", async () => {
     const { room, players } = await startedRoom(3);
     const [ana, ben] = players;
     const b = await board(room);
     await runInDurableObject(stub(room.roomId), (i: RoomObject) => {
-      i.setupForTest({ cash: { Ana: 0 }, owners: { 7: "Ben", 31: "Ana", 34: "Ana", 35: "Ana" }, levels: { 7: 5 } });
+      i.setupForTest({ cash: { Ana: 0 }, owners: { [place("Baclaran")]: "Ben", [place("Salcedo Village")]: "Ana", [place("Bonifacio Global City")]: "Ana", [place("Forbes Park")]: "Ana" }, levels: { [place("Baclaran")]: 5 } });
       i.setDiceForTest([3, 4]);
     });
     await ana!.client.act({ type: "roll" });
@@ -104,10 +115,10 @@ describe("a player raising the rent (phone-presentation, other screens)", () => 
       await settle();
       return { board: strip(b), ben: strip(ben!.client), cash: (await ana!.client.latestState()).private!.cash };
     };
-    const short = await others(31);
+    const short = await others(place("Salcedo Village"));
     expect(short.cash).toBeLessThan(owed.amount);
     await runInDurableObject(stub(room.roomId), (i: RoomObject) => i.setupForTest({ cash: { Ana: owed.amount } }));
-    const enough = await others(34);
+    const enough = await others(place("Forbes Park"));
     expect(enough.cash).toBeGreaterThan(owed.amount);
     expect(short.board).toHaveLength(1);
     expect(enough.board).toEqual(short.board);

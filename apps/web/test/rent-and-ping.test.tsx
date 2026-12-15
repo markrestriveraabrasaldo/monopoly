@@ -10,30 +10,30 @@ import type { Ack } from "../src/lib/net";
 import { Hand } from "../src/phone/Hand";
 import { Manage } from "../src/phone/Manage";
 import { PropertyCard } from "../src/phone/PropertyCard";
-import { fakeAct, started, type Fixture } from "./fixtures";
+import { fakeAct, started, type Fixture, place } from "./fixtures";
 
 const own = (f: Fixture, seat: string, squares: number[], level = 0, mortgaged = false) => {
   for (const i of squares) f.state.properties[i] = { owner: seat, level, mortgaged };
   return f;
 };
 const rentOn = (i: number) => document.querySelector(`[data-square="${i}"] [data-rent]`)?.textContent?.replace(/\s+/g, " ").trim();
-const LRT1 = 6;
-const LRT2 = 23;
-const KURYENTE = 11;
-const TUBIG = 26;
+const LRT1 = place("LRT-1 Carriedo");
+const LRT2 = place("LRT-2 Recto");
+const KURYENTE = place("Kuryente Co-op");
+const TUBIG = place("Tubig Works");
 
 describe("rent on owned squares (board-presentation)", () => {
   it("a district, its full set, stations, utilities and a mortgaged property", () => {
-    const f = own(started(3), "s2", [7, LRT1, KURYENTE]);
+    const f = own(started(3), "s2", [place("Sampaloc"), LRT1, KURYENTE]);
     const { rerender } = render(<Board pub={f.pub()} />);
-    expect([rentOn(7), rentOn(LRT1), rentOn(KURYENTE), rentOn(8)]).toEqual(["Rent ₱70", "Rent ₱250", "Dice × ₱40", undefined]);
-    own(f, "s2", [8, 10, LRT2, TUBIG]);
+    expect([rentOn(place("Sampaloc")), rentOn(LRT1), rentOn(KURYENTE), rentOn(place("Santa Mesa"))]).toEqual(["Rent ₱70", "Rent ₱250", "Dice × ₱40", undefined]);
+    own(f, "s2", [place("Santa Mesa"), place("Quiapo"), LRT2, TUBIG]);
     rerender(<Board pub={f.pub()} />);
-    expect([7, 8, 10, LRT1, LRT2, KURYENTE, TUBIG].map(rentOn)).toEqual(["Rent ₱140", "Rent ₱140", "Rent ₱160", "Rent ₱500", "Rent ₱500", "Dice × ₱100", "Dice × ₱100"]);
-    own(f, "s2", [7], 0, true);
+    expect([place("Sampaloc"), place("Santa Mesa"), place("Quiapo"), LRT1, LRT2, KURYENTE, TUBIG].map(rentOn)).toEqual(["Rent ₱140", "Rent ₱140", "Rent ₱160", "Rent ₱500", "Rent ₱500", "Dice × ₱100", "Dice × ₱100"]);
+    own(f, "s2", [place("Sampaloc")], 0, true);
     rerender(<Board pub={f.pub()} />);
-    expect(rentOn(7)).toBe("No rent");
-    expect(document.querySelector('[data-square="7"]')!.getAttribute("aria-label")).toBe("Sampaloc, owned by Ben, mortgaged, no rent");
+    expect(rentOn(place("Sampaloc"))).toBe("No rent");
+    expect(document.querySelector(`[data-square="${place("Sampaloc")}"]`)!.getAttribute("aria-label")).toBe("Sampaloc, owned by Ben, mortgaged, no rent");
   });
 });
 
@@ -47,7 +47,7 @@ describe("pings on the board (board-ping)", () => {
     const at = () => document.querySelector("[data-ping]")?.getAttribute("data-ping") ?? null;
     const { rerender } = render(<PingLayer ping={null} pub={pub} onPing={honk} />);
     expect(at()).toBeNull();
-    rerender(<PingLayer ping={{ seat: "s2", at: 19, n: 1 }} pub={pub} onPing={honk} />);
+    rerender(<PingLayer ping={{ seat: "s2", at: place("Cubao"), n: 1 }} pub={pub} onPing={honk} />);
     expect(screen.getByRole("status").textContent).toBe("Ben: Cubao");
     expect(document.querySelector(".ping-plate svg.token-art")).toBeTruthy();
     // A new one replaces it and gets its own 3 seconds.
@@ -66,12 +66,17 @@ describe("pings on the board (board-ping)", () => {
   });
 
   it.each([
-    [1, "from-top"],
-    [13, "from-right"],
-    [19, "from-bottom"],
-    [34, "from-left"],
-  ])("on square %i the sign stands towards the middle of the board", (at, side) => {
-    render(<PingLayer ping={{ seat: "s2", at, n: 1 }} pub={started(3).pub()} />);
+    ["Kilometer Zero", "from-top"],
+    ["Pandacan", "from-top"],
+    ["Presinto", "from-top"],
+    ["Intramuros", "from-right"],
+    ["Luneta Rest Stop", "from-bottom"],
+    ["PNR Tutuban", "from-bottom"],
+    ["Huli Ka!", "from-bottom"],
+    ["Salcedo Village", "from-left"],
+    ["Forbes Park", "from-left"],
+  ])("on %s the sign stands towards the middle of the board", (name, side) => {
+    render(<PingLayer ping={{ seat: "s2", at: place(name), n: 1 }} pub={started(3).pub()} />);
     expect(document.querySelector("[data-ping]")!.className).toContain(side);
   });
 
@@ -85,9 +90,9 @@ describe("pings on the board (board-ping)", () => {
 
 /** s1 owes s2 1,200 rent for Sampaloc. */
 function owing(cash: number, kind: "rent" | "tax" = "rent") {
-  const f = own(started(3), "s1", [19]);
+  const f = own(started(3), "s1", [place("Cubao")]);
   f.player("s1").cash = cash;
-  f.player("s1").debt = kind === "rent" ? { creditor: "s2", amount: 1200, for: "rent", square: 7 } : { creditor: "bank", amount: 1200, for: "tax" };
+  f.player("s1").debt = kind === "rent" ? { creditor: "s2", amount: 1200, for: "rent", square: place("Sampaloc") } : { creditor: "bank", amount: 1200, for: "tax" };
   return f;
 }
 const hand = (f: Fixture, seat = "s1", extra: Partial<Parameters<typeof Hand>[0]> = {}) => (
@@ -118,7 +123,7 @@ describe("Rent to pay (phone-presentation)", () => {
   });
 
   it("says so when nothing is left to sell or mortgage", () => {
-    const f = own(owing(500), "s1", [19], 0, true);
+    const f = own(owing(500), "s1", [place("Cubao")], 0, true);
     render(hand(f, "s1", { goTo: vi.fn() }));
     expect(panel()!.textContent).toContain("nothing left to sell or mortgage. You can offer a trade, or declare bankruptcy");
     expect(screen.queryByRole("button", { name: "Sell or mortgage" })).toBeNull();
@@ -168,15 +173,15 @@ const now = (d: HTMLElement) => d.querySelector('[aria-current="true"]')?.textCo
 
 describe("property cards (phone-presentation)", () => {
   it("a district lists every rent with today's marked, and what building and mortgaging cost", () => {
-    const { dialog } = card(own(started(3), "s1", [7], 2), 7);
+    const { dialog } = card(own(started(3), "s1", [place("Sampaloc")], 2), place("Sampaloc"));
     expect(within(dialog).getAllByRole("listitem").map((l) => l.textContent)).toEqual([
       "Land only₱70", "All 3 in the colour₱140", "1 house₱350", "2 housesnow₱980", "3 houses₱2,660", "4 houses₱3,500", "Tower₱4,340",
     ]);
-    for (const t of ["You own this", "₱1,000", "₱500", "₱250", "Lifting a mortgage costs₱550", "You need all Sky properties"]) expect(dialog.textContent).toContain(t);
+    for (const t of ["You own this", "₱1,000", "₱500", "₱250", "Lifting a mortgage costs₱550", "With all 3 Sky places the rent doubles and you can build houses."]) expect(dialog.textContent).toContain(t);
   });
 
   it("marks the full set", () => {
-    expect(now(card(own(started(3), "s2", [7, 8, 10]), 7).dialog)).toContain("All 3 in the colour");
+    expect(now(card(own(started(3), "s2", [place("Sampaloc"), place("Santa Mesa"), place("Quiapo")]), place("Sampaloc")).dialog)).toContain("All 3 in the colour");
   });
 
   it("a station shows rent by number owned and can't be built on", () => {
@@ -186,6 +191,17 @@ describe("property cards (phone-presentation)", () => {
     expect(dialog.textContent).toContain("Owned by Ben");
   });
 
+  it("PNR Tutuban lists the rent for 1, 2, 3 and 4 stations", () => {
+    const { dialog } = card(started(3), place("PNR Tutuban"));
+    expect(within(dialog).getAllByRole("listitem").map((l) => l.textContent)).toEqual(["1 station owned₱250", "2 stations owned₱500", "3 stations owned₱1,000", "4 stations owned₱2,000"]);
+  });
+
+  it("Baclaran says its colour has 2 places, and the rent doubles with both", () => {
+    const { dialog } = card(own(started(3), "s1", [place("Baclaran"), place("Pandacan")]), place("Baclaran"));
+    expect(now(dialog)).toBe("All 2 in the colournow₱120");
+    expect(dialog.textContent).toContain("With all 2 Leaf places the rent doubles and you can build houses.");
+  });
+
   it("a utility shows the dice multiplier with an example", () => {
     const { dialog } = card(own(started(3), "s2", [KURYENTE]), KURYENTE);
     expect(now(dialog)).toContain("₱40");
@@ -193,20 +209,20 @@ describe("property cards (phone-presentation)", () => {
   });
 
   it("an unowned property has no current rent, and no card has buttons to sell or mortgage", () => {
-    const { dialog } = card(started(3), 7);
+    const { dialog } = card(started(3), place("Sampaloc"));
     expect(dialog.textContent).toContain("Nobody owns this yet");
     expect(now(dialog)).toBeNull();
     expect(within(dialog).getAllByRole("button").map((b) => b.textContent)).toEqual(["Show on board", "Close"]);
   });
 
   it("a mortgaged property says it charges nothing and what lifting costs", () => {
-    const { dialog } = card(own(started(3), "s2", [7], 0, true), 7);
+    const { dialog } = card(own(started(3), "s2", [place("Sampaloc")], 0, true), place("Sampaloc"));
     expect(dialog.textContent).toContain("charges no rent until the mortgage is lifted, which costs ₱550");
     expect(now(dialog)).toBeNull();
   });
 
   it("Properties lists only the player's own, and Details opens the card", () => {
-    const f = own(own(started(3), "s1", [7]), "s2", [8]);
+    const f = own(own(started(3), "s1", [place("Sampaloc")]), "s2", [place("Santa Mesa")]);
     const open = vi.fn();
     render(
       <ConfirmProvider>
@@ -215,26 +231,26 @@ describe("property cards (phone-presentation)", () => {
     );
     expect(screen.getAllByRole("button", { name: / details$/ }).map((b) => b.getAttribute("aria-label"))).toEqual(["Sampaloc details"]);
     fireEvent.click(screen.getByRole("button", { name: "Sampaloc details" }));
-    expect(open).toHaveBeenCalledWith(7);
+    expect(open).toHaveBeenCalledWith(place("Sampaloc"));
   });
 
   it("tapping a sign in Hand opens its card", () => {
     const open = vi.fn();
-    render(hand(own(started(3), "s1", [7]), "s1", { openCard: open }));
+    render(hand(own(started(3), "s1", [place("Sampaloc")]), "s1", { openCard: open }));
     fireEvent.click(screen.getByRole("button", { name: "Sampaloc details" }));
-    expect(open).toHaveBeenCalledWith(7);
+    expect(open).toHaveBeenCalledWith(place("Sampaloc"));
   });
 });
 
 describe("pinging from the phone (board-ping)", () => {
   it("opening and closing a card sends nothing; Show on board sends that property", async () => {
-    const { point, onClose } = card(started(3), 19);
+    const { point, onClose } = card(started(3), place("Cubao"));
     fireEvent.keyDown(document, { key: "Escape" });
     fireEvent.click(screen.getByRole("button", { name: "Close" }));
     expect(onClose).toHaveBeenCalledTimes(2);
     expect(point).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole("button", { name: "Show on board" }));
-    expect(point).toHaveBeenCalledWith(19);
+    expect(point).toHaveBeenCalledWith(place("Cubao"));
     expect(await screen.findByText("Look at the board!")).toBeTruthy();
   });
 

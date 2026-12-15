@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { manilaContent as C } from "../src/content/manila";
 import type { Action } from "../src/types";
-import { lobby, started, types } from "./helpers";
+import { lobby, place, started, types } from "./helpers";
 
 const START = C.startingCash;
 
@@ -42,15 +42,15 @@ describe("disconnected player's turn", () => {
     g.tick(10_000);
     expect(g.state.clocks.turnRemainingMs).toBe(50_000);
     g.roll(2, 3);
-    expect(g.p("p1").position).toBe(5);
+    expect(g.p("p1").position).toBe(place("Barangay Clearance Fee"));
   });
 
   it("keeps everything of a disconnected player", () => {
     const g = started(3);
-    g.give("p2", 7);
+    g.give("p2", place("Sampaloc"));
     g.do(null, { type: "disconnect", seat: "p2" });
     g.tick(20 * 60_000);
-    expect(g.prop(7).owner).toBe("p2");
+    expect(g.prop(place("Sampaloc")).owner).toBe("p2");
     expect(g.p("p2").cash).toBeGreaterThan(0);
     expect(g.p("p2").inGame).toBe(true);
   });
@@ -59,14 +59,14 @@ describe("disconnected player's turn", () => {
 describe("removing and kicking", () => {
   it("removes a disconnected player and returns their properties to the bank", () => {
     const g = started(3);
-    g.give("p2", 7, 8);
-    g.prop(8).mortgaged = true;
+    g.give("p2", place("Sampaloc"), place("Santa Mesa"));
+    g.prop(place("Santa Mesa")).mortgaged = true;
     g.do(null, { type: "disconnect", seat: "p2" });
     g.refuse("p1", { type: "remove", seat: "p2" }, "needs_confirmation");
     const ev = g.do("p1", { type: "remove", seat: "p2", confirmed: true });
     expect(ev).toContainEqual(expect.objectContaining({ type: "out", player: "p2", reason: "removed", creditor: null, owed: null }));
-    expect(g.prop(7).owner).toBeNull();
-    expect(g.prop(8)).toEqual({ owner: null, level: 0, mortgaged: false });
+    expect(g.prop(place("Sampaloc")).owner).toBeNull();
+    expect(g.prop(place("Santa Mesa"))).toEqual({ owner: null, level: 0, mortgaged: false });
     expect(g.p("p2").inGame).toBe(false);
   });
 
@@ -157,11 +157,11 @@ describe("host role", () => {
 describe("leaving", () => {
   it("counts as bankruptcy to the bank after confirmation", () => {
     const g = started(3);
-    g.give("p2", 7);
+    g.give("p2", place("Sampaloc"));
     g.refuse("p2", { type: "leave" }, "needs_confirmation");
     g.do("p2", { type: "leave", confirmed: true });
     expect(g.p("p2").inGame).toBe(false);
-    expect(g.prop(7).owner).toBeNull();
+    expect(g.prop(place("Sampaloc")).owner).toBeNull();
     expect(g.turnPlayer).toBe("p1");
     g.refuse("p2", { type: "roll" }, "not_allowed");
   });

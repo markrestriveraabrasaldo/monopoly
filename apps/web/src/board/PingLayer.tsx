@@ -2,7 +2,7 @@ import type { PointAt, PublicView, SeatId } from "@mte/engine";
 import { useEffect, useState, type CSSProperties } from "react";
 import { TokenArt } from "../art";
 import { squareName, tokenOf } from "../lib/format";
-import { cellOf, squareBox } from "./geometry";
+import { cellOf, RING, squareBox } from "./geometry";
 
 export interface Ping {
   seat: SeatId;
@@ -22,11 +22,11 @@ function place(square: number): { from: From; x: number; y: number; along: numbe
   const cx = b.x + b.w / 2;
   const cy = b.y + b.h / 2;
   const { row, col } = cellOf(square);
-  if (row > 1 && row < 10) return col === 1 ? { from: "right", x: b.x + b.w, y: cy, along: 0 } : { from: "left", x: b.x, y: cy, along: 0 };
+  if (row > 1 && row < RING) return col === 1 ? { from: "right", x: b.x + b.w, y: cy, along: 0 } : { from: "left", x: b.x, y: cy, along: 0 };
   // Along the top and bottom the sign slides inwards near the corners, and its pointer slides with it.
-  const x = col === 1 ? b.x + b.w : col === 10 ? b.x : cx;
+  const x = col === 1 ? b.x + b.w : col === RING ? b.x : cx;
   const along = Math.min(90, Math.max(10, ((x - 14) / 72) * 100));
-  return row === 10 ? { from: "top", x, y: b.y, along } : { from: "bottom", x, y: b.y + b.h, along };
+  return row === RING ? { from: "top", x, y: b.y, along } : { from: "bottom", x, y: b.y + b.h, along };
 }
 
 /**

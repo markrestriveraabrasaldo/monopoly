@@ -4,54 +4,40 @@ import type { Drawing } from "./moments";
 
 /**
  * The game's art in one place. Everything is keyed by ids that already exist in the engine content
- * (square index, token id), so an illustrator's drawings can replace these without touching game code.
+ * (square name, token id), so an illustrator's drawings can replace these without touching game code.
  */
 
 type PictureKey = keyof typeof iconArt;
 
-/** The picture for every square that is not a district, with its name for screen readers. */
-export const SQUARE_PICTURES: Readonly<Record<number, { key: PictureKey; label: string }>> = {
-  0: { key: "km0", label: "Road marker" },
-  2: { key: "tsismis", label: "Speech bubbles" },
-  5: { key: "clearance", label: "Stamped paper" },
-  6: { key: "train", label: "Train" },
-  9: { key: "presinto", label: "Police station" },
-  11: { key: "kuryente", label: "Power pole" },
-  14: { key: "suerte", label: "Clover" },
-  18: { key: "luneta", label: "Park monument" },
-  20: { key: "tsismis", label: "Speech bubbles" },
-  23: { key: "train", label: "Train" },
-  26: { key: "tubig", label: "Faucet" },
-  27: { key: "huli", label: "Handcuffs" },
-  30: { key: "suerte", label: "Clover" },
-  32: { key: "train", label: "Train" },
-  33: { key: "traffic", label: "Traffic light" },
+const pictures: Readonly<Record<string, { key: PictureKey; label: string }>> = {
+  "Kilometer Zero": { key: "km0", label: "Road marker" },
+  "Barangay Clearance Fee": { key: "clearance", label: "Stamped paper" },
+  Presinto: { key: "presinto", label: "Police station" },
+  "Kuryente Co-op": { key: "kuryente", label: "Power pole" },
+  "Luneta Rest Stop": { key: "luneta", label: "Park monument" },
+  "Tubig Works": { key: "tubig", label: "Faucet" },
+  "Huli Ka!": { key: "huli", label: "Handcuffs" },
+  "Traffic Fine": { key: "traffic", label: "Traffic light" },
+  Tsismis: { key: "tsismis", label: "Speech bubbles" },
+  Suerte: { key: "suerte", label: "Clover" },
 };
+const train = { key: "train", label: "Train" } as const;
+
+/** The picture for every square that is not a district, with its name for screen readers. */
+export const SQUARE_PICTURES: Readonly<Record<number, { key: PictureKey; label: string }>> = Object.fromEntries(
+  C.squares.flatMap((sq) => {
+    const pic = sq.kind === "transit" ? train : pictures[sq.name];
+    return pic ? [[sq.index, pic]] : [];
+  }),
+);
+
+/** Districts whose drawing is not called after their name. */
+const LANDMARK_KEYS: Readonly<Record<string, string>> = { "Salcedo Village": "salcedo", "Bonifacio Global City": "bgc", "Forbes Park": "forbes" };
 
 /** The landmark for every district. */
-export const DISTRICT_LANDMARKS: Readonly<Record<number, keyof typeof landmarkArt>> = {
-  1: "tondo",
-  3: "paco",
-  4: "pandacan",
-  7: "sampaloc",
-  8: "santa-mesa",
-  10: "quiapo",
-  12: "binondo",
-  13: "intramuros",
-  15: "ermita",
-  16: "malate",
-  17: "pasay",
-  19: "cubao",
-  21: "eastwood",
-  22: "kapitolyo",
-  24: "ortigas",
-  25: "rockwell",
-  28: "greenhills",
-  29: "alabang",
-  31: "salcedo",
-  34: "bgc",
-  35: "forbes",
-};
+export const DISTRICT_LANDMARKS: Readonly<Record<number, keyof typeof landmarkArt>> = Object.fromEntries(
+  C.squares.flatMap((sq) => (sq.kind === "district" ? [[sq.index, LANDMARK_KEYS[sq.name] ?? sq.name.toLowerCase().replace(" ", "-")]] : [])),
+);
 
 /** Names of squares whose drawing is missing from the given tables. Empty means every square has art. */
 export function missingArt(

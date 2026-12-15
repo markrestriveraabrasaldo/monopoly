@@ -9,7 +9,7 @@ import { OFFER_VIBRATION, OfferNotice, SHIELD_MS, useOfferArrivals } from "../sr
 import { Trade } from "../src/phone/Trade";
 import { TurnSign } from "../src/phone/TurnSign";
 import { SIGN_MS, useTurnPulse } from "../src/phone/useTurnPulse";
-import { fakeAct, started, type Fixture } from "./fixtures";
+import { fakeAct, started, type Fixture, place } from "./fixtures";
 
 const b = (properties: number[] = [], cash = 0): Bundle => ({ properties, cash, releaseCards: [] });
 const btn = (name: string | RegExp) => screen.getByRole("button", { name }) as HTMLButtonElement;
@@ -17,7 +17,7 @@ const btn = (name: string | RegExp) => screen.getByRole("button", { name }) as H
 /** Ana (s1) is on turn and owns Tondo and Sampaloc; Ben owns Santa Mesa; Carla owns LRT-1. */
 function game(): Fixture {
   const f = started(4);
-  for (const [sq, owner] of [[1, "s1"], [7, "s1"], [8, "s2"], [6, "s3"]] as const) f.state.properties[sq] = { owner, level: 0, mortgaged: false };
+  for (const [sq, owner] of [[place("Tondo"), "s1"], [place("Sampaloc"), "s1"], [place("Santa Mesa"), "s2"], [place("LRT-1 Carriedo"), "s3"]] as const) f.state.properties[sq] = { owner, level: 0, mortgaged: false };
   return f;
 }
 const offer = (to: string, give: Bundle, get: Bundle): Action => ({ type: "offer", to, give, get });
@@ -33,7 +33,7 @@ afterEach(() => {
 });
 
 describe("Trade tab with several offers", () => {
-  const two = () => game().do("s2", offer("s1", b([], 2500), b([1]))).do("s3", offer("s1", b([6], 1500), b([1])));
+  const two = () => game().do("s2", offer("s1", b([], 2500), b([place("Tondo")]))).do("s3", offer("s1", b([place("LRT-1 Carriedo")], 1500), b([place("Tondo")])));
 
   it("lists each offer with its own buttons, and an answer names that offer", () => {
     const f = two();
@@ -72,7 +72,7 @@ describe("Trade tab with several offers", () => {
   });
 
   it("does not claim the sender keeps something that is gone", () => {
-    const f = game().do("s1", offer("s2", b([1]), b([8]))).do("s1", offer("s3", b([1]), b([6])));
+    const f = game().do("s1", offer("s2", b([place("Tondo")]), b([place("Santa Mesa")]))).do("s1", offer("s3", b([place("Tondo")]), b([place("LRT-1 Carriedo")])));
     f.do("s2", { type: "acceptOffer", offer: 1, confirmed: true });
     render(ui(f, "s1"));
     expect(screen.getByText("Your offer to Carla closed.").parentElement!.textContent).toBe("Your offer to Carla closed. You no longer have Tondo.");
@@ -80,7 +80,7 @@ describe("Trade tab with several offers", () => {
 
   it("has words for every reason", () => {
     const f = game();
-    const base = { from: "s1", to: "s2", give: b([1]), get: b([8]), old: false };
+    const base = { from: "s1", to: "s2", give: b([place("Tondo")]), get: b([place("Santa Mesa")]), old: false };
     const say = (why: string, square: number | null = null, holder: string | null = null, seat = "s1") => {
       cleanup();
       render(
@@ -96,14 +96,14 @@ describe("Trade tab with several offers", () => {
     expect(say("turnEnded")).toContain("The turn ended before it was answered.");
     expect(say("left")).toContain("Ben is out of the game.");
     expect(say("failed")).toContain("The trade could not go through, so nothing changed hands.");
-    expect(say("mortgaged", 8, "s2")).toContain("Santa Mesa is now mortgaged.");
-    expect(say("lifted", 8, "s2")).toContain("Santa Mesa is no longer mortgaged.");
-    expect(say("built", 8, "s2")).toContain("Santa Mesa's colour now has a building.");
+    expect(say("mortgaged", place("Santa Mesa"), "s2")).toContain("Santa Mesa is now mortgaged.");
+    expect(say("lifted", place("Santa Mesa"), "s2")).toContain("Santa Mesa is no longer mortgaged.");
+    expect(say("built", place("Santa Mesa"), "s2")).toContain("Santa Mesa's colour now has a building.");
     expect(say("gone", null, "s2")).toContain("Ben no longer has the release card.");
   });
 
   it("not enough cash: only the receiver is told, and Accept is off", () => {
-    const f = game().do("s3", offer("s1", b([6]), b([], 9000)));
+    const f = game().do("s3", offer("s1", b([place("LRT-1 Carriedo")]), b([], 9000)));
     f.player("s1").cash = 8000;
     render(ui(f, "s1"));
     expect(screen.getByText("You have ₱8,000. You need ₱1,000 more to accept. Only you can see this.")).toBeTruthy();
@@ -116,8 +116,8 @@ describe("Trade tab with several offers", () => {
 
   it("counts the bank fee for a mortgaged place they would receive, and says so", () => {
     const f = game();
-    f.state.properties[8]!.mortgaged = true; // mortgage value 500, so the fee is 50
-    f.do("s2", offer("s1", b([8]), b([], 100)));
+    f.state.properties[place("Santa Mesa")]!.mortgaged = true; // mortgage value 500, so the fee is 50
+    f.do("s2", offer("s1", b([place("Santa Mesa")]), b([], 100)));
     f.player("s1").cash = 120;
     render(ui(f, "s1"));
     expect(screen.getByText("You have ₱120. You need ₱30 more to accept, with the ₱50 bank fee for Santa Mesa (mortgaged). Only you can see this.")).toBeTruthy();
@@ -133,17 +133,17 @@ describe("Trade tab with several offers", () => {
     rerender(ui(f, "s1", a));
     expect(screen.getByText("Ben's offer closed. What you send now is a new offer.")).toBeTruthy();
     fireEvent.click(btn("Send offer"));
-    expect(a).toHaveBeenCalledWith({ type: "offer", to: "s2", give: b([1]), get: b([], 3000) });
+    expect(a).toHaveBeenCalledWith({ type: "offer", to: "s2", give: b([place("Tondo")]), get: b([], 3000) });
   });
 });
 
 describe("the card after a trade", () => {
   it("uses the offer that was accepted, not another open one", () => {
-    const f = game().do("s2", offer("s1", b([], 2500), b([1]))).do("s3", offer("s1", b([6], 1500), b([7])));
+    const f = game().do("s2", offer("s1", b([], 2500), b([place("Tondo")]))).do("s3", offer("s1", b([place("LRT-1 Carriedo")], 1500), b([place("Sampaloc")])));
     const seen = f.priv("s1").offers;
     const before = f.pub();
     f.do("s1", { type: "acceptOffer", offer: 1, confirmed: true });
-    expect(momentFor(f.events, f.pub(), "s1", seen, before)).toMatchObject({ kind: "traded", other: "Ben", gave: { properties: [1], cash: 0 }, got: { cash: 2500 } });
+    expect(momentFor(f.events, f.pub(), "s1", seen, before)).toMatchObject({ kind: "traded", other: "Ben", gave: { properties: [place("Tondo")], cash: 0 }, got: { cash: 2500 } });
   });
 });
 
@@ -188,7 +188,7 @@ describe("the offer notice", () => {
     const open = vi.fn();
     const { rerender } = render(<Phone f={f} open={open} />);
     expect(notice()).toBeNull();
-    f.do("s2", offer("s1", b([], 2500), b([1])));
+    f.do("s2", offer("s1", b([], 2500), b([place("Tondo")])));
     rerender(<Phone f={f} open={open} />);
     expect(notice()!.textContent).toBe("1New offer!Ben wants to trade with you.See offers");
     expect(notice()!.className).toContain("arriving");
@@ -196,7 +196,7 @@ describe("the offer notice", () => {
     expect(vibrate).toHaveBeenCalledWith(OFFER_VIBRATION);
     rerender(<Phone f={f} open={open} />);
     expect(vibrate).toHaveBeenCalledTimes(1);
-    f.do("s3", offer("s1", b([6], 1500), b([1])));
+    f.do("s3", offer("s1", b([place("LRT-1 Carriedo")], 1500), b([place("Tondo")])));
     rerender(<Phone f={f} open={open} />);
     expect(notice()!.textContent).toBe("22 offers for you!From Ben and Carla. They close when your turn ends.See offers");
     expect(vibrate).toHaveBeenCalledTimes(2);
@@ -210,17 +210,17 @@ describe("the offer notice", () => {
   });
 
   it("a counter-offer is a new offer for the player who gets it", () => {
-    const f = game().do("s2", offer("s1", b([], 2500), b([1])));
+    const f = game().do("s2", offer("s1", b([], 2500), b([place("Tondo")])));
     const { rerender } = render(<Phone f={f} seat="s2" />);
     expect(notice()).toBeNull();
-    f.do("s1", { type: "counterOffer", offer: 1, give: b([1]), get: b([], 3000) });
+    f.do("s1", { type: "counterOffer", offer: 1, give: b([place("Tondo")]), get: b([], 3000) });
     rerender(<Phone f={f} seat="s2" />);
     expect(notice()!.textContent).toContain("Ana wants to trade with you.");
     expect(vibrate).toHaveBeenCalledTimes(1);
   });
 
   it("opening the page again shows an old offer without moving or buzzing", () => {
-    render(<Phone f={game().do("s2", offer("s1", b([], 2500), b([1])))} />);
+    render(<Phone f={game().do("s2", offer("s1", b([], 2500), b([place("Tondo")])))} />);
     expect(notice()!.className).toBe("offer-notice");
     expect(vibrate).not.toHaveBeenCalled();
     expect(screen.queryByTestId("shield")).toBeNull();
@@ -229,7 +229,7 @@ describe("the offer notice", () => {
   it("coming back from Trade does not replay it", () => {
     const f = game();
     const { rerender } = render(<Phone f={f} tab="trade" />);
-    f.do("s2", offer("s1", b([], 2500), b([1])));
+    f.do("s2", offer("s1", b([], 2500), b([place("Tondo")])));
     rerender(<Phone f={f} tab="trade" />);
     expect(notice()).toBeNull();
     expect(vibrate).toHaveBeenCalledTimes(1);
@@ -240,7 +240,7 @@ describe("the offer notice", () => {
   it("waits for the turn sign to go first", () => {
     const f = game();
     const { rerender } = render(<Phone f={f} hold />);
-    f.do("s2", offer("s1", b([], 2500), b([1])));
+    f.do("s2", offer("s1", b([], 2500), b([place("Tondo")])));
     rerender(<Phone f={f} hold />);
     expect([notice(), vibrate.mock.calls.length]).toEqual([null, 0]);
     rerender(<Phone f={f} />);
@@ -251,7 +251,7 @@ describe("the offer notice", () => {
   it("ignores taps for half a second while it drops in", () => {
     const f = game();
     const { rerender } = render(<Phone f={f} />);
-    f.do("s2", offer("s1", b([], 2500), b([1])));
+    f.do("s2", offer("s1", b([], 2500), b([place("Tondo")])));
     rerender(<Phone f={f} />);
     expect(screen.getByTestId("shield")).toBeTruthy();
     act(() => void vi.advanceTimersByTime(SHIELD_MS));
@@ -262,7 +262,7 @@ describe("the offer notice", () => {
     Object.defineProperty(navigator, "vibrate", { value: undefined, configurable: true });
     const f = game();
     const { rerender } = render(<Phone f={f} reduce />);
-    f.do("s2", offer("s1", b([], 2500), b([1])));
+    f.do("s2", offer("s1", b([], 2500), b([place("Tondo")])));
     rerender(<Phone f={f} reduce />);
     expect(notice()!.className).toBe("offer-notice");
   });

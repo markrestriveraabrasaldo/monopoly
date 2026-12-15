@@ -15,27 +15,27 @@ import {
   tradeSummary,
   describeEvent,
 } from "../src/lib/format";
-import { dice, started, type Fixture } from "./fixtures";
+import { dice, started, type Fixture, place } from "./fixtures";
 
 const names = (f: Fixture) => nameOf(f.pub());
 
 /** s1 lands on a tower Ben (s2) owns and cannot pay; plays order s1, s2, s3 (, s4). */
 function owesBen(n = 3): Fixture {
   const f = started(n);
-  for (const i of [7, 8, 10]) f.state.properties[i] = { owner: "s2", level: 5, mortgaged: false };
+  for (const i of [place("Sampaloc"), place("Santa Mesa"), place("Quiapo")]) f.state.properties[i] = { owner: "s2", level: 5, mortgaged: false };
   f.player("s1").cash = 0;
-  f.do("s1", { type: "roll" }, dice(3, 4));
+  f.rollTo("s1", "Sampaloc");
   return f;
 }
 
 describe("going out (finish-look-and-feel)", () => {
   it("bankrupt to a player: who, why and where the properties went", () => {
-    const strip = outStrip("Ben", "bankrupt", "s1", { amount: 1200, for: "rent", square: 17 }, 3, (id) => (id === "s1" ? "Mark" : String(id)));
+    const strip = outStrip("Ben", "bankrupt", "s1", { amount: 1200, for: "rent", square: place("Pasay") }, 3, (id) => (id === "s1" ? "Mark" : String(id)));
     expect(strip).toEqual({ head: "BEN IS OUT", why: "Couldn't pay ₱1,200 rent to Mark, even after selling everything.", where: "Ben's 3 properties go to Mark" });
   });
 
   it("bankrupt to the bank", () => {
-    const strip = outStrip("Ana", "bankrupt", "bank", { amount: 2000, for: "tax", square: 5 }, 2, () => "x");
+    const strip = outStrip("Ana", "bankrupt", "bank", { amount: 2000, for: "tax", square: place("Barangay Clearance Fee") }, 2, () => "x");
     expect(strip.why).toContain("to the bank");
     expect(strip.where).toBe("Ana's 2 properties go back to the bank");
   });
@@ -46,8 +46,8 @@ describe("going out (finish-look-and-feel)", () => {
 
   it("the phone of a player who went bankrupt says why, where things went and that they can keep watching", () => {
     const f = owesBen();
-    f.state.properties[1] = { owner: "s1", level: 0, mortgaged: false };
-    f.state.properties[3] = { owner: "s1", level: 0, mortgaged: false };
+    f.state.properties[place("Tondo")] = { owner: "s1", level: 0, mortgaged: false };
+    f.state.properties[place("Paco")] = { owner: "s1", level: 0, mortgaged: false };
     f.do("s1", { type: "declareBankruptcy", confirmed: true });
     const t = goingOutText(f.pub(), "s1")!;
     expect(t.title).toBe("You're out of the game");
@@ -59,7 +59,7 @@ describe("going out (finish-look-and-feel)", () => {
   });
 
   it("the creditor's phone lists what they received and the inherited-mortgage fee with its reason", () => {
-    expect(receivedText("Ben", [15, 16], 80)).toBe(
+    expect(receivedText("Ben", [place("Ermita"), place("Malate")], 80)).toBe(
       "Ben went bankrupt owing you, so you received Ermita, Malate and Ben's cash. You paid the bank ₱80: 10% of the mortgage value of each mortgaged property you received. They stay mortgaged and earn no rent until you lift the mortgage.",
     );
     expect(receivedText("Ben", [], 0)).toBe("Ben went bankrupt owing you, so you received Ben's cash.");
@@ -76,25 +76,25 @@ describe("going out (finish-look-and-feel)", () => {
 describe("trade summary", () => {
   const n = (id: string | null) => ({ s1: "Ana", s2: "Mark" })[id as "s1"] ?? "?";
   it('says "+ cash" without the amount', () => {
-    const line = tradeSummary({ a: "s1", b: "s2", aGave: { properties: [17], releaseCards: 0, cash: true }, bGave: { properties: [6], releaseCards: 0, cash: false } }, n);
+    const line = tradeSummary({ a: "s1", b: "s2", aGave: { properties: [place("Pasay")], releaseCards: 0, cash: true }, bGave: { properties: [place("LRT-1 Carriedo")], releaseCards: 0, cash: false } }, n);
     expect(line).toBe("Ana gave Pasay + cash · Mark gave LRT-1 Carriedo");
     expect(line).not.toMatch(/₱/);
   });
 
   it("a trade without cash does not mention cash", () => {
-    const line = tradeSummary({ a: "s1", b: "s2", aGave: { properties: [1], releaseCards: 1, cash: false }, bGave: { properties: [], releaseCards: 0, cash: false } }, n);
+    const line = tradeSummary({ a: "s1", b: "s2", aGave: { properties: [place("Tondo")], releaseCards: 1, cash: false }, bGave: { properties: [], releaseCards: 0, cash: false } }, n);
     expect(line).toBe("Ana gave Tondo, a release card · Mark gave nothing");
   });
 
   it("cash only", () => {
-    expect(tradeSummary({ a: "s1", b: "s2", aGave: { properties: [], releaseCards: 0, cash: true }, bGave: { properties: [3], releaseCards: 0, cash: false } }, n)).toBe("Ana gave cash · Mark gave Paco");
+    expect(tradeSummary({ a: "s1", b: "s2", aGave: { properties: [], releaseCards: 0, cash: true }, bGave: { properties: [place("Paco")], releaseCards: 0, cash: false } }, n)).toBe("Ana gave cash · Mark gave Paco");
   });
 });
 
 describe("what the current player is deciding, and the nudge", () => {
   it("deciding to buy", () => {
     const f = started();
-    f.do("s1", { type: "roll" }, dice(5, 6)); // Kuryente Co-op
+    f.rollTo("s1", "Kuryente Co-op");
     const pub = f.pub();
     expect(pendingAction(pub)).toBe("buy or skip Kuryente Co-op");
     expect(decidingLine(pub)).toBe("Ana is deciding whether to buy Kuryente Co-op");
@@ -112,7 +112,7 @@ describe("what the current player is deciding, and the nudge", () => {
     expect(decidingLine(d.pub())).toBe("Ana is raising ₱4,340 to pay Ben");
     const j = started();
     j.player("s1").detention = 0;
-    j.player("s1").position = 9;
+    j.player("s1").position = place("Presinto");
     expect(pendingAction(j.pub())).toBe("try for doubles or pay to leave Presinto");
   });
 

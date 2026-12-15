@@ -6,7 +6,7 @@ import { bankruptMs, DUR, fromPublic, type Shown, type Step } from "../src/anim/
 import { DomStage } from "../src/anim/stage";
 import { Celebration, MomentLayer, StandingCards, WinnerSign } from "../src/board/Moments";
 import { NUDGE_AFTER_MS, useNudge } from "../src/board/useNudge";
-import { dice, started, type Fixture } from "./fixtures";
+import { dice, started, type Fixture, place } from "./fixtures";
 
 afterEach(() => {
   vi.useRealTimers();
@@ -45,12 +45,12 @@ async function play(stage: DomStage, step: Step, during: () => void = () => {}):
 }
 
 /** s1 owes s2 for a tower on Sampaloc and goes bankrupt; n players. */
-function bankrupt(n = 3, owned: number[] = [1, 3]): { f: Fixture; before: PublicView } {
+function bankrupt(n = 3, owned: number[] = [place("Tondo"), place("Paco")]): { f: Fixture; before: PublicView } {
   const f = started(n);
-  for (const i of [7, 8, 10]) f.state.properties[i] = { owner: "s2", level: 5, mortgaged: false };
+  for (const i of [place("Sampaloc"), place("Santa Mesa"), place("Quiapo")]) f.state.properties[i] = { owner: "s2", level: 5, mortgaged: false };
   for (const i of owned) f.state.properties[i] = { owner: "s1", level: 0, mortgaged: false };
   f.player("s1").cash = 0;
-  f.do("s1", { type: "roll" }, dice(3, 4));
+  f.rollTo("s1", "Sampaloc");
   const before = f.pub();
   f.do("s1", { type: "declareBankruptcy", confirmed: true });
   return { f, before };
@@ -230,13 +230,13 @@ describe("bankruptcy exit (4.3)", () => {
     expect(seen.smoke).toBeGreaterThan(0);
     expect(seen.plus).toEqual(["+1 Ben"]);
     // Each badge is drawn on the board as it flips, and the placard goes out last.
-    expect(reveal.mock.calls.map((c) => c[0] as unknown)).toEqual([{ squares: [1] }, { squares: [3] }, { out: true }]);
+    expect(reveal.mock.calls.map((c) => c[0] as unknown)).toEqual([{ squares: [1] }, { squares: [place("Paco")] }, { out: true }]);
     expect(root.querySelector("[data-fx]")!.children).toHaveLength(0);
   });
 
   it("bankrupt to the bank: properties go back to the bank and no +1", () => {
     const { before } = bankrupt(3);
-    render(<MomentLayer shown={{ ...fromPublic(before), moment: { kind: "bankrupt", player: "s1", creditor: "bank", properties: [1, 3], owed: { amount: 2000, for: "tax", square: 5 }, short: false, ms: 1 } }} level="simple" />);
+    render(<MomentLayer shown={{ ...fromPublic(before), moment: { kind: "bankrupt", player: "s1", creditor: "bank", properties: [place("Tondo"), place("Paco")], owed: { amount: 2000, for: "tax", square: place("Barangay Clearance Fee") }, short: false, ms: 1 } }} level="simple" />);
     expect(screen.getByText("Ana's 2 properties go back to the bank")).toBeTruthy();
     expect(screen.getByText(/to the bank, even after selling everything/)).toBeTruthy();
   });
@@ -275,8 +275,8 @@ describe("trade animation (4.4)", () => {
     kind: "trade",
     a: "s1",
     b: "s2",
-    aGave: { properties: [17], releaseCards: 0, cash: aCash },
-    bGave: { properties: [6], releaseCards: 0, cash: false },
+    aGave: { properties: [place("Pasay")], releaseCards: 0, cash: aCash },
+    bGave: { properties: [place("LRT-1 Carriedo")], releaseCards: 0, cash: false },
     fees,
     ms: DUR.trade,
   });
@@ -299,7 +299,7 @@ describe("trade animation (4.4)", () => {
 
   it("a trade with a mortgaged property shows the fee line", () => {
     const f = started(3);
-    f.state.properties[17] = { owner: "s2", level: 0, mortgaged: true };
+    f.state.properties[place("Pasay")] = { owner: "s2", level: 0, mortgaged: true };
     const pub = f.pub();
     render(<MomentLayer shown={{ ...fromPublic(pub), moment: tradeStep(false, [{ player: "s2", amount: 90 }]) }} level="simple" />);
     expect(screen.getByText("Ben pays the bank ₱90: a 10% fee, because Pasay is mortgaged.")).toBeTruthy();
@@ -326,7 +326,7 @@ describe("payments (4.5)", () => {
     const root = page(pub);
     const out = { coins: 0, text: "" };
     let watch: ReturnType<typeof setInterval> | undefined;
-    await play(stageFor(root, pub, false), { kind: "coins", from: "s1", to: "s2", amount, ms: DUR.coins, square: 17 }, () => {
+    await play(stageFor(root, pub, false), { kind: "coins", from: "s1", to: "s2", amount, ms: DUR.coins, square: place("Pasay") }, () => {
       out.coins = root.querySelectorAll(".coin").length;
       out.text = root.textContent ?? "";
       watch = setInterval(() => (out.text += root.textContent ?? ""), 100);
@@ -362,7 +362,7 @@ describe("idle nudge (4.6)", () => {
     act(() => void vi.advanceTimersByTime(100));
     expect(result.current).toBe("Ana, it's still your turn: roll the dice on your phone.");
 
-    f.do("s1", { type: "roll" }, dice(5, 6));
+    f.rollTo("s1", "Kuryente Co-op");
     rerender({ pub: f.pub() });
     expect(result.current).toBeNull();
 
@@ -397,7 +397,7 @@ describe("idle nudge (4.6)", () => {
   it("the current placard says what they are deciding", async () => {
     const { PlayerList } = await import("../src/board/PlayerList");
     const f = started(3);
-    f.do("s1", { type: "roll" }, dice(5, 6));
+    f.rollTo("s1", "Kuryente Co-op");
     render(<PlayerList pub={f.pub()} />);
     expect(screen.getByText("Ana is deciding whether to buy Kuryente Co-op")).toBeTruthy();
   });

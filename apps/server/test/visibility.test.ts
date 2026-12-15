@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { ServerMessage } from "@mte/engine";
+import { squareIndex as place, type ServerMessage } from "@mte/engine";
 import { Client, board, control, createRoom, diceRandom, joinAs, settle, startedRoom } from "./helpers";
 
 const cashFields = (m: unknown): number[] => {
@@ -22,7 +22,7 @@ describe("projections (10.1)", () => {
     await players[0]!.client.act({ type: "buy", confirmed: true });
     await settle();
     const anaState = await players[0]!.client.latestState();
-    expect(anaState.private).toMatchObject({ seat: players[0]!.seat, cash: 14000 });
+    expect(anaState.private).toMatchObject({ seat: players[0]!.seat, cash: 14200 });
     expect(JSON.stringify(anaState.public)).not.toMatch(/"cash"/);
     const benState = await players[1]!.client.latestState();
     expect(benState.private!.cash).toBe(15000);
@@ -85,7 +85,7 @@ describe("history and trade privacy (10.3)", () => {
     await settle();
     b.clear();
     carla!.client.clear();
-    expect((await ana!.client.act({ type: "offer", to: ben!.seat, give: { properties: [7], cash: 0, releaseCards: [] }, get: { properties: [], cash: 777, releaseCards: [] } })).ok).toBe(true);
+    expect((await ana!.client.act({ type: "offer", to: ben!.seat, give: { properties: [place("Baclaran")], cash: 0, releaseCards: [] }, get: { properties: [], cash: 777, releaseCards: [] } })).ok).toBe(true);
     await settle();
     const benState = await ben!.client.latestState();
     expect(benState.private!.offers).toMatchObject([{ from: ana!.seat, get: { cash: 777 } }]);
@@ -115,7 +115,7 @@ describe("history and trade privacy (10.3)", () => {
     const rent = b.msgs
       .flatMap((m) => (m.t === "state" ? m.events : []))
       .find((e) => e.type === "rentPaid");
-    expect(rent).toMatchObject({ from: carla!.seat, to: ben!.seat, amount: 70 });
+    expect(rent).toMatchObject({ from: carla!.seat, to: ben!.seat, amount: 60 });
   });
 
   it("refuses a third party acting on the open offer", async () => {

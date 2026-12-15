@@ -21,7 +21,7 @@ function checkInvariants(s: GameState): void {
     expect(p.cash, `${p.id} cash`).toBeGreaterThanOrEqual(0);
     expect(Number.isInteger(p.cash)).toBe(true);
     expect(p.position).toBeGreaterThanOrEqual(0);
-    expect(p.position).toBeLessThan(36);
+    expect(p.position).toBeLessThan(C.squares.length);
     if (!p.inGame) {
       expect(p.cash).toBe(0);
       expect(Object.values(s.properties).some((x) => x.owner === p.id)).toBe(false);

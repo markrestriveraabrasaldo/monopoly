@@ -1,3 +1,4 @@
+import { place } from "./fixtures";
 import { PROTOCOL_VERSION } from "@mte/engine";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, renderHook } from "@testing-library/react";
@@ -227,8 +228,8 @@ describe("pinging the board (board-ping)", () => {
     const first = FakeSocket.all[0]!;
     first.open();
     first.receive({ t: "welcome", role: "seat", seat: "s1" });
-    const answered = conn.point(7);
-    expect(sent(first)).toMatchObject([{ at: 7 }]);
+    const answered = conn.point(place("Sampaloc"));
+    expect(sent(first)).toMatchObject([{ at: place("Sampaloc") }]);
     first.receive({ t: "ack", id: sent(first)[0]!.id, ok: false, reason: "too_fast" });
     await expect(answered).resolves.toEqual({ ok: false, reason: "too_fast" });
     const lost = conn.point("token");
@@ -247,8 +248,8 @@ describe("pinging the board (board-ping)", () => {
     const ws = FakeSocket.all.at(-1)!;
     act(() => ws.open());
     expect(result.current.pointed).toBeNull();
-    act(() => ws.receive({ t: "pointed", seat: "s1", at: 7 }));
-    act(() => ws.receive({ t: "pointed", seat: "s1", at: 7 }));
-    expect(result.current.pointed).toEqual({ seat: "s1", at: 7, n: 2 });
+    act(() => ws.receive({ t: "pointed", seat: "s1", at: place("Sampaloc") }));
+    act(() => ws.receive({ t: "pointed", seat: "s1", at: place("Sampaloc") }));
+    expect(result.current.pointed).toEqual({ seat: "s1", at: place("Sampaloc"), n: 2 });
   });
 });

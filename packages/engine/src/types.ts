@@ -135,6 +135,8 @@ export interface Clocks {
 
 export interface GameState {
   version: 1;
+  /** Which board the square numbers in this game belong to. Missing: the first board, with 36 squares. */
+  board?: number;
   phase: "lobby" | "playing" | "ended";
   settings: Settings;
   players: Player[];

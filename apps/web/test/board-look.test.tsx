@@ -10,7 +10,7 @@ import { BoardControls, CenterPanel } from "../src/board/BoardApp";
 import { PlayerList } from "../src/board/PlayerList";
 import { ConfirmProvider } from "../src/components/ConfirmDialog";
 import { Session } from "../src/phone/Session";
-import { dice, fakeAct, Fixture, started } from "./fixtures";
+import { fakeAct, Fixture, started, place } from "./fixtures";
 
 const sq = (i: number) => document.querySelector(`[data-square="${i}"]`) as HTMLElement;
 
@@ -23,9 +23,9 @@ function eight(): Fixture {
 
 describe("signs (board-presentation 2.1)", () => {
   it.each([
-    [7, "district"],
+    [place("Sampaloc"), "district"],
     [6, "transit"],
-    [11, "utility"],
+    [place("Kuryente Co-op"), "utility"],
     [5, "tax"],
     [2, "card"],
     [0, "corner"],
@@ -52,57 +52,57 @@ describe("signs (board-presentation 2.1)", () => {
 describe("board squares (3.1)", () => {
   it("special squares are painted in their own colour and say what they do", () => {
     render(<Board pub={started(3).pub()} />);
-    expect(sq(6).className).toContain("transit");
+    expect(sq(place("LRT-1 Carriedo")).className).toContain("transit");
     expect(sq(0).textContent).toContain("Collect ₱2,000");
-    expect(sq(9).textContent).toContain("Just visiting");
-    expect(sq(27).textContent).toContain("Go to Presinto");
-    expect(sq(2).className).toContain("deck-tsismis");
+    expect(sq(place("Presinto")).textContent).toContain("Just visiting");
+    expect(sq(place("Huli Ka!")).textContent).toContain("Go to Presinto");
+    expect(sq(place("Tsismis")).className).toContain("deck-tsismis");
   });
 
   it("an unowned district shows its price and no owner", () => {
     render(<Board pub={started(3).pub()} />);
-    expect(sq(7).textContent).toContain("₱1,000");
-    expect(sq(7).querySelector(".owner")).toBeNull();
-    expect(sq(7).getAttribute("aria-label")).toBe("Sampaloc");
+    expect(sq(place("Sampaloc")).textContent).toContain("₱1,000");
+    expect(sq(place("Sampaloc")).querySelector(".owner")).toBeNull();
+    expect(sq(place("Sampaloc")).getAttribute("aria-label")).toBe("Sampaloc");
   });
 
   it("an owned district with 2 houses shows the owner badge and houses, and no price", () => {
     const f = started(3);
-    f.state.properties[7] = { owner: "s2", level: 2, mortgaged: false };
+    f.state.properties[place("Sampaloc")] = { owner: "s2", level: 2, mortgaged: false };
     render(<Board pub={f.pub()} />);
-    expect(sq(7).querySelector(".owner")!.getAttribute("data-owner")).toBe("s2");
-    expect(sq(7).querySelectorAll(".band .house")).toHaveLength(2);
-    expect(sq(7).querySelector("[data-rent]")!.textContent).toBe("Rent ₱980");
-    expect(sq(7).querySelector(".sq-price")).toBeNull();
+    expect(sq(place("Sampaloc")).querySelector(".owner")!.getAttribute("data-owner")).toBe("s2");
+    expect(sq(place("Sampaloc")).querySelectorAll(".band .house")).toHaveLength(2);
+    expect(sq(place("Sampaloc")).querySelector("[data-rent]")!.textContent).toBe("Rent ₱980");
+    expect(sq(place("Sampaloc")).querySelector(".sq-price")).toBeNull();
   });
 
   it("a tower replaces the houses", () => {
     const f = started(3);
-    f.state.properties[7] = { owner: "s2", level: 5, mortgaged: false };
+    f.state.properties[place("Sampaloc")] = { owner: "s2", level: 5, mortgaged: false };
     render(<Board pub={f.pub()} />);
-    expect(sq(7).querySelectorAll(".house")).toHaveLength(1);
-    expect(sq(7).querySelector('[aria-label="tower"] .tower')).toBeTruthy();
+    expect(sq(place("Sampaloc")).querySelectorAll(".house")).toHaveLength(1);
+    expect(sq(place("Sampaloc")).querySelector('[aria-label="tower"] .tower')).toBeTruthy();
   });
 
   it("a mortgaged property looks faded and keeps its owner badge", () => {
     const f = started(3);
-    f.state.properties[8] = { owner: "s2", level: 0, mortgaged: true };
+    f.state.properties[place("Santa Mesa")] = { owner: "s2", level: 0, mortgaged: true };
     render(<Board pub={f.pub()} />);
-    expect(sq(8).className).toContain("mortgaged");
-    expect(sq(8).querySelector(".owner")).toBeTruthy();
-    expect(sq(8).querySelector(".mortgage-mark")).toBeTruthy();
+    expect(sq(place("Santa Mesa")).className).toContain("mortgaged");
+    expect(sq(place("Santa Mesa")).querySelector(".owner")).toBeTruthy();
+    expect(sq(place("Santa Mesa")).querySelector(".mortgage-mark")).toBeTruthy();
   });
 
   it("a property returned to the bank shows its price again", () => {
     const f = started(3);
-    f.state.properties[7] = { owner: "s2", level: 0, mortgaged: false };
+    f.state.properties[place("Sampaloc")] = { owner: "s2", level: 0, mortgaged: false };
     const { rerender } = render(<Board pub={f.pub()} />);
-    expect(sq(7).textContent).not.toContain("₱1,000");
-    f.state.properties[7] = { owner: null, level: 0, mortgaged: false };
+    expect(sq(place("Sampaloc")).textContent).not.toContain("₱1,000");
+    f.state.properties[place("Sampaloc")] = { owner: null, level: 0, mortgaged: false };
     rerender(<Board pub={f.pub()} />);
-    expect(sq(7).textContent).toContain("₱1,000");
-    expect(sq(7).querySelector(".owner")).toBeNull();
-    expect(sq(7).querySelector("[data-rent]")).toBeNull();
+    expect(sq(place("Sampaloc")).textContent).toContain("₱1,000");
+    expect(sq(place("Sampaloc")).querySelector(".owner")).toBeNull();
+    expect(sq(place("Sampaloc")).querySelector("[data-rent]")).toBeNull();
   });
 
   it("names stay upright: no square name is rotated", () => {
@@ -132,8 +132,8 @@ describe("tokens (3.2)", () => {
 
   it("a detained token looks different from one just visiting", () => {
     const f = started(3);
-    f.player("s2").position = 9;
-    f.player("s3").position = 9;
+    f.player("s2").position = place("Presinto");
+    f.player("s3").position = place("Presinto");
     f.player("s3").detention = 0;
     render(<TokenLayer pub={f.pub()} />);
     const visiting = document.querySelector('[data-token="s2"]')!;
@@ -171,12 +171,12 @@ describe("centre stage (3.3)", () => {
 
   it("a landing on an owned district shows its sign, landmark, owner and the rent paid", () => {
     const f = started(3);
-    f.state.properties[7] = { owner: "s2", level: 0, mortgaged: false };
-    f.do("s1", { type: "roll" }, dice(3, 4));
+    f.state.properties[place("Sampaloc")] = { owner: "s2", level: 0, mortgaged: false };
+    f.rollTo("s1", "Sampaloc");
     const rent = f.events.find((e) => e.type === "rentPaid")!;
     expect(rent).toBeTruthy();
     const pub = f.pub();
-    const shown = { ...fromPublic(pub), landed: 7, payment: { from: "s1", to: "s2", amount: (rent as { amount: number }).amount } };
+    const shown = { ...fromPublic(pub), landed: place("Sampaloc"), payment: { from: "s1", to: "s2", amount: (rent as { amount: number }).amount } };
     render(<CenterPanel pub={pub} shown={shown} latest="Ana paid ₱70 rent to Ben for Sampaloc" />);
     const landed = document.querySelector("[data-landed]") as HTMLElement;
     expect(landed.getAttribute("aria-label")).toBe("Landed on Sampaloc");
@@ -217,8 +217,8 @@ describe("placards (3.4)", () => {
 
   it("counts properties and shows sets, never cash, while the game is on", () => {
     const f = started(3);
-    f.state.properties[7] = { owner: "s2", level: 0, mortgaged: false };
-    f.state.properties[8] = { owner: "s2", level: 0, mortgaged: false };
+    f.state.properties[place("Sampaloc")] = { owner: "s2", level: 0, mortgaged: false };
+    f.state.properties[place("Santa Mesa")] = { owner: "s2", level: 0, mortgaged: false };
     f.player("s2").cash = 4321;
     render(<PlayerList pub={f.pub()} />);
     const ben = document.querySelector('[data-placard="s2"]')!;

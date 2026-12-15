@@ -3,7 +3,7 @@ import { Buildings } from "../components/Buildings";
 import { Fragment, type CSSProperties, type ReactNode } from "react";
 import { SquarePicture, TokenArt, signTilt } from "../art";
 import { textOn } from "../art/palette";
-import { money, rentWords, setColor, tokenOf } from "../lib/format";
+import { money, PRESINTO, rentWords, setColor, tokenOf } from "../lib/format";
 import { cellOf, tokenSpot } from "./geometry";
 
 const KIND_CLASS: Record<string, string> = { start: "corner", detention: "corner", rest: "corner", goToDetention: "corner" };
@@ -91,7 +91,7 @@ function subLine(square: { kind: string; price?: number; amount?: number }): str
     case "rest":
       return "Free stop";
     case "goToDetention":
-      return `Go to ${C.squares[9]?.name ?? "detention"}`;
+      return `Go to ${PRESINTO}`;
     default:
       return square.price !== undefined ? money(square.price) : square.amount !== undefined ? money(square.amount) : null;
   }

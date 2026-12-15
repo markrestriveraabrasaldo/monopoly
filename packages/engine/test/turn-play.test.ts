@@ -3,17 +3,17 @@ import { manilaContent as C } from "../src/content/manila";
 import { applyCardEffect } from "../src/engine";
 import { publicView } from "../src/views";
 import type { Action, GameEvent } from "../src/types";
-import { keepOrder, started, types } from "./helpers";
+import { diceSeq, keepOrder, place, started, types } from "./helpers";
 
 const START = C.startingCash;
 
 describe("turn order and dice", () => {
   it("rolls on the server, moves the token and offers the purchase", () => {
     const g = started(3);
-    const ev = g.roll(3, 4);
+    const ev = g.rollTo(place("Sampaloc"));
     expect(ev).toContainEqual({ type: "rolled", player: "p1", dice: [3, 4] });
-    expect(g.p("p1").position).toBe(7);
-    expect(g.state.turn!.pendingBuy).toBe(7);
+    expect(g.p("p1").position).toBe(place("Sampaloc"));
+    expect(g.state.turn!.pendingBuy).toBe(place("Sampaloc"));
   });
 
   it("refuses a roll out of turn", () => {
@@ -23,7 +23,7 @@ describe("turn order and dice", () => {
 
   it("refuses rolling twice", () => {
     const g = started(3);
-    g.roll(3, 4);
+    g.rollTo(place("Sampaloc"));
     g.do("p1", { type: "decline" });
     g.refuse("p1", { type: "roll" }, "already_rolled");
   });
@@ -36,7 +36,7 @@ describe("turn order and dice", () => {
 
   it("passes play to the next player and skips players who are out", () => {
     const g = started(3);
-    g.roll(3, 4);
+    g.rollTo(place("Sampaloc"));
     g.do("p1", { type: "decline" });
     g.p("p2").inGame = false;
     g.do("p1", { type: "endTurn" });
@@ -51,20 +51,20 @@ describe("doubles and the start square", () => {
     g.do("p1", { type: "decline" });
     expect(g.state.turn!.rollOwed).toBe(true);
     g.refuse("p1", { type: "endTurn" }, "roll_owed");
-    g.roll(2, 3);
-    expect(g.p("p1").position).toBe(9);
+    g.roll(1, 2);
+    expect(g.p("p1").position).toBe(place("Baclaran"));
   });
 
   it("sends the player to detention on the third doubles without moving or paying", () => {
     const g = started(3);
-    g.roll(1, 1); // card square: first tsismis card pays 2000
-    g.roll(2, 2); // transit
+    g.rollTo(place("Tsismis"), 1, 1); // card square: first tsismis card pays 2000
+    g.rollTo(place("LRT-1 Carriedo"), 2, 2);
     g.do("p1", { type: "decline" });
     expect(publicView(g.state).turn!.doubles).toBe(2);
     const ev = g.roll(3, 3);
     expect(types(ev)).toContain("detained");
     expect(ev.find((e) => e.type === "detained")).toMatchObject({ reason: "threeDoubles" });
-    expect(g.p("p1").position).toBe(9);
+    expect(g.p("p1").position).toBe(place("Presinto"));
     expect(g.p("p1").detention).toBe(0);
     expect(g.p("p1").cash).toBe(START + 2000);
     expect(g.turnPlayer).toBe("p2");
@@ -72,18 +72,18 @@ describe("doubles and the start square", () => {
 
   it("pays the start amount when passing start", () => {
     const g = started(3);
-    g.setPos("p1", 34);
+    g.setPos("p1", place("Bonifacio Global City"));
     const ev = g.roll(1, 2);
     expect(types(ev)).toContain("passedStart");
-    expect(g.p("p1").position).toBe(1);
+    expect(g.p("p1").position).toBe(place("Tondo"));
     expect(g.p("p1").cash).toBe(START + C.startPay);
   });
 
   it("does not pay start when sent to detention from before the start square", () => {
     const g = started(3);
-    g.setPos("p1", 24);
+    g.setPos("p1", place("Huli Ka!") - 3);
     g.roll(1, 2);
-    expect(g.p("p1").position).toBe(9);
+    expect(g.p("p1").position).toBe(place("Presinto"));
     expect(g.p("p1").cash).toBe(START);
   });
 });
@@ -91,25 +91,25 @@ describe("doubles and the start square", () => {
 describe("buying", () => {
   it("buys after confirmation", () => {
     const g = started(3);
-    g.roll(3, 4);
+    g.rollTo(place("Sampaloc"));
     g.refuse("p1", { type: "buy" }, "needs_confirmation");
     const ev = g.do("p1", { type: "buy", confirmed: true });
-    expect(ev).toContainEqual({ type: "bought", player: "p1", square: 7, price: 1000 });
-    expect(g.prop(7).owner).toBe("p1");
+    expect(ev).toContainEqual({ type: "bought", player: "p1", square: place("Sampaloc"), price: 1000 });
+    expect(g.prop(place("Sampaloc")).owner).toBe("p1");
     expect(g.p("p1").cash).toBe(START - 1000);
   });
 
   it("leaves the property unowned when declined", () => {
     const g = started(3);
-    g.roll(3, 4);
+    g.rollTo(place("Sampaloc"));
     g.do("p1", { type: "decline" });
-    expect(g.prop(7).owner).toBeNull();
+    expect(g.prop(place("Sampaloc")).owner).toBeNull();
     expect(g.p("p1").cash).toBe(START);
   });
 
   it("refuses a purchase without enough cash", () => {
     const g = started(3);
-    g.roll(3, 4);
+    g.rollTo(place("Sampaloc"));
     g.p("p1").cash = 999;
     g.refuse("p1", { type: "buy", confirmed: true }, "not_enough_cash");
   });
@@ -125,57 +125,87 @@ describe("buying", () => {
 describe("rent", () => {
   it("charges base rent, double for a full set and building rent", () => {
     const g = started(3);
-    g.give("p2", 7);
-    g.roll(3, 4);
+    g.give("p2", place("Sampaloc"));
+    g.rollTo(place("Sampaloc"));
     expect(g.p("p1").cash).toBe(START - 70);
     expect(g.p("p2").cash).toBe(START + 70);
 
     const h = started(3);
-    h.give("p2", 7, 8, 10);
-    h.roll(3, 4);
+    h.give("p2", place("Sampaloc"), place("Santa Mesa"), place("Quiapo"));
+    h.rollTo(place("Sampaloc"));
     expect(h.p("p2").cash).toBe(START + 140);
 
     const k = started(3);
-    k.give("p2", 7, 8, 10);
-    k.prop(7).level = 2;
-    k.roll(3, 4);
+    k.give("p2", place("Sampaloc"), place("Santa Mesa"), place("Quiapo"));
+    k.prop(place("Sampaloc")).level = 2;
+    k.rollTo(place("Sampaloc"));
     expect(k.p("p2").cash).toBe(START + 980);
   });
 
   it("charges transit rent by stations owned and utility rent by dice", () => {
     const g = started(3);
-    g.give("p2", 6, 23);
+    g.give("p2", place("LRT-1 Carriedo"), place("LRT-2 Recto"));
     g.roll(2, 4);
     expect(g.p("p2").cash).toBe(START + 500);
 
     const u = started(3);
-    u.give("p2", 11);
-    u.setPos("p1", 6);
-    u.roll(2, 3);
+    u.give("p2", place("Kuryente Co-op"));
+    u.rollTo(place("Kuryente Co-op"), 2, 3);
     expect(u.p("p2").cash).toBe(START + 5 * 40);
+  });
+
+  it.each([[1, 250], [2, 500], [3, 1000], [4, 2000]])("with %i of the 4 stations, landing on one costs ₱%i", (owned, rent) => {
+    const g = started(3);
+    const stations = ["PNR Tutuban", "LRT-1 Carriedo", "LRT-2 Recto", "MRT-3 Ayala"].map(place);
+    g.give("p2", ...stations.slice(0, owned));
+    const ev = g.rollTo(stations[0]!);
+    expect(ev).toContainEqual({ type: "rentPaid", from: "p1", to: "p2", square: stations[0], amount: rent });
+  });
+
+  it("a mortgaged station charges nothing, and still counts for the others", () => {
+    const g = started(3);
+    g.give("p2", ...["LRT-1 Carriedo", "LRT-2 Recto", "PNR Tutuban", "MRT-3 Ayala"].map(place));
+    g.prop(place("PNR Tutuban")).mortgaged = true;
+    g.rollTo(place("PNR Tutuban"));
+    expect(g.p("p1").cash).toBe(START);
+    const h = started(3);
+    h.state.properties = g.state.properties;
+    h.rollTo(place("LRT-2 Recto"));
+    expect(h.p("p1").cash).toBe(START - 2000);
+  });
+
+  it("a colour of two doubles the rent only when both are owned", () => {
+    const one = started(3);
+    one.give("p2", place("Pandacan"), place("Tondo"), place("Paco"));
+    one.rollTo(place("Pandacan"), 1, 3);
+    expect(one.p("p1").cash).toBe(START - 60);
+    const both = started(3);
+    both.give("p2", place("Pandacan"), place("Baclaran"));
+    both.rollTo(place("Pandacan"), 1, 3);
+    expect(both.p("p1").cash).toBe(START - 120);
   });
 
   it("charges nothing on a mortgaged or own property", () => {
     const g = started(3);
-    g.give("p2", 7);
-    g.prop(7).mortgaged = true;
-    g.roll(3, 4);
+    g.give("p2", place("Sampaloc"));
+    g.prop(place("Sampaloc")).mortgaged = true;
+    g.rollTo(place("Sampaloc"));
     expect(g.p("p1").cash).toBe(START);
 
     const h = started(3);
-    h.give("p1", 7);
-    h.roll(3, 4);
+    h.give("p1", place("Sampaloc"));
+    h.rollTo(place("Sampaloc"));
     expect(h.p("p1").cash).toBe(START);
     expect(h.state.turn!.pendingBuy).toBeNull();
   });
 
   it("puts the player into debt settlement when rent exceeds cash", () => {
     const g = started(3);
-    g.give("p2", 7, 8, 10);
-    g.prop(7).level = 5;
+    g.give("p2", place("Sampaloc"), place("Santa Mesa"), place("Quiapo"));
+    g.prop(place("Sampaloc")).level = 5;
     g.p("p1").cash = 1000;
-    const ev = g.roll(3, 4);
-    expect(ev).toContainEqual({ type: "inDebt", player: "p1", creditor: "p2", amount: 4340, for: "rent", square: 7 });
+    const ev = g.rollTo(place("Sampaloc"));
+    expect(ev).toContainEqual({ type: "inDebt", player: "p1", creditor: "p2", amount: 4340, for: "rent", square: place("Sampaloc") });
     expect(g.p("p1").cash).toBe(1000);
     g.refuse("p1", { type: "endTurn" }, "in_debt");
   });
@@ -192,13 +222,13 @@ describe("tax and cards", () => {
     const g = started(3);
     g.p("p1").cash = 100;
     const ev = g.roll(2, 3);
-    expect(ev).toContainEqual({ type: "inDebt", player: "p1", creditor: "bank", amount: 2000, for: "tax", square: 5 });
+    expect(ev).toContainEqual({ type: "inDebt", player: "p1", creditor: "bank", amount: 2000, for: "tax", square: place("Barangay Clearance Fee") });
   });
 
   it("draws the top card, applies it and puts it at the bottom", () => {
     const g = started(3);
     const top = g.state.decks.tsismis[0]!;
-    const ev = g.roll(1, 1);
+    const ev = g.roll(1, 2);
     expect(ev.find((e) => e.type === "cardDrawn")).toMatchObject({ card: top, deck: "tsismis" });
     expect(g.state.decks.tsismis.at(-1)).toBe(top);
     expect(g.p("p1").cash).toBe(START + 2000);
@@ -207,7 +237,7 @@ describe("tax and cards", () => {
   it("ignores a card chosen by the client", () => {
     const g = started(3);
     const top = g.state.decks.tsismis[0]!;
-    const ev = g.do("p1", { type: "roll", card: "t5" } as unknown as Action, () => 0.01);
+    const ev = g.do("p1", { type: "roll", card: "t5" } as unknown as Action, diceSeq(1, 2));
     expect(ev.find((e) => e.type === "cardDrawn")).toMatchObject({ card: top });
   });
 });
@@ -215,7 +245,7 @@ describe("tax and cards", () => {
 describe("detention", () => {
   function detainedP1() {
     const g = started(3);
-    g.setPos("p1", 24);
+    g.setPos("p1", place("Huli Ka!") - 3);
     g.roll(1, 2);
     for (const id of ["p2", "p3"]) {
       g.do(id, { type: "roll" }, () => 0.5);
@@ -233,7 +263,7 @@ describe("detention", () => {
 
   it("lands on the send square and ends the turn", () => {
     const g = started(3);
-    g.setPos("p1", 24);
+    g.setPos("p1", place("Huli Ka!") - 3);
     g.roll(1, 2);
     expect(g.p("p1").detention).toBe(0);
     expect(g.turnPlayer).toBe("p2");
@@ -243,7 +273,7 @@ describe("detention", () => {
     const g = detainedP1();
     g.roll(2, 2);
     expect(g.p("p1").detention).toBeNull();
-    expect(g.p("p1").position).toBe(13);
+    expect(g.p("p1").position).toBe(place("Presinto") + 4);
     expect(g.state.turn!.rollOwed).toBe(false);
   });
 
@@ -263,7 +293,7 @@ describe("detention", () => {
     g.p("p1").detention = 2;
     g.roll(1, 2);
     expect(g.p("p1").detention).toBeNull();
-    expect(g.p("p1").position).toBe(12);
+    expect(g.p("p1").position).toBe(place("Presinto") + 3);
     expect(g.p("p1").cash).toBe(START - C.releaseFee);
   });
 
@@ -302,9 +332,9 @@ describe("turn timer", () => {
 
   it("declines the purchase when it expires on a decision", () => {
     const g = started(3);
-    g.roll(3, 4);
+    g.rollTo(place("Sampaloc"));
     g.tick(90_000);
-    expect(g.prop(7).owner).toBeNull();
+    expect(g.prop(place("Sampaloc")).owner).toBeNull();
     expect(g.turnPlayer).toBe("p2");
   });
 
@@ -356,8 +386,8 @@ describe("host pause", () => {
 describe("movement events carry their steps (add-jeepney-look-and-feel 4.1, 4.2)", () => {
   it("reports a forward roll with a positive step count", () => {
     const g = started(3);
-    const ev = g.roll(3, 4);
-    expect(ev).toContainEqual({ type: "moved", player: "p1", to: 7, steps: 7 });
+    const ev = g.rollTo(place("Sampaloc"));
+    expect(ev).toContainEqual({ type: "moved", player: "p1", to: place("Sampaloc"), steps: 7 });
   });
 
   it("reports a go-back card with a negative step count", () => {
@@ -366,37 +396,36 @@ describe("movement events carry their steps (add-jeepney-look-and-feel 4.1, 4.2)
     p.position = 2;
     const events: GameEvent[] = [];
     applyCardEffect(g.state, p, { type: "moveBy", steps: -3 }, events, keepOrder);
-    expect(events).toContainEqual({ type: "moved", player: "p1", to: 35, steps: -3 });
+    expect(events).toContainEqual({ type: "moved", player: "p1", to: place("Forbes Park"), steps: -3 });
     expect(types(events)).not.toContain("passedStart");
   });
 
   it("reports a move past Kilometer Zero with the payout first and the full step count", () => {
     const g = started(3);
-    g.setPos("p1", 33);
+    g.setPos("p1", place("Traffic Fine"));
     const ev = g.roll(2, 3);
     const moved = ev.findIndex((e) => e.type === "moved");
     const paid = ev.findIndex((e) => e.type === "passedStart");
-    expect(ev[moved]).toEqual({ type: "moved", player: "p1", to: 2, steps: 5 });
+    expect(ev[moved]).toEqual({ type: "moved", player: "p1", to: place("Paco"), steps: 5 });
     expect(paid).toBeGreaterThanOrEqual(0);
     expect(paid).toBeLessThan(moved);
   });
 
   it("sends a player to Presinto with a detained event, no movement and no start payout", () => {
     const g = started(3);
-    g.setPos("p1", 20);
-    const ev = g.roll(3, 4);
-    expect(g.p("p1").position).toBe(9);
+    const ev = g.rollTo(place("Huli Ka!"));
+    expect(g.p("p1").position).toBe(place("Presinto"));
     expect(types(ev)).toContain("detained");
     expect(ev.find((e) => e.type === "detained")).toMatchObject({ reason: "square" });
     expect(types(ev)).not.toContain("passedStart");
-    expect(ev.filter((e) => e.type === "moved")).toEqual([{ type: "moved", player: "p1", to: 27, steps: 7 }]);
+    expect(ev.filter((e) => e.type === "moved")).toEqual([{ type: "moved", player: "p1", to: place("Huli Ka!"), steps: 7 }]);
     expect(g.p("p1").cash).toBe(START);
   });
 
   it("puts nothing private in a movement event", () => {
     const g = started(3);
     g.p("p1").cash = 4321;
-    const moved = g.roll(3, 4).find((e) => e.type === "moved")!;
+    const moved = g.rollTo(place("Sampaloc")).find((e) => e.type === "moved")!;
     expect(Object.keys(moved).sort()).toEqual(["player", "steps", "to", "type"]);
     expect(JSON.stringify(moved)).not.toContain("4321");
   });

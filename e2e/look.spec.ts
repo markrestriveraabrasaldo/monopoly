@@ -1,5 +1,5 @@
 import { expect, test, type Browser, type Page } from "@playwright/test";
-import { advance, join, openBoard, playOrder, setDice, tab, startGame as hostStarts } from "./helpers";
+import { advance, join, openBoard, place, playOrder, setDice, setupRoom, tab, startGame as hostStarts } from "./helpers";
 
 /** What the board shows: where each token is, who owns what, and buildings. */
 async function boardPicture(board: Page) {
@@ -97,6 +97,23 @@ async function startGame(browser: Browser, names: [string, RegExp][], opts: { tu
   return { board, joinLink, roomId, phones, host, order, inOrder: order.map((n) => phones[n]!) };
 }
 
+/** The squares whose name is not fully inside the cream part of its own sign. */
+const namesOutside = (board: Page) =>
+  board.evaluate(() =>
+    [...document.querySelectorAll("[data-square]")].flatMap((sq) => {
+      const n = sq.querySelector(".sq-name") as HTMLElement;
+      const words = document.createRange();
+      words.selectNodeContents(n);
+      const a = words.getBoundingClientRect();
+      const b = sq.querySelector(".sign-face")!.getBoundingClientRect();
+      const band = sq.querySelector(".band")?.getBoundingClientRect();
+      // The box of a line is a little taller than its letters.
+      const inside = a.left >= b.left && a.right <= b.right && a.top >= b.top - 2 && a.bottom <= b.bottom + 2;
+      const onBand = !!band && Math.min(a.right, band.right) - Math.max(a.left, band.left) > 1 && Math.min(a.bottom, band.bottom) - Math.max(a.top, band.top) > 1;
+      return inside && !onBand ? [] : [n.textContent];
+    }),
+  );
+
 test("the TV board is readable at 1920 by 1080 and fits 1280 by 720", async ({ browser }) => {
   const g = await startGame(browser, [
     ["Ana", /Jeepney/],
@@ -106,12 +123,14 @@ test("the TV board is readable at 1920 by 1080 and fits 1280 by 720", async ({ b
   ], { viewport: { width: 1920, height: 1080 } });
   const [p1, p2] = g.inOrder as [Page, Page];
   // The first player buys Sampaloc; the second lands on it, so the stage shows dice, a sign and a payment.
-  await setDice(p1, g.roomId, 3, 4);
+  await setDice(p1, g.roomId, 5, 6);
   await p1.getByRole("button", { name: "Roll dice" }).click();
   await p1.getByRole("button", { name: "Buy Sampaloc" }).click();
   await p1.getByRole("dialog").getByRole("button", { name: "Buy" }).click();
   await finishTurn(p1);
-  await setDice(p2, g.roomId, 3, 4);
+  // A person looks up first: the board has shown the first turn before the second player rolls.
+  await expect(g.board.locator("[data-turn-banner]")).toContainText(`${g.order[1]}'s turn`);
+  await setDice(p2, g.roomId, 5, 6);
   await p2.getByRole("button", { name: "Roll dice" }).click();
   await expect(g.board.locator("[data-landed]")).toBeVisible({ timeout: 6_000 });
   await expect(g.board.locator("[data-landed]")).toContainText("Rent");
@@ -123,13 +142,6 @@ test("the TV board is readable at 1920 by 1080 and fits 1280 by 720", async ({ b
     // Every element that holds its own text, in the centre stage and on the placards.
     const textNodes = (root: string) =>
       all(`${root} *`).filter((e) => [...e.childNodes].some((n) => n.nodeType === 3 && n.textContent!.trim() !== "")).map((e) => ({ cls: e.className, px: px(e) }));
-    const inside = (name: string) => {
-      const sq = [...document.querySelectorAll("[data-square]")].find((s) => s.getAttribute("aria-label")?.startsWith(name))!;
-      const n = sq.querySelector(".sq-name") as HTMLElement;
-      const a = n.getBoundingClientRect();
-      const b = sq.getBoundingClientRect();
-      return n.scrollWidth <= n.clientWidth + 1 && a.left >= b.left - 1 && a.right <= b.right + 1 && a.top >= b.top - 1 && a.bottom <= b.bottom + 1;
-    };
     return {
       squareNames: min(".sq-name"),
       banner: min("[data-turn-banner]"),
@@ -138,7 +150,6 @@ test("the TV board is readable at 1920 by 1080 and fits 1280 by 720", async ({ b
       nicknames: min(".pname"),
       stage: textNodes(".center-panel").filter((t) => !String(t.cls).includes("script-title")),
       placards: textNodes(".placards"),
-      longestInside: [inside("Barangay Clearance Fee"), inside("Bonifacio Global City")],
     };
   });
   expect(sizes.squareNames).toBeGreaterThanOrEqual(16);
@@ -159,7 +170,7 @@ test("the TV board is readable at 1920 by 1080 and fits 1280 by 720", async ({ b
   expect(spills).toEqual([]);
   for (const k of ["banner", "diceTotal", "landedName", "nicknames"] as const) expect(sizes[k], k).toBeGreaterThanOrEqual(32);
   for (const t of [...sizes.stage, ...sizes.placards]) expect(t.px, `text in .${t.cls}`).toBeGreaterThanOrEqual(20);
-  expect(sizes.longestInside).toEqual([true, true]);
+  expect(await namesOutside(g.board)).toEqual([]);
 
   // The fiesta flags hang in their own strip: nothing of the game is under them, at either screen size.
   const flagsClear = () =>
@@ -204,7 +215,30 @@ test("the TV board is readable at 1920 by 1080 and fits 1280 by 720", async ({ b
     const names = [...document.querySelectorAll(".sq-name")].filter((n) => (n as HTMLElement).scrollWidth > (n as HTMLElement).clientWidth + 1).map((n) => n.textContent);
     return { scrollX: doc.scrollWidth > innerWidth, scrollY: doc.scrollHeight > innerHeight, overlaps, names };
   });
+  expect(await namesOutside(g.board)).toEqual([]);
   expect(fit).toEqual({ scrollX: false, scrollY: false, overlaps: [], names: [] });
+
+  // Four houses, a tower and the highest rents stay inside their own squares, at both sizes.
+  const full = ["Baclaran", "Pandacan", "Santa Mesa", "Quiapo", "Ortigas", "Eastwood", "Kapitolyo", "Forbes Park"].map(place);
+  await setupRoom(g.board, g.roomId, {
+    owners: Object.fromEntries([...full, place("Kuryente Co-op"), place("Tubig Works"), place("PNR Tutuban")].map((i) => [i, g.order[0]!])),
+    levels: Object.fromEntries(full.map((i) => [i, i === place("Ortigas") ? 5 : 4])),
+  });
+  for (const [width, height] of [[1280, 720], [1920, 1080]] as const) {
+    await g.board.setViewportSize({ width, height });
+    await expect(g.board.locator(`[data-square="${place("Pandacan")}"] .house`)).toHaveCount(4);
+    await g.board.waitForTimeout(300);
+    const out = await g.board.evaluate(() =>
+      [...document.querySelectorAll("[data-square] .house, [data-square] .owner, [data-square] .sq-rent")].flatMap((e) => {
+        const a = e.getBoundingClientRect();
+        const sq = e.closest("[data-square]")!;
+        const b = sq.getBoundingClientRect();
+        return a.left >= b.left - 1 && a.right <= b.right + 1 ? [] : [`${e.className} on ${sq.getAttribute("aria-label")}`];
+      }),
+    );
+    expect(out, `${width} by ${height}`).toEqual([]);
+    expect(await namesOutside(g.board)).toEqual([]);
+  }
 });
 
 test("several animated turns each end with the board matching the game", async ({ browser }) => {
@@ -214,7 +248,7 @@ test("several animated turns each end with the board matching the game", async (
     ["Carla", /Bangka/],
   ]);
   const ref = await referenceBoard(browser, g.board);
-  const rolls: [number, number][] = [[3, 4], [1, 2], [5, 6], [2, 3], [4, 6], [1, 3]];
+  const rolls: [number, number][] = [[3, 4], [1, 3], [5, 6], [2, 3], [4, 6], [1, 4]];
   for (const [i, faces] of rolls.entries()) {
     await playTurn(g.inOrder[i % 3]!, g.roomId, faces);
     await expectSameBoard(g.board, ref);
@@ -229,30 +263,30 @@ test("no balance appears on the board during rent, tax, card and Kilometer Zero 
   const [x, y] = g.inOrder as [Page, Page];
   const phones = [x, y];
   // Rent.
-  await setDice(x, g.roomId, 3, 4);
+  await setDice(x, g.roomId, 5, 6);
   await x.getByRole("button", { name: "Roll dice" }).click();
   await x.getByRole("button", { name: "Buy Sampaloc" }).click();
   await x.getByRole("dialog").getByRole("button", { name: "Buy" }).click();
   await finishTurn(x);
-  await setDice(y, g.roomId, 3, 4);
+  await setDice(y, g.roomId, 5, 6);
   await y.getByRole("button", { name: "Roll dice" }).click();
   await expect(g.board.getByLabel("Game history")).toContainText("rent");
   await expectNoBalanceOnBoard(g.board, phones);
   await finishTurn(y);
-  // A card.
-  await setDice(x, g.roomId, 3, 4);
+  // A card: from Sampaloc to Tsismis.
+  await setDice(x, g.roomId, 1, 3);
   await x.getByRole("button", { name: "Roll dice" }).click();
   await expect(g.board.getByLabel("Game history")).toContainText(/drew/);
   await expectNoBalanceOnBoard(g.board, phones);
   await finishTurn(x);
   // Ben goes round to the Traffic Fine, then past Kilometer Zero. Ana keeps rolling 1 and 2.
-  const ben: [number, number][] = [[5, 6], [5, 6], [1, 3]];
+  const ben: [number, number][] = [[5, 6], [4, 6], [2, 3]];
   for (const faces of ben) {
     await playTurn(y, g.roomId, faces);
     await playTurn(x, g.roomId, [1, 2]);
   }
   await expect(g.board.getByLabel("Game history")).toContainText("Traffic Fine");
-  await setDice(y, g.roomId, 5, 6);
+  await setDice(y, g.roomId, 1, 3);
   await y.getByRole("button", { name: "Roll dice" }).click();
   await expect(g.board.getByLabel("Game history")).toContainText("Kilometer Zero");
   await expectNoBalanceOnBoard(g.board, phones);

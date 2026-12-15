@@ -146,7 +146,7 @@ export function PropertyCard({ index, pub, priv, point, onClose }: { index: numb
               <dd>{money(liftCost(index))}</dd>
             </div>
           </dl>
-          <p className="muted">{set ? `You need all ${set.name} properties before you can build.` : `${squareName(index)} can't be built on.`}</p>
+          <p className="muted">{set ? `With all ${C.squares.filter((q) => q.kind === "district" && q.set === set.id).length} ${set.name} places the rent doubles and you can build houses.` : `${squareName(index)} can't be built on.`}</p>
         </div>
         <footer className="prop-foot">
           {pub.phase === "playing" && <PingButton at={index} label="Show on board" pub={pub} priv={priv} point={point} />}

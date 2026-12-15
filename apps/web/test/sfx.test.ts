@@ -1,3 +1,4 @@
+import { place } from "./fixtures";
 import { describe, expect, it, vi } from "vitest";
 import type { Step } from "../src/anim/plan";
 import { effectFor, effectForEvent, Sfx, type AudioLike, type Effect } from "../src/sound/sfx";
@@ -85,7 +86,7 @@ describe("board sound effects (game-sound)", () => {
   it("each animation step has its sound", () => {
     const steps: Step[] = [
       { kind: "dice", ms: 1, player: "s1", dice: [1, 2] },
-      { kind: "hop", ms: 1, player: "s1", to: 1 },
+      { kind: "hop", ms: 1, player: "s1", to: place("Tondo") },
     ] as Step[];
     expect(steps.map(effectFor)).toEqual(["dice", "hop"]);
   });

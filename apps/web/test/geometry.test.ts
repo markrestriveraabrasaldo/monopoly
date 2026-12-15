@@ -1,5 +1,7 @@
+import { manilaContent as C } from "@mte/engine";
 import { describe, expect, it } from "vitest";
-import { squareBox, tokenArea, tokenSpot } from "../src/board/geometry";
+import { place } from "./fixtures";
+import { cellOf, RING, squareBox, tokenArea, tokenSpot } from "../src/board/geometry";
 
 const ASPECT = 90 / 140;
 const inside = (inner: { x: number; y: number; w: number; h: number }, outer: { x: number; y: number; w: number; h: number }) =>
@@ -7,7 +9,7 @@ const inside = (inner: { x: number; y: number; w: number; h: number }, outer: { 
 
 describe("token placement", () => {
   it("a lone token stands in the middle of its square", () => {
-    for (let i = 0; i < 36; i++) {
+    for (let i = 0; i < C.squares.length; i++) {
       const b = squareBox(i);
       const s = tokenSpot(i, 0, 1);
       expect(s.x, `square ${i}`).toBeCloseTo(b.x + b.w / 2, 9);
@@ -17,7 +19,7 @@ describe("token placement", () => {
   });
 
   it("several tokens are centred on the square as a group and never overlap each other", () => {
-    for (let i = 0; i < 36; i++)
+    for (let i = 0; i < C.squares.length; i++)
       for (let n = 2; n <= 8; n++) {
         const boxes = Array.from({ length: n }, (_, k) => {
           const s = tokenSpot(i, k, n);
@@ -42,12 +44,38 @@ describe("token placement", () => {
   });
 
   it("one to eight tokens on a square all stay inside the square", () => {
-    for (let i = 0; i < 36; i++)
+    for (let i = 0; i < C.squares.length; i++)
       for (let n = 1; n <= 8; n++)
         for (let k = 0; k < n; k++) {
           const s = tokenSpot(i, k, n);
           const box = { x: s.x - s.w / 2, y: s.y - (s.w * ASPECT) / 2, w: s.w, h: s.w * ASPECT };
           expect(inside(box, tokenArea(i)), `square ${i}, token ${k + 1} of ${n}`).toBe(true);
         }
+  });
+});
+
+describe("the ring of 40 squares (add-28-place-board)", () => {
+  it("has Kilometer Zero, Presinto, Luneta Rest Stop and Huli Ka! on the corners, clockwise from the bottom right", () => {
+    const corner = (name: string) => cellOf(place(name));
+    expect(corner("Kilometer Zero")).toMatchObject({ row: 11, col: 11 });
+    expect(corner("Presinto")).toMatchObject({ row: 11, col: 1 });
+    expect(corner("Luneta Rest Stop")).toMatchObject({ row: 1, col: 1 });
+    expect(corner("Huli Ka!")).toMatchObject({ row: 1, col: 11 });
+  });
+
+  it("puts every square on its own cell of the edge, touching the one before it", () => {
+    const cells = C.squares.map((s) => cellOf(s.index));
+    expect(new Set(cells.map((c) => `${c.row},${c.col}`)).size).toBe(40);
+    cells.forEach((c, i) => {
+      expect(c.row === 1 || c.row === RING || c.col === 1 || c.col === RING, `square ${i}`).toBe(true);
+      const prev = cells[(i + 39) % 40]!;
+      expect(Math.abs(c.row - prev.row) + Math.abs(c.col - prev.col), `square ${i}`).toBe(1);
+    });
+  });
+
+  it("the squares of a side fill the board exactly, corners 1.4 times as wide", () => {
+    const bottom = C.squares.slice(0, 11).map((s) => squareBox(s.index));
+    expect(bottom.reduce((w, b) => w + b.w, 0)).toBeCloseTo(100, 9);
+    expect(bottom[0]!.w / bottom[1]!.w).toBeCloseTo(1.4, 9);
   });
 });

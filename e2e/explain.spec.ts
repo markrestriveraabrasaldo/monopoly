@@ -32,18 +32,18 @@ test("phones and the board explain doubles and the ways out of Presinto", async 
   await expect(hint(first!)).toHaveText("Doubles! Roll again.");
   await expect(turnHint).toHaveText(`Doubles! ${firstName} rolls again`, { timeout: 8_000 });
 
-  await setDice(first!, roomId, 3, 3);
+  await setDice(first!, roomId, 1, 1);
   await first!.getByRole("button", { name: "Roll dice" }).click();
   await decline(first!);
   await expect(hint(first!)).toHaveText("Doubles! Roll again. One more double sends you to Presinto.");
 
   // A third doubles goes to Presinto, and the history says why.
-  await setDice(first!, roomId, 1, 1);
+  await setDice(first!, roomId, 3, 3);
   await first!.getByRole("button", { name: "Roll dice" }).click();
   await expect(board.getByLabel("Game history")).toContainText(`${firstName} rolled doubles three times in a row and went to Presinto`, { timeout: 8_000 });
 
   // The other player takes a plain turn.
-  await setDice(second!, roomId, 1, 2);
+  await setDice(second!, roomId, 1, 3);
   await second!.getByRole("button", { name: "Roll dice" }).click();
   await decline(second!);
   await second!.getByRole("button", { name: "End turn" }).click();

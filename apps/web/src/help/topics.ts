@@ -1,4 +1,4 @@
-import { liftCost, manilaContent as C, transferFee, type DistrictSquare } from "@mte/engine";
+import { liftCost, manilaContent as C, squareIndex, transferFee, type DistrictSquare } from "@mte/engine";
 import { money } from "../lib/format";
 import type { Lang } from "../tutorial/script";
 
@@ -48,7 +48,7 @@ const plus = (n: number) => `+${money(n)}`;
 const minus = (n: number) => `−${money(n)}`;
 
 /** The place the examples use. */
-export const EXAMPLE = C.squares.findIndex((s) => s.name === "Sampaloc");
+export const EXAMPLE = squareIndex("Sampaloc");
 const place = C.squares[EXAMPLE] as DistrictSquare;
 const taxRows: Row[] = C.squares.flatMap((s) => (s.kind === "tax" ? [{ label: same(s.name), value: same(minus(s.amount)), tone: "bad" as const }] : []));
 const HALF: Words = { en: "½ price", tl: "½ presyo" };

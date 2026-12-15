@@ -172,7 +172,7 @@ describe("rolling for the first turn on the phone", () => {
   it("the last player to roll into a tie sees their dice and who they tied with before they can roll again", async () => {
     vi.useFakeTimers();
     try {
-      const f = lobby(2).do("s1", { type: "start" }).do("s1", { type: "roll" }, dice(3, 4));
+      const f = lobby(2).do("s1", { type: "start" }).rollTo("s1", "Sampaloc");
       const send = vi.fn(async () => {
         f.do("s2", { type: "roll" }, dice(5, 2));
         return { ok: true };

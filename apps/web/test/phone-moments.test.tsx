@@ -1,15 +1,15 @@
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { GoingOut, momentFor, PhoneMomentCard, ResultScreen } from "../src/phone/Moments";
-import { dice, started, type Fixture } from "./fixtures";
+import { started, type Fixture, place } from "./fixtures";
 
 /** s1 lands on Ben's (s2) towers on the light-blue set and cannot pay. */
-function bankrupt(n = 3, owned: number[] = [1, 3]): Fixture {
+function bankrupt(n = 3, owned: number[] = [place("Tondo"), place("Paco")]): Fixture {
   const f = started(n);
-  for (const i of [7, 8, 10]) f.state.properties[i] = { owner: "s2", level: 5, mortgaged: false };
+  for (const i of [place("Sampaloc"), place("Santa Mesa"), place("Quiapo")]) f.state.properties[i] = { owner: "s2", level: 5, mortgaged: false };
   for (const i of owned) f.state.properties[i] = { owner: "s1", level: 0, mortgaged: false };
   f.player("s1").cash = 0;
-  f.do("s1", { type: "roll" }, dice(3, 4));
+  f.rollTo("s1", "Sampaloc");
   f.do("s1", { type: "declareBankruptcy", confirmed: true });
   return f;
 }
@@ -92,9 +92,9 @@ describe("going out on the phone (5.2)", () => {
 describe("trade card (5.3)", () => {
   function tradeWithCash(mortgaged = false) {
     const f = started(3);
-    f.state.properties[1] = { owner: "s1", level: 0, mortgaged: false };
-    f.state.properties[6] = { owner: "s2", level: 0, mortgaged };
-    f.do("s1", { type: "offer", to: "s2", give: { properties: [1], cash: 500, releaseCards: [] }, get: { properties: [6], cash: 0, releaseCards: [] } });
+    f.state.properties[place("Tondo")] = { owner: "s1", level: 0, mortgaged: false };
+    f.state.properties[place("LRT-1 Carriedo")] = { owner: "s2", level: 0, mortgaged };
+    f.do("s1", { type: "offer", to: "s2", give: { properties: [place("Tondo")], cash: 500, releaseCards: [] }, get: { properties: [place("LRT-1 Carriedo")], cash: 0, releaseCards: [] } });
     const offer = f.priv("s1").offers;
     const before = f.pub();
     f.do("s2", { type: "acceptOffer", offer: 1, confirmed: true });
@@ -104,7 +104,7 @@ describe("trade card (5.3)", () => {
   it("the trader who sent the offer sees amounts they gave and got", () => {
     const { f, offer, before } = tradeWithCash();
     const m = momentFor(f.events, f.pub(), "s1", offer, before)!;
-    expect(m).toMatchObject({ kind: "traded", gave: { properties: [1], cash: 500 }, got: { properties: [6], cash: 0 }, fee: null, other: "Ben" });
+    expect(m).toMatchObject({ kind: "traded", gave: { properties: [place("Tondo")], cash: 500 }, got: { properties: [place("LRT-1 Carriedo")], cash: 0 }, fee: null, other: "Ben" });
     render(<PhoneMomentCard moment={m} onClose={() => {}} />);
     expect(screen.getByText("KASUNDUAN!")).toBeTruthy();
     expect(screen.getByRole("group", { name: "You gave" }).textContent).toMatch(/Tondo.*₱500/);
@@ -114,11 +114,11 @@ describe("trade card (5.3)", () => {
 
   it("the trader who accepted sees it the other way round, and the fee for a mortgaged property with its reason", () => {
     const { f, offer, before } = tradeWithCash(false);
-    expect(momentFor(f.events, f.pub(), "s2", offer, before)).toMatchObject({ gave: { properties: [6], cash: 0 }, got: { properties: [1], cash: 500 } });
+    expect(momentFor(f.events, f.pub(), "s2", offer, before)).toMatchObject({ gave: { properties: [place("LRT-1 Carriedo")], cash: 0 }, got: { properties: [place("Tondo")], cash: 500 } });
     const g = started(3);
-    g.state.properties[1] = { owner: "s1", level: 0, mortgaged: true };
-    g.state.properties[6] = { owner: "s2", level: 0, mortgaged: false };
-    g.do("s1", { type: "offer", to: "s2", give: { properties: [1], cash: 0, releaseCards: [] }, get: { properties: [6], cash: 0, releaseCards: [] } });
+    g.state.properties[place("Tondo")] = { owner: "s1", level: 0, mortgaged: true };
+    g.state.properties[place("LRT-1 Carriedo")] = { owner: "s2", level: 0, mortgaged: false };
+    g.do("s1", { type: "offer", to: "s2", give: { properties: [place("Tondo")], cash: 0, releaseCards: [] }, get: { properties: [place("LRT-1 Carriedo")], cash: 0, releaseCards: [] } });
     const o = g.priv("s2").offers;
     const b = g.pub();
     g.do("s2", { type: "acceptOffer", offer: 1, confirmed: true });
@@ -142,10 +142,10 @@ describe("trade card (5.3)", () => {
 describe("creditor's phone (5.4)", () => {
   it("lists what they received and the inherited-mortgage fee", () => {
     const f = started(3);
-    for (const i of [7, 8, 10]) f.state.properties[i] = { owner: "s2", level: 5, mortgaged: false };
-    f.state.properties[15] = { owner: "s1", level: 0, mortgaged: true };
+    for (const i of [place("Sampaloc"), place("Santa Mesa"), place("Quiapo")]) f.state.properties[i] = { owner: "s2", level: 5, mortgaged: false };
+    f.state.properties[place("Ermita")] = { owner: "s1", level: 0, mortgaged: true };
     f.player("s1").cash = 0;
-    f.do("s1", { type: "roll" }, dice(3, 4));
+    f.rollTo("s1", "Sampaloc");
     const before = f.pub();
     f.do("s1", { type: "declareBankruptcy", confirmed: true });
     const m = momentFor(f.events, f.pub(), "s2", [], before)!;

@@ -27,7 +27,7 @@ test("refuses late joins, out-of-turn rolls, double-tap buys and non-host pauses
   await expect(other.getByText(`${first}'s turn`)).toBeVisible();
 
   // Double-tap buy: one purchase only.
-  await setDice(now, roomId, 3, 4);
+  await setDice(now, roomId, 5, 6);
   await now.getByRole("button", { name: "Roll dice" }).click();
   await now.getByRole("button", { name: "Buy Sampaloc" }).click();
   await now.getByRole("dialog").getByRole("button", { name: "Buy" }).dblclick();

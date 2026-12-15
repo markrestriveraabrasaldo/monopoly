@@ -1,4 +1,5 @@
 import { runDurableObjectAlarm, runInDurableObject } from "cloudflare:test";
+import { squareIndex as place, type GameState } from "@mte/engine";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { RoomObject } from "../src/room";
 import { Client, board, control, createRoom, diceRandom, joinAs, keepOrder, settle, startedRoom, stub } from "./helpers";
@@ -16,7 +17,7 @@ describe("saving after every action (9.3)", () => {
       const row = state.storage.sql.exec<{ state: string }>("SELECT state FROM snapshot").one();
       return JSON.parse(row.state);
     });
-    expect(stored.properties[7].owner).toBe(ana!.seat);
+    expect(stored.properties[place("Baclaran")].owner).toBe(ana!.seat);
     expect(stored.turn.player).toBe(before.public.turn!.player);
     expect(stored.players.find((p: { id: string }) => p.id === ana!.seat).cash).toBe(before.private!.cash);
   });
@@ -38,6 +39,39 @@ describe("saving after every action (9.3)", () => {
   });
 });
 
+describe("a room saved on the 36-square board (add-28-place-board 2.2)", () => {
+  it("reopens with everyone on their places and the next turn can be played", async () => {
+    const { room, players } = await startedRoom(2);
+    const [ana, ben] = players;
+    await settle();
+    // Put back what the older version stored: Ana on Quiapo (10 then), Ben owning Forbes Park with 2 houses (35 then).
+    await runInDurableObject(stub(room.roomId), (_i: RoomObject, state) => {
+      const row = state.storage.sql.exec<{ state: string }>("SELECT state FROM snapshot").one();
+      const s = JSON.parse(row.state) as GameState;
+      delete s.board;
+      const owned = [1, 3, 4, 6, 7, 8, 10, 11, 12, 13, 15, 16, 17, 19, 21, 22, 23, 24, 25, 26, 28, 29, 31, 32, 34, 35];
+      s.properties = Object.fromEntries(owned.map((i) => [i, { owner: null, level: 0, mortgaged: false }]));
+      s.properties[35] = { owner: ben!.seat, level: 2, mortgaged: false };
+      s.players.find((p) => p.id === ana!.seat)!.position = 10;
+      state.storage.sql.exec("UPDATE snapshot SET state = ?", JSON.stringify(s));
+    });
+    // The update restarts the room, which drops every connection.
+    await runInDurableObject(stub(room.roomId), (_i: RoomObject, state) => state.abort("restart")).catch(() => {});
+    const again = await Client.open(room.roomId);
+    again.send({ t: "hello", seat: ana!.secret });
+    const st = await again.latestState();
+    expect(st.public.players.find((p) => p.id === ana!.seat)!.position).toBe(place("Quiapo"));
+    expect(st.public.properties[place("Forbes Park")]).toEqual({ owner: ben!.seat, level: 2, mortgaged: false });
+    expect(st.public.turn!.player).toBe(ana!.seat);
+    await control(room.roomId, { random: diceRandom(1, 2) });
+    expect((await again.act({ type: "roll" }, "after-1")).ok).toBe(true);
+    expect((await again.act({ type: "buy", confirmed: true }, "after-2")).ok).toBe(true);
+    await settle();
+    const after = await again.latestState();
+    expect(after.public.properties[place("Intramuros")]!.owner).toBe(ana!.seat);
+  });
+});
+
 describe("each action counts once (9.4)", () => {
   it("applies a repeated roll and buy once and returns the first result", async () => {
     const { room, players } = await startedRoom(3);
@@ -48,12 +82,12 @@ describe("each action counts once (9.4)", () => {
     expect(first.ok).toBe(true);
     expect(again.ok).toBe(true);
     const st = await ana!.client.latestState();
-    expect(st.public.players.find((p) => p.id === ana!.seat)!.position).toBe(7);
+    expect(st.public.players.find((p) => p.id === ana!.seat)!.position).toBe(place("Baclaran"));
 
     await ana!.client.act({ type: "buy", confirmed: true }, "buy-1");
     await ana!.client.act({ type: "buy", confirmed: true }, "buy-1");
     const after = await ana!.client.latestState();
-    expect(after.private!.cash).toBe(15000 - 1000);
+    expect(after.private!.cash).toBe(15000 - 800);
   });
 
   it("applies the first of two conflicting actions and refuses the other", async () => {

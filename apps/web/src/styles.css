@@ -259,7 +259,8 @@ tr.winner { font-weight: 800; color: var(--green); }
 .route-stripe { position: absolute; left: 0; right: 0; bottom: 0; height: 10px; background: repeating-linear-gradient(90deg, var(--red) 0 40px, var(--yellow) 40px 80px, var(--blue) 80px 120px); }
 .board-layout { display: grid; grid-template-columns: min(var(--board-h), 58vw) minmax(0, 1fr); gap: 1.6vw; align-items: stretch; height: var(--board-h); }
 .board { position: relative; width: 100%; aspect-ratio: 1; container-type: inline-size; align-self: start; }
-.board-grid { display: grid; grid-template-columns: 1.4fr repeat(8, 1fr) 1.4fr; grid-template-rows: 1.4fr repeat(8, 1fr) 1.4fr; width: 100%; height: 100%; }
+/* 11 by 11: the same ring as board/geometry.ts (RING, CORNER). */
+.board-grid { display: grid; grid-template-columns: 1.4fr repeat(9, 1fr) 1.4fr; grid-template-rows: 1.4fr repeat(9, 1fr) 1.4fr; width: 100%; height: 100%; }
 
 /* Squares: painted signs, each a little crooked. */
 .square { position: relative; min-width: 0; min-height: 0; }
@@ -299,6 +300,9 @@ tr.winner { font-weight: 800; color: var(--green); }
 .sq-owned { display: flex; align-items: center; justify-content: center; gap: 0.4cqw; max-width: 100%; }
 .sq-rent { display: flex; flex-direction: column; align-items: flex-start; font-family: var(--sign); font-size: clamp(9px, 1.6cqw, 32px); line-height: 1.02; letter-spacing: 0.01em; white-space: nowrap; color: #4a4338; }
 .sq-rent strong { font-weight: 400; color: var(--ink); }
+/* Squares along the top and bottom are narrow: a smaller badge leaves room for a five-figure rent. */
+.square.side-top .sq-owned, .square.side-bottom .sq-owned { gap: 0.25cqw; }
+.square.side-top .owner, .square.side-bottom .owner { width: 2cqw; height: 2cqw; font-size: clamp(7px, 1.15cqw, 22px); border-width: 0.2cqw; }
 .square.transit .sq-rent, .square.transit .sq-rent strong { color: var(--cream); }
 
 .square.transit.mortgaged, .square.transit.mortgaged .sq-rent, .square.transit.mortgaged .sq-rent strong { color: var(--ink); }
@@ -335,7 +339,7 @@ tr.winner { font-weight: 800; color: var(--green); }
 
 .houses { display: flex; gap: 0.25cqw; align-items: center; justify-content: center; }
 .square.side-left .houses, .square.side-right .houses { flex-direction: column; }
-.house { display: block; max-width: none; width: 3cqw; height: 3cqw; flex: none; margin: -0.8cqw -0.2cqw; position: relative; z-index: 1; filter: drop-shadow(0 0.12cqw 0.1cqw rgba(0, 0, 0, 0.35)); }
+.house { display: block; max-width: none; width: 2.5cqw; height: 2.5cqw; flex: none; margin: -0.6cqw -0.55cqw; position: relative; z-index: 1; filter: drop-shadow(0 0.12cqw 0.1cqw rgba(0, 0, 0, 0.35)); }
 .square.side-left .house, .square.side-right .house { width: 2.3cqw; height: 2.3cqw; margin: -0.3cqw -0.9cqw; }
 .house.tower { width: 3.6cqw; height: 4.8cqw; margin: -1.8cqw 0 -0.6cqw; }
 .square.side-left .house.tower, .square.side-right .house.tower { width: 3.4cqw; height: 4.5cqw; margin: 0 -1.1cqw; }
@@ -350,7 +354,7 @@ tr.winner { font-weight: 800; color: var(--green); }
 .token.current { z-index: 3; }
 
 /* The middle: a framed dark panel, like the board inside a jeepney's windshield. */
-.board > .board-grid > .center { grid-row: 2 / 10; grid-column: 2 / 10; margin: 1.1cqw; display: flex; flex-direction: column; align-items: center; justify-content: flex-start; padding: 2.2cqw 2.6cqw; overflow: hidden; background: var(--teal-dark); border: 0.45cqw solid var(--yellow); border-radius: 1.1cqw; box-shadow: inset 0 0 0 0.45cqw var(--teal-dark), inset 0 0 0 0.8cqw var(--red); color: var(--cream); }
+.board > .board-grid > .center { grid-row: 2 / -2; grid-column: 2 / -2; margin: 1.1cqw; display: flex; flex-direction: column; align-items: center; justify-content: flex-start; padding: 2.2cqw 2.6cqw; overflow: hidden; background: var(--teal-dark); border: 0.45cqw solid var(--yellow); border-radius: 1.1cqw; box-shadow: inset 0 0 0 0.45cqw var(--teal-dark), inset 0 0 0 0.8cqw var(--red); color: var(--cream); }
 .center-panel { text-align: center; width: 100%; height: 100%; display: flex; flex-direction: column; align-items: center; gap: 1.4cqw; font-size: clamp(14px, 2.05cqw, 42px); }
 .title-sign { display: flex; flex-direction: column; align-items: center; margin: 0; transform: rotate(-2deg); line-height: 1; }
 .title-main { font-family: var(--display); font-size: clamp(22px, 5.8cqw, 112px); color: var(--yellow); text-shadow: 0.45cqw 0.45cqw 0 var(--red); text-transform: uppercase; }
@@ -416,7 +420,7 @@ tr.winner { font-weight: 800; color: var(--green); }
 .dice-wait { font-family: var(--sign); font-size: clamp(16px, 3cqw, 60px); letter-spacing: 0.05em; text-transform: uppercase; color: var(--cream); }
 .landed { position: relative; flex: 0 0 36%; align-self: stretch; max-height: 38cqw; display: flex; flex-direction: column; align-items: center; background: var(--cream); color: var(--ink); border: 0.45cqw solid var(--ink); border-radius: 0.7cqw; box-shadow: 0 0.9cqw 0 rgba(0, 0, 0, 0.3); overflow: hidden; transform: rotate(-2.5deg); padding-bottom: 1.2cqw; }
 .landed-band { width: 100%; flex: 0 0 6.4cqw; background: var(--band); border-bottom: 0.45cqw solid var(--ink); display: flex; align-items: center; justify-content: center; gap: 0.8cqw; }
-.landed-band .house { width: 3.2cqw; height: 3.2cqw; }
+.landed-band .house { width: 3.2cqw; height: 3.2cqw; margin: -0.8cqw -0.2cqw; }
 .landed-band .house.tower { width: 3.4cqw; height: 4.5cqw; }
 .landed-name { margin-top: 1.4cqw; padding: 0 1.5cqw; max-width: 100%; box-sizing: border-box; text-align: center; font-family: var(--display); text-transform: uppercase; line-height: 1; color: var(--red); text-shadow: 0.3cqw 0.3cqw 0 var(--yellow); }
 .landed-art { display: block; width: 15cqw; height: auto; margin: 0.8cqw auto 0; }
@@ -975,7 +979,7 @@ p.setting-hint { margin: 0.2rem 0 0.5rem; }
 .help-table { width: 100%; border-collapse: collapse; }
 .help-table td { padding: 0.5rem 0; border: 0; border-top: 2px solid #eadfca; font-weight: 700; text-align: left; }
 .help-table tr:first-child td { border-top: 0; }
-.help-table td:last-child { white-space: nowrap; text-align: right; font-family: var(--display); font-weight: 400; }
+.help-table td:last-child { padding-left: 0.75rem; white-space: nowrap; text-align: right; font-family: var(--display); font-weight: 400; }
 .help-plain { color: var(--blue); }
 .help-good { color: var(--green); }
 .help-bad { color: var(--red); }

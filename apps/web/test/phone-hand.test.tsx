@@ -2,7 +2,7 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { ConfirmProvider } from "../src/components/ConfirmDialog";
 import { Hand } from "../src/phone/Hand";
-import { dice, fakeAct, started } from "./fixtures";
+import { fakeAct, started, place } from "./fixtures";
 
 const btn = (name: string | RegExp) => screen.getByRole("button", { name }) as HTMLButtonElement;
 const unavailable = (b: HTMLButtonElement) => b.getAttribute("aria-disabled") === "true";
@@ -35,7 +35,7 @@ describe("hand and turn actions (11.3)", () => {
   });
 
   it("asks for confirmation before buying", async () => {
-    const f = started(3).do("s1", { type: "roll" }, dice(3, 4));
+    const f = started(3).rollTo("s1", "Sampaloc");
     const act = fakeAct();
     render(
       <ConfirmProvider>
@@ -67,7 +67,7 @@ describe("hand and turn actions (11.3)", () => {
   it("offers release options while detained", () => {
     const f = started(3);
     f.player("s1").detention = 0;
-    f.player("s1").position = 9;
+    f.player("s1").position = place("Presinto");
     f.player("s1").releaseCards = ["t6"];
     render(
       <ConfirmProvider>
