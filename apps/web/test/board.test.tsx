@@ -59,7 +59,7 @@ describe("board (12.2, restyled by add-jeepney-look-and-feel)", () => {
     );
     expect(document.querySelectorAll("[data-square]")).toHaveLength(36);
     const sampaloc = document.querySelector('[data-square="7"]')!;
-    expect(sampaloc.getAttribute("aria-label")).toBe("Sampaloc, owned by Ben");
+    expect(sampaloc.getAttribute("aria-label")).toBe("Sampaloc, owned by Ben, rent ₱980");
     expect(sampaloc.querySelector('[aria-label="2 houses"]')).toBeTruthy();
     expect(document.querySelector('[data-square="8"]')!.getAttribute("aria-label")).toContain("mortgaged");
     const carla = document.querySelector('[data-token="s3"]')!;

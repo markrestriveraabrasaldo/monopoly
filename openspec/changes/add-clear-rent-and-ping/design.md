@@ -23,7 +23,7 @@ While a player owes rent and `cash >= amount`, `declareBankruptcy` is refused wi
 Split `rentFor()` into `rentQuote(properties, square)`, which returns `{ kind: "amount", amount }`, `{ kind: "perPip", multiplier }` or `{ kind: "none" }` from public ownership only. `rentFor()` uses it, so the rent shown and the rent charged cannot drift apart. The board passes it the animated view (`shown.pub`), so a square's rent changes at the same moment as its badge or houses.
 
 ### 4. Board square layout
-The badge stays where it is and the rent goes beside it in the price's type style. "Rent" is dropped before the number is ever shrunk below the TV minimum, and the narrow side columns put the rent under the badge if both do not fit. The existing readability browser test is extended to the widest case, a five-digit-wide rent on the longest name.
+The badge keeps its line and the rent goes beside it as a small word over the amount ("Rent" over "₱13,640"), in the square names' narrow lettering. This keeps the word "Rent" for new players and fits every square at the TV minimum. The Mortgaged stamp moves onto the colour band (or the picture) so it never covers "No rent". The readability browser test covers the highest rent on the longest name.
 
 ### 5. Property card
 A new `PropertyCard` sheet in `apps/web/src/phone/` reads everything from `manilaContent`, the public view and `rentQuote()`. Its layout is our own painted route-sign style with the square's drawing, not another game's title deed. The Hand signs and the "All properties" rows become buttons that open it.

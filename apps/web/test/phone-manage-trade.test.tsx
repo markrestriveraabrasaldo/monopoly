@@ -20,7 +20,7 @@ describe("property management (11.4)", () => {
         <Manage pub={f.pub()} priv={f.priv("s1")} act={act} />
       </ConfirmProvider>,
     );
-    fireEvent.click(btn("Mortgage"));
+    fireEvent.click(btn("Mortgage (+₱500)"));
     expect(screen.getByRole("dialog").textContent).toContain("You get ₱500");
     expect(act).not.toHaveBeenCalled();
     fireEvent.click(screen.getAllByRole("button", { name: "Mortgage" }).at(-1)!);

@@ -29,7 +29,7 @@ test("one board and three phones play a game to a time-limit result", async ({ b
   await a.getByRole("button", { name: "Buy Sampaloc" }).click();
   await a.getByRole("dialog").getByRole("button", { name: "Buy" }).click();
   await expect(a.getByLabel("Your cash")).toHaveText("₱14,000");
-  await expect(board.locator('[data-square="7"]')).toHaveAttribute("aria-label", `Sampaloc, owned by ${A}`);
+  await expect(board.locator('[data-square="7"]')).toHaveAttribute("aria-label", `Sampaloc, owned by ${A}, rent ₱70`);
   await a.getByRole("button", { name: "End turn" }).click();
 
   // The second player lands on it and pays rent.
@@ -61,7 +61,7 @@ test("one board and three phones play a game to a time-limit result", async ({ b
   await b.getByRole("dialog").getByRole("button", { name: "Accept" }).click();
   await expect(board.getByLabel("Game history")).toContainText(`${A} and ${B} traded: ${A} gave Sampaloc · ${B} gave cash`);
   await expect(board.getByLabel("Game history")).not.toContainText("1,500");
-  await expect(board.locator('[data-square="7"]')).toHaveAttribute("aria-label", `Sampaloc, owned by ${B}`);
+  await expect(board.locator('[data-square="7"]')).toHaveAttribute("aria-label", `Sampaloc, owned by ${B}, rent ₱70`);
   // The card about the finished trade stays until each trader taps it away.
   await a.getByRole("dialog", { name: "Trade done" }).getByRole("button", { name: "Got it" }).click();
   await tab(a, /Hand/).click();
@@ -69,7 +69,7 @@ test("one board and three phones play a game to a time-limit result", async ({ b
 
   // The board refreshes and comes back to the same game.
   await board.reload();
-  await expect(board.locator('[data-square="7"]')).toHaveAttribute("aria-label", `Sampaloc, owned by ${B}`);
+  await expect(board.locator('[data-square="7"]')).toHaveAttribute("aria-label", `Sampaloc, owned by ${B}, rent ₱70`);
   await expect(board.locator("[data-turn-banner]")).toContainText(`${A}'s turn`);
   await expect(board.locator("body")).not.toContainText("15,570");
 

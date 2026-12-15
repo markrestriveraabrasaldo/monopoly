@@ -72,7 +72,8 @@ describe("board squares (3.1)", () => {
     render(<Board pub={f.pub()} />);
     expect(sq(7).querySelector(".owner")!.getAttribute("data-owner")).toBe("s2");
     expect(sq(7).querySelectorAll(".band .house")).toHaveLength(2);
-    expect(sq(7).textContent).not.toContain("₱");
+    expect(sq(7).querySelector("[data-rent]")!.textContent).toBe("Rent ₱980");
+    expect(sq(7).querySelector(".sq-price")).toBeNull();
   });
 
   it("a tower replaces the houses", () => {
@@ -96,11 +97,12 @@ describe("board squares (3.1)", () => {
     const f = started(3);
     f.state.properties[7] = { owner: "s2", level: 0, mortgaged: false };
     const { rerender } = render(<Board pub={f.pub()} />);
-    expect(sq(7).textContent).not.toContain("₱");
+    expect(sq(7).textContent).not.toContain("₱1,000");
     f.state.properties[7] = { owner: null, level: 0, mortgaged: false };
     rerender(<Board pub={f.pub()} />);
     expect(sq(7).textContent).toContain("₱1,000");
     expect(sq(7).querySelector(".owner")).toBeNull();
+    expect(sq(7).querySelector("[data-rent]")).toBeNull();
   });
 
   it("names stay upright: no square name is rotated", () => {
