@@ -74,7 +74,7 @@ export const CHAPTERS: Chapter[] = [
         id: "goal-3",
         target: { kind: "center" },
         en: "The richest player when time runs out wins. Or be the last one standing when everyone else goes bankrupt.",
-        tl: "Paano manalo? Dapat ikaw ang pinakamayaman pag naubos ang oras. O kaya, ikaw ang huling natira kasi bankrupt na silang lahat!",
+        tl: "Paano manalo? Dapat ikaw ang pinakamayaman pag naubos ang oras. O kaya, ikaw na lang ang natitira kasi bankrupt na ang lahat!",
         mood: "excited",
       },
     ],
