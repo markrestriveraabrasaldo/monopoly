@@ -19,9 +19,17 @@ The system SHALL send to the board and to every phone the public state of the ga
 - **WHEN** the board's connection sends any game action
 - **THEN** the action is refused and the game is unchanged
 
-### Requirement: Private hand
-The system SHALL send to each phone, and only to that phone, its player's private hand: cash, the contents of a trade offer they are party to, and seat transfer codes they issued as host.
+## ADDED Requirements
 
-#### Scenario: Another phone cannot receive a private hand
-- **WHEN** a connection for one seat requests the private hand of another seat
+### Requirement: Private cash and dealings
+The system SHALL send to each phone, and only to that phone, its player's private information: cash, the contents of a trade offer they are party to, and seat transfer codes they issued as host.
+
+#### Scenario: Another phone cannot receive it
+- **WHEN** a connection for one seat requests the private information of another seat
 - **THEN** the request is refused
+
+## REMOVED Requirements
+
+### Requirement: Private hand
+**Reason**: Who holds a release card becomes public, so players know who to trade with. The rest of the rule carries on as "Private cash and dealings".
+**Migration**: None. Saved games already store who holds each card.
