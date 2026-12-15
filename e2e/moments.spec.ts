@@ -80,6 +80,9 @@ test("when time runs out the celebration ends on the results within 15 seconds",
   await p1.getByRole("button", { name: "End turn" }).click();
   const t0 = Date.now();
   await expect(g.board.locator("[data-moment='celebrate']")).toBeVisible({ timeout: 6_000 });
+  // The in-game flags and their strip are gone, so the celebration has the full-size board.
+  await expect(g.board.locator(".top-flags")).toHaveCount(0);
+  expect(await g.board.evaluate(() => getComputedStyle(document.querySelector(".board-page")!).paddingTop)).toBe("16px");
   await expect(g.board.getByLabel("Results")).toBeVisible({ timeout: 15_000 });
   expect(Date.now() - t0).toBeLessThanOrEqual(15_000);
   await expect(g.board.getByLabel("Results")).toContainText("when time ran out");

@@ -84,6 +84,8 @@ export function BoardApp({ roomId, boardSecret, joinSecret, origin = location.or
 
   const shown = anim.shown ?? fromPublic(latestPub);
   const pub = shown.pub;
+  // The flags and the strip they hang in are for play only: the winner celebration has its own banner and the full-size board.
+  const gameFlags = anim.level === "full" && pub.phase === "playing";
   const controls = (
     <BoardControls
       sound={room.sound !== false}
@@ -102,10 +104,10 @@ export function BoardApp({ roomId, boardSecret, joinSecret, origin = location.or
   );
 
   return (
-    <main className={`board-page motion-${anim.level}${anim.level === "full" ? " has-flags" : ""}${latestPub.paused ? " paused" : ""}`} ref={(el) => void (anim.rootRef.current = el)}>
+    <main className={`board-page motion-${anim.level}${gameFlags ? " has-flags" : ""}${latestPub.paused ? " paused" : ""}`} ref={(el) => void (anim.rootRef.current = el)}>
       {room.status !== "open" && <p className="banner warn">Reconnecting…</p>}
       {anim.slowNotice && <p className="banner">This screen was struggling, so the board switched to simple motion.</p>}
-      {anim.level === "full" && pub.phase === "playing" && <TopFlags />}
+      {gameFlags && <TopFlags />}
       <div className="board-layout">
         <Board
           pub={pub}

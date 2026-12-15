@@ -158,7 +158,7 @@ tr.winner { font-weight: 800; color: var(--green); }
 .lobby-cols .muted { font-size: clamp(1rem, 1.2vw, 1.5rem); }
 .qr svg { width: min(320px, 70vw); height: auto; }
 
-/* --top is the space above the board: a plain margin, or a strip for the fiesta flags so they never cover the game. */
+/* --top is the space above the board: a plain margin, or, during play, a strip for the fiesta flags so they never cover the game. */
 .board-page { --top: 1rem; --board-h: calc(100vh - var(--top) - 1rem - 10px); padding: var(--top) 1rem calc(1rem + 10px); }
 .board-page.has-flags { --top: max(1rem, 4.6vh); }
 .route-stripe { position: absolute; left: 0; right: 0; bottom: 0; height: 10px; background: repeating-linear-gradient(90deg, var(--red) 0 40px, var(--yellow) 40px 80px, var(--blue) 80px 120px); }
