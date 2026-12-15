@@ -1,7 +1,7 @@
 import { clone } from "./clone";
 import { manilaContent as C } from "./content/manila";
 import { netWorth, openingWaiting } from "./engine";
-import type { Creditor, Debt, DebtFor, OutDetail, GameState, OpeningRoll, SeatId, Settings, TradeOffer } from "./types";
+import type { Creditor, Debt, DebtFor, OutDetail, GameState, ClosedOffer, OpeningRoll, SeatId, Settings, TradeOffer } from "./types";
 
 /** What the board and every phone may see. Never contains cash, held cards, offer contents or deck order. */
 export interface PublicView {
@@ -46,7 +46,8 @@ export interface PublicView {
     debt: { creditor: Creditor; amount: number; for: DebtFor; square?: number } | null;
   } | null;
   clocks: { turnRemainingMs: number | null; gameRemainingMs: number | null };
-  openOffer: { from: SeatId; to: SeatId } | null;
+  /** Who has an open offer with whom, oldest first; never what is in it. */
+  openOffers: { from: SeatId; to: SeatId }[];
   winners: SeatId[];
   endReason: GameState["endReason"];
   /** Who closed the game for a new one, if anyone. */
@@ -60,7 +61,10 @@ export interface PrivateView {
   seat: SeatId;
   cash: number;
   releaseCards: { id: string; text: string }[];
-  offer: TradeOffer | null;
+  /** Open offers this seat sent or received, oldest first. */
+  offers: TradeOffer[];
+  /** This seat's offers that closed without a trade, in this turn or the one before, and why. */
+  closedOffers: ClosedOffer[];
 }
 
 const CARD_TEXT: Record<string, string> = Object.fromEntries(
@@ -111,7 +115,7 @@ export function publicView(s: GameState): PublicView {
         }
       : null,
     clocks: { turnRemainingMs: s.clocks.turnRemainingMs, gameRemainingMs: s.clocks.gameRemainingMs },
-    openOffer: s.offer ? { from: s.offer.from, to: s.offer.to } : null,
+    openOffers: s.offers.map((o) => ({ from: o.from, to: o.to })),
     winners: [...s.winners],
     endReason: s.endReason,
     closedBy: s.closedBy ?? null,
@@ -125,12 +129,13 @@ export function publicView(s: GameState): PublicView {
 export function privateView(s: GameState, seat: SeatId): PrivateView | null {
   const p = s.players.find((x) => x.id === seat);
   if (!p) return null;
-  const offer = s.offer && (s.offer.from === seat || s.offer.to === seat) ? clone(s.offer) : null;
+  const mine = (o: { from: SeatId; to: SeatId }) => o.from === seat || o.to === seat;
   return {
     seat,
     cash: p.cash,
     releaseCards: p.releaseCards.map((id) => ({ id, text: CARD_TEXT[id] ?? "" })),
-    offer,
+    offers: clone(s.offers.filter(mine)),
+    closedOffers: clone(s.closedOffers.filter(mine)),
   };
 }
 

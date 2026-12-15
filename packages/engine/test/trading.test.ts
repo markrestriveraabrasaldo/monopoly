@@ -1,10 +1,15 @@
 import { describe, expect, it } from "vitest";
 import { manilaContent as C } from "../src/content/manila";
 import type { Bundle } from "../src/types";
-import { started, types } from "./helpers";
+import { privateView, publicView } from "../src/views";
+import { upgradeState } from "../src/engine";
+import { started, types, type Game } from "./helpers";
 
 const START = C.startingCash;
 const b = (properties: number[] = [], cash = 0, releaseCards: string[] = []): Bundle => ({ properties, cash, releaseCards });
+
+/** The number of the newest open offer. */
+const last = (g: Game) => g.state.offers.at(-1)?.id ?? 0;
 
 function setup() {
   const g = started(3);
@@ -18,10 +23,10 @@ describe("who may trade", () => {
   it("delivers an offer from the current player and to the current player", () => {
     const g = setup();
     g.do("p1", { type: "offer", to: "p2", give: b([1], 100), get: b([7]) });
-    expect(g.state.offer).toMatchObject({ from: "p1", to: "p2" });
-    g.do("p1", { type: "withdrawOffer" });
+    expect(g.state.offers[0]).toMatchObject({ from: "p1", to: "p2" });
+    g.do("p1", { type: "withdrawOffer", offer: last(g) });
     g.do("p2", { type: "offer", to: "p1", give: b([7]), get: b([1]) });
-    expect(g.state.offer).toMatchObject({ from: "p2", to: "p1" });
+    expect(g.state.offers[0]).toMatchObject({ from: "p2", to: "p1" });
   });
 
   it("refuses an offer between two players who are not on turn", () => {
@@ -63,15 +68,73 @@ describe("offer contents", () => {
   it("cannot express promises of future money", () => {
     const g = setup();
     g.do("p1", { type: "offer", to: "p2", give: { ...b([1]), futureRent: 500 } as unknown as Bundle, get: b([7]) });
-    expect(Object.keys(g.state.offer!.give).sort()).toEqual(["cash", "properties", "releaseCards"]);
+    expect(Object.keys(g.state.offers[0]!.give).sort()).toEqual(["cash", "properties", "releaseCards"]);
   });
 });
 
-describe("one open offer at a time", () => {
-  it("refuses a second offer while one is open", () => {
+describe("one open offer per pair", () => {
+  it("lets several players have an offer open with the player on turn", () => {
+    const g = setup();
+    g.do("p2", { type: "offer", to: "p1", give: b([7]), get: b([1]) });
+    g.do("p3", { type: "offer", to: "p1", give: b([12]), get: b([1]) });
+    expect(g.state.offers.map((o) => o.from)).toEqual(["p2", "p3"]);
+    expect(privateView(g.state, "p1")!.offers).toHaveLength(2);
+  });
+
+  it("refuses a second offer between the same two players, in either direction", () => {
     const g = setup();
     g.do("p1", { type: "offer", to: "p2", give: b([1]), get: b([7]) });
-    g.refuse("p3", { type: "offer", to: "p1", give: b([12]), get: b([1]) }, "offer_open");
+    g.refuse("p1", { type: "offer", to: "p2", give: b([1], 5), get: b([7]) }, "offer_open");
+    g.refuse("p2", { type: "offer", to: "p1", give: b([7]), get: b([1]) }, "offer_open");
+    g.do("p3", { type: "offer", to: "p1", give: b([12]), get: b([1]) });
+  });
+
+  it("keeps offers open through an extra roll, and closes all of them when the turn ends", () => {
+    const g = setup();
+    g.do("p2", { type: "offer", to: "p1", give: b([7]), get: b([], 100) });
+    g.do("p3", { type: "offer", to: "p1", give: b([12]), get: b([], 100) });
+    g.roll(2, 2);
+    if (g.state.turn!.pendingBuy !== null) g.do("p1", { type: "decline" });
+    expect(g.state.offers).toHaveLength(2);
+    g.roll(1, 2);
+    if (g.state.turn!.pendingBuy !== null) g.do("p1", { type: "decline" });
+    g.do("p1", { type: "endTurn" });
+    expect(g.state.offers).toEqual([]);
+    expect(privateView(g.state, "p1")!.closedOffers.map((c) => c.why)).toEqual(["turnEnded", "turnEnded"]);
+    expect(privateView(g.state, "p3")!.closedOffers).toMatchObject([{ from: "p3", why: "turnEnded" }]);
+  });
+
+  it("shows a closed offer through the next turn, then forgets it", () => {
+    const g = setup();
+    g.do("p2", { type: "offer", to: "p1", give: b([7]), get: b([1]) });
+    g.do("p1", { type: "declineOffer", offer: last(g) });
+    const end = (who: string, x: number, y: number) => {
+      g.roll(x, y);
+      if (g.state.turn!.pendingBuy !== null) g.do(who, { type: "decline" });
+      g.do(who, { type: "endTurn" });
+    };
+    end("p1", 3, 4);
+    expect(privateView(g.state, "p2")!.closedOffers).toMatchObject([{ why: "declined" }]);
+    end("p2", 1, 2);
+    expect(privateView(g.state, "p2")!.closedOffers).toEqual([]);
+  });
+
+  it("the turn timer closes open offers", () => {
+    const g = setup();
+    g.do("p2", { type: "offer", to: "p1", give: b([7]), get: b([1]) });
+    g.tick((g.state.settings.turnSeconds + 10) * 1000);
+    expect(g.turnPlayer).toBe("p2");
+    expect(g.state.offers).toEqual([]);
+    expect(g.state.closedOffers).toMatchObject([{ why: "turnEnded" }]);
+  });
+
+  it("a player who leaves closes only their own offers", () => {
+    const g = setup();
+    g.do("p2", { type: "offer", to: "p1", give: b([7]), get: b([], 10) });
+    g.do("p3", { type: "offer", to: "p1", give: b([12]), get: b([], 10) });
+    g.do("p2", { type: "leave", confirmed: true });
+    expect(g.state.offers.map((o) => o.from)).toEqual(["p3"]);
+    expect(privateView(g.state, "p1")!.closedOffers).toMatchObject([{ from: "p2", why: "left" }]);
   });
 
   it("cancels the open offer when the turn ends", () => {
@@ -80,15 +143,15 @@ describe("one open offer at a time", () => {
     g.roll(2, 3);
     const ev = g.do("p1", { type: "endTurn" });
     expect(ev).toContainEqual({ type: "offerClosed", from: "p1", to: "p2", outcome: "cancelled" });
-    expect(g.state.offer).toBeNull();
+    expect(g.state.offers).toEqual([]);
   });
 
   it("lets the proposer withdraw", () => {
     const g = setup();
     g.do("p1", { type: "offer", to: "p2", give: b([1]), get: b([7]) });
-    g.refuse("p2", { type: "withdrawOffer" }, "not_party");
-    g.do("p1", { type: "withdrawOffer" });
-    expect(g.state.offer).toBeNull();
+    g.refuse("p2", { type: "withdrawOffer", offer: last(g) }, "not_party");
+    g.do("p1", { type: "withdrawOffer", offer: last(g) });
+    expect(g.state.offers).toEqual([]);
     g.do("p1", { type: "offer", to: "p3", give: b([1]), get: b([12]) });
   });
 });
@@ -98,8 +161,8 @@ describe("responding", () => {
     const g = setup();
     g.p("p1").releaseCards = ["t6"];
     g.do("p1", { type: "offer", to: "p2", give: b([1], 300, ["t6"]), get: b([7]) });
-    g.refuse("p2", { type: "acceptOffer" }, "needs_confirmation");
-    const ev = g.do("p2", { type: "acceptOffer", confirmed: true });
+    g.refuse("p2", { type: "acceptOffer", offer: last(g) }, "needs_confirmation");
+    const ev = g.do("p2", { type: "acceptOffer", offer: last(g), confirmed: true });
     expect(g.prop(1).owner).toBe("p2");
     expect(g.prop(7).owner).toBe("p1");
     expect(g.p("p1").cash).toBe(START - 300);
@@ -109,50 +172,50 @@ describe("responding", () => {
     expect(JSON.stringify(traded)).not.toMatch(/300/);
     // Whether cash was part of the deal is public, never how much.
     expect(traded).toMatchObject({ aGave: { cash: true }, bGave: { cash: false } });
-    expect(g.state.offer).toBeNull();
+    expect(g.state.offers).toEqual([]);
   });
 
   it("announces a trade without cash as having none on either side", () => {
     const g = setup();
     g.do("p1", { type: "offer", to: "p2", give: b([1]), get: b([7]) });
-    const ev = g.do("p2", { type: "acceptOffer", confirmed: true });
+    const ev = g.do("p2", { type: "acceptOffer", offer: last(g), confirmed: true });
     expect(ev.find((e) => e.type === "traded")).toMatchObject({ aGave: { cash: false }, bGave: { cash: false } });
   });
 
   it("closes without exchange on decline", () => {
     const g = setup();
     g.do("p1", { type: "offer", to: "p2", give: b([1]), get: b([7]) });
-    g.do("p2", { type: "declineOffer" });
+    g.do("p2", { type: "declineOffer", offer: last(g) });
     expect(g.prop(1).owner).toBe("p1");
-    expect(g.state.offer).toBeNull();
+    expect(g.state.offers).toEqual([]);
   });
 
   it("replaces the offer with a counter in the opposite direction", () => {
     const g = setup();
     g.do("p1", { type: "offer", to: "p2", give: b([1]), get: b([7]) });
-    const ev = g.do("p2", { type: "counterOffer", give: b([7]), get: b([1], 200) });
+    const ev = g.do("p2", { type: "counterOffer", offer: last(g), give: b([7]), get: b([1], 200) });
     expect(types(ev)).toEqual(["offerClosed", "offerOpened"]);
-    expect(g.state.offer).toMatchObject({ from: "p2", to: "p1", get: { cash: 200 } });
+    expect(g.state.offers[0]).toMatchObject({ from: "p2", to: "p1", get: { cash: 200 } });
   });
 
   it("refuses responses from anyone but the recipient", () => {
     const g = setup();
     g.do("p1", { type: "offer", to: "p2", give: b([1]), get: b([7]) });
-    g.refuse("p3", { type: "acceptOffer", confirmed: true }, "not_party");
-    g.refuse("p3", { type: "declineOffer" }, "not_party");
-    g.refuse("p1", { type: "acceptOffer", confirmed: true }, "not_party");
-    g.refuse("p3", { type: "counterOffer", give: b([12]), get: b([1]) }, "not_party");
+    g.refuse("p3", { type: "acceptOffer", offer: last(g), confirmed: true }, "not_party");
+    g.refuse("p3", { type: "declineOffer", offer: last(g) }, "not_party");
+    g.refuse("p1", { type: "acceptOffer", offer: last(g), confirmed: true }, "not_party");
+    g.refuse("p3", { type: "counterOffer", offer: last(g), give: b([12]), get: b([1]) }, "not_party");
   });
 
   it("fails and closes the offer when items are no longer owned at acceptance", () => {
     const g = setup();
     g.do("p1", { type: "offer", to: "p2", give: b([1], 500), get: b([7]) });
     g.p("p1").cash = 100;
-    const ev = g.do("p2", { type: "acceptOffer", confirmed: true });
+    const ev = g.do("p2", { type: "acceptOffer", offer: last(g), confirmed: true });
     expect(ev).toContainEqual({ type: "offerClosed", from: "p1", to: "p2", outcome: "failed" });
     expect(g.prop(1).owner).toBe("p1");
     expect(g.prop(7).owner).toBe("p2");
-    expect(g.state.offer).toBeNull();
+    expect(g.state.offers).toEqual([]);
   });
 });
 
@@ -161,7 +224,7 @@ describe("mortgaged properties", () => {
     const g = setup();
     g.prop(7).mortgaged = true; // mortgage value 500 -> fee 50
     g.do("p1", { type: "offer", to: "p2", give: b([], 100), get: b([7]) });
-    g.do("p2", { type: "acceptOffer", confirmed: true });
+    g.do("p2", { type: "acceptOffer", offer: last(g), confirmed: true });
     expect(g.prop(7)).toMatchObject({ owner: "p1", mortgaged: true });
     expect(g.p("p1").cash).toBe(START - 100 - 50);
   });
@@ -171,7 +234,7 @@ describe("mortgaged properties", () => {
     g.prop(7).mortgaged = true;
     g.do("p1", { type: "offer", to: "p2", give: b([], 100), get: b([7]) });
     g.p("p1").cash = 120;
-    const ev = g.do("p2", { type: "acceptOffer", confirmed: true });
+    const ev = g.do("p2", { type: "acceptOffer", offer: last(g), confirmed: true });
     expect(types(ev)).toContain("offerClosed");
     expect(g.prop(7).owner).toBe("p2");
     expect(g.p("p1").cash).toBe(120);
@@ -191,17 +254,17 @@ describe("rent money can't be traded away (add-clear-rent-and-ping)", () => {
   it("goes through when the rent is still covered, and the rent is still theirs to pay", () => {
     const g = owing(1500);
     g.do("p1", { type: "offer", to: "p3", give: b([], 200), get: b([12]) });
-    expect(types(g.do("p3", { type: "acceptOffer", confirmed: true }))).toContain("traded");
+    expect(types(g.do("p3", { type: "acceptOffer", offer: last(g), confirmed: true }))).toContain("traded");
     expect(g.p("p1")).toMatchObject({ cash: 1300, debt: { amount: 1200 } });
   });
 
   it("closes as failed when it would leave them short, whoever offered, and tells the other player nothing more", () => {
     const g = owing(1500);
     g.do("p1", { type: "offer", to: "p3", give: b([], 301), get: b([12]) });
-    expect(g.do("p3", { type: "acceptOffer", confirmed: true })).toEqual([failed]);
+    expect(g.do("p3", { type: "acceptOffer", offer: last(g), confirmed: true })).toEqual([failed]);
     expect([g.p("p1").cash, g.prop(12).owner]).toEqual([1500, "p3"]);
     g.do("p3", { type: "offer", to: "p1", give: b([12]), get: b([], 301) });
-    expect(g.do("p1", { type: "acceptOffer", confirmed: true })).toEqual([{ ...failed, from: "p3", to: "p1" }]);
+    expect(g.do("p1", { type: "acceptOffer", offer: last(g), confirmed: true })).toEqual([{ ...failed, from: "p3", to: "p1" }]);
     expect(g.p("p1").cash).toBe(1500);
   });
 
@@ -209,13 +272,147 @@ describe("rent money can't be traded away (add-clear-rent-and-ping)", () => {
     const g = owing(1200);
     g.prop(12).mortgaged = true;
     g.do("p1", { type: "offer", to: "p3", give: b([1]), get: b([12]) });
-    expect(g.do("p3", { type: "acceptOffer", confirmed: true })).toEqual([failed]);
+    expect(g.do("p3", { type: "acceptOffer", offer: last(g), confirmed: true })).toEqual([failed]);
   });
 
   it("a player who is still short trades by the normal rules", () => {
     const g = owing(500);
     g.do("p1", { type: "offer", to: "p3", give: b([], 100), get: b([12]) });
-    expect(types(g.do("p3", { type: "acceptOffer", confirmed: true }))).toContain("traded");
+    expect(types(g.do("p3", { type: "acceptOffer", offer: last(g), confirmed: true }))).toContain("traded");
     expect(g.p("p1")).toMatchObject({ cash: 400, debt: { amount: 1200 } });
+  });
+});
+
+describe("answers name their offer", () => {
+  /** p2 and p3 both have an offer open with p1. */
+  function two() {
+    const g = setup();
+    g.do("p2", { type: "offer", to: "p1", give: b([7]), get: b([], 100) });
+    g.do("p3", { type: "offer", to: "p1", give: b([12]), get: b([], 200) });
+    const [second, third] = g.state.offers.map((o) => o.id) as [number, number];
+    return { g, second, third };
+  }
+  const from = (g: Game) => g.state.offers.map((o) => `${o.from}>${o.to}`);
+
+  it("accepting, declining, countering or withdrawing one leaves the other open", () => {
+    let t = two();
+    t.g.do("p1", { type: "acceptOffer", offer: t.third, confirmed: true });
+    expect([from(t.g), t.g.prop(12).owner, t.g.prop(7).owner]).toEqual([["p2>p1"], "p1", "p2"]);
+    expect(t.g.state.closedOffers).toEqual([]);
+    t = two();
+    t.g.do("p1", { type: "declineOffer", offer: t.second });
+    expect(from(t.g)).toEqual(["p3>p1"]);
+    t = two();
+    t.g.do("p1", { type: "counterOffer", offer: t.second, give: b([1]), get: b([7]) });
+    expect(from(t.g)).toEqual(["p3>p1", "p1>p2"]);
+    expect(t.g.state.closedOffers).toEqual([]);
+    t = two();
+    t.g.do("p2", { type: "withdrawOffer", offer: t.second });
+    expect(from(t.g)).toEqual(["p3>p1"]);
+    t.g.do("p2", { type: "offer", to: "p1", give: b([7]), get: b([], 50) });
+    expect(t.g.state.closedOffers).toEqual([]); // a new offer replaces the note about the old one
+  });
+
+  it("refuses the wrong player, and a number that is closed or never existed", () => {
+    const { g, second, third } = two();
+    g.refuse("p3", { type: "acceptOffer", offer: second, confirmed: true }, "not_party");
+    g.refuse("p3", { type: "withdrawOffer", offer: second }, "not_party");
+    g.do("p2", { type: "withdrawOffer", offer: second });
+    for (const offer of [second, 999, 0, -1, 1.5, undefined as unknown as number]) {
+      g.refuse("p1", { type: "acceptOffer", offer, confirmed: true }, "no_offer");
+      g.refuse("p1", { type: "declineOffer", offer }, "no_offer");
+      g.refuse("p1", { type: "counterOffer", offer, give: b([1]), get: b([12]) }, "no_offer");
+      g.refuse("p3", { type: "withdrawOffer", offer }, "no_offer");
+    }
+    expect(g.state.offers.map((o) => o.id)).toEqual([third]);
+  });
+
+  it("a refused counter leaves the original open", () => {
+    const { g, second } = two();
+    g.refuse("p1", { type: "counterOffer", offer: second, give: b([12]), get: b([7]) }, "offer_invalid");
+    expect(g.state.offers).toHaveLength(2);
+  });
+});
+
+describe("offers that can no longer happen close", () => {
+  const closed = (g: Game) => g.state.closedOffers.map(({ from, why, square, holder }) => ({ from, why, square, holder }));
+
+  it("when the place is traded away, for everyone else who asked for it", () => {
+    const g = setup();
+    g.do("p2", { type: "offer", to: "p1", give: b([], 500), get: b([1]) });
+    g.do("p3", { type: "offer", to: "p1", give: b([12]), get: b([1]) });
+    const ev = g.do("p1", { type: "acceptOffer", offer: g.state.offers[0]!.id, confirmed: true });
+    expect(ev).toContainEqual({ type: "offerClosed", from: "p3", to: "p1", outcome: "closed" });
+    expect(g.state.offers).toEqual([]);
+    expect(closed(g)).toEqual([{ from: "p3", why: "gone", square: 1, holder: "p1" }]);
+  });
+
+  it("when a release card in it was used", () => {
+    const g = setup();
+    g.p("p1").releaseCards = ["t6"];
+    g.p("p1").detention = 0;
+    g.do("p1", { type: "offer", to: "p2", give: b([], 0, ["t6"]), get: b([7]) });
+    g.do("p1", { type: "useReleaseCard" });
+    expect(closed(g)).toEqual([{ from: "p1", why: "gone", square: null, holder: "p1" }]);
+  });
+
+  it("when a place in it is mortgaged or has its mortgage lifted", () => {
+    const g = setup();
+    g.do("p2", { type: "offer", to: "p1", give: b([7]), get: b([1]) });
+    g.do("p1", { type: "mortgage", square: 1, confirmed: true });
+    expect(closed(g)).toEqual([{ from: "p2", why: "mortgaged", square: 1, holder: "p1" }]);
+    g.do("p2", { type: "offer", to: "p1", give: b([7]), get: b([1]) });
+    g.do("p1", { type: "liftMortgage", square: 1 });
+    expect(closed(g)).toEqual([{ from: "p2", why: "lifted", square: 1, holder: "p1" }]);
+  });
+
+  it("when its colour gets a building", () => {
+    const g = setup();
+    g.give("p1", 1, 3, 4);
+    g.do("p2", { type: "offer", to: "p1", give: b([7]), get: b([1]) });
+    g.do("p1", { type: "build", square: 3, confirmed: true });
+    expect(closed(g)).toEqual([{ from: "p2", why: "built", square: 1, holder: "p1" }]);
+  });
+
+  it("never because of cash, and an unrelated offer stays", () => {
+    const g = setup();
+    g.do("p2", { type: "offer", to: "p1", give: b([7]), get: b([], 3000) });
+    g.do("p3", { type: "offer", to: "p1", give: b([12]), get: b([1]) });
+    g.p("p1").cash = 1000;
+    g.do("p1", { type: "acceptOffer", offer: g.state.offers[1]!.id, confirmed: true });
+    expect(g.state.offers).toMatchObject([{ from: "p2", get: { cash: 3000 } }]);
+  });
+});
+
+describe("who sees what", () => {
+  it("contents and reasons reach only the two players; everyone else sees who is trading", () => {
+    const g = setup();
+    g.do("p2", { type: "offer", to: "p1", give: b([], 1234), get: b([1]) });
+    g.do("p3", { type: "offer", to: "p1", give: b([], 2345), get: b([1]) });
+    expect(publicView(g.state).openOffers).toEqual([{ from: "p2", to: "p1" }, { from: "p3", to: "p1" }]);
+    expect(JSON.stringify(publicView(g.state))).not.toMatch(/1234|2345/);
+    expect(JSON.stringify(privateView(g.state, "p2"))).not.toContain("2345");
+    expect(JSON.stringify(privateView(g.state, "p3"))).not.toContain("1234");
+    const ev = g.do("p1", { type: "acceptOffer", offer: g.state.offers[0]!.id, confirmed: true });
+    expect(JSON.stringify([ev, publicView(g.state), privateView(g.state, "p2")])).not.toMatch(/gone|2345/);
+    expect(privateView(g.state, "p3")!.closedOffers).toMatchObject([{ why: "gone", square: 1 }]);
+  });
+});
+
+describe("saved games with one open offer", () => {
+  it("keeps the offer as a list of one, with its mortgaged places", () => {
+    const g = setup();
+    g.prop(7).mortgaged = true;
+    g.do("p1", { type: "offer", to: "p2", give: b([1]), get: b([7]) });
+    const old = JSON.parse(JSON.stringify(g.state));
+    const { mortgaged: _m, ...offer } = old.offers[0];
+    delete old.offers;
+    delete old.closedOffers;
+    const s = upgradeState({ ...old, offer });
+    expect(s.offers).toEqual(g.state.offers);
+    expect(s.offers[0]!.mortgaged).toEqual([7]);
+    expect(s.closedOffers).toEqual([]);
+    expect("offer" in s).toBe(false);
+    expect(upgradeState({ ...JSON.parse(JSON.stringify(old)), offer: null }).offers).toEqual([]);
   });
 });

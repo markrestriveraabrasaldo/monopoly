@@ -173,6 +173,10 @@ describe("what the topics say is what the game does (1.2)", () => {
     expect(refused(s, { type: "offer", to: "s3", give, get }, "s2")).toBe("not_your_turn");
     const open = play(s, { type: "offer", to: "s1", give, get }, [1, 2], "s2");
     expect(refused(open, { type: "offer", to: "s2", give, get })).toBe("offer_open");
+    // Another player's offer can be open at the same time, and all of them go when the turn ends.
+    expect(play(open, { type: "offer", to: "s1", give, get }, [1, 2], "s3").offers).toHaveLength(2);
+    expect(words(topic("trade"), "en")).toContain("Different players can have offers open at the same time. The player on turn chooses. Unanswered offers are gone when the turn ends.");
+    expect(words(topic("trade"), "tl")).toContain("Isang offer bawat player");
   });
 
   it("wealth: cash, full price, half when mortgaged, full cost of houses", () => {

@@ -88,13 +88,13 @@ describe("history and trade privacy (10.3)", () => {
     expect((await ana!.client.act({ type: "offer", to: ben!.seat, give: { properties: [7], cash: 0, releaseCards: [] }, get: { properties: [], cash: 777, releaseCards: [] } })).ok).toBe(true);
     await settle();
     const benState = await ben!.client.latestState();
-    expect(benState.private!.offer).toMatchObject({ from: ana!.seat, get: { cash: 777 } });
+    expect(benState.private!.offers).toMatchObject([{ from: ana!.seat, get: { cash: 777 } }]);
     const carlaState = await carla!.client.latestState();
-    expect(carlaState.private!.offer).toBeNull();
+    expect(carlaState.private!.offers).toEqual([]);
     expect(JSON.stringify(carla!.client.msgs)).not.toContain("777");
     expect(JSON.stringify(b.msgs)).not.toContain("777");
 
-    expect((await ben!.client.act({ type: "acceptOffer", confirmed: true })).ok).toBe(true);
+    expect((await ben!.client.act({ type: "acceptOffer", offer: 1, confirmed: true })).ok).toBe(true);
     await settle();
     const boardMsgs = JSON.stringify(b.msgs);
     expect(boardMsgs).toContain('"type":"traded"');
@@ -122,7 +122,37 @@ describe("history and trade privacy (10.3)", () => {
     const { players } = await startedRoom(3);
     const [ana, ben, carla] = players;
     await ana!.client.act({ type: "offer", to: ben!.seat, give: { properties: [], cash: 10, releaseCards: [] }, get: { properties: [], cash: 0, releaseCards: [] } });
-    expect(await carla!.client.act({ type: "acceptOffer", confirmed: true })).toMatchObject({ ok: false, reason: "not_party" });
+    expect(await carla!.client.act({ type: "acceptOffer", offer: 1, confirmed: true })).toMatchObject({ ok: false, reason: "not_party" });
+  });
+
+  it("two offers at once: each sender sees only their own, and the closing reason reaches only its two players", async () => {
+    const { room, players } = await startedRoom(3);
+    const [ana, ben, carla] = players;
+    const b = await board(room);
+    const offer = (cash: number) => ({ type: "offer" as const, to: ana!.seat, give: { properties: [], cash, releaseCards: [] }, get: { properties: [], cash: 0, releaseCards: [] } });
+    expect((await ben!.client.act(offer(1111))).ok).toBe(true);
+    expect((await carla!.client.act(offer(2222))).ok).toBe(true);
+    await settle();
+    expect((await ana!.client.latestState()).private!.offers.map((o) => o.give.cash)).toEqual([1111, 2222]);
+    expect((await b.latestState()).public.openOffers).toHaveLength(2);
+    expect((await ana!.client.act({ type: "declineOffer", offer: 1 })).ok).toBe(true);
+    expect(await ana!.client.act({ type: "acceptOffer", offer: 1, confirmed: true })).toMatchObject({ ok: false, reason: "no_offer" });
+    await settle();
+    expect((await ben!.client.latestState()).private!.closedOffers).toMatchObject([{ why: "declined" }]);
+    expect((await carla!.client.latestState()).private!.closedOffers).toEqual([]);
+    expect(JSON.stringify(ben!.client.msgs)).not.toContain("2222");
+    expect(JSON.stringify(carla!.client.msgs)).not.toContain("1111");
+    expect(JSON.stringify(b.msgs)).not.toMatch(/1111|2222|closedOffers/);
+  });
+
+  it("refuses an answer with no offer number, or one that is not a whole number above zero", async () => {
+    const { players } = await startedRoom(2);
+    const c = players[0]!.client;
+    for (const offer of [undefined, null, 0, -1, 1.5, "1"]) {
+      c.clear();
+      c.send({ t: "act", id: 1, action: { type: "declineOffer", offer } } as never);
+      expect((await c.next("error")).reason).toBe("bad_message");
+    }
   });
 
   it("never puts secrets or codes into the history", async () => {

@@ -57,10 +57,10 @@ describe("trades (11.4)", () => {
         <Trade pub={f.pub()} priv={f.priv("s2")} act={act} />
       </ConfirmProvider>,
     );
-    expect(screen.getByLabelText("Incoming offer").textContent).toContain("Ana offers you Sampaloc for ₱1,500.");
+    expect(screen.getByRole("group", { name: "Offer from Ana" }).textContent).toContain("Ana offersYou getSampalocYou give₱1,500");
     fireEvent.click(btn("Accept"));
     fireEvent.click(screen.getAllByRole("button", { name: "Accept" }).at(-1)!);
-    await waitFor(() => expect(act).toHaveBeenCalledWith({ type: "acceptOffer", confirmed: true }));
+    await waitFor(() => expect(act).toHaveBeenCalledWith({ type: "acceptOffer", offer: 1, confirmed: true }));
   });
 
   it("does not show the offer to anyone else", () => {
@@ -70,9 +70,9 @@ describe("trades (11.4)", () => {
         <Trade pub={f.pub()} priv={f.priv("s3")} act={fakeAct()} />
       </ConfirmProvider>,
     );
-    expect(screen.queryByLabelText("Incoming offer")).toBeNull();
+    expect(screen.queryByLabelText("Offer from Ana")).toBeNull();
     expect(document.body.textContent).not.toContain("1,500");
-    expect(screen.getByText("Another trade is open. Wait for it to finish.")).toBeTruthy();
+    expect(btn("Trade with Ana")).toBeTruthy(); // someone else's open offer does not stop this player
   });
 
   it("lets the sender withdraw", () => {
@@ -84,7 +84,7 @@ describe("trades (11.4)", () => {
       </ConfirmProvider>,
     );
     fireEvent.click(btn("Withdraw offer"));
-    expect(act).toHaveBeenCalledWith({ type: "withdrawOffer" });
+    expect(act).toHaveBeenCalledWith({ type: "withdrawOffer", offer: 1 });
   });
 
   it("builds and sends a new offer and a counter-offer", async () => {
@@ -124,6 +124,7 @@ describe("trades (11.4)", () => {
     await waitFor(() =>
       expect(act2).toHaveBeenCalledWith({
         type: "counterOffer",
+        offer: 1,
         give: { properties: [1], cash: 100, releaseCards: [] },
         get: { properties: [7], cash: 0, releaseCards: [] },
       }),

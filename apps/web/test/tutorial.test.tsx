@@ -89,7 +89,7 @@ describe("the script (add-voice-tutorial 2.1)", () => {
     const { container } = render(<TutorialBoard t={stepOf("trade-2")} sound={false} onStep={() => {}} />);
     expect(container.querySelector(".dp-screen")?.hasAttribute("inert")).toBe(true);
     expect(container.querySelector(".dp-screen .phone-top")?.textContent).toContain("Nena");
-    expect(container.querySelector('[aria-label="Incoming offer"]')).not.toBeNull();
+    expect(container.querySelector('[aria-label="Offer from Lito"]')).not.toBeNull();
   });
 
   it("the ping line shows the example player's ping, and it stays while the voice explains it", () => {

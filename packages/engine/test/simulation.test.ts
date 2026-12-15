@@ -65,8 +65,12 @@ function candidateActions(s: GameState, rnd: () => number): { actor: string; act
     const theirs = Object.entries(s.properties).filter(([, v]) => v.owner === other.id).map(([k]) => Number(k));
     out.push({ actor: me, action: { type: "offer", to: other.id, give: { properties: mine.slice(0, 1), cash: Math.floor(rnd() * 500), releaseCards: [] }, get: { properties: theirs.slice(0, 1), cash: 0, releaseCards: [] } } });
   }
-  if (s.offer) {
-    out.push({ actor: s.offer.to, action: { type: rnd() < 0.5 ? "acceptOffer" : "declineOffer", confirmed: true } as Action });
+  if (other && rnd() < 0.1) {
+    const theirs = Object.entries(s.properties).filter(([, v]) => v.owner === other.id).map(([k]) => Number(k));
+    out.push({ actor: other.id, action: { type: "offer", to: me, give: { properties: theirs.slice(0, 1), cash: 0, releaseCards: [] }, get: { properties: mine.slice(0, 1), cash: 0, releaseCards: [] } } });
+  }
+  for (const o of s.offers) {
+    if (rnd() < 0.5) out.push({ actor: o.to, action: { type: rnd() < 0.5 ? "acceptOffer" : "declineOffer", offer: o.id, confirmed: true } as Action });
   }
   return out;
 }
@@ -103,6 +107,13 @@ function simulate(players: number, seed: number, timeLimitMinutes: number) {
       lastTurn = s.turn;
     }
     checkInvariants(s);
+    // Every open offer is with the player on turn, one per pair, and lists only what each side still has.
+    expect(new Set(s.offers.map((o) => [o.from, o.to].sort().join())).size).toBe(s.offers.length);
+    for (const o of s.offers) {
+      expect([o.from, o.to]).toContain(s.turn?.player);
+      for (const i of o.give.properties) expect(s.properties[i]!.owner).toBe(o.from);
+      for (const i of o.get.properties) expect(s.properties[i]!.owner).toBe(o.to);
+    }
   }
   return { s, actions, turns };
 }

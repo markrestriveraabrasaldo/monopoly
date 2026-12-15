@@ -31,7 +31,9 @@ export function nextStep(pub: PublicView, seat: SeatId, releaseCards = 0): strin
   if (!me.inGame) return "You're out of this game. You can keep watching the board.";
   if (pub.paused) return "The host paused the game. Wait for them to resume it.";
   const name = nameOf(pub);
-  if (pub.openOffer?.to === seat) return `${name(pub.openOffer.from)} sent you a trade offer. Answer it in Trade.`;
+  // On their own turn the usual next step stays; the offer notice says the rest.
+  const incoming = pub.turn?.player === seat ? undefined : pub.openOffers.find((o) => o.to === seat);
+  if (incoming) return `${name(incoming.from)} sent you a trade offer. Answer it in Trade.`;
   const t = pub.turn;
   if (!t) return null;
   if (me.debt && t.player !== seat)

@@ -95,9 +95,9 @@ describe("trade card (5.3)", () => {
     f.state.properties[1] = { owner: "s1", level: 0, mortgaged: false };
     f.state.properties[6] = { owner: "s2", level: 0, mortgaged };
     f.do("s1", { type: "offer", to: "s2", give: { properties: [1], cash: 500, releaseCards: [] }, get: { properties: [6], cash: 0, releaseCards: [] } });
-    const offer = f.priv("s1").offer!;
+    const offer = f.priv("s1").offers;
     const before = f.pub();
-    f.do("s2", { type: "acceptOffer", confirmed: true });
+    f.do("s2", { type: "acceptOffer", offer: 1, confirmed: true });
     return { f, offer, before };
   }
 
@@ -119,9 +119,9 @@ describe("trade card (5.3)", () => {
     g.state.properties[1] = { owner: "s1", level: 0, mortgaged: true };
     g.state.properties[6] = { owner: "s2", level: 0, mortgaged: false };
     g.do("s1", { type: "offer", to: "s2", give: { properties: [1], cash: 0, releaseCards: [] }, get: { properties: [6], cash: 0, releaseCards: [] } });
-    const o = g.priv("s2").offer!;
+    const o = g.priv("s2").offers;
     const b = g.pub();
-    g.do("s2", { type: "acceptOffer", confirmed: true });
+    g.do("s2", { type: "acceptOffer", offer: 1, confirmed: true });
     const m = momentFor(g.events, g.pub(), "s2", o, b)!;
     expect(m.kind === "traded" && m.fee).toEqual({ amount: expect.any(Number), squares: [1] });
     render(<PhoneMomentCard moment={m} onClose={() => {}} />);
@@ -130,7 +130,7 @@ describe("trade card (5.3)", () => {
 
   it("everyone else gets a short note with + cash and no amount", () => {
     const { f, before } = tradeWithCash();
-    const m = momentFor(f.events, f.pub(), "s3", null, before)!;
+    const m = momentFor(f.events, f.pub(), "s3", [], before)!;
     expect(m.kind).toBe("tradeNote");
     render(<PhoneMomentCard moment={m} onClose={() => {}} />);
     const text = screen.getByRole("status").textContent!;
@@ -148,7 +148,7 @@ describe("creditor's phone (5.4)", () => {
     f.do("s1", { type: "roll" }, dice(3, 4));
     const before = f.pub();
     f.do("s1", { type: "declareBankruptcy", confirmed: true });
-    const m = momentFor(f.events, f.pub(), "s2", null, before)!;
+    const m = momentFor(f.events, f.pub(), "s2", [], before)!;
     expect(m.kind).toBe("received");
     render(<PhoneMomentCard moment={m} onClose={() => {}} />);
     expect(screen.getByText(/Ana went bankrupt owing you, so you received Ermita and Ana's cash\. You paid the bank ₱80/)).toBeTruthy();
@@ -156,6 +156,6 @@ describe("creditor's phone (5.4)", () => {
 
   it("nobody else gets the card", () => {
     const f = bankrupt(3);
-    expect(momentFor(f.events, f.pub(), "s3", null, null)).toBeNull();
+    expect(momentFor(f.events, f.pub(), "s3", [], null)).toBeNull();
   });
 });

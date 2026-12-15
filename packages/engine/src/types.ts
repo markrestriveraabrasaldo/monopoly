@@ -103,6 +103,26 @@ export interface TradeOffer {
   to: SeatId;
   give: Bundle;
   get: Bundle;
+  /** Which of its properties were mortgaged when it was sent: a change to one closes the offer. */
+  mortgaged: number[];
+}
+
+/** Why an offer closed without a trade. Only its two players ever get this. */
+export type OfferEnd = "declined" | "withdrawn" | "turnEnded" | "left" | "failed" | "gone" | "mortgaged" | "lifted" | "built";
+
+export interface ClosedOffer {
+  id: number;
+  from: SeatId;
+  to: SeatId;
+  give: Bundle;
+  get: Bundle;
+  why: OfferEnd;
+  /** The property behind "gone", "mortgaged", "lifted" or "built"; null when a release card is gone. */
+  square: number | null;
+  /** Who had that property or card in the offer. */
+  holder: SeatId | null;
+  /** True once the turn it closed in is over; it is dropped when the next turn ends. */
+  old: boolean;
 }
 
 export interface Clocks {
@@ -129,7 +149,10 @@ export interface GameState {
   turn: TurnState | null;
   paused: boolean;
   finalTurn: boolean;
-  offer: TradeOffer | null;
+  /** Open offers, oldest first. One of the two players is always on turn, and each pair has at most one. */
+  offers: TradeOffer[];
+  /** Offers that closed in this turn or the one before. */
+  closedOffers: ClosedOffer[];
   nextOfferId: number;
   clocks: Clocks;
   winners: SeatId[];
@@ -162,10 +185,10 @@ export type Action =
   | { type: "liftMortgage"; square: number }
   // trade
   | { type: "offer"; to: SeatId; give: Bundle; get: Bundle }
-  | { type: "acceptOffer"; confirmed?: boolean }
-  | { type: "declineOffer" }
-  | { type: "counterOffer"; give: Bundle; get: Bundle }
-  | { type: "withdrawOffer" }
+  | { type: "acceptOffer"; offer: number; confirmed?: boolean }
+  | { type: "declineOffer"; offer: number }
+  | { type: "counterOffer"; offer: number; give: Bundle; get: Bundle }
+  | { type: "withdrawOffer"; offer: number }
   // end
   /** Pays rent the player could not afford on landing, once they have raised enough. */
   | { type: "payDebt" }
@@ -225,7 +248,7 @@ export type GameEvent =
   | { type: "mortgaged"; player: SeatId; square: number }
   | { type: "unmortgaged"; player: SeatId; square: number }
   | { type: "offerOpened"; from: SeatId; to: SeatId }
-  | { type: "offerClosed"; from: SeatId; to: SeatId; outcome: "declined" | "withdrawn" | "cancelled" | "countered" | "failed" }
+  | { type: "offerClosed"; from: SeatId; to: SeatId; outcome: "declined" | "withdrawn" | "cancelled" | "countered" | "failed" | "closed" }
   | { type: "traded"; a: SeatId; b: SeatId; aGave: { properties: number[]; releaseCards: number; cash: boolean }; bGave: { properties: number[]; releaseCards: number; cash: boolean } }
   | { type: "autoPlayed"; player: SeatId; by: "timer" | "host" }
   | { type: "waiting"; player: SeatId }

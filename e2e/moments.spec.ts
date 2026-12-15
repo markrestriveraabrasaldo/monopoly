@@ -58,7 +58,7 @@ test("a trade shows the KASUNDUAN plate without the cash amount and is over with
   await a.getByLabel("Make an offer").getByLabel("LRT-1 Carriedo").check();
   await a.getByRole("button", { name: "Send offer" }).click();
   await tab(b, /Trade/).click();
-  await b.getByLabel("Incoming offer").getByRole("button", { name: "Accept" }).click();
+  await b.getByRole("group", { name: `Offer from ${A}` }).getByRole("button", { name: "Accept" }).click();
   await b.getByRole("dialog").getByRole("button", { name: "Accept" }).click();
   await expect(g.board.locator("[data-moment='trade']")).toBeVisible({ timeout: 3_000 });
   await expect(g.board.locator("[data-moment='trade']")).toContainText(`${A} gave Tondo + cash · ${B} gave LRT-1 Carriedo`);

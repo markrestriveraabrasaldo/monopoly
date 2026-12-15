@@ -23,6 +23,8 @@ import { TutorialCard } from "./TutorialCard";
 import { Trade } from "./Trade";
 import { PropertyCard } from "./PropertyCard";
 import type { Tab } from "./types";
+import { OfferNotice, useOfferArrivals } from "./OfferNotice";
+import { TurnSign } from "./TurnSign";
 import { useTurnPulse } from "./useTurnPulse";
 import { Icon } from "../components/Icon";
 
@@ -68,8 +70,6 @@ export function PhoneApp({ roomId, joinSecret, moveCode }: { roomId: string; joi
   const turnMs = useCountdown(pub?.clocks.turnRemainingMs ?? null, receivedAt, pub ? turnTimerRunning(pub) : false);
   const gameMs = useCountdown(pub?.clocks.gameRemainingMs ?? null, receivedAt, pub ? gameClockRunning(pub) : false);
   const reduce = useReducedMotion();
-  const myTurn = !!pub && !!priv && pub.phase === "playing" && pub.turn?.player === priv.seat;
-  const pulse = useTurnPulse(myTurn, reduce);
   const [moment, closeMoment] = usePhoneMoment(room.snap);
   // Confetti on the result screen only for a phone that saw the game end live, not one opened afterwards.
   const phase = pub?.phase;
@@ -86,6 +86,11 @@ export function PhoneApp({ roomId, joinSecret, moveCode }: { roomId: string; joi
     setWasOpening(inOpening);
     setShowOrder(!inOpening && pub?.phase === "playing");
   }
+
+  // The first turn starts for its player once the turn order has been shown.
+  const myTurn = pub && priv ? pub.phase === "playing" && pub.turn?.player === priv.seat && !inOpening && !showOrder : null;
+  const { pulse, sign } = useTurnPulse(myTurn, reduce);
+  const { arrivals, shield } = useOfferArrivals(priv, sign);
 
   if (!hello) return <Message text="Scan the QR code on the board to join." />;
   if (room.fatal) return <Message text={reasonText(room.fatal)} />;
@@ -138,6 +143,7 @@ export function PhoneApp({ roomId, joinSecret, moveCode }: { roomId: string; joi
   }
 
   const me = pub.players.find((p) => p.id === priv.seat);
+  const waiting = priv.offers.filter((o) => o.to === priv.seat).length;
   const props = { pub, priv, act, point: room.conn.point.bind(room.conn), openCard: setCard, goTo: setTab };
   // The result and going-out screens fill the phone, with nothing above them.
   const fullScreen = (pub.phase === "ended" && pub.endReason !== "newGame") || (pub.phase === "playing" && !!me && !me.inGame);
@@ -178,6 +184,7 @@ export function PhoneApp({ roomId, joinSecret, moveCode }: { roomId: string; joi
           <OpeningRoll {...props} onDone={() => setShowOrder(false)} />
         ) : (
           <>
+            {tab !== "trade" && !sign && <OfferNotice pub={pub} priv={priv} arrivals={arrivals} reduce={reduce} onOpen={() => setTab("trade")} />}
             {tab === "hand" && <Hand {...props} />}
             {tab === "manage" && <Manage {...props} />}
             {tab === "trade" && <Trade {...props} />}
@@ -198,10 +205,18 @@ export function PhoneApp({ roomId, joinSecret, moveCode }: { roomId: string; joi
             <nav className="tabs" aria-label="Phone sections">
               {PHONE_TABS.map(([id, label]) => (
                 <button key={id} type="button" aria-current={tab === id} onClick={() => setTab(id)}>
-                  {id === "trade" && priv.offer?.to === priv.seat ? `${label} •` : label}
+                  {label}
+                  {id === "trade" && waiting > 0 && (
+                    <>
+                      {" "}
+                      <span className="tab-count" aria-label={`${waiting} waiting`}>{waiting}</span>
+                    </>
+                  )}
                 </button>
               ))}
             </nav>
+            {sign && me && <TurnSign token={me.token} reduce={reduce} />}
+            {shield && tab !== "trade" && <div className="tap-shield" aria-hidden="true" />}
             {card !== null && <PropertyCard index={card} {...props} onClose={closeCard} />}
           </>
         )}
