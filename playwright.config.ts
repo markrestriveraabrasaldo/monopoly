@@ -14,7 +14,8 @@ export default defineConfig({
   webServer: {
     // TEST_HOOKS turns on the local-only clock and dice hooks; it is never set in a deployed environment.
     // --persist-to keeps test rooms apart from `pnpm dev` rooms, so a test run never touches a game being played.
-    command: `pnpm --filter @mte/web build && pnpm --filter @mte/server exec wrangler dev --port ${PORT} --var TEST_HOOKS:1 --persist-to .wrangler/e2e-state`,
+    // Each run starts with that folder empty: rooms left by earlier runs wake up again and slow the server until tests fail.
+    command: `rm -rf apps/server/.wrangler/e2e-state && pnpm --filter @mte/web build && pnpm --filter @mte/server exec wrangler dev --port ${PORT} --var TEST_HOOKS:1 --persist-to .wrangler/e2e-state`,
     url: `http://localhost:${PORT}/api/health`,
     reuseExistingServer: false,
     timeout: 180_000,

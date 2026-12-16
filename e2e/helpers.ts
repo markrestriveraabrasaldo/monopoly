@@ -68,10 +68,14 @@ export async function startGame(host: Page, ...others: Page[]): Promise<void> {
     await host.waitForTimeout(1500);
   }
   for (const p of all) await expect(p.getByLabel("Roll for the first turn")).toHaveCount(0);
-  // Each phone then shows the turn order until the player taps Let's play.
+  // Each phone then shows the turn order until the player taps Let's play, or for a few seconds. With many phones the last
+  // ones may have gone on to the game by themselves before their turn here comes.
   for (const p of all) {
-    await expect(p.getByRole("region", { name: "Turn order" })).toBeVisible();
-    await p.getByRole("button", { name: "Let's play" }).click();
+    const order = p.getByRole("region", { name: "Turn order" });
+    if (p === host) await expect(order).toBeVisible();
+    await order.getByRole("button", { name: "Let's play" }).click({ timeout: 1_000 }).catch(() => {});
+    await expect(order).toHaveCount(0);
+    await expect(p.getByRole("region", { name: "Your hand" })).toBeVisible();
   }
 }
 
