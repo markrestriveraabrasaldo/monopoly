@@ -165,6 +165,7 @@ describe("the narrator (3.2, 3.3)", () => {
       state: "running",
       currentTime: 10,
       destination: {},
+      createGain: () => ({ gain: { setValueAtTime: vi.fn() }, connect: vi.fn() }),
       resume: vi.fn(() => Promise.resolve()),
       decodeAudioData: vi.fn(() => Promise.resolve({ duration: 5 })),
       createBufferSource: () => {

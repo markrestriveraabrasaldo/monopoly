@@ -2,11 +2,13 @@ import { Die } from "../components/Die";
 import { Buildings } from "../components/Buildings";
 import { FullscreenButton } from "../components/FullscreenButton";
 import { useConfirm } from "../components/ConfirmDialog";
+import { fromLevel, shownLevel, Volume } from "../components/Volume";
+import { setEffectsLevel } from "../sound/volume";
 import { NewGameButton } from "../components/NewGameButton";
 import { BoardMusic, forgetPlace } from "./BoardMusic";
 import { startNewGame } from "../lib/newGame";
 import { beforeFirstRoll, boardHint, openingOrder, ordinal } from "../lib/explain";
-import { manilaContent as C, type InvitedPlayer, type PublicView } from "@mte/engine";
+import { manilaContent as C, NORMAL_LEVEL, type InvitedPlayer, type PublicView } from "@mte/engine";
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { Drawn, SquareArt, TokenArt } from "../art";
 import { sleepyTv } from "../art/moments";
@@ -64,6 +66,10 @@ export function BoardApp({ roomId, boardSecret, joinSecret, origin = location.or
   const [videoPlays, setVideoPlays] = useState(false);
   const youtube = !!room.music?.on && !!room.music.playlist;
   useEffect(() => {
+    setEffectsLevel(room.soundLevel);
+    return () => setEffectsLevel(NORMAL_LEVEL);
+  }, [room.soundLevel]);
+  useEffect(() => {
     if (room.music && !room.music.playlist) forgetPlace();
   }, [room.music]);
   useKeepAwake(!!latestPub && !room.fatal, youtube ? (videoPlays ? "playing" : "waiting") : "none", room.snap?.events.length ? room.snap : room.tutorial);
@@ -116,12 +122,13 @@ export function BoardApp({ roomId, boardSecret, joinSecret, origin = location.or
     );
 
   const link = joinSecret ? joinLink(origin, roomId, joinSecret) : null;
-  const music = room.music ?? { on: true, playlist: null, song: undefined };
+  const music: NonNullable<typeof room.music> = room.music ?? { on: true, playlist: null, song: undefined, level: undefined };
   const musicCard = (
     <BoardMusic
       on={music.on}
       playlist={music.playlist}
       song={music.song}
+      level={music.level}
       command={room.musicCommand}
       onReport={(np) => {
         setVideoPlays(np.playing);
@@ -164,8 +171,8 @@ export function BoardApp({ roomId, boardSecret, joinSecret, origin = location.or
   const gameFlags = anim.level === "full" && pub.phase === "playing";
   const controls = (
     <BoardControls
-      sound={room.sound !== false}
-      onSound={(on) => room.conn?.send({ t: "sound", on })}
+      sound={shownLevel({ on: room.sound !== false, level: room.soundLevel })}
+      onSound={(n) => room.conn?.send({ t: "sound", ...fromLevel(n) })}
       level={anim.level}
       onLevel={(l) => {
         anim.setLevel(l);
@@ -176,8 +183,8 @@ export function BoardApp({ roomId, boardSecret, joinSecret, origin = location.or
       host={latestPub.players.find((p) => p.id === latestPub.host) ?? null}
       onSamePlayers={() => room.conn?.send({ t: "askRematch" })}
       onNewGame={() => room.conn?.send({ t: "closeForNewGame" })}
-      music={music.on}
-      onMusic={setMusic}
+      music={shownLevel(music)}
+      onMusic={(n) => room.conn?.send({ t: "music", ...fromLevel(n) })}
       onScreenCheck={() => setChecking(true)}
     />
   );
@@ -234,8 +241,9 @@ export function BoardApp({ roomId, boardSecret, joinSecret, origin = location.or
 }
 
 export function BoardControls(props: {
-  sound: boolean;
-  onSound: (on: boolean) => void;
+  /** Levels: 0 is off. */
+  sound: number;
+  onSound: (level: number) => void;
   level: MotionLevel;
   onLevel: (l: MotionLevel) => void;
   soundBlocked: boolean;
@@ -243,8 +251,8 @@ export function BoardControls(props: {
   onNewGame?: () => void;
   host?: { nickname: string; connected: boolean } | null;
   onSamePlayers?: () => void;
-  music?: boolean;
-  onMusic?: (on: boolean) => void;
+  music?: number;
+  onMusic?: (level: number) => void;
   onScreenCheck?: () => void;
 }) {
   // Everything but the sound prompt sits behind one Settings button, so the sidebar stays calm.
@@ -276,16 +284,12 @@ export function BoardControls(props: {
       {open && (
         <div className="settings-pop" role="group" aria-label="Board settings">
           <div className="settings-grid">
-            <span className="settings-label">Sound effects</span>
-            <button type="button" aria-pressed={props.sound} onClick={() => props.onSound(!props.sound)}>
-              {props.sound ? "Sound on" : "Sound off"}
-            </button>
+            <span className="settings-label">Game sounds</span>
+            <Volume label="Game sounds volume" level={props.sound} onChange={props.onSound} />
             {props.onMusic && (
               <>
                 <span className="settings-label">Music</span>
-                <button type="button" aria-pressed={props.music} onClick={() => props.onMusic!(!props.music)}>
-                  {props.music ? "Music on" : "Music off"}
-                </button>
+                <Volume label="Music volume" level={props.music ?? 0} onChange={props.onMusic} />
               </>
             )}
             <span className="settings-label">Motion</span>

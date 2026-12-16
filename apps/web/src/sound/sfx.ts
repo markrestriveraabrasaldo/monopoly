@@ -1,6 +1,7 @@
 import type { GameEvent } from "@mte/engine";
 import type { Step } from "../anim/plan";
 import { sharedAudio, type AudioLike } from "./audio";
+import { effectsOut } from "./volume";
 
 /**
  * Sound effects for the board screen, generated in the browser with the Web Audio API.
@@ -173,7 +174,7 @@ function tone(a: AudioLike, t: number, freq: number, dur: number, opts: ToneOpts
   g.gain.exponentialRampToValueAtTime(opts.gain ?? 0.15, t + (opts.attack ?? 0.008));
   g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
   osc.connect(g);
-  g.connect(a.destination);
+  g.connect(effectsOut(a));
   osc.start(t);
   osc.stop(t + dur + 0.02);
 }
@@ -198,7 +199,7 @@ function noise(a: AudioLike, t: number, dur: number, opts: { gain?: number; filt
   g.gain.setValueAtTime(opts.gain ?? 0.25, t);
   src.connect(f);
   f.connect(g);
-  g.connect(a.destination);
+  g.connect(effectsOut(a));
   src.start(t);
   src.stop(t + dur + 0.02);
 }

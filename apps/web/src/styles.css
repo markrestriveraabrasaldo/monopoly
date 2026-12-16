@@ -625,14 +625,28 @@ p.setting-hint { margin: 0.2rem 0 0.5rem; }
 .setting-control { flex: none; display: flex; justify-content: flex-end; }
 .setting-control > button { white-space: nowrap; }
 /* The on/off switch. */
-.toggle { display: inline-flex; align-items: center; gap: 0.45rem; padding: 0.3rem 0.55rem 0.3rem 0.35rem; min-height: 44px; box-shadow: 0 3px 0 var(--ink); }
-.toggle-track { position: relative; width: 2.6rem; height: 1.5rem; border-radius: 999px; background: #d9ccb6; border: 2px solid var(--ink); transition: background-color 160ms; }
-.toggle-knob { position: absolute; top: 1px; left: 1px; width: 1.15rem; height: 1.15rem; border-radius: 50%; background: #fff; border: 2px solid var(--ink); transition: transform 160ms ease-out; }
-.toggle.on .toggle-track { background: var(--green, #3a9a5b); }
-.toggle.on .toggle-knob { transform: translateX(1.1rem); }
-.toggle-text { min-width: 1.8rem; text-align: left; font-size: 0.9rem; }
-@media (prefers-reduced-motion: reduce) { .toggle-track, .toggle-knob { transition: none; } }
 /* Three choices in one pill. */
+/* Volume: quieter, ten bars that grow, louder. */
+.volume { display: inline-flex; align-items: center; gap: 0.5rem; }
+.volume button { flex: none; width: 44px; padding: 0; font-family: var(--display); font-weight: 400; font-size: 1.3rem; line-height: 1; }
+.volume-bars { flex: 1; display: flex; align-items: flex-end; gap: 3px; min-width: 5.6rem; height: 44px; padding: 7px 0; cursor: pointer; touch-action: none; }
+.volume-bars i { flex: 1; min-width: 5px; border: 2px solid var(--ink); border-radius: 3px; background: #e6dac3; height: calc(34% + var(--i, 0) * 7.3%); }
+.volume-bars i.on { background: var(--yellow); }
+.volume-now { flex: none; min-width: 1.9rem; text-align: center; font-weight: 800; font-variant-numeric: tabular-nums; }
+.settings-grid .volume { gap: 0.8rem; }
+.settings-grid .volume button { justify-self: auto; }
+.setting-row.wide { flex-direction: column; align-items: stretch; gap: 0.45rem; }
+.setting-row.wide .volume { flex: 1; min-width: 0; }
+.setting-row.wide .volume-bars { min-width: 0; }
+.volume-bars i:nth-child(2) { --i: 1; }
+.volume-bars i:nth-child(3) { --i: 2; }
+.volume-bars i:nth-child(4) { --i: 3; }
+.volume-bars i:nth-child(5) { --i: 4; }
+.volume-bars i:nth-child(6) { --i: 5; }
+.volume-bars i:nth-child(7) { --i: 6; }
+.volume-bars i:nth-child(8) { --i: 7; }
+.volume-bars i:nth-child(9) { --i: 8; }
+.volume-bars i:nth-child(10) { --i: 9; }
 .segmented { display: inline-flex; border: 3px solid var(--ink); border-radius: 12px; overflow: hidden; box-shadow: 0 3px 0 var(--ink); }
 .segmented button { border: 0; border-radius: 0; box-shadow: none; min-height: 44px; padding: 0.3rem 0.65rem; font-size: 0.9rem; background: var(--cream); }
 .segmented button + button { border-left: 2px solid var(--ink); }
@@ -1219,8 +1233,8 @@ label.release-check { display: grid; grid-template-columns: auto 2.4rem 1fr; gap
   .rm-answers li { gap: 7px; font-size: 15px; }
   .rm-answers .token-art { width: 42px; }
   .rm-chip { font-size: 13px; padding: 2px 6px; }
-  .setting-row { flex-wrap: wrap; }
-  .setting-row > :first-child { flex-basis: 9rem; }
+  .setting-row:not(.wide) { flex-wrap: wrap; }
+  .setting-row:not(.wide) > :first-child { flex-basis: 9rem; }
 }
 /* A phone on its side: the question and both buttons come first. */
 @media (max-height: 460px) { .modal.with-art .rm-road { display: none; } }

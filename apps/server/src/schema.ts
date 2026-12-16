@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { manilaContent, PLAYLIST_ID, SONG_ID, TUTORIAL_CHAPTER_STEPS, type ClientMessage } from "@mte/engine";
+import { manilaContent, MAX_LEVEL, PLAYLIST_ID, SONG_ID, TUTORIAL_CHAPTER_STEPS, type ClientMessage } from "@mte/engine";
 
 const secret = z.string().min(10).max(200);
 const seat = z.string().min(1).max(64);
@@ -52,12 +52,12 @@ const message = z.discriminatedUnion("t", [
   z.object({ t: z.literal("transfer"), seat }),
   z.object({ t: z.literal("rejoin"), seat }),
   z.object({ t: z.literal("rejoinAnswer"), requestId: z.string().min(1).max(64), allow: z.boolean() }),
-  z.object({ t: z.literal("sound"), on: z.boolean() }),
+  z.object({ t: z.literal("sound"), on: z.boolean(), level: z.number().int().min(1).max(MAX_LEVEL).optional() }),
   z.object({ t: z.literal("closeForNewGame") }),
   z.object({ t: z.literal("rematch"), id: z.string().min(1).max(64), confirmed }),
   z.object({ t: z.literal("askRematch") }),
   z.object({ t: z.literal("rematchAnswer"), yes: z.boolean(), nickname: z.string().max(64).optional(), token: z.string().max(32).optional() }),
-  z.object({ t: z.literal("music"), on: z.boolean().optional(), playlist: z.string().regex(PLAYLIST_ID).nullable().optional(), song: z.string().regex(SONG_ID).optional() }),
+  z.object({ t: z.literal("music"), on: z.boolean().optional(), playlist: z.string().regex(PLAYLIST_ID).nullable().optional(), song: z.string().regex(SONG_ID).optional(), level: z.number().int().min(1).max(MAX_LEVEL).optional() }),
   z.object({ t: z.literal("musicControl"), cmd: z.enum(["play", "pause", "next", "previous"]) }),
   z.object({ t: z.literal("nowPlaying"), title: z.string().max(200), artist: z.string().max(200), playing: z.boolean(), needsTap: z.boolean(), skipped: z.boolean().optional() }),
   z.object({ t: z.literal("motion"), level: z.enum(["full", "simple", "off"]) }),

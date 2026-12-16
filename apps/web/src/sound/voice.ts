@@ -1,5 +1,6 @@
 import type { VoiceEl } from "../tutorial/narrator";
 import { sharedAudio, type AudioLike } from "./audio";
+import { voiceOut } from "./volume";
 
 /** How long to wait for the browser to allow sound before saying it is blocked. */
 const ALLOW_MS = 400;
@@ -38,7 +39,7 @@ export class BufferVoice implements VoiceEl {
     if (turn !== this.turn) return;
     const node = this.ctx.createBufferSource();
     node.buffer = this.buffer;
-    node.connect(this.ctx.destination);
+    node.connect(voiceOut(this.ctx));
     node.onended = () => {
       if (this.node !== node) return;
       this.node = null;

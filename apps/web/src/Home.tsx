@@ -1,5 +1,5 @@
 import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { manilaContent as C, type TutorialLang } from "@mte/engine";
+import { manilaContent as C, NORMAL_LEVEL, type TutorialLang } from "@mte/engine";
 import { DISTRICT_LANDMARKS, Drawn, Landmark, TokenArt } from "./art";
 import { boardTv, crown, scanPhone } from "./art/moments";
 import { Board } from "./board/Board";
@@ -97,6 +97,7 @@ export function Home() {
     }
   });
   useEffect(() => {
+    sharedMusic().setLevel(NORMAL_LEVEL);
     sharedMusic().set(music);
     try {
       localStorage.setItem(MUSIC_KEY, music ? "1" : "0");

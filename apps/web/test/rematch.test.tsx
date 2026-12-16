@@ -238,7 +238,7 @@ describe("changing a name or ride in the rematch's lobby", () => {
 describe("New game with same players in the TV's settings", () => {
   const settings = (connected: boolean) => {
     const ask = vi.fn();
-    render(<BoardControls sound onSound={vi.fn()} level="full" onLevel={vi.fn()} soundBlocked={false} onUnlock={vi.fn()} onNewGame={vi.fn()} host={{ nickname: "Ana", connected }} onSamePlayers={ask} />);
+    render(<BoardControls sound={5} onSound={vi.fn()} level="full" onLevel={vi.fn()} soundBlocked={false} onUnlock={vi.fn()} onNewGame={vi.fn()} host={{ nickname: "Ana", connected }} onSamePlayers={ask} />);
     fireEvent.click(screen.getByRole("button", { name: "Settings" }));
     return { ask, button: screen.getByRole("button", { name: "New game with same players" }) as HTMLButtonElement };
   };

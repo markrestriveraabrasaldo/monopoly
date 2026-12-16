@@ -25,6 +25,7 @@ import {
   type ClientMessage,
   type MotionLevel,
   type MusicCommand,
+  NORMAL_LEVEL,
   type CreatedRoom,
   type InvitedPlayer,
   type RematchAnswer,
@@ -85,7 +86,7 @@ export interface RematchSetup {
 export type RematchReply = { ok: true } | { ok: false; reason: ServerError; taken: { nicknames: string[]; tokens: string[] } };
 
 /** Display choices that carry over to a rematch. */
-const CARRIED_PREFS = ["sound", "music", "playlist", "song", "motion"];
+const CARRIED_PREFS = ["sound", "soundLevel", "music", "musicLevel", "playlist", "song", "motion"];
 
 /**
  * One game room. Processes one message at a time, saves after every accepted
@@ -309,7 +310,7 @@ export class RoomObject extends DurableObject<Env> {
       this.send(ws, { t: "error", reason: "not_authenticated" });
       return;
     }
-    if (msg.t === "sound") return this.setSound(ws, att, msg.on);
+    if (msg.t === "sound") return this.setSound(ws, att, msg);
     if (msg.t === "motion") return this.setMotion(ws, att, msg.level);
     if (msg.t === "music") return this.setMusic(ws, att, msg);
     if (msg.t === "musicControl") return this.musicControl(ws, att, msg.cmd);
@@ -374,7 +375,7 @@ export class RoomObject extends DurableObject<Env> {
         ws.serializeAttachment({ role: "board", client: att.client } satisfies Attachment);
         if (this.meta("board_left")) this.ctx.storage.sql.exec("DELETE FROM meta WHERE key = 'board_left'");
         this.send(ws, { t: "welcome", role: "board", roomId });
-        this.send(ws, { t: "sound", on: this.soundOn() });
+        this.send(ws, this.soundMessage());
     this.send(ws, this.musicMessage());
     this.send(ws, this.motionMessage());
         this.send(ws, this.tutorialMessage());
@@ -432,7 +433,7 @@ export class RoomObject extends DurableObject<Env> {
   private async authenticateSeat(ws: WebSocket, client: string, seat: SeatId): Promise<void> {
     ws.serializeAttachment({ role: "seat", client, seat } satisfies Attachment);
     this.send(ws, { t: "welcome", role: "seat", seat, roomId: this.roomId! });
-    this.send(ws, { t: "sound", on: this.soundOn() });
+    this.send(ws, this.soundMessage());
     this.send(ws, this.musicMessage());
     this.send(ws, this.motionMessage());
     this.send(ws, this.tutorialMessage());
@@ -448,23 +449,34 @@ export class RoomObject extends DurableObject<Env> {
 
   // ------------------------------------------------------------ sound setting (a display preference, kept outside the game state)
 
+  /** The level somebody chose, or nothing while it is the normal one. */
+  private level(key: "soundLevel" | "musicLevel"): { level?: number } {
+    const level = Number(this.meta(key)) || NORMAL_LEVEL;
+    return level === NORMAL_LEVEL ? {} : { level };
+  }
+
   /** Sound effects on the board are on until the board or the host turns them off. */
-  private soundOn(): boolean {
-    return this.meta("sound") !== "0";
+  private soundMessage(): Extract<ServerMessage, { t: "sound" }> {
+    return { t: "sound", on: this.meta("sound") !== "0", ...this.level("soundLevel") };
   }
 
   /** Only the board screen and the current host's phone may change the room's sound setting. */
-  private setSound(ws: WebSocket, att: Attachment, on: boolean): void {
+  private setSound(ws: WebSocket, att: Attachment, msg: Extract<ClientMessage, { t: "sound" }>): void {
     const allowed = att.role === "board" || (att.role === "seat" && this.snap!.state.host === att.seat);
     if (!allowed) {
       this.send(ws, { t: "error", reason: "not_host" });
       return;
     }
-    if (on === this.soundOn()) return;
-    this.ctx.storage.sql.exec("INSERT INTO meta (key, value) VALUES ('sound', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value", on ? "1" : "0");
+    const before = this.soundMessage();
+    const set = (key: string, value: string) =>
+      this.ctx.storage.sql.exec("INSERT INTO meta (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value", key, value);
+    if (msg.on !== before.on) set("sound", msg.on ? "1" : "0");
+    if (msg.level !== undefined) set("soundLevel", String(msg.level));
+    const after = this.soundMessage();
+    if (after.on === before.on && after.level === before.level) return;
     for (const other of this.ctx.getWebSockets()) {
       const a = other.deserializeAttachment() as Attachment;
-      if (a.role === "board" || a.role === "seat") this.send(other, { t: "sound", on });
+      if (a.role === "board" || a.role === "seat") this.send(other, after);
     }
   }
 
@@ -610,7 +622,7 @@ export class RoomObject extends DurableObject<Env> {
 
   private musicMessage(): Extract<ServerMessage, { t: "music" }> {
     const song = this.meta("song");
-    return { t: "music", on: this.meta("music") !== "0", playlist: this.meta("playlist") || null, ...(song && { song }) };
+    return { t: "music", on: this.meta("music") !== "0", playlist: this.meta("playlist") || null, ...(song && { song }), ...this.level("musicLevel") };
   }
 
   /** The board or the host may turn music on or off; only the host may set the playlist. */
@@ -627,8 +639,9 @@ export class RoomObject extends DurableObject<Env> {
     if (msg.playlist !== undefined && msg.playlist !== before.playlist) set("playlist", msg.playlist ?? "");
     // The song belongs to the link it came with.
     if (msg.playlist !== undefined) set("song", (msg.playlist && msg.song) || "");
+    if (msg.level !== undefined) set("musicLevel", String(msg.level));
     const after = this.musicMessage();
-    if (after.on === before.on && after.playlist === before.playlist && after.song === before.song) return;
+    if (after.on === before.on && after.playlist === before.playlist && after.song === before.song && after.level === before.level) return;
     for (const other of this.ctx.getWebSockets()) {
       const a = other.deserializeAttachment() as Attachment;
       if (a.role === "board" || a.role === "seat") this.send(other, after);
@@ -792,7 +805,7 @@ export class RoomObject extends DurableObject<Env> {
     this.send(ws, { t: "seated", seat, seatSecret: secret });
     ws.serializeAttachment({ role: "seat", client: att.client, seat } satisfies Attachment);
     this.send(ws, { t: "welcome", role: "seat", seat, roomId: this.roomId! });
-    this.send(ws, { t: "sound", on: this.soundOn() });
+    this.send(ws, this.soundMessage());
     this.send(ws, this.musicMessage());
     this.send(ws, this.motionMessage());
     this.send(ws, this.tutorialMessage());

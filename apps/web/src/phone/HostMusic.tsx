@@ -2,12 +2,13 @@ import { useState } from "react";
 import type { MusicCommand, NowPlaying } from "@mte/engine";
 import { PLAYLIST_TITLE, SKIPPED } from "../board/BoardMusic";
 import { youtubeLink } from "../lib/playlist";
-import { SettingRow, Toggle } from "../components/Toggle";
+import { SettingRow } from "../components/SettingRow";
+import { fromLevel, shownLevel, Volume } from "../components/Volume";
 import { Icon } from "../components/Icon";
 
 export interface HostMusicProps {
-  music: { on: boolean; playlist: string | null } | null;
-  send: (m: { on?: boolean; playlist?: string | null; song?: string }) => void;
+  music: { on: boolean; playlist: string | null; level?: number } | null;
+  send: (m: { on?: boolean; level?: number; playlist?: string | null; song?: string }) => void;
   /** What the board's playlist plays now, as the board says. */
   nowPlaying?: NowPlaying | null;
   /** Play, pause or skip on the board. */
@@ -35,8 +36,8 @@ export function HostMusic({ music, send, nowPlaying = null, control }: HostMusic
       <h3 className="settings-card-title">
         <Icon name="music" /> Music
       </h3>
-      <SettingRow title="Music on the board" hint={music.playlist ? "Your YouTube songs" : "The game's own tune"}>
-        <Toggle on={music.on} label="Board music" onChange={(on) => send({ on })} />
+      <SettingRow title="Music on the board" hint={music.playlist ? "Your YouTube songs" : "The game's own tune"} wide>
+        <Volume label="Music volume" level={shownLevel(music)} onChange={(n) => send(fromLevel(n))} />
       </SettingRow>
       {music.playlist && music.on && (
         <div className="host-now-playing" aria-label="Now playing on the board">

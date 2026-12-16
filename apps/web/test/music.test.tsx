@@ -110,16 +110,19 @@ describe("host's music controls on the phone (add-cheerful-music)", () => {
     expect(send).not.toHaveBeenCalled();
   });
 
-  it("turns the board's music off and on", () => {
+  it("turns the board's music down to off, and up again", () => {
     const send = vi.fn();
-    render(<HostMusic music={{ on: true, playlist: null }} send={send} />);
-    fireEvent.click(screen.getByRole("button", { name: "Board music on" }));
-    expect(send).toHaveBeenCalledWith({ on: false });
+    const { rerender } = render(<HostMusic music={{ on: true, playlist: null, level: 1 }} send={send} />);
+    fireEvent.click(screen.getByRole("button", { name: "Music volume: quieter" }));
+    expect(send).toHaveBeenLastCalledWith({ on: false });
+    rerender(<HostMusic music={{ on: false, playlist: null, level: 1 }} send={send} />);
+    fireEvent.click(screen.getByRole("button", { name: "Music volume: louder" }));
+    expect(send).toHaveBeenLastCalledWith({ on: true, level: 1 });
   });
 });
 
 describe("board music (add-cheerful-music)", () => {
-  const fakeMusic = () => ({ set: vi.fn() }) as unknown as Music & { set: ReturnType<typeof vi.fn> };
+  const fakeMusic = () => ({ set: vi.fn(), setLevel: vi.fn() }) as unknown as Music & { set: ReturnType<typeof vi.fn> };
   const fakeYouTube = () => {
     const player = {
       setVolume: vi.fn(),
@@ -210,6 +213,26 @@ describe("board music (add-cheerful-music)", () => {
     expect(onReport).toHaveBeenLastCalledWith(expect.objectContaining({ title: "Tadhana", skipped: true }));
     render(<HostMusic music={{ on: true, playlist: PL }} send={vi.fn()} nowPlaying={{ title: "Tadhana", artist: "", playing: true, needsTap: false, skipped: true }} />);
     expect(screen.getAllByText(SKIPPED)).toHaveLength(2);
+  });
+
+  it("changes how loud YouTube plays without starting the song over, also during a tip", async () => {
+    const yt = fakeYouTube();
+    const music = fakeMusic();
+    const view = (level?: number) => <BoardMusic on playlist={PL} level={level} music={music} load={yt.load} />;
+    const { rerender } = render(view());
+    await act(async () => {});
+    act(() => yt.ready());
+    expect(yt.player.setVolume).toHaveBeenLastCalledWith(PLAYLIST_VOLUME);
+    rerender(view(10));
+    expect(yt.player.setVolume).toHaveBeenLastCalledWith(99);
+    act(() => setDucked(true));
+    expect(yt.player.setVolume).toHaveBeenLastCalledWith(30);
+    act(() => setDucked(false));
+    rerender(view(1));
+    expect(yt.player.setVolume).toHaveBeenLastCalledWith(3);
+    expect(music.setLevel).toHaveBeenLastCalledWith(1);
+    expect(yt.opts).toHaveLength(1);
+    expect(yt.player.destroy).not.toHaveBeenCalled();
   });
 
   it("goes on after a spoken tip when the TV stopped the song for it, but not when someone paused it", async () => {

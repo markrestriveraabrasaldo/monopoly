@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { NORMAL_LEVEL } from "@mte/engine";
 import type { CreatedRoom, InvitedPlayer, MotionLevel, MusicCommand, NowPlaying, PointAt, SeatId, ServerError, ServerMessage, TutorialState } from "@mte/engine";
 import type { Invite, Refused } from "../phone/Rematch";
 import { RoomConnection, type ConnectionStatus, type Hello, type RoomSnapshot, type SocketFactory } from "./net";
@@ -27,8 +28,10 @@ export interface RoomHandle {
   rejoinRequests: RejoinRequest[];
   /** Whether the board plays sound effects (the room's setting), once the server has said. */
   sound: boolean | null;
+  /** How loud the board plays them, 1 to 10. */
+  soundLevel: number;
   /** The room's music: on or off, and the host's YouTube playlist id (null for the game's own music). */
-  music: { on: boolean; playlist: string | null; song?: string } | null;
+  music: { on: boolean; playlist: string | null; song?: string; level?: number } | null;
   /** How much the board animates, as the room sets it (null: the board's own choice). */
   motion: MotionLevel | null;
   /** Counts the times someone chose a level while this screen was connected, even the level it already had. */
@@ -69,7 +72,8 @@ export function useRoom(roomId: string, hello: Hello | null, factory?: SocketFac
   const [rejoinPending, setRejoinPending] = useState<RoomHandle["rejoinPending"]>(null);
   const [rejoinRequests, setRejoinRequests] = useState<RejoinRequest[]>([]);
   const [sound, setSound] = useState<boolean | null>(null);
-  const [music, setMusic] = useState<{ on: boolean; playlist: string | null; song?: string } | null>(null);
+  const [soundLevel, setSoundLevel] = useState(NORMAL_LEVEL);
+  const [music, setMusic] = useState<{ on: boolean; playlist: string | null; song?: string; level?: number } | null>(null);
   const [motion, setMotion] = useState<MotionLevel | null>(null);
   const [motionChosen, setMotionChosen] = useState(0);
   // The first motion message after each welcome is the saved level. It is only news if it changed while we were away.
@@ -125,9 +129,10 @@ export function useRoom(roomId: string, hello: Hello | null, factory?: SocketFac
             return;
           case "sound":
             setSound(m.on);
+            setSoundLevel(m.level ?? NORMAL_LEVEL);
             return;
           case "music":
-            setMusic({ on: m.on, playlist: m.playlist, song: m.song });
+            setMusic({ on: m.on, playlist: m.playlist, song: m.song, level: m.level });
             return;
           case "motion":
             {
@@ -182,5 +187,5 @@ export function useRoom(roomId: string, hello: Hello | null, factory?: SocketFac
     };
   }, [roomId, factory]);
 
-  return { conn, snap, status, role, seat, fatal, lastError, messages, rejoinOptions, rejoinPending, rejoinRequests, sound, music, motion, motionChosen, tutorial, musicCommand, nowPlaying, pointed, rematchInvite, rematchSeat, rematchAsk, rematchRefused, rematchBoard, invited };
+  return { conn, snap, status, role, seat, fatal, lastError, messages, rejoinOptions, rejoinPending, rejoinRequests, sound, soundLevel, music, motion, motionChosen, tutorial, musicCommand, nowPlaying, pointed, rematchInvite, rematchSeat, rematchAsk, rematchRefused, rematchBoard, invited };
 }

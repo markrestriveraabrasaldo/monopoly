@@ -152,8 +152,8 @@ describe("the host starts a rematch", () => {
     const { room, players } = await startedRoom(2);
     const tv = await board(room);
     const ana = players[0]!.client;
-    ana.send({ t: "sound", on: false });
-    ana.send({ t: "music", playlist: "PLabcdefghij1234" });
+    ana.send({ t: "sound", on: false, level: 3 });
+    ana.send({ t: "music", playlist: "PLabcdefghij1234", level: 7 });
     ana.send({ t: "motion", level: "simple" });
     ana.send({ t: "tutorialLang", lang: "tl" });
     await settle();
@@ -163,8 +163,8 @@ describe("the host starts a rematch", () => {
     await ask(ana, { confirmed: true });
     const c = await board(await tv.next("rematchBoard"));
     expect((await c.latestState()).public.settings).toEqual({ turnSeconds: 0, timeLimitMinutes: 60 });
-    expect((await c.next("sound")).on).toBe(false);
-    expect((await c.next("music")).playlist).toBe("PLabcdefghij1234");
+    expect(await c.next("sound")).toEqual({ t: "sound", on: false, level: 3 });
+    expect(await c.next("music")).toMatchObject({ playlist: "PLabcdefghij1234", level: 7 });
     expect((await c.next("motion")).level).toBe("simple");
     expect((await c.next("tutorial")).state).toMatchObject({ lang: "tl", langChosen: true, playing: false });
   });

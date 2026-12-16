@@ -87,6 +87,19 @@ describe("room sound setting (7.2)", () => {
     expect((await again.next("sound")).on).toBe(false);
   });
 
+  it("keeps the level for everyone, also while sound is off", async () => {
+    const { room, players } = await startedRoom(2);
+    const b = await board(room);
+    expect(await b.next("sound")).toEqual({ t: "sound", on: true });
+    players[0]!.client.send({ t: "sound", on: true, level: 8 });
+    expect(await b.next("sound")).toEqual({ t: "sound", on: true, level: 8 });
+    b.send({ t: "sound", on: false });
+    expect(await b.next("sound")).toEqual({ t: "sound", on: false, level: 8 });
+    const later = await board(room);
+    expect(await later.next("sound")).toEqual({ t: "sound", on: false, level: 8 });
+    for (const level of [0, 11, 2.5, "5"]) expect(parseClientMessage(JSON.stringify({ t: "sound", on: true, level }))).toBeNull();
+  });
+
   it("notifies nobody when the same value is sent again", async () => {
     const { room, players } = await startedRoom(2);
     const [ana, ben] = players;
@@ -109,7 +122,7 @@ describe("who may change sound (7.3)", () => {
     const [ana, ben] = players;
     ana!.client.clear();
     ben!.client.clear();
-    ben!.client.send({ t: "sound", on: false });
+    ben!.client.send({ t: "sound", on: false, level: 9 });
     expect((await ben!.client.next("error")).reason).toBe("not_host");
     await settle();
     expect(sounds(ana!.client)).toHaveLength(0);

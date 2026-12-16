@@ -54,6 +54,20 @@ describe("room music setting (add-cheerful-music)", () => {
     for (const song of ["short", "<script>xx", 5]) expect(parseClientMessage(JSON.stringify({ t: "music", playlist: PL, song }))).toBeNull();
   });
 
+  it("the board and the host choose how loud it is, and off keeps the level and the song", async () => {
+    const { room, players } = await startedRoom(2);
+    const b = await board(room);
+    await b.next("music");
+    const ana = players[0]!.client;
+    ana.send({ t: "music", playlist: PL, song: "dQw4w9WgXcQ", level: 7 });
+    expect(await b.next("music")).toEqual({ t: "music", on: true, playlist: PL, song: "dQw4w9WgXcQ", level: 7 });
+    b.send({ t: "music", on: false });
+    expect(await b.next("music")).toEqual({ t: "music", on: false, playlist: PL, song: "dQw4w9WgXcQ", level: 7 });
+    b.send({ t: "music", on: true, level: 1 });
+    expect(await b.next("music")).toEqual({ t: "music", on: true, playlist: PL, song: "dQw4w9WgXcQ", level: 1 });
+    expect(parseClientMessage(JSON.stringify({ t: "music", level: 11 }))).toBeNull();
+  });
+
   it("the board can turn music off but cannot set a playlist", async () => {
     const { room, players } = await startedRoom(2);
     const b = await board(room);

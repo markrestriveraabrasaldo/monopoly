@@ -247,24 +247,41 @@ describe("placards (3.4)", () => {
 
 describe("sound controls (game-sound 7.5, 7.6)", () => {
   const controls = (over: Partial<Parameters<typeof BoardControls>[0]> = {}) => {
-    const props = { sound: true, onSound: vi.fn(), level: "full" as const, onLevel: vi.fn(), soundBlocked: false, onUnlock: vi.fn(), ...over };
+    const props = { sound: 5, onSound: vi.fn(), level: "full" as const, onLevel: vi.fn(), soundBlocked: false, onUnlock: vi.fn(), ...over };
     render(<BoardControls {...props} />);
     // Everything but the sound prompt lives behind the Settings button.
     if (screen.queryByRole("button", { name: "Settings" })) fireEvent.click(screen.getByRole("button", { name: "Settings" }));
     return props;
   };
 
-  it("the board's button shows the room's setting and changes it", () => {
-    const p = controls();
-    const b = screen.getByRole("button", { name: "Sound on" });
-    expect(b.getAttribute("aria-pressed")).toBe("true");
-    fireEvent.click(b);
-    expect(p.onSound).toHaveBeenCalledWith(false);
+  it("the board shows how loud the game and the music are, and changes each by itself", () => {
+    const onMusic = vi.fn();
+    const p = controls({ music: 3, onMusic });
+    const sounds = within(screen.getByRole("group", { name: "Game sounds volume" }));
+    expect(sounds.getByText("5")).toBeTruthy();
+    // Quick presses each count, before the room has answered.
+    fireEvent.click(sounds.getByRole("button", { name: /louder/ }));
+    fireEvent.click(sounds.getByRole("button", { name: /louder/ }));
+    expect(p.onSound).toHaveBeenNthCalledWith(1, 6);
+    expect(p.onSound).toHaveBeenNthCalledWith(2, 7);
+    expect(sounds.getByText("7")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Music volume: quieter" }));
+    expect(onMusic).toHaveBeenCalledWith(2);
+    expect(p.onSound).toHaveBeenCalledTimes(2);
   });
 
-  it("shows sound off when the room is muted", () => {
-    controls({ sound: false });
-    expect(screen.getByRole("button", { name: "Sound off" }).getAttribute("aria-pressed")).toBe("false");
+  it("says Off at the bottom, and goes no further than off and ten", () => {
+    const onMusic = vi.fn();
+    const p = controls({ sound: 0, music: 10, onMusic });
+    expect(within(screen.getByRole("group", { name: "Game sounds volume" })).getByText("Off")).toBeTruthy();
+    const less = screen.getByRole("button", { name: "Game sounds volume: quieter" });
+    expect(less.getAttribute("aria-disabled")).toBe("true");
+    fireEvent.click(less);
+    fireEvent.click(screen.getByRole("button", { name: "Music volume: louder" }));
+    expect(p.onSound).not.toHaveBeenCalled();
+    expect(onMusic).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Game sounds volume: louder" }));
+    expect(p.onSound).toHaveBeenCalledWith(1);
   });
 
   it("asks for a tap when the browser blocks sound", () => {
@@ -274,7 +291,7 @@ describe("sound controls (game-sound 7.5, 7.6)", () => {
   });
 
   it("keeps the settings folded away until Settings is tapped, and Escape closes them", () => {
-    render(<BoardControls sound onSound={vi.fn()} level="full" onLevel={vi.fn()} soundBlocked={false} onUnlock={vi.fn()} />);
+    render(<BoardControls sound={5} onSound={vi.fn()} level="full" onLevel={vi.fn()} soundBlocked={false} onUnlock={vi.fn()} />);
     expect(screen.queryByRole("group", { name: "Board settings" })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Settings" }));
     expect(screen.getByRole("group", { name: "Board settings" })).toBeTruthy();
@@ -298,11 +315,11 @@ describe("sound controls (game-sound 7.5, 7.6)", () => {
         </ConfirmProvider>,
       );
     const host = renderAs("s1");
-    const b = screen.getByRole("button", { name: "Board sound off" });
-    fireEvent.click(b);
-    expect(setSound).toHaveBeenCalledWith(true);
+    expect(within(screen.getByRole("group", { name: "Game sounds volume" })).getByText("Off")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Game sounds volume: louder" }));
+    expect(setSound).toHaveBeenCalledWith({ on: true, level: 1 });
     host.unmount();
     renderAs("s2");
-    expect(screen.queryByRole("button", { name: /Board sound/ })).toBeNull();
+    expect(screen.queryByRole("group", { name: "Game sounds volume" })).toBeNull();
   });
 });

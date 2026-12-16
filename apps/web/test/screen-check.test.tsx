@@ -86,7 +86,7 @@ describe("Screen check panel (screen-check)", () => {
 
   it("is in the board's Settings", () => {
     const open = vi.fn();
-    render(<BoardControls sound onSound={vi.fn()} level="full" onLevel={vi.fn()} soundBlocked={false} onUnlock={vi.fn()} onScreenCheck={open} />);
+    render(<BoardControls sound={5} onSound={vi.fn()} level="full" onLevel={vi.fn()} soundBlocked={false} onUnlock={vi.fn()} onScreenCheck={open} />);
     fireEvent.click(screen.getByRole("button", { name: "Settings" }));
     fireEvent.click(screen.getByRole("button", { name: "Screen check" }));
     expect(open).toHaveBeenCalled();

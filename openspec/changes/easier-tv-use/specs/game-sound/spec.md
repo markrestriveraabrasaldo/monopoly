@@ -65,3 +65,30 @@ When the board changes between the QR page, the tutorial and the game, the host'
 #### Scenario: Another link
 - **WHEN** the host sets another link, or sets the same one again after switching to the game's own music
 - **THEN** it starts from its beginning
+
+### Requirement: Choosing how loud the board is
+The board's Settings and the host's phone SHALL each show two volumes, one for game sounds (effects and the voice) and one for music (the game's tune or YouTube). Each goes from Off to 10 in steps and starts at 5, which is as loud as before. A change SHALL be heard at once, show on both screens, and stay after a refresh and in a rematch. Only the board and the host may change them.
+
+#### Scenario: Quieter music only
+- **WHEN** the host or the board turns music down
+- **THEN** the song gets quieter without stopping or starting over, and game sounds stay as loud as they were
+
+#### Scenario: Music off and on again
+- **WHEN** music is turned down to Off while a YouTube song plays, and then up again
+- **THEN** the song goes on where it was
+
+#### Scenario: With a remote
+- **WHEN** someone uses a TV remote in Settings
+- **THEN** left and right move between quieter and louder of the same volume, and OK changes it by one step
+
+#### Scenario: A phone in the hand
+- **WHEN** the host taps or drags on the bars
+- **THEN** the volume goes to that bar
+
+#### Scenario: A level that does not exist
+- **WHEN** a message carries a level that is not a whole number from 1 to 10
+- **THEN** the server refuses it and nothing changes
+
+#### Scenario: Not the host
+- **WHEN** a player who is not the host sends a level
+- **THEN** the server refuses it and the level is unchanged

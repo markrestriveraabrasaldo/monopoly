@@ -23,12 +23,12 @@ export type ClientMessage =
   | { t: "rejoinAnswer"; requestId: string; allow: boolean }
   /** Board or host only: turn the room's sound effects on or off. */
   /** Board or host: turn the room's music on or off. Host only: set or clear the YouTube playlist id, and the song it starts with. */
-  | { t: "music"; on?: boolean; playlist?: string | null; song?: string }
+  | { t: "music"; on?: boolean; playlist?: string | null; song?: string; level?: number }
   /** Host only: play, pause, skip or go back on the board's playlist. */
   | { t: "musicControl"; cmd: MusicCommand }
   /** Board only: what the playlist is playing now, for the host's phone. */
   | ({ t: "nowPlaying" } & NowPlaying)
-  | { t: "sound"; on: boolean }
+  | { t: "sound"; on: boolean; level?: number }
   /** Board or host: how much the board animates. */
   | { t: "motion"; level: MotionLevel }
   /** The current player's phone: point at their own token or a property on the board. Answered with an ack. */
@@ -95,12 +95,12 @@ export type ServerMessage =
   | { t: "rejoinClosed"; requestId: string }
   /** To the board and every seat: whether the board plays sound effects. */
   /** The room's music: on or off, the host's YouTube playlist id (null for the game's own music) and the song it starts with. */
-  | { t: "music"; on: boolean; playlist: string | null; song?: string }
+  | { t: "music"; on: boolean; playlist: string | null; song?: string; level?: number }
   /** To the board: the host pressed play, pause or next song. */
   | { t: "musicControl"; cmd: MusicCommand }
   /** To the host's phone: what the board's playlist is playing. */
   | ({ t: "nowPlaying" } & NowPlaying)
-  | { t: "sound"; on: boolean }
+  | { t: "sound"; on: boolean; level?: number }
   /** To the board and every seat: how much the board animates (null: the board's own choice). */
   | { t: "motion"; level: MotionLevel | null }
   /** To the board only: a player points at their token or a property. Never saved or replayed. */
@@ -183,6 +183,10 @@ export const REJOIN_TTL_MS = 2 * 60 * 1000;
 export const ROOM_TTL_MS = 24 * 60 * 60 * 1000;
 export const TICK_MS = 10_000;
 
+/** How loud the board plays its sounds and its music: 1 to this. Off is a switch of its own, so the level is kept. */
+export const MAX_LEVEL = 10;
+/** The level until somebody chooses one; messages leave it out. */
+export const NORMAL_LEVEL = 5;
 /** A YouTube playlist id: what the host's playlist link is reduced to before it is sent. */
 export const PLAYLIST_ID = /^[A-Za-z0-9_-]{10,64}$/;
 /** A YouTube video id. */

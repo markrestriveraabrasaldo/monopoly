@@ -71,7 +71,10 @@ export function move(dir: Direction, last: Box | null = null): HTMLElement | nul
   let next: HTMLElement | undefined;
   if (now) {
     const others = all.filter((el) => el !== now);
-    next = others[nearest(now.getBoundingClientRect(), others.map((el) => el.getBoundingClientRect()), dir)];
+    const step = (to: readonly HTMLElement[]) => to[nearest(now.getBoundingClientRect(), to.map((el) => el.getBoundingClientRect()), dir)];
+    // A volume's two buttons stand apart with the bars between them; a row above or below may be closer.
+    const pair = dir === "left" || dir === "right" ? now.closest(".volume") : null;
+    next = (pair && step(others.filter((el) => pair.contains(el)))) ?? step(others);
   } else next = (last && near(last, all)) ?? begin(all);
   next?.focus();
   return next ?? null;

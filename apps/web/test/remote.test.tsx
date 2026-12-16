@@ -165,6 +165,29 @@ describe("the remote on a page", () => {
     video.remove();
   });
 
+  it("left and right stay on a volume's two buttons, even with a closer button in the next row", () => {
+    function Rows() {
+      useRemote();
+      return (
+        <>
+          <div className="volume">
+            <button data-at="0,0">Quieter</button>
+            <button data-at="600,0">Louder</button>
+          </div>
+          <button data-at="450,45">Simple</button>
+        </>
+      );
+    }
+    render(<Rows />);
+    act(() => screen.getByText("Louder").focus());
+    press("left");
+    expect(chosen()).toBe("Quieter");
+    press("right");
+    expect(chosen()).toBe("Louder");
+    press("down");
+    expect(chosen()).toBe("Simple");
+  });
+
   it("a question keeps the arrows inside it", () => {
     render(<Page dialog />);
     press("down");

@@ -344,21 +344,26 @@ test("the host mutes and unmutes the board, it survives a refresh, and other pho
   ]);
   const ben = g.phones["Ben"]!;
   await g.board.getByRole("button", { name: "Settings" }).click();
-  await expect(g.board.getByRole("button", { name: "Sound on" })).toBeVisible();
+  const onBoard = g.board.getByRole("group", { name: "Game sounds volume" });
+  const onPhone = g.host.getByRole("group", { name: "Game sounds volume" });
+  await expect(onBoard.locator(".volume-now")).toHaveText("5");
   await tab(g.host, /Options/).click();
-  await g.host.getByRole("button", { name: "Board sound on" }).click();
-  await expect(g.board.getByRole("button", { name: "Sound off" })).toBeVisible();
-  await expect(g.host.getByRole("button", { name: "Board sound off" })).toBeVisible();
+  for (let i = 0; i < 5; i++) await onPhone.getByRole("button", { name: /quieter/ }).click();
+  await expect(onBoard.locator(".volume-now")).toHaveText("Off");
+  await expect(onPhone.locator(".volume-now")).toHaveText("Off");
   await g.board.reload();
   await g.board.getByRole("button", { name: "Settings" }).click();
-  await expect(g.board.getByRole("button", { name: "Sound off" })).toBeVisible();
+  await expect(onBoard.locator(".volume-now")).toHaveText("Off");
   await tab(ben, /Options/).click();
-  await expect(ben.getByRole("button", { name: /Board sound/ })).toHaveCount(0);
-  await g.host.getByRole("button", { name: "Board sound off" }).click();
-  await expect(g.board.getByRole("button", { name: "Sound on" })).toBeVisible();
+  await expect(ben.getByRole("group", { name: "Game sounds volume" })).toHaveCount(0);
+  // A tap on the bars goes straight to that level.
+  const bars = onPhone.locator(".volume-bars");
+  const box = (await bars.boundingBox())!;
+  await bars.click({ position: { x: box.width * 0.75, y: box.height / 2 } });
+  await expect(onBoard.locator(".volume-now")).toHaveText("8");
   // The board itself can also change it.
-  await g.board.getByRole("button", { name: "Sound on" }).click();
-  await expect(g.host.getByRole("button", { name: "Board sound off" })).toBeVisible();
+  await onBoard.getByRole("button", { name: /louder/ }).click();
+  await expect(onPhone.locator(".volume-now")).toHaveText("9");
 });
 
 test("phones fit a 320 pixel screen with touch targets of at least 44 pixels", async ({ browser }) => {

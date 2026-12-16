@@ -64,8 +64,8 @@ describe("host moderation and session (11.5)", () => {
     expect(screen.getByRole("radio", { name: "Full" }).getAttribute("aria-checked")).toBe("true");
     fireEvent.click(screen.getByRole("radio", { name: "Off" }));
     expect(setMotion).toHaveBeenCalledWith("off");
-    fireEvent.click(screen.getByRole("button", { name: "Board sound on" }));
-    expect(setSound).toHaveBeenCalledWith(false);
+    fireEvent.click(screen.getByRole("button", { name: "Game sounds volume: quieter" }));
+    expect(setSound).toHaveBeenCalledWith({ on: true, level: 4 });
   });
 
   it("offers pause, skip and remove for an offline player", async () => {

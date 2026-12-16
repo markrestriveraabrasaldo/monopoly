@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
-import type { MusicCommand, NowPlaying } from "@mte/engine";
+import { NORMAL_LEVEL, type MusicCommand, type NowPlaying } from "@mte/engine";
+import { loudness } from "../sound/volume";
 import { leaveVideo } from "../lib/remote";
 import { sharedMusic, type Music } from "../sound/music";
 import { DUCK_SHARE, isDucked, onDuck } from "../sound/duck";
@@ -80,8 +81,9 @@ export function loadYouTube(): Promise<YtApi> {
   return api;
 }
 
-/** Playlist volume (0 to 100): background level, under the game's effects. */
+/** Playlist volume (0 to 100) at the normal level: background, under the game's effects. At the top level it is 99. */
 export const PLAYLIST_VOLUME = 35;
+const volumeAt = (level: number): number => Math.min(100, Math.round(PLAYLIST_VOLUME * loudness(level) * (isDucked() ? DUCK_SHARE : 1)));
 
 /** Songs in a row that may refuse to play on the board before the playlist gives way to the game's own tune. */
 export const MAX_SKIPS = 5;
@@ -132,6 +134,8 @@ export interface BoardMusicProps {
   playlist: string | null;
   /** The song the host's link points to; the list starts with it. */
   song?: string;
+  /** The room's music level, 1 to 10. */
+  level?: number;
   /** The host's last play, pause or next. */
   command?: { cmd: MusicCommand; n: number } | null;
   /** Tells the host's phone what is playing. */
@@ -146,18 +150,19 @@ export interface BoardMusicProps {
  * 200 or more, so the video sits small at its left. Without a playlist, the game's own tune plays and nothing
  * shows. If the playlist can't play here, the game's own tune comes back.
  */
-export function BoardMusic({ on, playlist, song, command = null, onReport, music = sharedMusic(), load = loadYouTube }: BoardMusicProps) {
+export function BoardMusic({ on, playlist, song, level = NORMAL_LEVEL, command = null, onReport, music = sharedMusic(), load = loadYouTube }: BoardMusicProps) {
   const [failedFor, setFailedFor] = useState<string | null>(null);
   const link = `${playlist}/${song ?? ""}`;
   const failed = !!playlist && failedFor === link;
   const youtube = on && !!playlist && !failed;
 
+  useEffect(() => music.setLevel(level), [music, level]);
   useEffect(() => {
     music.set(on && !youtube);
   }, [on, youtube, music]);
 
   if (!youtube) return null;
-  return <YouTubeCard playlist={playlist!} startWith={song} load={load} command={command} onReport={onReport} onFail={() => {
+  return <YouTubeCard playlist={playlist!} startWith={song} level={level} load={load} command={command} onReport={onReport} onFail={() => {
         setFailedFor(link);
         onReport?.({ title: "", artist: "", playing: false, needsTap: false });
       }} />;
@@ -166,6 +171,7 @@ export function BoardMusic({ on, playlist, song, command = null, onReport, music
 function YouTubeCard({
   playlist,
   startWith,
+  level,
   load,
   command,
   onReport,
@@ -173,6 +179,7 @@ function YouTubeCard({
 }: {
   playlist: string;
   startWith?: string;
+  level: number;
   load: () => Promise<YtApi>;
   command: { cmd: MusicCommand; n: number } | null;
   onReport?: (np: NowPlaying) => void;
@@ -191,6 +198,11 @@ function YouTubeCard({
   const [noSong, setNoSong] = useState(false);
   const [skipped, setSkipped] = useState(false);
   // Whether someone wants music now, and when the player last went quiet without anyone asking.
+  const loud = useRef(level);
+  useEffect(() => {
+    loud.current = level;
+    playerRef.current?.setVolume(volumeAt(level));
+  }, [level]);
   const wanted = useRef(true);
   const quietSince = useRef<number | null>(null);
   // Plays muted, and turns the sound on if the browser lets it, which it does once someone has used this page.
@@ -252,7 +264,7 @@ function YouTubeCard({
           events: {
             onReady: (e) => {
               playerRef.current = e.target;
-              e.target.setVolume(isDucked() ? PLAYLIST_VOLUME * DUCK_SHARE : PLAYLIST_VOLUME);
+              e.target.setVolume(volumeAt(loud.current));
               e.target.setLoop(true);
               if (!from) e.target.playVideo();
               else if (from.play) e.target.loadPlaylist?.(from.ids, from.index, from.seconds);
@@ -314,7 +326,7 @@ function YouTubeCard({
     () =>
       onDuck((on) => {
         const p = playerRef.current;
-        p?.setVolume(on ? PLAYLIST_VOLUME * DUCK_SHARE : PLAYLIST_VOLUME);
+        p?.setVolume(volumeAt(loud.current));
         if (on) tipFrom.current = Date.now();
         else if (p && wanted.current && quietSince.current !== null && quietSince.current >= tipFrom.current - TIP_PAUSE_MS) p.playVideo();
       }),
