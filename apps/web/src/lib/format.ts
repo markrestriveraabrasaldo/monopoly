@@ -16,6 +16,9 @@ export function setColor(i: number): string | null {
   return C.sets.find((s) => s.id === sq.set)?.color ?? null;
 }
 
+/** The name of a colour. */
+export const setName = (id: string): string => C.sets.find((s) => s.id === id)?.name ?? id;
+
 export const tokenOf = (id: string) => C.tokens.find((t) => t.id === id);
 
 export function nameOf(pub: PublicView): (id: SeatId | "bank" | null) => string {

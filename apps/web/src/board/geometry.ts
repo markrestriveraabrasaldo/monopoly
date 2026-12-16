@@ -42,17 +42,34 @@ export function squareCentre(i: number): { x: number; y: number } {
 export const TOKEN_WIDTH = (0.84 / TRACK) * 100;
 const TOKEN_ASPECT = 90 / 140;
 
-/** The part of square i that tokens stand in, in percent of the board: the square, less a small margin. */
+/** How far vehicles reach into their square, and into the middle of the board, in ordinary squares. */
+const INTO_SQUARE = 0.17;
+const INTO_MIDDLE = 0.48;
+/** A corner has more free room on both sides. */
+const CORNER_INTO = 0.3;
+const CORNER_MIDDLE = 0.6;
+
+/**
+ * Where the vehicles on square i stand, in percent of the board: on the edge that faces the middle, over the
+ * colour band, so the square's name and its owner's badge can always be read. On a corner that is the inner corner.
+ */
 export function tokenArea(i: number): { x: number; y: number; w: number; h: number } {
   const b = squareBox(i);
-  // Kept a little in from the square's edges so outlines never spill onto the next square or off the board.
-  const e = 0.07;
-  return { x: b.x + b.w * e, y: b.y + b.h * e, w: b.w * (1 - 2 * e), h: b.h * (1 - 2 * e) };
+  const { row, col } = cellOf(i);
+  const unit = 100 / TRACK;
+  const corner = (row === 1 || row === RING) && (col === 1 || col === RING);
+  const into = (corner ? CORNER_INTO : INTO_SQUARE) * unit;
+  const reach = into + (corner ? CORNER_MIDDLE : INTO_MIDDLE) * unit;
+  const along = 0.04 * unit;
+  const x = col === 1 ? b.x + b.w - into : col === RING ? b.x + into - reach : b.x + along;
+  const y = row === 1 ? b.y + b.h - into : row === RING ? b.y + into - reach : b.y + along;
+  if (corner) return { x, y, w: reach, h: reach };
+  return row === 1 || row === RING ? { x, y, w: b.w - along * 2, h: reach } : { x, y, w: reach, h: b.h - along * 2 };
 }
 
 /**
  * Where the k-th of n tokens on square i sits and how wide it is (percent of the board). A lone token
- * stands in the middle of the square; several share it in a centred grid, so each stays visible.
+ * stands in the middle of that place; several share it in a centred grid, so each stays visible.
  */
 export function tokenSpot(i: number, k: number, n: number): { x: number; y: number; w: number } {
   const r = tokenArea(i);
@@ -63,7 +80,7 @@ export function tokenSpot(i: number, k: number, n: number): { x: number; y: numb
   const cw = r.w / cols;
   const ch = r.h / rows;
   const w = Math.min(TOKEN_WIDTH, cw * 0.98, (ch * 0.98) / TOKEN_ASPECT);
-  // Pack the tokens together around the middle of the square, a short last row centred under the others.
+  // Pack the tokens together around the middle of it, a short last row centred under the others.
   const stepX = Math.min(cw, w * 1.06);
   const stepY = Math.min(ch, w * TOKEN_ASPECT * 1.06);
   const row = Math.floor(k / cols);

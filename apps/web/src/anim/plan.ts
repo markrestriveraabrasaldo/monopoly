@@ -39,6 +39,14 @@ export const DUR = {
   sold: 2800,
   trade: 4800,
   tradeSimple: 1800,
+  /** A full colour: its signs light up one by one, with what it means. */
+  fullColour: 2000,
+  /** Out of Presinto with a roll: the sign stays up while the vehicle drives off. */
+  freedRolling: 550,
+  freed: 1600,
+  stayed: 2000,
+  notSold: 900,
+  finalTurn: 3000,
 } as const;
 
 /** How many coins fly for a payment: more for bigger amounts, 6 to 16. */
@@ -74,11 +82,21 @@ export interface Shown {
   payment: { from: Party; to: Party; amount: number; square?: number } | null;
   /** How an auction has just ended, while its result plays. */
   sold: { square: number; player: SeatId | null; amount: number } | null;
+  /** Something worth a sign of its own: a full colour, Presinto, a place nobody bought, or the final turn. */
+  note: Note | null;
   /** The big moment playing right now (a bankruptcy, a trade or the winner); gone once the queue settles. */
   moment: MomentStep | null;
 }
 
+export type Note =
+  | { kind: "fullColour"; player: SeatId; set: string; squares: number[]; mortgaged: number[]; ms: number }
+  | { kind: "freed"; player: SeatId; how: "doubles" | "fee" | "card" | "forced"; ms: number }
+  | { kind: "stayed"; player: SeatId; tries: number | null; ms: number }
+  | { kind: "notSold"; player: SeatId; square: number; ms: number }
+  | { kind: "finalTurn"; ms: number };
+
 export type Step =
+  | Note
   | { kind: "dice"; player: SeatId; dice: [number, number]; ms: number }
   | { kind: "hop"; player: SeatId; from: number; to: number; ms: number }
   | { kind: "jump"; player: SeatId; from: number; to: number; ms: number }
@@ -123,8 +141,9 @@ export const behindMs = (steps: readonly Step[]): number => steps.reduce((n, st)
 export function prioritize(steps: readonly Step[]): Step[] {
   const at = steps.findIndex((st) => st.kind === "celebrate");
   if (at < 0) return [...steps];
-  return steps.map((st, i) => {
-    if (i >= at) return st;
+  // A sign about playing on means nothing any more.
+  return steps.filter((st) => st.kind !== "fullColour" && st.kind !== "notSold" && st.kind !== "finalTurn").map((st, i, left) => {
+    if (i >= left.findIndex((x) => x.kind === "celebrate")) return st;
     if (st.kind === "bankrupt") return { ...st, short: true, ms: Math.min(st.ms, DUR.bankruptBeforeEnd) };
     return { ...st, ms: 0 };
   });
@@ -141,8 +160,27 @@ export interface Plan {
 
 export type MotionLevel = "full" | "simple" | "off";
 
+export const isNote = (st: Step): st is Note => st.kind === "fullColour" || st.kind === "freed" || st.kind === "stayed" || st.kind === "notSold" || st.kind === "finalTurn";
+
+/** Signs that lie over the board go when their step ends. The others stay in the middle until something else happens. */
+const staysUp = (n: Note | null | undefined, pub: PublicView): Note | null =>
+  n && "player" in n && n.kind !== "fullColour" && pub.phase === "playing" && pub.turn?.player === n.player ? n : null;
+
+/** The colours a player came to own in full between two states of the board. */
+export function completed(before: PublicView["properties"], after: PublicView["properties"]): { player: SeatId; set: string; squares: number[]; mortgaged: number[] }[] {
+  const whole = (props: PublicView["properties"], squares: number[]) => {
+    const owner = props[squares[0]!]?.owner ?? null;
+    return owner && squares.every((i) => props[i]?.owner === owner) ? owner : null;
+  };
+  return C.sets.flatMap(({ id }) => {
+    const squares = C.squares.filter((q) => q.kind === "district" && q.set === id).map((q) => q.index);
+    const player = whole(after, squares);
+    return player && player !== whole(before, squares) ? [{ player, set: id, squares, mortgaged: squares.filter((i) => after[i]!.mortgaged) }] : [];
+  });
+}
+
 export function fromPublic(pub: PublicView, prev?: Shown): Shown {
-  return { pub, landed: prev?.landed ?? null, card: prev?.card ?? null, payment: prev?.payment ?? null, sold: null, moment: null };
+  return { pub, landed: prev?.landed ?? null, card: prev?.card ?? null, payment: prev?.payment ?? null, sold: null, note: staysUp(prev?.note, pub), moment: null };
 }
 
 const isSquare = (n: unknown): n is number => typeof n === "number" && Number.isInteger(n) && n >= 0 && n < BOARD_SIZE;
@@ -162,12 +200,12 @@ export function applyStep(s: Shown, step: Step): Shown {
   };
   switch (step.kind) {
     case "dice":
-      return { ...s, card: null, payment: null, sold: null, moment: null, pub: { ...pub, turn: pub.turn ? { ...pub.turn, lastDice: step.dice } : pub.turn } };
+      return { ...s, card: null, payment: null, sold: null, note: null, moment: null, pub: { ...pub, turn: pub.turn ? { ...pub.turn, lastDice: step.dice } : pub.turn } };
     case "hop":
     case "jump":
       return withPlayer(step.player, (p) => ({ ...p, position: step.to }));
     case "land":
-      return { ...s, landed: step.square };
+      return { ...s, landed: step.square, note: null };
     case "coins":
       return { ...s, payment: { from: step.from, to: step.to, amount: step.amount, ...(step.square !== undefined ? { square: step.square } : {}) } };
     case "stamp":
@@ -181,7 +219,7 @@ export function applyStep(s: Shown, step: Step): Shown {
     case "caught":
       return withPlayer(step.player, (p) => ({ ...p, detained: true }));
     case "turn":
-      return { ...s, landed: null, card: null, payment: null, sold: null, moment: null, pub: { ...pub, turn: pub.turn ? { ...pub.turn, player: step.player, lastDice: null } : pub.turn } };
+      return { ...s, landed: null, card: null, payment: null, sold: null, note: null, moment: null, pub: { ...pub, turn: pub.turn ? { ...pub.turn, player: step.player, lastDice: null } : pub.turn } };
     case "out":
       return withPlayer(step.player, (p) => ({ ...p, inGame: false }));
     case "bankrupt": {
@@ -203,7 +241,7 @@ export function applyStep(s: Shown, step: Step): Shown {
       return { ...s, moment: step, pub: { ...pub, properties: props } };
     }
     case "auction":
-      return { ...s, sold: null, moment: null, pub: { ...pub, auction: step.auction } };
+      return { ...s, sold: null, note: null, moment: null, pub: { ...pub, auction: step.auction } };
     case "bid":
       return pub.auction ? { ...s, pub: { ...pub, auction: { ...pub.auction, high: { seat: step.player, amount: step.amount }, lost: null } } } : s;
     case "sold": {
@@ -211,8 +249,18 @@ export function applyStep(s: Shown, step: Step): Shown {
       const prop = pub.properties[step.square];
       return prop && step.player ? { ...next, pub: { ...next.pub, properties: { ...pub.properties, [step.square]: { ...prop, owner: step.player } } } } : next;
     }
+    case "fullColour":
+    case "freed":
+    case "stayed":
+    case "notSold":
+    case "finalTurn": {
+      const next = { ...s, sold: null, moment: null, note: step };
+      // They stand in Presinto until they drive off; the sign takes the place of the last square's.
+      if (step.kind === "freed") return { ...next, landed: null, pub: { ...pub, players: pub.players.map((p) => (p.id === step.player ? { ...p, detained: false } : p)) } };
+      return step.kind === "stayed" ? { ...next, landed: null } : next;
+    }
     case "celebrate":
-      return { ...s, moment: step };
+      return { ...s, note: null, moment: step };
     default: {
       const never: never = step;
       return never;
@@ -246,8 +294,16 @@ export function planTimeline(events: readonly GameEvent[], shown: Shown, level: 
   const steps: Step[] = [];
   let state = shown;
   const push = (st: Step) => {
+    const before = state.pub.properties;
     steps.push(st);
     state = applyStep(state, st);
+    // Whatever made the colour whole (a purchase, a trade, an auction or a bankruptcy), it is shown right after it.
+    if (st.kind === "stamp" || st.kind === "trade" || st.kind === "sold" || st.kind === "bankrupt")
+      for (const c of completed(before, state.pub.properties)) {
+        const note: Note = { kind: "fullColour", ...c, ms: DUR.fullColour };
+        steps.push(note);
+        state = applyStep(state, note);
+      }
   };
   const resync = (): Plan => ({ steps: [], resync: true });
   const find = (id: SeatId) => state.pub.players.find((p) => p.id === id);
@@ -391,6 +447,7 @@ export function planTimeline(events: readonly GameEvent[], shown: Shown, level: 
         if (!isSquare(e.square) || !state.pub.properties[e.square] || !known(e.from)) return resync();
         // Its clock is already running, so a bankruptcy just before it keeps only its words.
         const out = steps.at(-1);
+        if (out?.kind === "fullColour") steps[steps.length - 1] = { ...out, ms: DUR.fullColour / 2 };
         if (out?.kind === "bankrupt") steps[steps.length - 1] = { ...out, short: true, auctioned: true, ms: Math.min(out.ms, DUR.bankruptBeforeAuction) };
         push({ kind: "auction", auction: { square: e.square, why: e.why, from: e.from, number: e.number, of: e.of, queue: [], high: null, passed: [], lost: null, endsInMs: AUCTION_START_MS }, ms: DUR.auction });
         break;
@@ -412,6 +469,27 @@ export function planTimeline(events: readonly GameEvent[], shown: Shown, level: 
         for (const w of e.winners) if (!known(w)) return resync();
         push({ kind: "celebrate", winners: [...e.winners], reason: e.reason, ms: level === "simple" ? DUR.celebrateSimple : DUR.celebrate });
         break;
+      case "released": {
+        const a = active(e.player);
+        if (a === undefined) return resync();
+        if (a) push({ kind: "freed", player: e.player, how: e.how, ms: e.how === "doubles" || e.how === "forced" ? DUR.freedRolling : DUR.freed });
+        break;
+      }
+      case "stayedDetained": {
+        const a = active(e.player);
+        if (a === undefined) return resync();
+        if (a) push({ kind: "stayed", player: e.player, tries: e.tries ?? null, ms: DUR.stayed });
+        break;
+      }
+      case "declined":
+        if (!isSquare(e.square) || !known(e.player)) return resync();
+        // With auctions on, what happens to the place is still to come.
+        if (!events.some((x) => x.type === "auctionStarted")) push({ kind: "notSold", player: e.player, square: e.square, ms: DUR.notSold });
+        break;
+      case "finalTurn":
+        // An auction's clock is running; its own screen says that this is the final turn.
+        if (!state.pub.auction) push({ kind: "finalTurn", ms: DUR.finalTurn });
+        break;
       // Shown straight from the latest public state once the queue is done: no motion of their own.
       case "joined":
       case "renamed":
@@ -421,9 +499,6 @@ export function planTimeline(events: readonly GameEvent[], shown: Shown, level: 
       case "openingBegan":
       case "openingRolled":
       case "openingTied":
-      case "declined":
-      case "released":
-      case "stayedDetained":
       case "inDebt":
       case "offerOpened":
       case "offerClosed":
@@ -434,7 +509,6 @@ export function planTimeline(events: readonly GameEvent[], shown: Shown, level: 
       case "hostChanged":
       case "connected":
       case "disconnected":
-      case "finalTurn":
       case "auctionPassed":
       case "auctionRestarted":
       case "auctionsSkipped":

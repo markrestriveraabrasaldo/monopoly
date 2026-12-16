@@ -1578,3 +1578,50 @@ button.settling[aria-disabled="true"] { opacity: 1; cursor: pointer; box-shadow:
 @media (max-width: 359px) { .auction-bids .raise { font-size: 0.98rem; } .auction-bids .total { font-size: 0.78rem; } }
 @media (prefers-reduced-motion: reduce) { .auction-now b { animation: none; } .auction-bar i { transition: none; } }
 .motion-off .auction-bar i { transition: none; }
+
+/* ---- The TV between and around turns (livelier-tv-board) ---- */
+.one-away { list-style: none; margin: 0; padding: 0.7cqw 1.3cqw; display: grid; gap: 0.5cqw; max-width: 100%; box-sizing: border-box; background: rgba(251, 246, 230, 0.12); border: 0.25cqw dashed var(--yellow); border-radius: 0.7cqw; font-weight: 800; font-size: clamp(14px, 2cqw, 40px); line-height: 1.15; text-wrap: balance; }
+.turn-hint.time-low { background: var(--red); color: #fff; padding: 0.3cqw 1.3cqw; border-radius: 0.6cqw; }
+.clock.soon { position: relative; z-index: 1; background: var(--red); border-radius: 0.5vw; box-shadow: 0 0 0 0.4vw var(--red); transform: scale(1.12); transform-origin: 100% 50%; }
+.clock.soon .clock-time { color: #fff; text-shadow: 0.16vw 0.16vw 0 var(--ink); }
+.clock.soon .clock-label { color: #fff; }
+.motion-full .clock.soon .clock-time { animation: clock-beat 1s steps(4) infinite; }
+@keyframes clock-beat { 0%, 60%, 100% { transform: scale(1); } 20% { transform: scale(1.12); } }
+.clock.soon .clock-time { display: inline-block; }
+.paused .clock.soon .clock-time { animation: none; }
+.center-panel .banner.final { background: var(--red); color: #fff; border: 0.35cqw solid var(--ink); border-radius: 0.6cqw; padding: 0.4cqw 1.6cqw; display: flex; flex-wrap: wrap; justify-content: center; align-items: baseline; gap: 0.1cqw 1.2cqw; }
+.banner.final b { font-family: var(--display); font-weight: 400; text-transform: uppercase; font-size: 1.35em; color: var(--yellow); text-shadow: 0.2cqw 0.2cqw 0 var(--ink); }
+.banner.final span { font-weight: 800; }
+/* A full colour, and the final turn, over the middle of the board. */
+.note-sign { position: absolute; left: 50%; top: 46%; transform: translate(-50%, -50%) rotate(-1.5deg); width: max-content; max-width: 70cqw; box-sizing: border-box; background: var(--cream); color: var(--ink); border: 0.5cqw solid var(--ink); border-radius: 1cqw; box-shadow: 0 0.9cqw 0 rgba(0, 0, 0, 0.4), 0 0 0 0.6cqw var(--yellow); padding: 1.4cqw 2.6cqw 1.8cqw; text-align: center; }
+.note-places { display: flex; justify-content: center; gap: 0.8cqw; margin-bottom: 1.2cqw; }
+.note-places span { background: var(--band); border: 0.35cqw solid var(--ink); border-radius: 0.5cqw; padding: 0.5cqw 1cqw; font-family: var(--sign); text-transform: uppercase; font-size: clamp(13px, 2.1cqw, 42px); line-height: 1.05; color: #fff; text-shadow: 0 0 0.3cqw var(--ink), 0.12cqw 0.12cqw 0 var(--ink), -0.12cqw -0.12cqw 0 var(--ink); }
+.note-head { font-family: var(--display); text-transform: uppercase; font-size: clamp(24px, 5cqw, 100px); line-height: 1.02; color: var(--red); text-shadow: 0.3cqw 0.3cqw 0 var(--yellow); text-wrap: balance; overflow-wrap: anywhere; }
+.moment-layer .note-why { margin-top: 0.8cqw; font-weight: 800; font-size: clamp(15px, 2.4cqw, 48px); line-height: 1.2; text-wrap: balance; }
+.note-sign.final-turn { background: var(--red); color: #fff; }
+.final-turn .note-head { color: var(--yellow); text-shadow: 0.35cqw 0.35cqw 0 var(--ink); font-size: clamp(30px, 7.5cqw, 150px); }
+/* Presinto: the player behind its bars. */
+.cell { position: relative; overflow: hidden; width: 78%; flex: 0 1 12cqw; min-height: 8cqw; margin-top: 1cqw; background: #5b6a70; border: 0.45cqw solid var(--ink); border-radius: 0.6cqw; display: grid; place-items: center; }
+.cell .token-art { width: 58%; height: auto; }
+.cell-bars { position: absolute; inset: 0; display: grid; grid-template-columns: 1fr 1fr; }
+.cell-bars i { background: repeating-linear-gradient(90deg, var(--ink) 0 0.55cqw, transparent 0.55cqw 2.1cqw); border-block: 0.6cqw solid var(--ink); }
+.freed .cell-bars i:first-child { transform: translateX(-88%); }
+.freed .cell-bars i:last-child { transform: translateX(88%); }
+.cell-head { margin-top: 1cqw; font-family: var(--display); text-transform: uppercase; font-size: clamp(18px, 3.5cqw, 70px); line-height: 1; color: var(--blue); }
+.freed .cell-head { color: #1c7a3e; }
+.cell-why { margin: 0.5cqw 0 0; padding: 0 1cqw; font-weight: 800; font-size: clamp(13px, 1.9cqw, 38px); line-height: 1.15; text-wrap: balance; }
+.not-sold { margin-top: auto; display: grid; gap: 0.3cqw; padding: 0 1cqw; line-height: 1.12; }
+.not-sold b { font-family: var(--display); font-weight: 400; text-transform: uppercase; font-size: clamp(18px, 3.4cqw, 68px); line-height: 1; color: var(--muted); }
+.not-sold span { font-weight: 800; font-size: clamp(13px, 1.8cqw, 36px); text-wrap: balance; }
+/* The rejoin card: the code over its words, so the history gets the row. */
+.side-row .rejoin-qr { flex-direction: column; justify-content: center; gap: 0.35vw; padding: 0.45vw 0.7vw 0.35vw; width: min-content; text-align: center; }
+.sidebar:not(:has(.now-playing-player)) > .side-row { flex-shrink: 0; }
+.side-row .rejoin-qr :is(h3, .scan) { font-size: clamp(12px, 1.05vw, 28px); margin: 0; white-space: nowrap; }
+/* Easy to point at with a TV remote. */
+.settings-pop button { min-height: max(44px, 2.6vw); }
+.settings-why { grid-column: 2; margin: -0.2rem 0 0.2rem; font-weight: 700; font-size: clamp(13px, 0.9vw, 24px); line-height: 1.25; max-width: 30em; }
+/* The signs of a colour someone has just completed, one after the other. */
+.square.lit { z-index: 1; }
+.square.lit::after { content: ""; position: absolute; inset: 0; border-radius: 0.5cqw; box-shadow: 0 0 0 0.5cqw var(--yellow), 0 0 1.6cqw 0.9cqw rgba(242, 194, 48, 0.85); pointer-events: none; }
+.motion-full .square.lit::after { animation: lit-on 250ms calc(var(--lit) * 250ms) ease-out backwards; }
+@keyframes lit-on { from { opacity: 0; } to { opacity: 1; } }

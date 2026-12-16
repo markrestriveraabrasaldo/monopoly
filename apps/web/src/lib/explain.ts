@@ -1,5 +1,6 @@
 import { manilaContent as C, isOwnable, MAX_DETENTION_ATTEMPTS, type PublicView, type SeatId } from "@mte/engine";
-import { money, nameOf, PRESINTO, squareName } from "./format";
+import type { Note } from "../anim/plan";
+import { listNames, money, nameOf, PRESINTO, setName, squareName } from "./format";
 
 /** True when the current player rolled doubles and owes another roll. */
 export function rollsAgain(pub: PublicView): boolean {
@@ -73,6 +74,62 @@ export function boardHint(pub: PublicView): string | null {
   if (t.pendingBuy !== null) return `Deciding whether to buy ${squareName(t.pendingBuy)}`;
   if (rollsAgain(pub)) return t.doubles >= 2 ? `Doubles! ${name} rolls again. One more sends them to ${PRESINTO}` : `Doubles! ${name} rolls again`;
   return null;
+}
+
+/**
+ * Who needs only one more place for a full colour, at most two of them: first the one whose vehicle has the
+ * fewest squares to go to it. Owners are public, and nothing here knows who can pay.
+ */
+export function oneAway(pub: PublicView): string[] {
+  const name = nameOf(pub);
+  const close: { ahead: number; text: string }[] = [];
+  for (const p of pub.players) {
+    if (!p.inGame) continue;
+    let best: { ahead: number; text: string } | null = null;
+    for (const set of C.sets) {
+      const squares = C.squares.filter((q) => q.kind === "district" && q.set === set.id).map((q) => q.index);
+      const missing = squares.filter((i) => pub.properties[i]?.owner !== p.id);
+      if (missing.length !== 1) continue;
+      const i = missing[0]!;
+      const ahead = (i - p.position + C.squares.length) % C.squares.length || C.squares.length;
+      const owner = pub.properties[i]?.owner;
+      if (!best || ahead < best.ahead) best = { ahead, text: `${p.nickname} needs ${squareName(i)}${owner ? ` from ${name(owner)}` : ""} to complete ${set.name}` };
+    }
+    if (best) close.push(best);
+  }
+  return close.sort((a, b) => a.ahead - b.ahead).slice(0, 2).map((c) => c.text);
+}
+
+/** The words on a sign: what happened in a few of them, then what it means. */
+export function noteText(n: Note, pub: PublicView): { head: string; why: string } {
+  const name = nameOf(pub);
+  switch (n.kind) {
+    case "fullColour":
+      return {
+        head: `${name(n.player)} completed ${setName(n.set)}!`,
+        why: n.mortgaged.length
+          ? `Rent is doubled on places without houses. To build, ${name(n.player)} first lifts the mortgage on ${listNames(n.mortgaged.map(squareName))}.`
+          : `Rent is doubled on places without houses, and ${name(n.player)} can build now.`,
+      };
+    case "freed":
+      return {
+        head: "Out!",
+        why:
+          n.how === "doubles"
+            ? `Doubles got ${name(n.player)} out`
+            : n.how === "fee"
+              ? `${name(n.player)} paid ${money(C.releaseFee)} and can roll now`
+              : n.how === "card"
+                ? `${name(n.player)} used a release card and can roll now`
+                : `No doubles in ${MAX_DETENTION_ATTEMPTS} tries: ${name(n.player)} pays ${money(C.releaseFee)} and moves`,
+      };
+    case "stayed":
+      return { head: n.tries ? `${n.tries} of ${MAX_DETENTION_ATTEMPTS} tries` : "Still in", why: n.tries ? `No doubles, so ${name(n.player)} stays` : `${name(n.player)} stays this turn` };
+    case "notSold":
+      return { head: "Not sold", why: `The next player to land here can buy it` };
+    case "finalTurn":
+      return { head: "Final turn!", why: "Time is up. After this turn, the richest player wins: cash, places and houses all count." };
+  }
 }
 
 const ORDINAL = ["1st", "2nd", "3rd", "4th", "5th", "6th", "7th", "8th"];

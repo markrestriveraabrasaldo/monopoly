@@ -1,5 +1,5 @@
 import type { GameEvent, PublicView } from "@mte/engine";
-import { applySteps, behindMs, duringMoment, fromPublic, isMoment, planTimeline, prioritize, totalMs, type MotionLevel, type Shown, type Step } from "./plan";
+import { applySteps, behindMs, duringMoment, fromPublic, isMoment, isNote, planTimeline, prioritize, totalMs, type MotionLevel, type Shown, type Step } from "./plan";
 
 /** Where the motion happens. The real one drives the page; tests use a fake. */
 export interface Stage {
@@ -16,6 +16,9 @@ export type Reveal = (part: { squares?: number[]; out?: boolean }) => void;
 export const NORMAL_SPEED_MS = 4000;
 /** Never be further behind the game than this; beyond it the queue is skipped. */
 export const MAX_BEHIND_MS = 6000;
+
+/** With motion off nothing plays, so a sign over the board or an auction's result stays up this long and then goes. */
+export const STILL_MS = 3500;
 
 /** How fast the first of these steps plays. Big moments keep their own pace; only ordinary motion speeds up to catch up. */
 export function rateFor(steps: readonly Step[]): number {
@@ -110,8 +113,19 @@ export class Animator {
   private instant(pub: PublicView, events: readonly GameEvent[]): void {
     const plan = planTimeline(events, this.shown!, "simple");
     if (plan.resync) return this.snapTo(pub);
-    this.shown = fromPublic(pub, applySteps(this.shown!, plan.steps));
-    this.emit(this.shown);
+    const end = applySteps(this.shown!, plan.steps);
+    const settled = fromPublic(pub, end);
+    // The last of them that would be gone at once. An auction that is already running leaves no time for one.
+    const sign = [...plan.steps].reverse().find((st) => st.kind === "fullColour" || st.kind === "finalTurn");
+    const still: Shown = pub.auction || pub.phase !== "playing" || this.hidden ? settled : { ...settled, sold: end.sold, note: sign && isNote(sign) ? sign : settled.note };
+    this.shown = still;
+    this.emit(still);
+    if (still.sold !== settled.sold || still.note !== settled.note)
+      setTimeout(() => {
+        if (this.shown !== still) return;
+        this.shown = settled;
+        this.emit(settled);
+      }, STILL_MS);
   }
 
   /** Drops the queue and shows exactly the latest public state. */

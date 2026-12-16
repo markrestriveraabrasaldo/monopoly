@@ -16,8 +16,8 @@ test("a player reads every help topic on a 320 pixel phone during another player
   for (const lang of ["English", "Taglish"]) {
     await reader.getByRole("radio", { name: lang }).click();
     const topics = reader.getByRole("listitem").getByRole("button");
-    await expect(topics).toHaveCount(9);
-    for (let i = 0; i < 9; i++) {
+    await expect(topics).toHaveCount(10);
+    for (let i = 0; i < 10; i++) {
       const name = (await topics.nth(i).locator("b").innerText()).trim();
       await topics.nth(i).click();
       await expect(reader.getByRole("heading", { level: 2, name })).toBeVisible();

@@ -24,6 +24,11 @@ export type Effect =
   | "auction"
   | "bid"
   | "unsold"
+  | "complete"
+  | "freed"
+  | "stayed"
+  | "final"
+  | "tick"
   | "join"
   | "start"
   | "win"
@@ -66,6 +71,16 @@ export function effectFor(step: Step): Effect | null {
       return "bid";
     case "sold":
       return step.player ? "stamp" : "unsold";
+    case "notSold":
+      return "unsold";
+    case "fullColour":
+      return "complete";
+    case "freed":
+      return "freed";
+    case "stayed":
+      return "stayed";
+    case "finalTurn":
+      return "final";
     default:
       return null;
   }
@@ -294,6 +309,28 @@ const EFFECTS: Record<Exclude<Effect, "hop">, (a: AudioLike, t: number) => void>
     tone(a, t, E5, 0.18, { type: "triangle", gain: 0.08 });
     tone(a, t + 0.16, C5, 0.3, { type: "triangle", gain: 0.08 });
   },
+  // The whole colour: one sparkle for each sign, then the chord.
+  complete: (a, t) => {
+    [C5, E5, G5].forEach((f, i) => bell(a, t + i * 0.22, f, 0.35, 0.09));
+    [C6, E6, G6].forEach((f) => bell(a, t + 0.72, f, 0.8, 0.07));
+  },
+  // A bolt slides back, then two happy steps up.
+  freed: (a, t) => {
+    noise(a, t, 0.12, { freq: 1200, gain: 0.25 });
+    bell(a, t + 0.14, G5, 0.2, 0.08);
+    bell(a, t + 0.24, C6, 0.35, 0.08);
+  },
+  // The bars rattle and stay shut.
+  stayed: (a, t) => {
+    for (const at of [0, 0.09, 0.18]) noise(a, t + at, 0.04, { freq: 900, gain: 0.25 });
+    tone(a, t + 0.26, E5, 0.25, { type: "triangle", gain: 0.07, to: C5 });
+  },
+  // A bell for the last round.
+  final: (a, t) => {
+    for (const at of [0, 0.35, 0.7]) bell(a, t + at, G5, 0.6, 0.11);
+  },
+  // One soft tick of the turn clock.
+  tick: (a, t) => tone(a, t, 1000, 0.035, { type: "sine", gain: 0.05 }),
   // Someone joined: a quick rising "hello".
   join: (a, t) => {
     bell(a, t, G5, 0.25, 0.09);

@@ -1,4 +1,4 @@
-import { squareCentre, TRACK } from "../board/geometry";
+import { tokenSpot, TRACK } from "../board/geometry";
 import { FrameMonitor, SETTLE_MS, type Smoothness } from "./motion";
 import type { PublicView } from "@mte/engine";
 import { bankruptEffect, celebrateEffect, coinsEffect, tradeEffect, type MomentCtx } from "./moments";
@@ -172,6 +172,23 @@ export class DomStage implements Stage {
         // The result stays up for the rest of the step.
         void this.animate(qs(root, "[data-sold]"), KEYFRAMES.stamp, Math.min(ms, 450), "ease-out");
         return new Promise((r) => setTimeout(r, ms));
+      case "fullColour":
+        return this.fullColour(root, step, ms);
+      case "freed":
+      case "stayed": {
+        // The bars slide apart, or rattle and stay shut.
+        const bars = [...root.querySelectorAll("[data-cell-bars] > *")];
+        if (!this.opts.simple())
+          for (const [i, b] of bars.entries())
+            void this.animate(b, step.kind === "freed" ? [{ transform: "translateX(0)" }, { transform: `translateX(${i ? 88 : -88}%)` }] : KEYFRAMES.caughtShake, Math.min(ms, 600), "ease-out");
+        return new Promise((r) => setTimeout(r, ms));
+      }
+      case "notSold":
+        void this.animate(qs(root, "[data-not-sold]"), KEYFRAMES.amountPop, Math.min(ms, 350));
+        return new Promise((r) => setTimeout(r, ms));
+      case "finalTurn":
+        void this.animate(qs(root, "[data-note]"), KEYFRAMES.signPop, Math.min(ms, 450));
+        return new Promise((r) => setTimeout(r, ms));
       case "celebrate":
         return celebrateEffect(root, step, ms, this.ctx(reveal));
       default:
@@ -185,8 +202,8 @@ export class DomStage implements Stage {
     const board = qs(root, "[data-board]");
     if (!el || !board) return Promise.resolve();
     const w = board.clientWidth;
-    const a = squareCentre(from);
-    const b = squareCentre(to);
+    const a = tokenSpot(from, 0, 1);
+    const b = tokenSpot(to, 0, 1);
     const dx = ((a.x - b.x) / 100) * w;
     const dy = ((a.y - b.y) / 100) * w;
     const up = (w / TRACK) * lift;
@@ -204,6 +221,19 @@ export class DomStage implements Stage {
       ms,
       "ease-in-out",
     );
+  }
+
+  /** The signs of the colour light up one after the other, then the words are there to read. */
+  private async fullColour(root: HTMLElement, step: Extract<Step, { kind: "fullColour" }>, ms: number): Promise<void> {
+    void this.animate(qs(root, "[data-note]"), KEYFRAMES.signPop, Math.min(ms, 400));
+    if (!this.opts.simple())
+      step.squares.forEach((i, n) =>
+        setTimeout(
+          () => void this.animate(qs(root, `[data-square="${i}"] .sign-face`), [{ transform: "scale(1)" }, { transform: "scale(1.16)", offset: 0.3 }, { transform: "scale(1)" }], Math.min(700, ms / 2)),
+          (n * ms) / 8,
+        ),
+      );
+    await new Promise((r) => setTimeout(r, ms));
   }
 
   private coins(root: HTMLElement, step: Extract<Step, { kind: "coins" }>, ms: number, reveal: Reveal): Promise<void> {

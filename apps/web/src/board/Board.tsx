@@ -12,12 +12,12 @@ const KIND_CLASS: Record<string, string> = { start: "corner", detention: "corner
  * The game board, drawn as painted jeepney route signs. Everything it draws comes from the public
  * view it is given, so it can never show cash. Tokens sit on their own layer so they can travel.
  */
-export function Board({ pub, children, overlay }: { pub: PublicView; children?: ReactNode; overlay?: ReactNode }) {
+export function Board({ pub, children, overlay, lit = [] }: { pub: PublicView; /** Squares that light up: a colour someone has just completed. */ lit?: readonly number[]; children?: ReactNode; overlay?: ReactNode }) {
   return (
     <div className="board" data-board>
       <div className="board-grid" role="grid" aria-label="Game board">
         {C.squares.map((sq) => (
-          <Square key={sq.index} index={sq.index} pub={pub} />
+          <Square key={sq.index} index={sq.index} pub={pub} lit={lit.indexOf(sq.index)} />
         ))}
         <div className="center" data-bank>
           {children ?? <h1>{C.title}</h1>}
@@ -29,7 +29,7 @@ export function Board({ pub, children, overlay }: { pub: PublicView; children?: 
   );
 }
 
-function Square({ index, pub }: { index: number; pub: PublicView }) {
+function Square({ index, pub, lit }: { index: number; pub: PublicView; lit: number }) {
   const sq = C.squares[index]!;
   const { row, col, side } = cellOf(index);
   const prop = pub.properties[index];
@@ -39,8 +39,8 @@ function Square({ index, pub }: { index: number; pub: PublicView }) {
   const style = { gridRow: row, gridColumn: col, "--tilt": `${signTilt(index)}deg` } as CSSProperties;
   return (
     <div
-      className={`square ${sq.kind} ${KIND_CLASS[sq.kind] ?? ""} side-${side}${"deck" in sq ? ` deck-${sq.deck}` : ""}${prop?.mortgaged ? " mortgaged" : ""}${owner ? " owned" : ""}`}
-      style={style}
+      className={`square ${sq.kind} ${KIND_CLASS[sq.kind] ?? ""} side-${side}${"deck" in sq ? ` deck-${sq.deck}` : ""}${prop?.mortgaged ? " mortgaged" : ""}${owner ? " owned" : ""}${lit >= 0 ? " lit" : ""}`}
+      style={lit >= 0 ? ({ ...style, "--lit": lit } as CSSProperties) : style}
       data-square={index}
       role="gridcell"
       aria-label={`${sq.name}${owner ? `, owned by ${owner.nickname}` : ""}${prop?.mortgaged ? ", mortgaged" : ""}${owner ? `, ${rentWords(rent)}` : ""}`}
