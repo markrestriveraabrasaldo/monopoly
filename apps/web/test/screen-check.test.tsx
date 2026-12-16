@@ -12,7 +12,7 @@ const board = (over: Partial<AnimatedBoard> = {}): AnimatedBoard => ({
   setLevel: vi.fn(),
   trimmed: false,
   honk: vi.fn(),
-  whenIdle: (fn) => fn(),
+  preview: () => {}, whenIdle: (fn) => fn(),
   reason: { why: "start" },
   smoothness: () => null,
   busy: () => false,

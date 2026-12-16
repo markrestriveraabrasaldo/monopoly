@@ -14,7 +14,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties }
 import { Drawn, SquareArt, TokenArt } from "../art";
 import { sleepyTv } from "../art/moments";
 import { textOn } from "../art/palette";
-import { fromPublic, type MotionLevel, type Shown } from "../anim/plan";
+import { DUR, fromPublic, type MotionLevel, type Shown } from "../anim/plan";
 import { formatClock, useCountdown } from "../components/Countdown";
 import { Qr } from "../components/Qr";
 import { gameClockRunning, turnTimerRunning } from "../lib/clocks";
@@ -33,6 +33,7 @@ import { TutorialBoard } from "./Tutorial";
 import { useTold } from "../lib/inStep";
 import { useKeepAwake } from "../lib/keepAwake";
 import { useTips } from "./useTips";
+import { isTestSite, madeUpEnd } from "../lib/testSite";
 import { forgetGame, rememberGame } from "../lib/lastGame";
 import { boardStore } from "../lib/storage";
 import { boardHash, go, goInstead } from "../lib/routes";
@@ -97,6 +98,14 @@ export function BoardApp({ roomId, boardSecret, joinSecret, origin = location.or
   }, [rematchBoard]);
   const [checking, setChecking] = useState(false);
   const closeCheck = useCallback(() => setChecking(false), []);
+  // The winner screen played from Settings while the game goes on: afterwards the vehicles are back on the board.
+  const trying = anim.shown?.moment?.kind === "celebrate" && room.snap?.public.phase === "playing";
+  const board = anim.rootRef;
+  useEffect(() => {
+    if (!trying) return;
+    const root = board.current;
+    return () => root?.querySelector(".parading")?.classList.remove("parading");
+  }, [trying, board]);
   const [followFailed, setFollowFailed] = useState(false);
   useEffect(() => {
     if (!hostClosed || rematchBoard) return;
@@ -175,6 +184,7 @@ export function BoardApp({ roomId, boardSecret, joinSecret, origin = location.or
     );
 
   const shown = anim.shown ?? fromPublic(latestPub);
+  const tryWinner = () => anim.preview({ kind: "celebrate", winners: madeUpEnd(latestPub).winners, reason: "timeLimit", ms: anim.level === "full" ? DUR.celebrate : DUR.celebrateSimple });
   const pub = shown.pub;
   // The flags and the strip they hang in are for play only: the winner celebration has its own banner and the full-size board.
   const gameFlags = anim.level === "full" && pub.phase === "playing";
@@ -196,6 +206,7 @@ export function BoardApp({ roomId, boardSecret, joinSecret, origin = location.or
       music={shownLevel(music)}
       onMusic={(n) => room.conn?.send({ t: "music", ...fromLevel(n) })}
       onScreenCheck={() => setChecking(true)}
+      onTryWinner={isTestSite(location.hostname) && latestPub.phase === "playing" ? tryWinner : undefined}
     />
   );
 
@@ -238,6 +249,7 @@ export function BoardApp({ roomId, boardSecret, joinSecret, origin = location.or
       <div className="route-stripe" aria-hidden="true" />
       <div className="fx-layer" data-fx aria-hidden="true" />
       {checking && <ScreenCheck anim={anim} onClose={closeCheck} />}
+      {trying && <Celebration shown={shown} pub={madeUpEnd(latestPub)} level={anim.level} />}
       {latestPub.phase === "ended" && (
         <Celebration shown={shown} pub={latestPub} level={anim.level}>
           <p className="rematch-hint">
@@ -273,6 +285,8 @@ export function BoardControls(props: {
   music?: number;
   onMusic?: (level: number) => void;
   onScreenCheck?: () => void;
+  /** Only on the preview site: plays the winner screen without ending the game. */
+  onTryWinner?: () => void;
 }) {
   // Everything but the sound prompt sits behind one Settings button, so the sidebar stays calm.
   const [open, setOpen] = useState(false);
@@ -332,6 +346,20 @@ export function BoardControls(props: {
                   }}
                 >
                   Screen check
+                </button>
+              </>
+            )}
+            {props.onTryWinner && (
+              <>
+                <span className="settings-label">Only for testing</span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setOpen(false);
+                    props.onTryWinner!();
+                  }}
+                >
+                  Show winner screen
                 </button>
               </>
             )}
