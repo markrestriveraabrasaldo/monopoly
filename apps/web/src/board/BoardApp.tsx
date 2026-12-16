@@ -3,7 +3,7 @@ import { Buildings } from "../components/Buildings";
 import { FullscreenButton } from "../components/FullscreenButton";
 import { useConfirm } from "../components/ConfirmDialog";
 import { fromLevel, shownLevel, Volume } from "../components/Volume";
-import { setEffectsLevel } from "../sound/volume";
+import { setEffectsLevel, setOverYouTube } from "../sound/volume";
 import { NewGameButton } from "../components/NewGameButton";
 import { BoardMusic, forgetPlace } from "./BoardMusic";
 import { startNewGame } from "../lib/newGame";
@@ -69,6 +69,11 @@ export function BoardApp({ roomId, boardSecret, joinSecret, origin = location.or
     setEffectsLevel(room.soundLevel);
     return () => setEffectsLevel(NORMAL_LEVEL);
   }, [room.soundLevel]);
+  const overYouTube = youtube && videoPlays && !!room.music?.on;
+  useEffect(() => {
+    setOverYouTube(overYouTube);
+    return () => setOverYouTube(false);
+  }, [overYouTube]);
   useEffect(() => {
     if (room.music && !room.music.playlist) forgetPlace();
   }, [room.music]);

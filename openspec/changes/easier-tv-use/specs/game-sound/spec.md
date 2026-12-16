@@ -93,6 +93,17 @@ The board's Settings and the host's phone SHALL each show two volumes, one for g
 - **WHEN** a player who is not the host sends a level
 - **THEN** the server refuses it and the level is unchanged
 
+### Requirement: Effects heard over YouTube
+While a YouTube song is heard, the board SHALL play its effects stronger than it does with the game's own tune, at every level, without distortion. The song SHALL keep its own volume. When the song is paused, muted or gone, the effects SHALL be as loud as before.
+
+#### Scenario: A song plays
+- **WHEN** a YouTube song is heard and a player rolls
+- **THEN** the dice are clearly heard over the song, and the song does not get quieter
+
+#### Scenario: The song is off
+- **WHEN** music is off, paused or the game's own tune plays
+- **THEN** the effects have the loudness of their own level
+
 ## MODIFIED Requirements
 
 ### Requirement: Room music setting

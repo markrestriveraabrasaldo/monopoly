@@ -3,7 +3,7 @@ export type AudioLike = Pick<
   AudioContext,
   "currentTime" | "state" | "resume" | "createOscillator" | "createGain" | "createBuffer" | "createBufferSource" | "createBiquadFilter" | "destination" | "sampleRate"
 > &
-  Partial<Pick<AudioContext, "decodeAudioData">>;
+  Partial<Pick<AudioContext, "decodeAudioData" | "createWaveShaper">>;
 
 let ctx: AudioLike | null | undefined;
 
