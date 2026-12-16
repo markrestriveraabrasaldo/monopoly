@@ -1,3 +1,4 @@
+import { Icon } from "../components/Icon";
 import { useEffect, useRef, useState } from "react";
 import { AWAKE_SPOT } from "../lib/keepAwake";
 import { isTv } from "../lib/screenInfo";
@@ -456,14 +457,14 @@ function YouTubeCard({
           </span>
         ) : (
           <span className="np-buttons">
-            <button type="button" disabled={!p && !away} onClick={() => skip(-1)}>
-              Previous song
+            <button type="button" aria-label="Previous song" disabled={!p && !away} onClick={() => skip(-1)}>
+              <Icon name="previous" /> <span className="np-word">Back</span>
             </button>
-            <button type="button" disabled={!p && !away} onClick={() => ask(!playing)}>
-              {playing ? "Pause" : "Play"}
+            <button type="button" aria-label={playing ? "Pause" : "Play"} disabled={!p && !away} onClick={() => ask(!playing)}>
+              <Icon name={playing ? "pause" : "play"} /> <span className="np-word">{playing ? "Pause" : "Play"}</span>
             </button>
-            <button type="button" disabled={!p && !away} onClick={() => skip(1)}>
-              Next song
+            <button type="button" aria-label="Next song" disabled={!p && !away} onClick={() => skip(1)}>
+              <Icon name="next" /> <span className="np-word">Next</span>
             </button>
           </span>
         )}

@@ -2,6 +2,17 @@
 
 ## ADDED Requirements
 
+### Requirement: The song's box has its own room
+While the host's playlist plays, the song's box, the history, the rejoin code and the player cards SHALL NOT cover each other or be cut off, from a page of 1280 by 670 up. With one or two players the song's box SHALL take the full width, with the history and the rejoin code below it. With more players it SHALL sit beside them. The song's buttons SHALL stay in one row, and the rejoin code SHALL stay large enough to scan.
+
+#### Scenario: Two players on a TV that counts 1280 by 720
+- **WHEN** two people play with a playlist on such a TV
+- **THEN** the video is wide, its name and buttons are beside it, and the history and rejoin code fill the row below
+
+#### Scenario: Eight players
+- **WHEN** eight people play with a playlist
+- **THEN** every card, the song's box, the history and the rejoin code fit without covering each other
+
 ### Requirement: Text stays inside placards
 Text SHALL stay inside its placard, whatever the number of players, and also while a song plays. The song's box SHALL sit beside the history so the placards keep their height. With 5 to 8 players, or when it is long, the line saying what the current player is doing SHALL be a few words without the name, such as "Buy Pasay?", so it stays large enough to read. A long name on the turn sign SHALL be written smaller instead of running over the card beside it.
 

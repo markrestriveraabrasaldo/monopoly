@@ -92,3 +92,51 @@ test("phones say who paid rent to whom", async ({ browser }) => {
   expect(pop!.y).toBeGreaterThan(end!.y + end!.height);
   await expect(payer.getByLabel("Latest news")).toContainText("You paid rent: To", { timeout: 15_000 });
 });
+
+/** A stand-in for YouTube, so the song's real box is on the board. */
+const YOUTUBE = `window.YT = { Player: function (el, o) {
+  const f = document.createElement("iframe"); el.replaceWith(f);
+  const me = new Proxy({ getVideoData: () => ({ title: "Sample Singer performs Sample Song LIVE on the Bus", author: "Sample Radio 100.1" }), getPlayerState: () => 1 }, { get: (t, k) => (k in t ? t[k] : () => {}) });
+  setTimeout(() => { o.events.onReady({ target: me }); o.events.onStateChange({ data: 1, target: me }); });
+  return me; } };
+window.onYouTubeIframeAPIReady();`;
+
+for (const n of [2, 3, 8])
+  test(`${n} players and a song: nothing beside the board is cut off or covered, also on a TV that counts 1280 by 720`, async ({ browser }) => {
+    test.setTimeout(120_000);
+    const { board, joinLink } = await openBoard(browser);
+    await board.route("https://www.youtube.com/iframe_api", (r) => r.fulfill({ contentType: "text/javascript", body: YOUTUBE }));
+    const phones = [];
+    for (let i = 0; i < n; i++) phones.push(await join(browser, joinLink, NAMES[i]!, TOKENS[i]!));
+    await phones[0]!.getByLabel("YouTube playlist link").fill("https://www.youtube.com/playlist?list=PLx0sYbCqOb8TBPRdmBHs5Iftvv9TPboYG");
+    await phones[0]!.getByRole("button", { name: "Play on the board" }).click();
+    await startGame(phones[0]!, ...phones.slice(1));
+    await expect(board.locator(".sidebar .np-title")).toContainText("Sample Singer");
+    for (const [width, height] of [[1280, 720], [1280, 670], [1920, 1080], [1920, 940]] as const) {
+      await board.setViewportSize({ width, height });
+      const wrong = () =>
+        board.evaluate(() => {
+          const at = (e: Element) => e.getBoundingClientRect();
+          const out: string[] = [];
+          const inside = (box: string, parts: string) =>
+            document.querySelectorAll(box).forEach((b) =>
+              b.querySelectorAll(parts).forEach((p) => {
+                const [x, y] = [at(p), at(b)];
+                if (x.right > y.right + 2 || x.bottom > y.bottom + 2 || x.top < y.top - 2) out.push(`${p.className || p.tagName} sticks out of ${box}`);
+              }),
+            );
+          inside(".placard", ".pname, .owns, .deciding");
+          inside(".now-playing", "iframe, button, .np-label, .np-title, .np-artist");
+          inside(".rejoin-qr", "svg, h3, .scan");
+          const boxes = [...document.querySelectorAll(".placards, .now-playing, .history, .rejoin-qr, .settings-btn")];
+          boxes.forEach((a, i) => {
+            if (at(a).bottom > innerHeight) out.push(`${a.className} is off the screen`);
+            for (const b of boxes.slice(i + 1)) if (at(a).left < at(b).right - 3 && at(b).left < at(a).right - 3 && at(a).top < at(b).bottom - 3 && at(b).top < at(a).bottom - 3) out.push(`${a.className} covers ${b.className}`);
+          });
+          const code = at(document.querySelector(".rejoin-qr svg")!).width;
+          if (code < 80) out.push(`the code is only ${code} wide`);
+          return out;
+        });
+      await expect.poll(wrong, { message: `${width}x${height}` }).toEqual([]);
+    }
+  });

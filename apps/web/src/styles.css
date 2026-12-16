@@ -573,7 +573,11 @@ aside:not(:has(.now-playing)) .history { max-height: 30vh; }
 .np-tap { font-weight: 800; color: var(--yellow); font-size: clamp(12px, 0.9vw, 24px); }
 .np-title { font-weight: 800; font-size: clamp(13px, 1.05vw, 28px); line-height: 1.2; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .np-artist { font-size: clamp(12px, 0.9vw, 24px); opacity: 0.85; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.np-buttons { display: flex; gap: 0.5rem; flex-wrap: wrap; margin-top: 0.3vw; }
+.np-buttons { display: flex; gap: 0.5rem; margin-top: 0.3vw; }
+/* Signs only, in one row, where there is no room for the words beside them. */
+.np-buttons button { display: inline-flex; align-items: center; justify-content: center; gap: 0.35em; min-width: 40px; min-height: 40px; white-space: nowrap; }
+.np-buttons .icon { width: 1.35em; height: 1.35em; flex: none; }
+.np-word { display: none; }
 .np-buttons button { font-size: clamp(12px, 0.85vw, 22px); padding: 0.3em 0.8em; }
 .host-music { margin: 1rem 0; display: flex; flex-direction: column; gap: 0.5rem; }
 .host-music h3 { margin: 0; }
@@ -1112,16 +1116,41 @@ label.release-check { display: grid; grid-template-columns: auto 2.4rem 1fr; gap
   .placards.dense .placard-text:has(.deciding, .final) .set-dot { width: min(clamp(8px, 0.75vw, 20px), 12cqh); height: min(clamp(8px, 0.75vw, 20px), 12cqh); }
   .placards.dense .placard-text:has(.deciding, .final) .release-logo { width: min(clamp(16px, 1.4vw, 38px), 30cqh); }
   .placards.dense .placard-text :is(.deciding, .final) { font-size: min(clamp(12px, 1.06vw, 28px), 26cqh, (100cqi - 5vw) / var(--len, 30) * 2.05); }
-  /* The song's box sits beside the history, so the placards keep the height it would take. */
-  .sidebar:has(.now-playing-player) { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto auto; gap: 1vw; }
+  /* Three or more players: the song's box sits beside the history, so the placards keep the height it would take. */
+  .sidebar:has(.now-playing-player) { display: grid; grid-template-columns: minmax(330px, 1fr) minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto auto; gap: 1vw; }
   .sidebar:has(.now-playing-player) > * { grid-column: 1 / -1; }
+  .sidebar:has(.placards:not(.n1, .n2)) .np-buttons { gap: 5px; }
+  .sidebar:has(.placards:not(.n1, .n2)) .np-buttons button { min-width: 0; width: 30px; min-height: 36px; padding: 0; }
   .sidebar:has(.now-playing-player) > .placards { max-height: none; }
   .sidebar:has(.now-playing-player) > .now-playing { grid-area: 3 / 1; }
-  .sidebar:has(.now-playing-player) > .side-row { grid-area: 3 / 2; height: 0; min-height: 100%; }
-  .sidebar:has(.now-playing-player) .history { max-height: none; }
-  .sidebar:has(.now-playing-player) .rejoin-qr { flex-direction: column; justify-content: center; text-align: center; width: 9vw; padding: 0.5vw; }
-  .sidebar:has(.now-playing-player) .rejoin-qr svg { width: min(7vw, 120px); }
-  .sidebar:has(.now-playing-player) .rejoin-qr :is(h3, .scan) { font-size: clamp(11px, 1vw, 26px); }
+  .sidebar:has(.now-playing-player) > .side-row { grid-area: 3 / 2; height: 0; min-height: 100%; flex-direction: column; gap: 0.8vw; }
+  .sidebar:has(.now-playing-player) .history { max-height: none; min-height: 0; flex: 1 1 0; }
+  .sidebar:has(.now-playing-player) .rejoin-qr { justify-content: center; padding: 0.5vw; }
+  .sidebar:has(.now-playing-player) .rejoin-qr svg { width: 88px; }
+  .sidebar:has(.now-playing-player) .rejoin-qr :is(h3, .scan) { font-size: clamp(13px, 1.15vw, 30px); }
+}
+/* Too low for the wide layout: one or two players get the narrow one, with taller cards in the room that is left. */
+@media (min-aspect-ratio: 1/1) and (max-height: 679.9px) {
+  .sidebar:has(.now-playing-player) .np-buttons { gap: 5px; }
+  .sidebar:has(.now-playing-player) .np-buttons button { min-width: 0; width: 30px; min-height: 36px; padding: 0; }
+  .sidebar:has(.now-playing-player) > .placards:is(.n1, .n2) { grid-auto-rows: minmax(0, 11vw); }
+}
+/* A big screen has room for the code beside the history. */
+@media (min-aspect-ratio: 1/1) and (min-width: 1600px) {
+  .sidebar:has(.now-playing-player):has(.placards:not(.n1, .n2)) > .side-row { flex-direction: row; gap: 1vw; }
+  .sidebar:has(.now-playing-player):has(.placards:not(.n1, .n2)) .rejoin-qr { flex-direction: column; text-align: center; width: 9vw; gap: 0.3vw; }
+  .sidebar:has(.now-playing-player) .rejoin-qr svg { width: 110px; }
+}
+/* One or two players leave room: a wide picture with the song's name and words on its buttons, and the history below it at full width. */
+@media (min-aspect-ratio: 1/1) and (min-height: 680px) {
+  .sidebar:has(.now-playing-player):has(.placards:is(.n1, .n2)) { grid-template-rows: auto auto auto minmax(0, 1fr) auto; }
+  .sidebar:has(.now-playing-player) > .placards:is(.n1, .n2) { grid-auto-rows: min(8.5vw, 13vh); }
+  .sidebar:has(.now-playing-player):has(.placards:is(.n1, .n2)) > .now-playing { grid-area: 3 / 1 / 4 / -1; gap: 1.4vw; }
+  .sidebar:has(.now-playing-player):has(.placards:is(.n1, .n2)) > .side-row { grid-area: 4 / 1 / 5 / -1; height: auto; min-height: 0; flex-direction: row; gap: 1vw; }
+  .sidebar:has(.placards:is(.n1, .n2)) :is(.now-playing-player, .now-playing-player iframe) { width: 356px; }
+}
+@media (min-width: 1600px) {
+  .sidebar:has(.placards:is(.n1, .n2)) .np-word { display: inline; }
 }
 
 /* What just happened, above a phone's tabs. */
