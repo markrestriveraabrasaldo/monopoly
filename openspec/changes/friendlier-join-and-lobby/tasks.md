@@ -6,10 +6,10 @@
 
 ## 2. Build
 
-- [ ] 2.1 Join with drawn vehicles and taken ones marked; tests for free, taken, taken at the same moment, and a refused name
-- [ ] 2.2 Player list with vehicles and the drive-in; tests for live joins, reconnecting and reduce motion
-- [ ] 2.3 Host order with the tutorial box right above Start game; tests, also while the tutorial plays
-- [ ] 2.4 Explanations for each value, and sentences for guests; tests for off and for every choice
+- [x] 2.1 Join with drawn vehicles and taken ones marked; tests for free, taken, taken at the same moment, and a refused name
+- [x] 2.2 Player list with vehicles and the drive-in; tests for live joins, reconnecting and reduce motion
+- [x] 2.3 Host order with the tutorial box right above Start game; tests, also while the tutorial plays
+- [x] 2.4 Explanations for each value, and sentences for guests; tests for off and for every choice
 
 ## 3. Wrap-up
 

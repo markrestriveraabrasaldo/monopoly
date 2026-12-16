@@ -1643,7 +1643,7 @@ button.settling[aria-disabled="true"] { opacity: 1; cursor: pointer; box-shadow:
 .start-over { padding: 0.7rem; margin-top: 1rem; }
 .start-over-row + p { margin-top: 0.8rem; }
 .help > .segmented { margin-bottom: 1rem; }
-.settings-card .start-over-row { border: 0; box-shadow: none; background: none; padding: 0.2rem 0.1rem; }
+.settings-card .start-over-row { border: 0; box-shadow: none; background: none; padding: 0.2rem 0.25rem; }
 
 /* A long name makes room for the clocks on a small phone. */
 .phone-top > span { flex: none; white-space: nowrap; }

@@ -6,16 +6,16 @@
 
 ## 2. Moments
 
-- [ ] 2.1 Full colour; tests for a purchase, a trade, two at once, a bankruptcy, a refresh, Simple and Off
-- [ ] 2.2 Out of Presinto by doubles, fee, card and third miss, and staying; tests
-- [ ] 2.3 Not sold; tests with auctions on and off
+- [x] 2.1 Full colour; tests for a purchase, a trade, two at once, a bankruptcy, a refresh, Simple and Off
+- [x] 2.2 Out of Presinto by doubles, fee, card and third miss, and staying; tests
+- [x] 2.3 Not sold; tests with auctions on and off
 
 ## 3. The board
 
-- [ ] 3.1 Between turns; tests for nobody, one and many close to a colour, and that no cash appears
-- [ ] 3.2 Turn clock warning with its sound; tests for timer off, paused, another roll and sound off
-- [ ] 3.3 Vehicles beside names; tests for 8 on one square and on the corners
-- [ ] 3.4 Rejoin card, final turn sign and settings; tests that the code still scans at the same size
+- [x] 3.1 Between turns; tests for nobody, one and many close to a colour, and that no cash appears
+- [x] 3.2 Turn clock warning with its sound; tests for timer off, paused, another roll and sound off
+- [x] 3.3 Vehicles beside names; tests for 8 on one square and on the corners
+- [x] 3.4 Rejoin card, final turn sign and settings; tests that the code still scans at the same size
 
 ## 4. Wrap-up
 
