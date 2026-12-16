@@ -95,13 +95,6 @@ export class Animator {
     if (!this.running) void this.run();
   }
 
-  /** Plays one step for a look, after whatever is playing now. The board then shows the game again. */
-  preview(step: Step): void {
-    if (!this.latest || !this.shown || this.hidden || this.shown.moment?.kind === "celebrate") return;
-    this.queue.push(step);
-    if (!this.running) void this.run();
-  }
-
   setLevel(level: MotionLevel): void {
     this.level = level;
     if (level === "off" && this.latest) this.snapTo(this.latest);

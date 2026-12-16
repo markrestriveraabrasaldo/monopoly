@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { initialMotion, saveMotion, type Smoothness } from "../anim/motion";
-import type { MotionLevel, Shown, Step } from "../anim/plan";
+import type { MotionLevel, Shown } from "../anim/plan";
 import { Animator } from "../anim/player";
 import { DomStage } from "../anim/stage";
 import type { RoomSnapshot } from "../lib/net";
@@ -38,8 +38,6 @@ export interface AnimatedBoard {
   honk: () => void;
   /** Calls a function once no motion is playing. */
   whenIdle: (fn: () => void) => void;
-  /** Plays one step for a look, without changing the game. */
-  preview: (step: Step) => void;
 }
 
 /** Feeds each state from the server through the animator, and plays sound for the steps that run. */
@@ -160,7 +158,5 @@ export function useAnimatedBoard(snap: RoomSnapshot | null, soundOn: boolean | n
 
   const whenIdle = useCallback((fn: () => void) => animatorRef.current!.whenIdle(fn), []);
 
-  const preview = useCallback((step: Step) => animatorRef.current!.preview(step), []);
-
-  return { preview, whenIdle, rootRef, shown, level, setLevel, trimmed, reason, smoothness, busy, ignoreFrames, slowNotice, soundBlocked, unlockSound, honk };
+  return { whenIdle, rootRef, shown, level, setLevel, trimmed, reason, smoothness, busy, ignoreFrames, slowNotice, soundBlocked, unlockSound, honk };
 }

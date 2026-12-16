@@ -29,7 +29,7 @@ Measured with `scripts/measure-board.mjs` before and after, with 4 and 8 players
 
 - The board's processor use goes up by at most 1 point, with the keep-awake video on.
 - On a processor slowed six times, moving the ring takes under 50 ms.
-- The web app grows by at most 10 KB compressed, the clip included.
+- The web app grows by at most 10 KB compressed, the clip included. **Not met.** The work the owner asked for after the proposal made all code files together 25 KB larger. The game is now fetched in parts, so a phone loads 198 KB of code where it loaded 201 KB, and the start page 212 KB where it loaded 201 KB. A television also loads the 26 KB clip. Later visits take it from the browser's own store.
 
 A part that breaks a limit is changed or left out.
 
@@ -40,4 +40,4 @@ A part that breaks a limit is changed or left out.
 - **Phone news** comes from the same events and waits as the rest of the phone (`useInStep`), so it adds nothing to the protocol and shows only what the board's history shows.
 - **Placards** size their text by their own height (container units); browsers without them keep the old sizes.
 - **Start page:** the build writes the start page's markup into `index.html`; each screen is its own file; files under `/assets` are kept for a year, as their names change with their content. If a screen is given a wrong file during an update, it fetches that file afresh and reloads once.
-- **Celebration:** measured with eight players at a sixth of the processor's speed, adding a puff to the page cost more than the confetti, because the page's `:has()` and container rules made the browser work out the whole board again. All parts now exist before the parade starts and the browser moves them by itself. The canvas is drawn at half size and at most 30 times a second.
+- **Celebration:** measured with eight players at a sixth of the processor's speed, adding a puff to the page cost more than the confetti, because the page's `:has()` and container rules made the browser work out the whole board again. All parts now exist before the parade starts and the browser moves them by itself. On the owner's TV that was still heavy, so confetti and fireworks are no longer drawn on a canvas either: each bunch is drawn once and the browser moves the finished picture, the winner's glow hops between a few shared squares, and the whole sign breathes, because a word growing inside a tilted sign was drawn again at every step. In a traced run with eight players the redraws fell from about 1,550 to about 50, and the owner found it smooth on the TV.
