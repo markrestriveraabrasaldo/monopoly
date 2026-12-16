@@ -1,3 +1,2 @@
 # Any path typed after the short address is dropped. 302, so browsers do not remember it and it can point elsewhere later.
-# When the TV work is live, this becomes https://manila-tycoon-exposed.play-alpha.workers.dev/#/
-/* https://manila-tycoon-exposed-preview.play-alpha.workers.dev/#/ 302
+/* https://manila-tycoon-exposed.play-alpha.workers.dev/#/ 302
