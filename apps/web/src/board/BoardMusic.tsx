@@ -424,18 +424,22 @@ function YouTubeCard({
   const off = level === 0;
   return (
     <section className="now-playing" aria-label="Now playing">
-      {away ? <div className="now-playing-player put-away" {...{ [AWAKE_SPOT]: "" }} /> : <div ref={slot} className="now-playing-player" />}
+      {away ? (
+        // Its own box: YouTube's leftovers must not share it.
+        <div key="paused" className="now-playing-player put-away" role="status" {...{ [AWAKE_SPOT]: "" }}>
+          <span className="put-away-sign">
+            <Icon name="pause" />
+          </span>
+          <strong>Paused</strong>
+          <span>Press Play to go on with this song.</span>
+        </div>
+      ) : (
+        <div key="player" ref={slot} className="now-playing-player" />
+      )}
       <div className="np-text">
         <span className="np-label">{PLAYLIST_TITLE}</span>
         <span className="np-title">{song?.title ?? "Loading the playlist…"}</span>
-        {/* In place of the artist, so the box keeps its size. */}
-        {away ? (
-          <span className="np-tap" role="status">
-            Paused
-          </span>
-        ) : (
-          song?.artist && <span className="np-artist">{song.artist}</span>
-        )}
+        {song?.artist && <span className="np-artist">{song.artist}</span>}
         {skipped && song && (
           <span className="np-tap" role="note">
             {SKIPPED}

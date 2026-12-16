@@ -98,7 +98,7 @@ While a room is open, the board SHALL try to keep the screen on, with the browse
 
 #### Scenario: YouTube is paused
 - **WHEN** the host's YouTube video has been paused for 10 seconds on a television
-- **THEN** its player is put away so the silent video can play in its box, in plain view, and the box says it is paused; Play goes on with the same song at the same second, and Next and Previous work
+- **THEN** its player is put away so the silent video can play in its box, too faint to notice, over a card that says "Paused" and how to go on; Play goes on with the same song at the same second, and Next and Previous work
 
 #### Scenario: The TV refuses the silent video for a while
 - **WHEN** the silent video should be playing but is not moving

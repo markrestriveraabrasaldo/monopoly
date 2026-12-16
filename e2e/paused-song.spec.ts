@@ -11,7 +11,7 @@ test("on a TV a paused song makes room for the video that keeps the screen on, a
       contentType: "text/javascript",
       body: `window.told = [];
         const calls = { get: (t, k) => (k in t ? t[k] : (...a) => { told.push(String(k) + JSON.stringify(a)); if (k === "pauseVideo") t.on.onStateChange({ data: 2, target: t.me }); if (k === "loadPlaylist") t.on.onStateChange({ data: 1, target: t.me }); }) };
-        window.YT = { Player: function (el, o) { const t = { on: o.events, getVideoData: () => ({ title: "Song", author: "Band" }), getPlayerState: () => 1, getPlaylist: () => ["a", "b"], getPlaylistIndex: () => 1, getCurrentTime: () => 42 }; t.me = new Proxy(t, calls);
+        window.YT = { Player: function (el, o) { el.replaceWith(document.createElement("iframe")); const t = { on: o.events, getVideoData: () => ({ title: "Song", author: "Band" }), getPlayerState: () => 1, getPlaylist: () => ["a", "b"], getPlaylistIndex: () => 1, getCurrentTime: () => 42 }; t.me = new Proxy(t, calls);
           setTimeout(() => { o.events.onReady({ target: t.me }); if (o.playerVars.autoplay) o.events.onStateChange({ data: 1, target: t.me }); }); return t.me; } };
         window.onYouTubeIframeAPIReady();`,
     }),
@@ -31,8 +31,12 @@ test("on a TV a paused song makes room for the video that keeps the screen on, a
   const spot = (await tv.locator("[data-awake-spot]").boundingBox())!;
   const at = (await clip.boundingBox())!;
   expect(Math.abs(at.x - spot.x) + Math.abs(at.y - spot.y)).toBeLessThan(2);
+  // Only the card is in the box, with nothing left of YouTube's player.
+  await expect(card.locator("iframe")).toHaveCount(0);
+  // The clip changes colour, so it must be too faint to see over the "Paused" card.
+  expect(Number(await clip.evaluate((v) => getComputedStyle(v).opacity))).toBeLessThan(0.02);
   // Everything still fits in the music box.
-  const fits = await card.evaluate((el) => [...el.querySelectorAll("[data-awake-spot], .np-tap")].every((b) => b.getBoundingClientRect().bottom <= el.getBoundingClientRect().bottom + 1 && b.getBoundingClientRect().top >= el.getBoundingClientRect().top - 1));
+  const fits = await card.evaluate((el) => [...el.querySelectorAll("[data-awake-spot], [data-awake-spot] *")].every((b) => b.getBoundingClientRect().bottom <= el.getBoundingClientRect().bottom + 1 && b.getBoundingClientRect().top >= el.getBoundingClientRect().top - 1));
   expect(fits).toBe(true);
   if (process.env.SHOT) await tv.screenshot({ path: process.env.SHOT });
   // The host's phone can start it again.
