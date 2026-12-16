@@ -90,6 +90,11 @@ async function startGame(browser: Browser, names: [string, RegExp][], opts: { tu
   if (opts.viewport) await board.setViewportSize(opts.viewport);
   const phones: Record<string, Page> = {};
   for (const [n, t] of names) phones[n] = await join(browser, joinLink, n, t);
+  // Cards are drawn at random. A release card opens a message that covers the buttons until it is closed.
+  for (const p of Object.values(phones)) {
+    const pop = p.getByRole("dialog", { name: "You got a release card" });
+    await p.addLocatorHandler(pop, () => pop.getByRole("button", { name: "Got it" }).click());
+  }
   const host = phones[names[0]![0]]!;
   await host.getByLabel("Turn timer").selectOption(opts.turnTimer ?? "0");
   await hostStarts(host, ...Object.values(phones).filter((p) => p !== host));
