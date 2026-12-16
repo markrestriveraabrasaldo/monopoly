@@ -37,7 +37,7 @@ export function nextStep(pub: PublicView, seat: SeatId, releaseCards = 0): strin
   if (me.debt && t.player !== seat)
     return `You owe ${money(me.debt.amount)} to ${name(me.debt.creditor)}${me.debt.for === "inheritFee" ? " for the mortgaged properties you received" : ""}. Sell buildings or mortgage in Properties to raise it now; it is paid as soon as you have enough. You can't roll until it is paid.`;
   if (t.player !== seat)
-    return `While you wait, you can manage your properties or offer ${name(t.player)} a trade.`;
+    return `While you wait, you can look at your properties or offer ${name(t.player)} a trade.`;
 
   if (t.debt)
     return `You owe ${money(t.debt.amount)} to ${name(t.debt.creditor)}. Sell buildings, mortgage or trade to raise it, or declare bankruptcy. ${

@@ -19,6 +19,10 @@ export function Manage({ pub, priv, act, openCard }: PhoneProps) {
     if (sq?.kind !== "district") return null;
     return C.sets.find((s) => s.id === sq.set)?.buildingCost ?? null;
   };
+  const wholeColour = (i: number): boolean => {
+    const sq = C.squares[i];
+    return sq?.kind === "district" && C.squares.every((q) => q.kind !== "district" || q.set !== sq.set || pub.properties[q.index]?.owner === priv.seat);
+  };
   const mortgageValue = (i: number): number => {
     const sq = C.squares[i];
     return sq && "mortgageValue" in sq ? sq.mortgageValue : 0;
@@ -47,16 +51,18 @@ export function Manage({ pub, priv, act, openCard }: PhoneProps) {
               <div className="row small">
                 {cost !== null && !p.mortgaged && (
                   <>
-                    <button
-                      type="button"
-                      disabled={disabled || p.level >= 5}
-                      onClick={async () => {
-                        if (await confirm(`Build on ${squareName(p.index)} for ${money(cost)}?`, { confirmLabel: "Build" }))
-                          await run({ type: "build", square: p.index, confirmed: true });
-                      }}
-                    >
-                      Build ({money(cost)})
-                    </button>
+                    {wholeColour(p.index) && (
+                      <button
+                        type="button"
+                        disabled={disabled || p.level >= 5}
+                        onClick={async () => {
+                          if (await confirm(`Build on ${squareName(p.index)} for ${money(cost)}?`, { confirmLabel: "Build" }))
+                            await run({ type: "build", square: p.index, confirmed: true });
+                        }}
+                      >
+                        Build ({money(cost)})
+                      </button>
+                    )}
                     <button type="button" disabled={disabled || p.level === 0} onClick={() => run({ type: "sellBuilding", square: p.index })}>
                       Sell building <span className="gain">(+{money(cost / 2)})</span>
                     </button>

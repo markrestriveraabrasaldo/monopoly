@@ -469,6 +469,30 @@ describe("first-time tips (3.4)", () => {
     expect(result.current).toBeNull();
   });
 
+  it("the trade tip stops once no offer is open, at once and not only when the board catches up; other tips go on", () => {
+    const v = voices();
+    const n = new Narrator({ makeAudio: v.make });
+    const f = started(3);
+    const none = { properties: [], cash: 0, releaseCards: [] };
+    const t = { ...TUTORIAL_DEFAULT };
+    const { result, rerender } = renderHook(({ s, latest }) => useTips(s, t, true, vi.fn(), n, undefined, latest), { initialProps: { s: snap(f, true), latest: f.pub() } });
+    f.do("s1", { type: "offer", to: "s2", give: { ...none, cash: 100 }, get: none });
+    f.do("s1", { type: "offer", to: "s3", give: { ...none, cash: 100 }, get: none });
+    const told = snap(f);
+    rerender({ s: told, latest: f.pub() });
+    expect(result.current?.id).toBe("offer");
+    f.do("s2", { type: "declineOffer", offer: 1 });
+    rerender({ s: told, latest: f.pub() });
+    expect(result.current?.id).toBe("offer");
+    f.do("s3", { type: "acceptOffer", offer: 2, confirmed: true });
+    rerender({ s: told, latest: f.pub() });
+    expect(result.current).toBeNull();
+    expect(v.made[0]!.paused).toBe(true);
+    f.do("s1", { type: "roll" }, dice(2, 2));
+    rerender({ s: snap(f), latest: f.pub() });
+    expect(result.current?.id).toBe("doubles");
+  });
+
   it("two tips at once: the second waits for the first, and is dropped if more than 10 seconds late", () => {
     vi.useFakeTimers();
     let clock = 0;
@@ -482,6 +506,7 @@ describe("first-time tips (3.4)", () => {
       { type: "rolled", player: "s1", dice: [2, 2] },
       { type: "offerOpened", from: "s2", to: "s1" },
     ];
+    f.state.offers = [{ id: 1, from: "s2", to: "s1", give: { properties: [], cash: 100, releaseCards: [] }, get: { properties: [], cash: 0, releaseCards: [] }, mortgaged: [] }];
     rerender({ s: snap(f) });
     expect(result.current?.id).toBe("doubles");
     clock = 3000;

@@ -207,13 +207,14 @@ export function outStrip(
   debt: { amount: number; for: DebtFor; square?: number } | null,
   properties: number,
   name: Name,
+  couldRaise?: boolean,
 ): OutStrip {
   const to = creditor && creditor !== "bank" ? name(creditor) : null;
   const head = reason === "bankrupt" ? `${who.toUpperCase()} IS OUT` : reason === "left" ? `${who.toUpperCase()} LEFT` : `${who.toUpperCase()} WAS REMOVED`;
   const why =
     reason === "bankrupt"
       ? debt
-        ? `Couldn't pay ${debtWhat(debt)} to ${to ?? "the bank"}, even after selling everything.`
+        ? `Couldn't pay ${debtWhat(debt)} to ${to ?? "the bank"}${couldRaise === undefined ? "" : couldRaise ? " and chose to go bankrupt" : ", even after selling everything"}.`
         : `Couldn't pay what they owed ${to ?? "the bank"}.`
       : reason === "left"
         ? "They left the game."
@@ -459,7 +460,7 @@ export function goingOutText(pub: PublicView, seat: SeatId): { title: string; li
   const why =
     me.outReason === "bankrupt"
       ? d?.owed
-        ? `You owed ${to ?? "the bank"} ${debtWhat(d.owed)} and couldn't pay it, even after selling everything you could.`
+        ? `You owed ${to ?? "the bank"} ${debtWhat(d.owed)} and couldn't pay it${d.couldRaise === undefined ? "" : d.couldRaise ? ", so you chose to go bankrupt" : ", even after selling everything you could"}.`
         : `You couldn't pay what you owed ${to ?? "the bank"}.`
       : me.outReason === "left"
         ? "You left the game."

@@ -27,8 +27,19 @@ describe("property management (11.4)", () => {
     await waitFor(() => expect(act).toHaveBeenCalledWith({ type: "mortgage", square: place("Sampaloc"), confirmed: true }));
   });
 
-  it("offers lift on a mortgaged property and build on a district", () => {
+  it("does not offer Build without the whole colour, and the server refuses it too", () => {
     const f = own(started(3), "s1", place("Sampaloc"), place("Santa Mesa"));
+    render(
+      <ConfirmProvider>
+        <Manage pub={f.pub()} priv={f.priv("s1")} act={fakeAct()} />
+      </ConfirmProvider>,
+    );
+    expect(screen.queryByRole("button", { name: /^Build/ })).toBeNull();
+    expect(() => f.do("s1", { type: "build", square: place("Sampaloc"), confirmed: true })).toThrow("incomplete_set");
+  });
+
+  it("offers lift on a mortgaged property and build on a whole colour", () => {
+    const f = own(started(3), "s1", place("Sampaloc"), place("Santa Mesa"), place("Quiapo"));
     f.state.properties[place("Santa Mesa")]!.mortgaged = true;
     const act = fakeAct();
     render(
@@ -38,7 +49,7 @@ describe("property management (11.4)", () => {
     );
     fireEvent.click(btn(/Lift mortgage \(₱550\)/));
     expect(act).toHaveBeenCalledWith({ type: "liftMortgage", square: place("Santa Mesa") });
-    expect(btn(/Build \(₱750\)/)).toBeTruthy();
+    expect(screen.getAllByRole("button", { name: /Build \(₱750\)/ })).toHaveLength(2);
   });
 });
 

@@ -65,7 +65,7 @@ export function BoardApp({ roomId, boardSecret, joinSecret, origin = location.or
   const told = useTold(room.snap, anim.whenIdle);
   const lines = useHistory(told?.events, told?.public ?? null);
   const nudge = useNudge(latestPub);
-  const tip = useTips(told, room.tutorial, room.sound !== false, (t) => room.conn?.send({ t: "tutorialTipPlayed", tip: t }));
+  const tip = useTips(told, room.tutorial, room.sound !== false, (t) => room.conn?.send({ t: "tutorialTipPlayed", tip: t }), undefined, undefined, latestPub);
   // YouTube's player keeps a TV awake by itself; without it the silent video does.
   const [videoPlays, setVideoPlays] = useState(false);
   const youtube = !!room.music?.playlist;

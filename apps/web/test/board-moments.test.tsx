@@ -245,7 +245,7 @@ describe("winner celebration (finish-look-and-feel 4.2)", () => {
 describe("bankruptcy exit (4.3)", () => {
   const stripStep = (f: Fixture) => {
     const e = f.events.find((x) => x.type === "out") as Extract<GameEvent, { type: "out" }>;
-    return { kind: "bankrupt" as const, player: e.player, creditor: e.creditor ?? ("bank" as const), properties: e.properties, owed: e.owed, short: false, ms: bankruptMs(e.properties.length) };
+    return { kind: "bankrupt" as const, player: e.player, creditor: e.creditor ?? ("bank" as const), properties: e.properties, owed: e.owed, couldRaise: e.couldRaise, short: false, ms: bankruptMs(e.properties.length) };
   };
 
   it("bankrupt to a player: strip, tow truck, smoke and badge flips with +1", async () => {
@@ -254,7 +254,7 @@ describe("bankruptcy exit (4.3)", () => {
     const step = stripStep(f);
     render(<MomentLayer shown={{ ...fromPublic(before), moment: step }} level="full" />);
     expect(screen.getByText("ANA IS OUT")).toBeTruthy();
-    expect(screen.getByText("Couldn't pay ₱4,340 rent to Ben, even after selling everything.")).toBeTruthy();
+    expect(screen.getByText("Couldn't pay ₱4,340 rent to Ben and chose to go bankrupt.")).toBeTruthy();
     expect(screen.getByText("Ana's 2 properties go to Ben")).toBeTruthy();
     document.body.innerHTML = "";
     const root = page(before);
@@ -279,7 +279,7 @@ describe("bankruptcy exit (4.3)", () => {
 
   it("bankrupt to the bank: properties go back to the bank and no +1", () => {
     const { before } = bankrupt(3);
-    render(<MomentLayer shown={{ ...fromPublic(before), moment: { kind: "bankrupt", player: "s1", creditor: "bank", properties: [place("Tondo"), place("Paco")], owed: { amount: 2000, for: "tax", square: place("Barangay Clearance Fee") }, short: false, ms: 1 } }} level="simple" />);
+    render(<MomentLayer shown={{ ...fromPublic(before), moment: { kind: "bankrupt", player: "s1", creditor: "bank", properties: [place("Tondo"), place("Paco")], owed: { amount: 2000, for: "tax", square: place("Barangay Clearance Fee") }, couldRaise: false, short: false, ms: 1 } }} level="simple" />);
     expect(screen.getByText("Ana's 2 properties go back to the bank")).toBeTruthy();
     expect(screen.getByText(/to the bank, even after selling everything/)).toBeTruthy();
   });

@@ -18,6 +18,17 @@ function inDebtToP2(cash = 1000) {
 }
 
 describe("debt settlement", () => {
+  it("says whether a bankrupt player could still have raised money", () => {
+    const chose = inDebtToP2();
+    chose.give("p1", place("Tondo"));
+    expect(chose.do("p1", { type: "declareBankruptcy", confirmed: true }).find((e) => e.type === "out")).toMatchObject({ couldRaise: true });
+    expect(publicView(chose.state).players.find((p) => p.id === "p1")!.outDetail).toMatchObject({ couldRaise: true });
+    const broke = inDebtToP2();
+    broke.give("p1", place("Tondo"));
+    broke.prop(place("Tondo")).mortgaged = true;
+    expect(broke.do("p1", { type: "declareBankruptcy", confirmed: true }).find((e) => e.type === "out")).toMatchObject({ couldRaise: false });
+  });
+
   it("rent waits until the player chooses to pay, and is paid once", () => {
     const g = inDebtToP2(1200);
     g.give("p1", place("Salcedo Village"), place("Bonifacio Global City")); // mortgage values 1600 each
@@ -135,8 +146,8 @@ describe("bankruptcy", () => {
     g.p("p1").releaseCards = ["s8"];
     g.refuse("p1", { type: "declareBankruptcy" }, "needs_confirmation");
     const ev = g.do("p1", { type: "declareBankruptcy", confirmed: true });
-    expect(ev).toContainEqual({ type: "out", player: "p1", reason: "bankrupt", creditor: "p2", properties: [place("Tondo"), place("Paco"), place("Pandacan"), place("LRT-1 Carriedo")], owed: { amount: 4340, for: "rent", square: place("Sampaloc") } });
-    expect(g.p("p1").outDetail).toEqual({ creditor: "p2", properties: [place("Tondo"), place("Paco"), place("Pandacan"), place("LRT-1 Carriedo")], owed: { amount: 4340, for: "rent", square: place("Sampaloc") } });
+    expect(ev).toContainEqual({ type: "out", player: "p1", reason: "bankrupt", creditor: "p2", properties: [place("Tondo"), place("Paco"), place("Pandacan"), place("LRT-1 Carriedo")], owed: { amount: 4340, for: "rent", square: place("Sampaloc") }, couldRaise: true });
+    expect(g.p("p1").outDetail).toEqual({ creditor: "p2", properties: [place("Tondo"), place("Paco"), place("Pandacan"), place("LRT-1 Carriedo")], owed: { amount: 4340, for: "rent", square: place("Sampaloc") }, couldRaise: true });
     expect(g.prop(place("Tondo"))).toMatchObject({ owner: "p2", level: 0 });
     expect(g.prop(place("LRT-1 Carriedo"))).toMatchObject({ owner: "p2", mortgaged: true });
     // Classic rule: p2 pays the bank 10% of the mortgage value of square 6, which stays mortgaged.

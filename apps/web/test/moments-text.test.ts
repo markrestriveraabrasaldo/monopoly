@@ -30,8 +30,14 @@ function owesBen(n = 3): Fixture {
 
 describe("going out (finish-look-and-feel)", () => {
   it("bankrupt to a player: who, why and where the properties went", () => {
-    const strip = outStrip("Ben", "bankrupt", "s1", { amount: 1200, for: "rent", square: place("Pasay") }, 3, (id) => (id === "s1" ? "Mark" : String(id)));
+    const strip = outStrip("Ben", "bankrupt", "s1", { amount: 1200, for: "rent", square: place("Pasay") }, 3, (id) => (id === "s1" ? "Mark" : String(id)), false);
     expect(strip).toEqual({ head: "BEN IS OUT", why: "Couldn't pay ₱1,200 rent to Mark, even after selling everything.", where: "Ben's 3 properties go to Mark" });
+  });
+
+  it("bankrupt by choice, or in a game saved before that was kept: nothing says they sold everything", () => {
+    const why = (couldRaise?: boolean) => outStrip("Ben", "bankrupt", "s1", { amount: 1200, for: "rent" }, 3, () => "Mark", couldRaise).why;
+    expect(why(true)).toBe("Couldn't pay ₱1,200 rent to Mark and chose to go bankrupt.");
+    expect(why()).toBe("Couldn't pay ₱1,200 rent to Mark.");
   });
 
   it("bankrupt to the bank", () => {
@@ -52,10 +58,19 @@ describe("going out (finish-look-and-feel)", () => {
     const t = goingOutText(f.pub(), "s1")!;
     expect(t.title).toBe("You're out of the game");
     expect(t.line).toBe("You went bankrupt, Ana.");
-    expect(t.why).toBe("You owed Ben ₱4,340 rent and couldn't pay it, even after selling everything you could.");
+    expect(t.why).toBe("You owed Ben ₱4,340 rent and couldn't pay it, so you chose to go bankrupt.");
     expect(t.where).toBe("All 2 of your properties now belong to Ben, with any cash you had left.");
     expect(t.next).toMatch(/watch the board until the game ends/);
     expect(goingOutText(f.pub(), "s2")).toBeNull();
+  });
+
+  it("with nothing left to sell or mortgage it says so, and an old save says neither", () => {
+    const f = owesBen();
+    f.state.properties[place("Tondo")] = { owner: "s1", level: 0, mortgaged: true };
+    f.do("s1", { type: "declareBankruptcy", confirmed: true });
+    expect(goingOutText(f.pub(), "s1")!.why).toBe("You owed Ben ₱4,340 rent and couldn't pay it, even after selling everything you could.");
+    delete f.player("s1").outDetail!.couldRaise;
+    expect(goingOutText(f.pub(), "s1")!.why).toBe("You owed Ben ₱4,340 rent and couldn't pay it.");
   });
 
   it("the creditor's phone lists what they received and the inherited-mortgage fee with its reason", () => {

@@ -65,6 +65,8 @@ export interface OutDetail {
   /** The squares they owned when they went out. */
   properties: number[];
   owed: OwedNote | null;
+  /** Bankrupt with something still to sell or mortgage: they chose to stop. Missing in games saved before this was kept. */
+  couldRaise?: boolean;
 }
 
 /** What a debt is for, so the screens can explain it. */
@@ -261,7 +263,7 @@ export type GameEvent =
   | { type: "hostChanged"; host: SeatId }
   | { type: "connected"; player: SeatId }
   | { type: "disconnected"; player: SeatId }
-  | { type: "out"; player: SeatId; reason: "bankrupt" | "removed" | "left"; creditor: Creditor | null; properties: number[]; owed: OwedNote | null }
+  | { type: "out"; player: SeatId; reason: "bankrupt" | "removed" | "left"; creditor: Creditor | null; properties: number[]; owed: OwedNote | null; couldRaise?: boolean }
   | { type: "finalTurn" }
   | { type: "ended"; winners: SeatId[]; reason: "lastStanding" | "timeLimit" | "newGame"; by?: SeatId | "board" };
 

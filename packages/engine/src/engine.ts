@@ -607,12 +607,18 @@ function autoFinishTurn(s: GameState, by: "timer" | "host", events: GameEvent[],
 
 // ---------------------------------------------------------------- going out and ending
 
+/** Whether a player still has a building to sell or a place to mortgage. Both are public. */
+export function canRaise(s: Pick<GameState, "properties">, id: SeatId): boolean {
+  return Object.values(s.properties).some((p) => p.owner === id && (p.level > 0 || !p.mortgaged));
+}
+
 function goOut(s: GameState, p: Player, reason: "bankrupt" | "removed" | "left", creditor: Creditor, events: GameEvent[]): void {
   if (!p.inGame) return;
   const wasCurrent = s.turn?.player === p.id;
   const inherited: number[] = [];
   const owned = Object.entries(s.properties).filter(([, prop]) => prop.owner === p.id).map(([k]) => Number(k));
   const owed = reason === "bankrupt" && p.debt ? { amount: p.debt.amount, for: p.debt.for, ...(p.debt.square !== undefined ? { square: p.debt.square } : {}) } : null;
+  const couldRaise = reason === "bankrupt" ? { couldRaise: canRaise(s, p.id) } : {};
   for (const [k, prop] of Object.entries(s.properties)) {
     if (prop.owner !== p.id) continue;
     const i = Number(k);
@@ -641,8 +647,8 @@ function goOut(s: GameState, p: Player, reason: "bankrupt" | "removed" | "left",
   p.outOrder = s.players.filter((x) => x.outOrder !== null && x.outOrder !== undefined).length + 1;
   p.detention = null;
   p.debt = null;
-  p.outDetail = { creditor: reason === "bankrupt" ? creditor : null, properties: owned, owed };
-  events.push({ type: "out", player: p.id, reason, creditor: reason === "bankrupt" ? creditor : null, properties: owned, owed });
+  p.outDetail = { creditor: reason === "bankrupt" ? creditor : null, properties: owned, owed, ...couldRaise };
+  events.push({ type: "out", player: p.id, reason, creditor: reason === "bankrupt" ? creditor : null, properties: owned, owed, ...couldRaise });
   if (creditor !== "bank") chargeInheritFee(s, player(s, creditor), inherited, events);
   for (const o of s.offers.filter((x) => x.from === p.id || x.to === p.id)) closeOffer(s, o, "cancelled", "left", events);
   handOffHost(s, p.id, events);

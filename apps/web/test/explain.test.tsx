@@ -19,7 +19,7 @@ function detained(missed = 0) {
 describe("telling players what they can do (add-turn-explanations)", () => {
   it("tells a waiting player whose turn it is and what they may do meanwhile", () => {
     const f = started(3);
-    expect(nextStep(f.pub(), "s2")).toBe("While you wait, you can manage your properties or offer Ana a trade.");
+    expect(nextStep(f.pub(), "s2")).toBe("While you wait, you can look at your properties or offer Ana a trade.");
   });
 
   it("walks the current player through roll, buy and end of turn", () => {

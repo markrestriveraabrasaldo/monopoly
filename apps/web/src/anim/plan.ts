@@ -89,6 +89,7 @@ export type Step =
       creditor: Party;
       properties: number[];
       owed: OwedNote | null;
+      couldRaise?: boolean;
       /** True when this bankruptcy ends the game: only the strip shows, then the celebration. */
       short: boolean;
       ms: number;
@@ -361,7 +362,7 @@ export function planTimeline(events: readonly GameEvent[], shown: Shown, level: 
         const creditor: Party = e.creditor ?? "bank";
         if (!known(creditor)) return resync();
         const properties = Array.isArray(e.properties) ? e.properties.filter((i) => isSquare(i) && state.pub.properties[i]) : [];
-        push({ kind: "bankrupt", player: e.player, creditor, properties, owed: e.owed ?? null, short: false, ms: level === "simple" ? DUR.bankruptSimple : bankruptMs(properties.length) });
+        push({ kind: "bankrupt", player: e.player, creditor, properties, owed: e.owed ?? null, couldRaise: e.couldRaise, short: false, ms: level === "simple" ? DUR.bankruptSimple : bankruptMs(properties.length) });
         break;
       }
       case "ended":
