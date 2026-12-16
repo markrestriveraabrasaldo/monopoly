@@ -59,8 +59,7 @@ describe("touch feedback (phone-presentation)", () => {
         <Hand pub={f.pub()} priv={f.priv("s2")} act={act} />
       </ConfirmProvider>,
     );
-    fireEvent.click(btn("Roll dice"));
-    expect(screen.getByRole("alert").textContent).toBe("It's not your turn.");
+    expect(screen.queryByRole("button", { name: "Roll dice" })).toBeNull();
     expect(act).not.toHaveBeenCalled();
   });
 
@@ -91,10 +90,10 @@ describe("dice reveal", () => {
       </ConfirmProvider>,
     );
     fireEvent.click(btn("Roll dice"));
-    expect(screen.getByText("Rolling…")).toBeTruthy();
+    expect(screen.getAllByText("Rolling…").length).toBeGreaterThan(0);
     expect(btn("Roll dice").className).toContain("shaking");
     await rAct(async () => vi.advanceTimersByTime(DICE_REVEAL_MS - 100));
-    expect(screen.queryByText("Rolling…")).toBeTruthy();
+    expect(screen.queryAllByText("Rolling…").length).toBeGreaterThan(0);
     await rAct(async () => vi.advanceTimersByTime(200));
     expect(screen.queryByText("Rolling…")).toBeNull();
     expect(DICE_REVEAL_MS).toBeGreaterThanOrEqual(1000);

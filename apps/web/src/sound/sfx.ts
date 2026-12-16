@@ -6,7 +6,7 @@ import { effectsOut } from "./volume";
 /**
  * Sound effects for the board screen, generated in the browser with the Web Audio API.
  * No audio files: nothing to license, nothing to download. Each effect is one function,
- * so a recorded sample can replace it later. Phones never use this module.
+ * so a recorded sample can replace it later. A phone has its own three sounds (phoneSounds.ts).
  */
 
 export type Effect =
@@ -164,7 +164,7 @@ interface ToneOpts {
   attack?: number;
 }
 
-function tone(a: AudioLike, t: number, freq: number, dur: number, opts: ToneOpts = {}): void {
+export function tone(a: AudioLike, t: number, freq: number, dur: number, opts: ToneOpts = {}): void {
   const osc = a.createOscillator();
   const g = a.createGain();
   osc.type = opts.type ?? "triangle";
@@ -180,7 +180,7 @@ function tone(a: AudioLike, t: number, freq: number, dur: number, opts: ToneOpts
 }
 
 /** A bell-like ding: a sine with a quieter, higher partial. */
-function bell(a: AudioLike, t: number, freq: number, dur = 0.5, gain = 0.12): void {
+export function bell(a: AudioLike, t: number, freq: number, dur = 0.5, gain = 0.12): void {
   tone(a, t, freq, dur, { type: "sine", gain });
   tone(a, t, freq * 2.76, dur * 0.4, { type: "sine", gain: gain * 0.25 });
 }

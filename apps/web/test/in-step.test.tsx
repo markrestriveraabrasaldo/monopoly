@@ -95,10 +95,11 @@ describe("a phone in step with the board", () => {
     const line = () => screen.getByRole("status", { name: "What you can do now" }).textContent;
     const { rerender } = render(hand("s1", null));
     expect(line()).toBe("Rolling… Watch the board!");
+    expect(screen.getByRole("button", { name: "Roll dice" }).getAttribute("aria-disabled")).toBe("true");
     rerender(hand("s1", [3, 4]));
     expect(line()).toBe("You rolled 7. Watch your token on the board!");
-    for (const b of ["Roll dice", "End turn"]) expect(screen.getByRole("button", { name: b }).getAttribute("aria-disabled")).toBe("true");
-    expect(screen.getByLabelText("Last roll").textContent).toBe("3+4");
+    for (const b of ["Roll dice", "End turn"]) expect(screen.queryByRole("button", { name: b })).toBeNull();
+    expect(screen.getByLabelText("Last roll").textContent).toBe("3 + 4 = 7");
     rerender(hand("s2", [3, 4]));
     expect(line()).toBe("Ana rolled 7. Watch the board!");
   });

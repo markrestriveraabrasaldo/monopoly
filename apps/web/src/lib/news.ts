@@ -15,6 +15,8 @@ export interface NewsItem {
   square?: number;
   /** It happened to this player. */
   mine: boolean;
+  /** Hand shows it in full, so it pops up on the other tabs only. */
+  onHand?: boolean;
   /** No pop-up: the player did it themself, or another part of the phone already shows it. It is still in the list. */
   quiet?: boolean;
 }
@@ -40,7 +42,7 @@ export function newsFor(events: readonly GameEvent[], pub: PublicView, seat: Sea
     switch (e.type) {
       case "rentPaid":
         if (e.from === seat) add({ mine: true, title: "You paid rent", text: `To ${name(e.to)}, for landing on ${squareName(e.square)}.`, amount: -e.amount, square: e.square });
-        else if (e.to === seat) add({ mine: true, title: "Rent for you!", text: `${name(e.from)} landed on your ${squareName(e.square)}.`, amount: e.amount, square: e.square });
+        else if (e.to === seat) add({ mine: true, title: "Rent for you!", text: `${name(e.from)} paid rent for ${squareName(e.square)}.`, amount: e.amount, square: e.square });
         else add({ text: `${said}.`, square: e.square });
         break;
       case "taxPaid":
@@ -52,7 +54,7 @@ export function newsFor(events: readonly GameEvent[], pub: PublicView, seat: Sea
         const then = events[i + 1];
         const amount = then?.type === "gotFromBank" ? then.amount : then?.type === "paidBank" && then.reason === "card" ? -then.amount : undefined;
         const deck = C.decks[e.deck].name;
-        add(e.player === seat ? { mine: true, title: deck, text: e.text, amount, square: at } : { text: `${name(e.player)} got ${deck}: “${e.text}”`, square: at });
+        add(e.player === seat ? { mine: true, onHand: true, title: deck, text: e.text, amount, square: at } : { text: `${name(e.player)} got ${deck}: “${e.text}”`, square: at });
         break;
       }
       case "gotFromBank":

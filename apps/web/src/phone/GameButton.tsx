@@ -10,6 +10,7 @@ export function GameButton({
   onPress,
   onRefused,
   pressed,
+  settling = false,
   className,
   children,
 }: {
@@ -19,6 +20,8 @@ export function GameButton({
   onRefused?: (reason: string) => void;
   /** For a button that stays picked or not. */
   pressed?: boolean;
+  /** It has only just appeared under a thumb: a tap does nothing at all. */
+  settling?: boolean;
   className?: string;
   children: ReactNode;
 }) {
@@ -28,10 +31,11 @@ export function GameButton({
   return (
     <button
       type="button"
-      aria-disabled={unavailable || undefined}
+      aria-disabled={unavailable || settling || undefined}
       aria-pressed={pressed}
-      className={[className, refused ? "refused" : ""].filter(Boolean).join(" ") || undefined}
+      className={[className, refused ? "refused" : "", settling && !unavailable ? "settling" : ""].filter(Boolean).join(" ") || undefined}
       onClick={() => {
+        if (settling) return;
         if (unavailable) {
           setRefused(true);
           if (timer.current) clearTimeout(timer.current);

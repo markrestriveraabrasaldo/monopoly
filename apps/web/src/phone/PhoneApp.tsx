@@ -28,6 +28,9 @@ import { PropertyCard } from "./PropertyCard";
 import type { Tab } from "./types";
 import { NewsPops } from "./News";
 import { useNews } from "../lib/news";
+import { useDrawnCard } from "../lib/drawnCard";
+import { usePhoneAwake } from "../lib/keepAwake";
+import { usePhoneSounds } from "./usePhoneSounds";
 import { OfferNotice, useOfferArrivals } from "./OfferNotice";
 import { TurnSign } from "./TurnSign";
 import { isApplePhone, pageByName } from "../lib/lanName";
@@ -126,6 +129,8 @@ export function PhoneApp({ roomId, joinSecret, moveCode }: { roomId: string; joi
   const reduce = useReducedMotion();
   const [moment, closeMoment] = usePhoneMoment(snap);
   const news = useNews(snap);
+  const [drawn, closeDrawn] = useDrawnCard(snap);
+  usePhoneAwake(now?.phase === "playing");
   // Confetti on the result screen only for a phone that saw the game end live, not one opened afterwards.
   const phase = pub?.phase;
   const [sawEnd, setSawEnd] = useState<"live" | "late" | null>(null);
@@ -146,6 +151,7 @@ export function PhoneApp({ roomId, joinSecret, moveCode }: { roomId: string; joi
   const myTurn = pub && priv ? pub.phase === "playing" && pub.turn?.player === priv.seat && !inOpening && !showOrder : null;
   const { pulse, sign } = useTurnPulse(myTurn, reduce);
   const { arrivals, shield } = useOfferArrivals(priv, sign);
+  const sounds = usePhoneSounds({ turn: sign, offers: arrivals, snap });
 
   if (!hello) return <Message text="Scan the QR code on the board to join." />;
   if (room.fatal) return <Message text={reasonText(room.fatal)} />;
@@ -252,12 +258,13 @@ export function PhoneApp({ roomId, joinSecret, moveCode }: { roomId: string; joi
         ) : (
           <>
             {tab !== "trade" && !sign && <OfferNotice pub={pub} priv={priv} arrivals={arrivals} reduce={reduce} onOpen={() => setTab("trade")} />}
-            {tab === "hand" && <Hand {...props} moving={moving} news={news.list} />}
+            {tab === "hand" && <Hand {...props} moving={moving} news={news.list} card={drawn} onCloseCard={closeDrawn} />}
             {tab === "manage" && <Manage {...props} />}
             {tab === "trade" && <Trade {...props} draft={draft} setDraft={setDraft} />}
             {tab === "options" && (
               <Session
                 {...props}
+                phoneSounds={sounds}
                 roomId={roomId}
                 transfer={transfer}
                 requestTransfer={(seat) => room.conn!.send({ t: "transfer", seat })}
@@ -285,7 +292,7 @@ export function PhoneApp({ roomId, joinSecret, moveCode }: { roomId: string; joi
               ))}
             </nav>
             {/* Elsewhere a player is busy with something, so only what happened to them pops up. */}
-            <NewsPops items={tab === "hand" ? news.pops : news.pops.filter((i) => i.mine)} reduce={reduce} />
+            <NewsPops items={tab === "hand" ? news.pops.filter((i) => !i.onHand) : news.pops.filter((i) => i.mine)} reduce={reduce} />
             {sign && me && <TurnSign token={me.token} reduce={reduce} />}
             {shield && tab !== "trade" && <div className="tap-shield" aria-hidden="true" />}
             {card !== null && <PropertyCard index={card} {...props} onClose={closeCard} />}

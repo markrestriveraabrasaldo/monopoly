@@ -16,6 +16,8 @@ import { Icon } from "../components/Icon";
 import { PassHost } from "./PassHost";
 
 export interface SessionProps extends PhoneProps {
+  /** This phone's own short sounds. */
+  phoneSounds?: { on: boolean; set: (on: boolean) => void };
   roomId: string;
   /** The last seat-move code the server sent to this (host) phone. */
   transfer: { seat: string; code: string; expiresAt: number } | null;
@@ -48,7 +50,7 @@ const MOTION_CHOICES: { level: MotionLevel; label: string }[] = [
 export const NEWGAME_BODY =
   "Everyone's phone will say the host started a new game. The board shows a new QR code, and everyone joins again from it. This game can't be continued.";
 
-export function Session({ pub, priv, act, roomId, transfer, requestTransfer, origin = location.origin, sound = null, soundLevel, setSound, music, motion = null, setMotion, goTo, hostLang = null, rematch }: SessionProps) {
+export function Session({ pub, priv, act, roomId, transfer, requestTransfer, origin = location.origin, sound = null, soundLevel, setSound, music, motion = null, setMotion, goTo, hostLang = null, rematch, phoneSounds }: SessionProps) {
   const confirm = useConfirm();
   const { run, busy, error } = useAction(act);
   const isHost = pub.host === priv.seat;
@@ -69,6 +71,20 @@ export function Session({ pub, priv, act, roomId, transfer, requestTransfer, ori
   return (
     <section className="panel" aria-label="Game options">
       <HelpButton onClick={() => setHelp(true)} />
+      {phoneSounds && (
+        <section className="settings-card" aria-label="This phone">
+          <h3 className="settings-card-title">This phone</h3>
+          <SettingRow title="Phone sounds" hint="For your turn, a trade offer and rent you get. Only on your phone.">
+            <div className="segmented" role="radiogroup" aria-label="Phone sounds">
+              {[true, false].map((on) => (
+                <button key={String(on)} type="button" role="radio" aria-checked={phoneSounds.on === on} onClick={() => phoneSounds.set(on)}>
+                  {on ? "On" : "Off"}
+                </button>
+              ))}
+            </div>
+          </SettingRow>
+        </section>
+      )}
       {isHost && (
         <>
           <h2>Host controls</h2>

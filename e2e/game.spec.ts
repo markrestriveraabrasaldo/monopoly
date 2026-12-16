@@ -21,7 +21,7 @@ test("one board and three phones play a game to a time-limit result", async ({ b
   const b = pages[order[1]!]!;
   const c = pages[order[2]!]!;
   await expect(a.getByText("It's your turn.")).toBeVisible();
-  await expect(b.getByRole("button", { name: "Roll dice" })).toHaveAttribute("aria-disabled", "true");
+  await expect(b.getByRole("button", { name: "Roll dice" })).toHaveCount(0);
 
   // The first player buys Sampaloc.
   await setDice(a, roomId, 5, 6);

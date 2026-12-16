@@ -21,7 +21,7 @@ describe("what happened, on every phone", () => {
     const amount = rent.type === "rentPaid" ? rent.amount : 0;
     expect(amount).toBeGreaterThan(0);
     expect(newsFor(f.events, f.pub(), "s1")).toEqual([expect.objectContaining({ mine: true, title: "You paid rent", text: "To Ben, for landing on Sampaloc.", amount: -amount })]);
-    expect(newsFor(f.events, f.pub(), "s2")).toEqual([expect.objectContaining({ mine: true, title: "Rent for you!", text: "Ana landed on your Sampaloc.", amount })]);
+    expect(newsFor(f.events, f.pub(), "s2")).toEqual([expect.objectContaining({ mine: true, title: "Rent for you!", text: "Ana paid rent for Sampaloc.", amount })]);
     const other = newsFor(f.events, f.pub(), "s3");
     expect(other).toEqual([expect.objectContaining({ mine: false })]);
     expect(other[0]!.text).toMatch(/^Ana paid ₱\d+ rent to Ben for Sampaloc\.$/);

@@ -44,6 +44,7 @@ test("a player short on rent raises it, sees the gap shrink, pays when ready and
   const due = p.getByRole("region", { name: "Rent to pay" });
   await expect(due).toContainText("You still need ₱480");
   await due.getByRole("button", { name: "Sell or mortgage" }).click();
+  await p.getByRole("button", { name: "Tondo", exact: true }).click();
   await p.getByRole("button", { name: "Sell a house (+₱250)" }).click();
   await expect(due).toContainText("You still need ₱230");
   // The panel and its amounts come back after the phone reloads.
