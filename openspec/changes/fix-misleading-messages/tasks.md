@@ -10,4 +10,4 @@
 
 ## 2. Wrap-up
 
-- [ ] 2.1 `pnpm check` and `pnpm e2e` locally
+- [x] 2.1 `pnpm check` and `pnpm e2e` locally
