@@ -12,6 +12,13 @@ describe("balance simulator", () => {
     expect(playGame({ ...base, seed: 5 })).toEqual(a);
   });
 
+  it("bids at auctions, and has none when they are off", () => {
+    const on = Array.from({ length: 10 }, (_, i) => playGame({ ...base, limit: 90, seed: 200 + i }));
+    expect(summarise(on).auctionsPerGame).toBeGreaterThan(1);
+    expect(summarise(on).soldFor).toBeGreaterThan(0);
+    expect(playGame({ ...base, seed: 5, auctions: false }).auctions).toBe(0);
+  });
+
   it("stops at the time limit", () => {
     const r = playGame({ ...base, seed: 6, limit: 30 });
     expect(["timeLimit", "lastStanding"]).toContain(r.reason);
