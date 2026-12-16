@@ -22,6 +22,7 @@ import {
   TUTORIAL_CHAPTER_STEPS,
   TUTORIAL_DEFAULT,
   type Action,
+  type Settings,
   type ClientMessage,
   type MotionLevel,
   type MusicCommand,
@@ -77,7 +78,7 @@ interface RematchRecord {
 /** What a new room takes over from the game before it. Passed between rooms only, never from a client. */
 export interface RematchSetup {
   from: string;
-  settings: { turnSeconds: number; timeLimitMinutes: number };
+  settings: Settings;
   prefs: Record<string, string>;
   host: { nickname: string; token: string; secret: string };
   invited: { id: string; nickname: string; token: string }[];
@@ -1225,6 +1226,8 @@ export class RoomObject extends DurableObject<Env> {
     const s = this.snap.state;
     let next = this.snap.lastActivity + ROOM_TTL_MS;
     if (s.phase !== "ended" && clocksRunning(s)) next = Math.min(next, now + TICK_MS);
+    // An auction ends on time, not at the next tick.
+    if (s.phase === "playing" && s.auction && !s.paused) next = Math.min(next, Math.max(now + 20, s.clocks.lastSeenAt + s.auction.endsInMs));
     const host = findPlayer(s, s.host);
     // Only with someone there to take over: an empty room must not wake up every second until it expires.
     if (host && !host.connected && host.disconnectedAt !== null && hostSuccessor(s)) {

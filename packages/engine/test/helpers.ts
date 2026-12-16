@@ -93,10 +93,10 @@ export function lobby(n: number): Game {
   return g;
 }
 
-/** A started game whose turn order is p1, p2, ... and whose decks are in content order. */
-export function started(n = 3, settings?: { turnSeconds?: number; timeLimitMinutes?: number }): Game {
+/** A started game whose turn order is p1, p2, ... and whose decks are in content order. Without auctions unless asked. */
+export function started(n = 3, settings?: { turnSeconds?: number; timeLimitMinutes?: number; auctions?: boolean }): Game {
   const g = lobby(n);
-  if (settings) g.do("p1", { type: "setSettings", ...settings });
+  g.do("p1", { type: "setSettings", auctions: false, ...settings });
   g.do("p1", { type: "start" });
   g.finishOpening();
   return g;

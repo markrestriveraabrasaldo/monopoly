@@ -13,7 +13,7 @@ const offerId = z.number().int().min(1).max(Number.MAX_SAFE_INTEGER);
 const confirmed = z.boolean().optional();
 
 const action = z.discriminatedUnion("type", [
-  z.object({ type: z.literal("setSettings"), turnSeconds: z.number().int().optional(), timeLimitMinutes: z.number().int().optional() }),
+  z.object({ type: z.literal("setSettings"), turnSeconds: z.number().int().optional(), timeLimitMinutes: z.number().int().optional(), auctions: z.boolean().optional() }),
   z.object({ type: z.literal("rename"), seat, nickname: z.string().max(64) }),
   z.object({ type: z.literal("changeMe"), nickname: z.string().max(64), token: z.string().max(32) }),
   z.object({ type: z.literal("kick"), seat, confirmed }),
@@ -26,6 +26,9 @@ const action = z.discriminatedUnion("type", [
   z.object({ type: z.literal("endTurn") }),
   z.object({ type: z.literal("payRelease") }),
   z.object({ type: z.literal("useReleaseCard") }),
+  z.object({ type: z.literal("bid"), square, amount: z.number().int().min(1).max(100_000_000) }),
+  z.object({ type: z.literal("passAuction"), square }),
+  z.object({ type: z.literal("skipAuctions"), confirmed }),
   z.object({ type: z.literal("build"), square, confirmed }),
   z.object({ type: z.literal("sellBuilding"), square }),
   z.object({ type: z.literal("mortgage"), square, confirmed }),

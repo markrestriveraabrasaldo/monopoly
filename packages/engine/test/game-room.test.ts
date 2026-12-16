@@ -49,19 +49,21 @@ describe("joining the lobby", () => {
 describe("lobby settings and moderation", () => {
   it("defaults to a 90 second turn timer and a 90 minute time limit", () => {
     const g = new Game();
-    expect(g.state.settings).toEqual({ turnSeconds: 90, timeLimitMinutes: 90 });
+    expect(g.state.settings).toEqual({ turnSeconds: 90, timeLimitMinutes: 90, auctions: true });
   });
 
   it("lets the host change settings", () => {
     const g = lobby(2);
-    g.do("p1", { type: "setSettings", timeLimitMinutes: 60, turnSeconds: 0 });
-    expect(g.state.settings).toEqual({ turnSeconds: 0, timeLimitMinutes: 60 });
+    g.do("p1", { type: "setSettings", timeLimitMinutes: 60, turnSeconds: 0, auctions: false });
+    expect(g.state.settings).toEqual({ turnSeconds: 0, timeLimitMinutes: 60, auctions: false });
   });
 
   it("refuses settings from a non-host and invalid values", () => {
     const g = lobby(2);
     g.refuse("p2", { type: "setSettings", timeLimitMinutes: 60 }, "not_host");
     g.refuse("p1", { type: "setSettings", timeLimitMinutes: 45 }, "invalid_setting");
+    g.refuse("p1", { type: "setSettings", auctions: "yes" as unknown as boolean }, "invalid_setting");
+    g.refuse("p2", { type: "setSettings", auctions: false }, "not_host");
     g.refuse("p1", { type: "setSettings", turnSeconds: 5 }, "invalid_setting");
     g.refuse("p1", { type: "setSettings", turnSeconds: 1.5 }, "invalid_setting");
   });
