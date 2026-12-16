@@ -528,8 +528,8 @@ aside:not(:has(.now-playing)) .history { max-height: 30vh; }
 .closed-game h2 { margin-top: 0; }
 .host-choice { display: flex; flex-direction: column; gap: 0.6rem; width: min(86vw, 360px); background: var(--cream); color: var(--ink); border: 3px solid var(--ink); border-radius: 12px; padding: 0.9rem; }
 .host-choice p { margin: 0; font-weight: 800; }
-.home-music { position: absolute; z-index: 2; top: calc(4vh + 1rem); right: 9.5rem; }
-.home .lobby-fullscreen { z-index: 2; }
+/* Side by side, so the words on one button can grow without covering the other. */
+.home-corner { position: absolute; z-index: 2; top: calc(4vh + 1rem); right: 1rem; display: flex; gap: 0.75rem; }
 .lobby-music { position: absolute; top: calc(4vh + 1rem); left: 1rem; }
 .now-playing { flex: none; display: flex; gap: 1vw; align-items: center; background: var(--teal-dark); color: var(--cream); border: 0.2vw solid var(--yellow); border-radius: 0.5vw; padding: 0.5vw 0.9vw; min-width: 0; }
 .now-playing-player, .now-playing-player iframe { width: 200px; height: 200px; flex: none; display: block; border-radius: 6px; }

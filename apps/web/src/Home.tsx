@@ -128,10 +128,12 @@ export function Home() {
   return (
     <main className="home">
       <LobbyFlags />
-      <button type="button" className="home-music" aria-pressed={music} onClick={() => setMusic(!music)}>
-        {music ? "Music on" : "Music off"}
-      </button>
-      <FullscreenButton className="lobby-fullscreen" />
+      <div className="home-corner">
+        <button type="button" className="home-music" aria-pressed={music} onClick={() => setMusic(!music)}>
+          {music ? "Music on" : "Music off"}
+        </button>
+        <FullscreenButton className="home-fullscreen" />
+      </div>
       <section className="home-intro">
         <TitleSign />
         {champion ? (

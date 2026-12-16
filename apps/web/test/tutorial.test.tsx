@@ -8,8 +8,9 @@ import type { RoomSnapshot } from "../src/lib/net";
 import { TutorialBox, TutorialCard } from "../src/phone/TutorialCard";
 import { isDucked, setDucked } from "../src/sound/duck";
 import { Music, MUSIC_LEVEL } from "../src/sound/music";
+import { BufferVoice } from "../src/sound/voice";
 import { CHAPTERS, TIPS, allLines } from "../src/tutorial/script";
-import { captionMs, Narrator, type VoiceEl } from "../src/tutorial/narrator";
+import { captionMs, LINE_GAP_MS, Narrator, type VoiceEl } from "../src/tutorial/narrator";
 import { dice, started, place } from "./fixtures";
 
 afterEach(() => {
@@ -118,7 +119,8 @@ describe("the script (add-voice-tutorial 2.1)", () => {
 });
 
 describe("the narrator (3.2, 3.3)", () => {
-  it("plays the voice file for the line, makes the music quieter, and finishes when it ends", async () => {
+  it("plays the voice file for the line, makes the music quieter, and finishes a breath after it ends", async () => {
+    vi.useFakeTimers();
     const v = voices();
     const n = new Narrator({ makeAudio: v.make });
     const done = vi.fn();
@@ -130,8 +132,91 @@ describe("the narrator (3.2, 3.3)", () => {
     expect(status).toHaveBeenLastCalledWith("voice");
     expect(isDucked()).toBe(true);
     v.made[0]!.onended!();
+    // The last words may still be coming out of the TV: nothing may start or stop yet.
+    vi.advanceTimersByTime(LINE_GAP_MS - 10);
+    expect(done).not.toHaveBeenCalled();
+    expect(v.made[0]!.paused).toBe(false);
+    expect(isDucked()).toBe(true);
+    vi.advanceTimersByTime(10);
     expect(done).toHaveBeenCalledTimes(1);
     expect(isDucked()).toBe(false);
+  });
+
+  it("a pause or a tap in the breath after a line does not speak it again", () => {
+    vi.useFakeTimers();
+    const v = voices();
+    const n = new Narrator({ makeAudio: v.make });
+    const done = vi.fn();
+    n.play({ lang: "en", id: "goal-1", text: "Hello" }, true, done);
+    v.made[0]!.onended!();
+    n.unlock();
+    n.pause();
+    vi.advanceTimersByTime(60_000);
+    expect(done).not.toHaveBeenCalled();
+    n.resume();
+    vi.advanceTimersByTime(LINE_GAP_MS);
+    expect(done).toHaveBeenCalledTimes(1);
+    expect(v.made).toHaveLength(1);
+  });
+
+  it("a line plays through the page's own audio, pauses in place, and ends only when its last sample was played", async () => {
+    const nodes: { buffer: unknown; start: ReturnType<typeof vi.fn>; stop: ReturnType<typeof vi.fn>; onended: (() => void) | null }[] = [];
+    const ctx = {
+      state: "running",
+      currentTime: 10,
+      destination: {},
+      resume: vi.fn(() => Promise.resolve()),
+      decodeAudioData: vi.fn(() => Promise.resolve({ duration: 5 })),
+      createBufferSource: () => {
+        const node = { buffer: null, connect: vi.fn(), disconnect: vi.fn(), start: vi.fn(), stop: vi.fn(), onended: null };
+        nodes.push(node);
+        return node;
+      },
+    };
+    const get = vi.fn(() => Promise.resolve({ ok: true, arrayBuffer: () => Promise.resolve(new ArrayBuffer(1)) }));
+    vi.stubGlobal("fetch", get);
+    try {
+      const voice = new BufferVoice(ctx as never);
+      voice.src = "/tutorial/en/goal-1.mp3";
+      const ended = vi.fn();
+      voice.onended = ended;
+      await voice.play();
+      expect(nodes[0]!.start).toHaveBeenCalledWith(0, 0);
+      ctx.currentTime = 12;
+      voice.pause();
+      nodes[0]!.onended!();
+      expect(ended).not.toHaveBeenCalled();
+      await voice.play();
+      expect(nodes[1]!.start).toHaveBeenCalledWith(0, 2);
+      expect(get).toHaveBeenCalledTimes(1);
+      nodes[1]!.onended!();
+      expect(ended).toHaveBeenCalledTimes(1);
+
+      // Paused while the file was still loading: it must not start by itself.
+      const late = new BufferVoice(ctx as never);
+      const loading = late.play();
+      late.pause();
+      await loading;
+      expect(nodes).toHaveLength(2);
+
+      get.mockResolvedValueOnce({ ok: false, status: 404 } as never);
+      await expect(new BufferVoice(ctx as never).play()).rejects.toThrow("404");
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("when the browser holds sound back, the voice says it is blocked instead of waiting for ever", async () => {
+    vi.useFakeTimers();
+    vi.stubGlobal("fetch", vi.fn(() => Promise.reject(new Error("offline"))));
+    try {
+      const voice = new BufferVoice({ state: "suspended", resume: () => new Promise(() => {}) } as never);
+      const asked = expect(voice.play()).rejects.toMatchObject({ name: "NotAllowedError" });
+      await vi.advanceTimersByTimeAsync(1000);
+      await asked;
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   it("a file that fails: the caption stays for a time based on its length, the board is told, and the music is left alone", async () => {
@@ -218,6 +303,7 @@ describe("the narrator (3.2, 3.3)", () => {
     await vi.advanceTimersByTimeAsync(5000);
     expect(done).not.toHaveBeenCalled();
     v.made[1]!.onended!();
+    await vi.advanceTimersByTimeAsync(LINE_GAP_MS);
     expect(done).toHaveBeenCalledTimes(1);
   });
 
@@ -349,7 +435,10 @@ describe("first-time tips (3.4)", () => {
     expect(result.current?.id).toBe("doubles");
     expect(onPlayed).toHaveBeenCalledWith("doubles");
     expect(v.made[0]!.src).toBe("/tutorial/en/doubles.mp3");
-    act(() => v.made[0]!.onended!());
+    act(() => {
+      v.made[0]!.onended!();
+      vi.advanceTimersByTime(LINE_GAP_MS);
+    });
     expect(result.current).toBeNull();
     f.events = [{ type: "rolled", player: "s1", dice: [4, 4] }];
     rerender({ s: snap(f) });
@@ -380,6 +469,7 @@ describe("first-time tips (3.4)", () => {
   });
 
   it("two tips at once: the second waits for the first, and is dropped if more than 10 seconds late", () => {
+    vi.useFakeTimers();
     let clock = 0;
     const v = voices();
     const n = new Narrator({ makeAudio: v.make });
@@ -394,9 +484,15 @@ describe("first-time tips (3.4)", () => {
     rerender({ s: snap(f) });
     expect(result.current?.id).toBe("doubles");
     clock = 3000;
-    act(() => v.made[0]!.onended!());
+    act(() => {
+      v.made[0]!.onended!();
+      vi.advanceTimersByTime(LINE_GAP_MS);
+    });
     expect(result.current?.id).toBe("offer");
-    act(() => v.made[1]!.onended!());
+    act(() => {
+      v.made[1]!.onended!();
+      vi.advanceTimersByTime(LINE_GAP_MS);
+    });
 
     f.events = [
       { type: "detained", player: "s1", reason: "square" },
@@ -405,7 +501,10 @@ describe("first-time tips (3.4)", () => {
     rerender({ s: snap(f) });
     expect(result.current?.id).toBe("presinto");
     clock += TIP_LATE_MS + 1;
-    act(() => v.made[2]!.onended!());
+    act(() => {
+      v.made[2]!.onended!();
+      vi.advanceTimersByTime(LINE_GAP_MS);
+    });
     expect(result.current).toBeNull();
     expect(onPlayed.mock.calls.map((c) => c[0])).toEqual(["doubles", "offer", "presinto"]);
   });
