@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { isTv } from "./screenInfo";
 
 /** Lets a TV remote use the shared screens: arrows move between buttons, OK presses, Back closes what is open. */
@@ -168,4 +168,32 @@ export function useRemote(): void {
       window.removeEventListener("focus", settle);
     };
   }, []);
+}
+
+/** Going into full screen takes the keys away for about three seconds on an LG TV; only a longer loss is worth a word. */
+const LOST_MS = 4000;
+
+/**
+ * On a TV: whether its browser keeps the remote for itself, as LG's does after an address is typed and after full
+ * screen ends. No page can take it back (tried on a 2024 LG TV); one click with the pointer does.
+ */
+export function useKeysLost(): boolean {
+  const [lost, setLost] = useState(false);
+  useEffect(() => {
+    if (!isTv(navigator.userAgent)) return;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const check = () => {
+      clearTimeout(timer);
+      if (document.hasFocus()) setLost(false);
+      else timer = setTimeout(() => setLost(!document.hasFocus()), LOST_MS);
+    };
+    const events = ["focus", "blur"] as const;
+    events.forEach((n) => window.addEventListener(n, check));
+    check();
+    return () => {
+      clearTimeout(timer);
+      events.forEach((n) => window.removeEventListener(n, check));
+    };
+  }, []);
+  return lost;
 }

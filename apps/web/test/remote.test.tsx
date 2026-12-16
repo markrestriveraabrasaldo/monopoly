@@ -166,6 +166,28 @@ describe("the remote on a page", () => {
     expect(esc).toHaveBeenCalledTimes(1);
   });
 
+  it("on a TV says how to get the remote back when the browser keeps it, and stops once it is back", () => {
+    vi.useFakeTimers();
+    vi.spyOn(window, "focus").mockImplementation(() => {});
+    const has = vi.spyOn(document, "hasFocus").mockReturnValue(false);
+    const agent = vi.spyOn(navigator, "userAgent", "get");
+    location.hash = "";
+    const laptop = render(<App />);
+    act(() => void vi.advanceTimersByTime(5000));
+    expect(screen.queryByText(/Remote not working/)).toBeNull();
+    laptop.unmount();
+    agent.mockReturnValue("Mozilla/5.0 (Linux; NetCast; U) Chrome/120.0.0.0 Safari/537.36 SmartTV/10.0 Colt/2.0");
+    render(<App />);
+    // Going into full screen takes the keys for three seconds: nothing to say yet.
+    act(() => void vi.advanceTimersByTime(3500));
+    expect(screen.queryByText(/Remote not working/)).toBeNull();
+    act(() => void vi.advanceTimersByTime(1000));
+    expect(screen.getByText(/Remote not working/)).toBeTruthy();
+    has.mockReturnValue(true);
+    fireEvent(window, new Event("focus"));
+    expect(screen.queryByText(/Remote not working/)).toBeNull();
+  });
+
   it("phones do not listen to arrows", () => {
     location.hash = "#/play/room";
     render(<App />);

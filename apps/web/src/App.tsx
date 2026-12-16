@@ -4,13 +4,18 @@ import { ConfirmProvider } from "./components/ConfirmDialog";
 import { Home } from "./Home";
 import { parseRoute } from "./lib/routes";
 import { boardStore } from "./lib/storage";
-import { useRemote } from "./lib/remote";
+import { useKeysLost, useRemote } from "./lib/remote";
 import { PhoneApp } from "./phone/PhoneApp";
 
 /** The shared screens can be used with a TV remote; phones are touched. */
 function Remote() {
   useRemote();
-  return null;
+  if (!useKeysLost()) return null;
+  return (
+    <p className="banner remote-lost" role="status">
+      Remote not working? Point at the game and press OK once.
+    </p>
+  );
 }
 
 export function App() {
