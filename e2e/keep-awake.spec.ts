@@ -8,9 +8,10 @@ test("a TV keeps its silent video going behind the panels, also after an error",
   await page.getByRole("button", { name: /Start a new/ }).click();
   const clip = page.locator("video.keep-awake");
   await expect.poll(() => clip.evaluate((v: HTMLVideoElement) => !v.paused && v.currentTime > 0)).toBe(true);
-  // It shows beside the panels, which an LG TV is known to count, but in the background's colour, so nobody notices.
+  // It shows beside the panels, which an LG TV is known to count, but almost see-through, so nobody notices it changing.
   const beside = { clip: { x: 1246, y: 520, width: 10, height: 100 } };
   await page.setViewportSize({ width: 1280, height: 720 });
+  await expect(clip).toHaveCSS("opacity", "0.02");
   const normal = await page.screenshot(beside);
   await clip.evaluate((v) => (v.style.filter = "invert(1)"));
   expect((await page.screenshot(beside)).equals(normal)).toBe(false);
