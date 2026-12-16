@@ -2,7 +2,7 @@
  * Bump when the messages or views change shape. A screen still running an older page (opened before a
  * deploy) is told to reload, so it never shows a game it doesn't understand.
  */
-export const PROTOCOL_VERSION = 15;
+export const PROTOCOL_VERSION = 16;
 
 import type { Action, GameEvent, Reason, SeatId } from "./types";
 import type { PrivateView, PublicView } from "./views";
@@ -35,6 +35,8 @@ export type ClientMessage =
   | { t: "point"; id: string; at: PointAt }
   /** From the board: close this game because the screen is starting a new one. */
   | { t: "closeForNewGame" }
+  /** From the board, before the game starts: cancel it and delete the room. */
+  | { t: "cancelLobby" }
   /** Host only: open a new room with the same players, after a game or (confirmed) in the middle of one. Answered with an ack. */
   | { t: "rematch"; id: string; confirmed?: boolean }
   /** From the board: ask the host, on their phone, whether to play again with the same players. Starts nothing by itself. */
@@ -63,6 +65,7 @@ export type ServerError =
   | "not_property"
   | "too_fast"
   | "room_not_found"
+  | "game_cancelled"
   | "game_in_progress"
   | "too_many_attempts"
   | "bad_message"
@@ -105,7 +108,7 @@ export type ServerMessage =
   /** To the board and every seat: where the voice tutorial is, its language and whether tips are on. */
   | { t: "tutorial"; state: TutorialState }
   /** To an invited phone: who asks for a rematch, this player's answer so far, and whether the new game has begun. */
-  | { t: "rematchInvite"; roomId: string; from: string; answer: RematchAnswer; started: boolean }
+  | { t: "rematchInvite"; roomId: string; from: string; answer: RematchAnswer; started: boolean; cancelled?: boolean }
   /** To the host's phone: someone pressed "New game with same players" on the board. */
   | { t: "rematchAsk" }
   /** To the host's phone, or one that said yes: its seat in the rematch. */

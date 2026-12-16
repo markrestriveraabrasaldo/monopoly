@@ -148,6 +148,7 @@ export interface Invite {
   from: string;
   answer: RematchAnswer;
   started: boolean;
+  cancelled?: boolean;
 }
 export interface Refused {
   reason: ServerError;
@@ -170,9 +171,9 @@ export function RematchInvite({ pub, seat, invite, refused, answer, onResults }:
   };
   if (!me) return null;
   const error = refused && (sent === null || sent.n !== seen) ? refused : null;
-  const { from, started } = invite;
+  const { from, started, cancelled } = invite;
 
-  if (!started && refused && PICK_AGAIN.has(refused.reason) && invite.answer !== "in") {
+  if (!started && !cancelled && refused && PICK_AGAIN.has(refused.reason) && invite.answer !== "in") {
     return (
       <section className="rematch" aria-label="Rematch">
         <RematchSign top={`${from} is calling`} sub="Sama ka ba?" />
@@ -193,7 +194,14 @@ export function RematchInvite({ pub, seat, invite, refused, answer, onResults }:
   const road = comrades(pub).map((p) => ({ token: p.token, dim: p.id !== seat && p.nickname !== from }));
   const no = invite.answer === "no";
   let body: ReactNode;
-  if (invite.answer === "in")
+  if (cancelled)
+    body = (
+      <>
+        <h3>The rematch was cancelled</h3>
+        <p>It was cancelled on the TV before it started. When the next game is ready, scan its QR code.</p>
+      </>
+    );
+  else if (invite.answer === "in")
     body = (
       <>
         <h3>You're in the rematch</h3>
@@ -241,7 +249,7 @@ export function RematchInvite({ pub, seat, invite, refused, answer, onResults }:
     );
   return (
     <section className="rematch" aria-label="Rematch">
-      <RematchSign top={no || started ? `${from}'s game` : `${from} is calling`} sub={no || started ? "Next time!" : "Sama ka ba?"} />
+      <RematchSign top={no || started || cancelled ? `${from}'s game` : `${from} is calling`} sub={no || started || cancelled ? "Next time!" : "Sama ka ba?"} />
       <VehicleRoad players={road} />
       <div className="rm-card" role="status">
         {body}

@@ -1,6 +1,7 @@
 import { Die } from "../components/Die";
 import { Buildings } from "../components/Buildings";
 import { FullscreenButton } from "../components/FullscreenButton";
+import { useConfirm } from "../components/ConfirmDialog";
 import { NewGameButton } from "../components/NewGameButton";
 import { BoardMusic } from "./BoardMusic";
 import { startNewGame } from "../lib/newGame";
@@ -51,7 +52,9 @@ export function BoardApp({ roomId, boardSecret, joinSecret, origin = location.or
     if (latestPub) rememberGame(roomId, latestPub);
   }, [roomId, latestPub]);
   useEffect(() => {
-    if (room.fatal === "room_not_found") forgetGame(roomId);
+    if (room.fatal === "room_not_found" || room.fatal === "game_cancelled") forgetGame(roomId);
+    // This screen asked for it, so there is nothing to explain here.
+    if (room.fatal === "game_cancelled") goInstead("#/");
   }, [roomId, room.fatal]);
   const lines = useHistory(room.snap?.events, latestPub);
   const nudge = useNudge(latestPub);
@@ -126,6 +129,8 @@ export function BoardApp({ roomId, boardSecret, joinSecret, origin = location.or
         pub={latestPub}
         link={link}
         invited={room.invited}
+        online={room.status === "open"}
+        onCancel={() => room.conn?.send({ t: "cancelLobby" })}
         corner={
           <button type="button" className="lobby-music" aria-pressed={music.on} onClick={() => setMusic(!music.on)}>
             {music.on ? "Music on" : "Music off"}
@@ -266,14 +271,14 @@ export function BoardControls(props: {
                 </button>
               </>
             )}
-            <label className="settings-label" htmlFor="motion-pick">
-              Motion
-            </label>
-            <select id="motion-pick" value={props.level} onChange={(e) => props.onLevel(e.target.value as MotionLevel)} aria-label="Motion">
-              <option value="full">Full</option>
-              <option value="simple">Simple</option>
-              <option value="off">Off</option>
-            </select>
+            <span className="settings-label">Motion</span>
+            <span className="segmented" role="radiogroup" aria-label="Motion">
+              {(["full", "simple", "off"] as const).map((l) => (
+                <button key={l} type="button" role="radio" aria-checked={props.level === l} onClick={() => props.onLevel(l)}>
+                  {{ full: "Full", simple: "Simple", off: "Off" }[l]}
+                </button>
+              ))}
+            </span>
             <span className="settings-label">Screen</span>
             <FullscreenButton />
             {props.onScreenCheck && (
@@ -330,15 +335,53 @@ function SamePlayersButton({ host, onAsk }: { host: { nickname: string; connecte
   );
 }
 
+/** Leaves the QR page. Players who already joined are not left waiting: the board asks first, and their phones are told. */
+function BackToStart({ n, online, onCancel }: { n: number; online: boolean; onCancel: () => void }) {
+  const ask = useConfirm();
+  const [failed, setFailed] = useState(false);
+  const live = useRef(online);
+  live.current = online;
+  useEffect(() => {
+    if (online) setFailed(false);
+  }, [online]);
+  const press = async () => {
+    if (!n) {
+      // Nobody is waiting. Without a connection the empty room goes away by itself.
+      if (online) onCancel();
+      else go("");
+      return;
+    }
+    const body = `${n === 1 ? "1 player has joined. Their phone" : `${n} players have joined. Their phones`} will say the game was cancelled, and this QR code stops working.`;
+    if (!(await ask("Cancel this game?", { body, confirmLabel: "Cancel game", cancelLabel: "Keep waiting", keep: true }))) return;
+    if (live.current) onCancel();
+    else setFailed(true);
+  };
+  return (
+    <div className="lobby-back">
+      <button type="button" onClick={() => void press()}>
+        Back to start page
+      </button>
+      {failed && (
+        <p className="error" role="alert">
+          Couldn't cancel: this screen is offline. Try again when it reconnects.
+        </p>
+      )}
+    </div>
+  );
+}
+
 /** The screen everyone looks at while joining: the code, the eight seats and what happens next. */
-export function LobbyBoard({ pub, link, invited = null, corner, children }: { pub: PublicView; link: string | null; invited?: InvitedPlayer[] | null; corner?: React.ReactNode; children?: React.ReactNode }) {
+export function LobbyBoard({ pub, link, invited = null, online = true, onCancel, corner, children }: { pub: PublicView; link: string | null; invited?: InvitedPlayer[] | null; online?: boolean; onCancel?: () => void; corner?: React.ReactNode; children?: React.ReactNode }) {
   const n = pub.players.length;
   const host = pub.players.find((p) => p.id === pub.host)?.nickname;
   return (
     <main className="board-page lobby-board">
       <LobbyFlags />
-      {corner}
-      <FullscreenButton className="lobby-fullscreen" />
+      <div className="lobby-corner">
+        {onCancel && <BackToStart n={n} online={online} onCancel={onCancel} />}
+        {corner}
+        <FullscreenButton className="lobby-fullscreen" />
+      </div>
       <TitleSign />
       <section className="lobby-join">
         <h2>{invited ? "New player? Scan" : "Scan to join"}</h2>

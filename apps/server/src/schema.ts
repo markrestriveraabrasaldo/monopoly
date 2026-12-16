@@ -65,6 +65,7 @@ const message = z.discriminatedUnion("t", [
   z.object({ t: z.literal("tutorial"), cmd: z.enum(["start", "pause", "resume", "next", "prev", "stop"]) }),
   z.object({ t: z.literal("tutorialLang"), lang: z.enum(["en", "tl"]) }),
   z.object({ t: z.literal("tutorialTips"), on: z.boolean() }),
+  z.object({ t: z.literal("cancelLobby") }),
   z.object({ t: z.literal("tutorialStep"), chapter: z.number().int().min(0).max(TUTORIAL_CHAPTER_STEPS.length), step: z.number().int().min(0).max(20) }),
   z.object({ t: z.literal("tutorialTipPlayed"), tip: z.enum(["doubles", "presinto", "build", "debt", "offer"]) }),
   z.object({ t: z.literal("ping") }),

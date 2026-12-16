@@ -1,0 +1,179 @@
+import { act, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { App } from "../src/App";
+import { LobbyBoard } from "../src/board/BoardApp";
+import { ConfirmProvider } from "../src/components/ConfirmDialog";
+import { nearest, useRemote } from "../src/lib/remote";
+import { RematchInvite } from "../src/phone/Rematch";
+import { lobby, started } from "./fixtures";
+
+const box = (left: number, top: number, w = 100, h = 40) => ({ left, top, right: left + w, bottom: top + h });
+const KEYS = { left: 37, up: 38, right: 39, down: 40, back: 461 };
+const press = (k: keyof typeof KEYS) => act(() => void fireEvent.keyDown(document.activeElement ?? document.body, { key: k, keyCode: KEYS[k] }));
+const chosen = () => document.activeElement?.textContent;
+
+describe("which button is next (easier-tv-use 3.1)", () => {
+  it("goes straight ahead before going closer but aside, and stays put when nothing is that way", () => {
+    const from = box(0, 0);
+    expect(nearest(from, [box(400, 0), box(150, 100)], "right")).toBe(0);
+    expect(nearest(from, [box(150, 100)], "right")).toBe(0);
+    expect(nearest(from, [box(0, 300), box(0, 100)], "down")).toBe(1);
+    expect(nearest(from, [box(0, 100)], "up")).toBe(-1);
+    expect(nearest(from, [], "left")).toBe(-1);
+  });
+});
+
+describe("the remote on a page", () => {
+  // jsdom lays nothing out, so each element says where it is.
+  beforeEach(() => {
+    vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (this: Element) {
+      const [x, y] = (this.getAttribute("data-at") ?? "0,0").split(",").map(Number);
+      const b = box(x!, y!);
+      return { ...b, width: 100, height: 40, x: b.left, y: b.top, toJSON: () => b } as DOMRect;
+    });
+    document.elementFromPoint = () => null;
+  });
+  afterEach(() => {
+    vi.restoreAllMocks();
+    Reflect.deleteProperty(document, "elementFromPoint");
+  });
+
+  function Page({ dialog = false, gone = false, onEscape }: { dialog?: boolean; gone?: boolean; onEscape?: () => void }) {
+    useRemote();
+    return (
+      <div>
+        <button data-at="0,0">One</button>
+        <button data-at="200,0" className="primary">
+          Main
+        </button>
+        {!gone && <button data-at="400,0">Three</button>}
+        <button data-at="600,0" disabled>
+          Off
+        </button>
+        {dialog && (
+          <div role="dialog">
+            <button data-at="0,200">Yes</button>
+            <button data-at="200,200">No</button>
+          </div>
+        )}
+        {onEscape && <Esc on={onEscape} />}
+      </div>
+    );
+  }
+  function Esc({ on }: { on: () => void }) {
+    document.onkeydown = (e) => void (e.key === "Escape" && on());
+    return null;
+  }
+  afterEach(() => void (document.onkeydown = null));
+
+  it("the first arrow chooses the main button, then arrows move, and buttons that are off are skipped", () => {
+    render(<Page />);
+    press("right");
+    expect(chosen()).toBe("Main");
+    expect(document.documentElement.dataset.remote).toBe("");
+    press("right");
+    expect(chosen()).toBe("Three");
+    press("right");
+    expect(chosen()).toBe("Three");
+    press("left");
+    press("left");
+    expect(chosen()).toBe("One");
+  });
+
+  it("the ring goes away when someone points or touches", () => {
+    render(<Page />);
+    press("right");
+    fireEvent.pointerDown(document.body);
+    expect(document.documentElement.dataset.remote).toBeUndefined();
+  });
+
+  it("a question keeps the arrows inside it", () => {
+    render(<Page dialog />);
+    press("down");
+    expect(chosen()).toBe("Yes");
+    press("up");
+    expect(chosen()).toBe("Yes");
+    press("right");
+    expect(chosen()).toBe("No");
+  });
+
+  it("when the chosen button goes away, the next press chooses a button again", () => {
+    const { rerender } = render(<Page />);
+    press("right");
+    press("right");
+    rerender(<Page gone />);
+    press("left");
+    expect(chosen()).toBe("Main");
+  });
+
+  it("Back closes what is open, and is left to the TV when nothing is", () => {
+    const esc = vi.fn();
+    const { rerender } = render(<Page onEscape={esc} />);
+    expect(fireEvent.keyDown(document.body, { key: "GoBack", keyCode: KEYS.back })).toBe(true);
+    expect(esc).not.toHaveBeenCalled();
+    rerender(<Page dialog onEscape={esc} />);
+    expect(fireEvent.keyDown(document.body, { key: "GoBack", keyCode: KEYS.back })).toBe(false);
+    expect(esc).toHaveBeenCalledTimes(1);
+  });
+
+  it("phones do not listen to arrows", () => {
+    location.hash = "#/play/room";
+    render(<App />);
+    press("right");
+    expect(document.documentElement.dataset.remote).toBeUndefined();
+  });
+});
+
+describe("back from the QR page (2.2)", () => {
+  const show = (n: number, online = true) => {
+    const onCancel = vi.fn();
+    const ui = (on: boolean) => (
+      <ConfirmProvider>
+        <LobbyBoard pub={lobby(n).pub()} link="https://game.test/#/join/r/s" online={on} onCancel={onCancel} />
+      </ConfirmProvider>
+    );
+    const r = render(ui(online));
+    return { onCancel, set: (on: boolean) => r.rerender(ui(on)) };
+  };
+  const tap = async (name: string) => act(async () => void fireEvent.click(screen.getByRole("button", { name })));
+
+  it("goes straight back when nobody has joined", async () => {
+    const { onCancel } = show(0);
+    await tap("Back to start page");
+    expect(onCancel).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("asks first when players have joined, with Keep waiting already chosen", async () => {
+    const { onCancel } = show(3);
+    await tap("Back to start page");
+    expect(screen.getByRole("dialog", { name: "Cancel this game?" }).textContent).toContain("3 players have joined.");
+    expect(chosen()).toBe("Keep waiting");
+    await tap("Keep waiting");
+    expect(onCancel).not.toHaveBeenCalled();
+    await tap("Back to start page");
+    await act(async () => void fireEvent.keyDown(document, { key: "Escape" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(onCancel).not.toHaveBeenCalled();
+    await tap("Back to start page");
+    await tap("Cancel game");
+    expect(onCancel).toHaveBeenCalledTimes(1);
+  });
+
+  it("stays and says so when the screen is offline, until it reconnects", async () => {
+    const { onCancel, set } = show(1, false);
+    await tap("Back to start page");
+    expect(screen.getByRole("dialog").textContent).toContain("1 player has joined. Their phone will");
+    await tap("Cancel game");
+    expect(onCancel).not.toHaveBeenCalled();
+    expect(screen.getByRole("alert").textContent).toContain("Couldn't cancel");
+    set(true);
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("an invited phone hears that the rematch was cancelled", () => {
+    render(<RematchInvite pub={started(2).pub()} seat="s2" invite={{ from: "Ana", answer: "deciding", started: false, cancelled: true }} refused={null} answer={vi.fn()} onResults={vi.fn()} />);
+    expect(screen.getByText("The rematch was cancelled")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /Yes/ })).toBeNull();
+  });
+});

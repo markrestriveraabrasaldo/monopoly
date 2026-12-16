@@ -98,7 +98,7 @@ export function PhoneApp({ roomId, joinSecret, moveCode }: { roomId: string; joi
   }
 
   useEffect(() => {
-    if (room.fatal === "seat_invalid") seatStore.clear(roomId);
+    if (room.fatal === "seat_invalid" || room.fatal === "game_cancelled") seatStore.clear(roomId);
   }, [room.fatal, roomId]);
 
   useEffect(() => {
@@ -197,7 +197,7 @@ export function PhoneApp({ roomId, joinSecret, moveCode }: { roomId: string; joi
   const isHost = pub.host === priv.seat;
   const fullScreen = (pub.phase === "ended" && (pub.endReason !== "newGame" || invitedHere)) || (pub.phase === "playing" && !!me && !me.inGame);
   const resultNext = rematchInvite
-    ? { title: `${rematchInvite.from} wants a rematch!`, text: "No need to scan again.", button: rematchInvite.started ? "See" : "Answer", onOpen: () => setView("rematch") }
+    ? { title: rematchInvite.cancelled ? "The rematch was cancelled" : `${rematchInvite.from} wants a rematch!`, text: rematchInvite.cancelled ? "Scan the QR code of the next game." : "No need to scan again.", button: rematchInvite.started || rematchInvite.cancelled ? "See" : "Answer", onOpen: () => setView("rematch") }
     : isHost
       ? { title: "One more round?", text: "Call everyone back. Nobody scans again.", button: "Play again", onOpen: () => setView("rematch") }
       : undefined;

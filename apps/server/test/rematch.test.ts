@@ -403,3 +403,18 @@ describe("New game with same players, pressed on the board", () => {
     expect(players[0]!.client.msgs.some((m) => m.t === "rematchAsk")).toBe(false);
   });
 });
+
+describe("cancelling a rematch from its QR page (easier-tv-use 2.1)", () => {
+  it("tells those who have not answered, and nobody is led to the deleted room", async () => {
+    const { old, players, next, newTv, host } = await rematch(3);
+    newTv.send({ t: "cancelLobby" });
+    expect(await host.next("error")).toMatchObject({ reason: "game_cancelled", fatal: true });
+    expect(await players[1]!.client.next("rematchInvite", (m) => m.cancelled === true)).toMatchObject({ roomId: next.roomId });
+    say(players[1]!.client, true);
+    expect(await players[1]!.client.next("error")).toMatchObject({ reason: "not_allowed" });
+    expect(await ask(players[0]!.client, {}, "again")).toMatchObject({ ok: false, reason: "game_cancelled" });
+    const tv = await board(old);
+    await settle();
+    expect(tv.msgs.some((m) => m.t === "rematchBoard")).toBe(false);
+  });
+});

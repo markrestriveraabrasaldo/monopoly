@@ -66,6 +66,8 @@ interface RematchRecord {
   host: SeatId;
   from: string;
   started: boolean;
+  /** The board cancelled the rematch before it started. */
+  cancelled?: boolean;
   /** Each invited seat's answer, and the secret of its seat in the new room (made at the first yes). */
   invited: Record<SeatId, { answer: RematchAnswer; secret?: string }>;
   hostSecret: string;
@@ -325,6 +327,7 @@ export class RoomObject extends DurableObject<Env> {
       else if (this.snap?.state.phase === "ended") this.ctx.storage.sql.exec("INSERT INTO meta (key, value) VALUES ('board_left', '1') ON CONFLICT(key) DO NOTHING");
       return;
     }
+    if (msg.t === "cancelLobby") return this.cancelLobby(ws, att);
     if (msg.t === "rematch") return this.startRematch(ws, att, msg.id, msg.confirmed === true);
     if (msg.t === "askRematch") {
       if (att.role !== "board") return this.send(ws, { t: "error", reason: "not_allowed" });
@@ -870,6 +873,7 @@ export class RoomObject extends DurableObject<Env> {
     const s = this.snap!.state;
     const done = this.rematch();
     if (s.host !== att.seat && done?.host !== att.seat) return refuse("not_host");
+    if (done?.cancelled) return refuse("game_cancelled");
     if (!done) {
       if (s.phase === "lobby") return refuse("wrong_phase");
       // The board already opened another game, so there is nothing to call everyone back to.
@@ -951,7 +955,7 @@ export class RoomObject extends DurableObject<Env> {
   private async answerRematch(ws: WebSocket, att: Attachment, msg: Extract<ClientMessage, { t: "rematchAnswer" }>): Promise<void> {
     const rec = this.rematch();
     const mine = att.role === "seat" ? rec?.invited[att.seat] : undefined;
-    if (att.role !== "seat" || !rec || !mine) return this.send(ws, { t: "error", reason: "not_allowed" });
+    if (att.role !== "seat" || !rec || !mine || rec.cancelled) return this.send(ws, { t: "error", reason: "not_allowed" });
     const seat = att.seat;
     const me = findPlayer(this.snap!.state, seat)!;
     if (msg.yes && !mine.secret) {
@@ -983,16 +987,24 @@ export class RoomObject extends DurableObject<Env> {
     for (const ws of this.ctx.getWebSockets()) this.sendRematch(ws);
   }
 
+  /** From the new room: the board cancelled it before its game began. */
+  async rematchCancelled(roomId: string): Promise<void> {
+    const rec = this.snap && this.rematch();
+    if (!rec || rec.room.roomId !== roomId || rec.started) return;
+    this.saveRematch({ ...rec, cancelled: true });
+    for (const ws of this.ctx.getWebSockets()) this.sendRematch(ws);
+  }
+
   /** Tells one screen what it needs: where the rematch is (finished game), or who is invited (the rematch's lobby). */
   private sendRematch(ws: WebSocket): void {
     const att = ws.deserializeAttachment() as Attachment;
     if (att.role === "pending") return;
     const rec = this.rematch();
-    if (rec && att.role === "board") this.send(ws, { t: "rematchBoard", ...rec.room });
+    if (rec && !rec.cancelled && att.role === "board") this.send(ws, { t: "rematchBoard", ...rec.room });
     if (rec && att.role === "seat") {
       const mine = rec.invited[att.seat];
-      if (att.seat === rec.host) this.send(ws, { t: "rematchSeat", roomId: rec.room.roomId, seatSecret: rec.hostSecret });
-      else if (mine) this.send(ws, { t: "rematchInvite", roomId: rec.room.roomId, from: rec.from, answer: mine.answer, started: rec.started });
+      if (att.seat === rec.host && !rec.cancelled) this.send(ws, { t: "rematchSeat", roomId: rec.room.roomId, seatSecret: rec.hostSecret });
+      else if (mine) this.send(ws, { t: "rematchInvite", roomId: rec.room.roomId, from: rec.from, answer: mine.answer, started: rec.started, ...(rec.cancelled && { cancelled: true }) });
     }
     if (!rec && this.meta("rematch_from") && this.snap?.state.phase === "lobby") this.send(ws, this.lobbyMessage());
   }
@@ -1204,12 +1216,27 @@ export class RoomObject extends DurableObject<Env> {
     await this.ctx.storage.setAlarm(next);
   }
 
-  /** Deletes everything this room stored. */
-  async destroy(): Promise<void> {
+  /** Board only, and only before the game starts: everyone is told, and the room is gone at once. */
+  private async cancelLobby(ws: WebSocket, att: Attachment): Promise<void> {
+    if (att.role !== "board") return this.send(ws, { t: "error", reason: "not_allowed" });
+    if (this.snap!.state.phase !== "lobby") return this.send(ws, { t: "error", reason: "wrong_phase" });
+    const from = this.meta("rematch_from");
+    const roomId = this.roomId!;
+    await this.destroy("game_cancelled");
+    if (!from) return;
+    try {
+      await this.env.ROOMS.getByName(from).rematchCancelled(roomId);
+    } catch (err) {
+      logError({ room: from, event: "rematch_cancelled_failed" }, err);
+    }
+  }
+
+  /** Deletes everything this room stored, and tells every screen why. */
+  async destroy(reason: "room_not_found" | "game_cancelled" = "room_not_found"): Promise<void> {
     for (const ws of this.ctx.getWebSockets()) {
-      this.send(ws, { t: "error", reason: "room_not_found", fatal: true });
+      this.send(ws, { t: "error", reason, fatal: true });
       try {
-        ws.close(4004, "room_not_found");
+        ws.close(4004, reason);
       } catch {
         // ignore
       }

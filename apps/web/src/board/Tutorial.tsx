@@ -228,7 +228,7 @@ export function TutorialBoard({
   const scene = useMemo(() => sceneFor(id), [id]);
   const { pub } = scene;
   const phone = line?.target.kind === "phone" ? line.target : null;
-  // Any tap on the board turns the sound on when the browser held it back.
+  // Any tap or remote button on the board turns the sound on when the browser held it back.
   useEffect(() => {
     if (status !== "blocked") return;
     const go = () => {
@@ -236,7 +236,11 @@ export function TutorialBoard({
       unlock();
     };
     window.addEventListener("pointerdown", go, { once: true });
-    return () => window.removeEventListener("pointerdown", go);
+    window.addEventListener("keydown", go, { once: true });
+    return () => {
+      window.removeEventListener("pointerdown", go);
+      window.removeEventListener("keydown", go);
+    };
   }, [status, unlock, onUnlockSound]);
   return (
     <main className="board-page tutorial-page has-flags" ref={setRoot}>

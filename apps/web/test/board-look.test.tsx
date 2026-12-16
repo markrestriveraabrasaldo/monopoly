@@ -284,7 +284,7 @@ describe("sound controls (game-sound 7.5, 7.6)", () => {
 
   it("changing the motion level is offered on the board", () => {
     const p = controls();
-    fireEvent.change(screen.getByLabelText("Motion"), { target: { value: "off" } });
+    fireEvent.click(within(screen.getByRole("radiogroup", { name: "Motion" })).getByRole("radio", { name: "Off" }));
     expect(p.onLevel).toHaveBeenCalledWith("off");
   });
 

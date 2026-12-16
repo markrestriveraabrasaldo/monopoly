@@ -1,9 +1,17 @@
 import { useEffect, useState } from "react";
 import { BoardApp } from "./board/BoardApp";
+import { ConfirmProvider } from "./components/ConfirmDialog";
 import { Home } from "./Home";
 import { parseRoute } from "./lib/routes";
 import { boardStore } from "./lib/storage";
+import { useRemote } from "./lib/remote";
 import { PhoneApp } from "./phone/PhoneApp";
+
+/** The shared screens can be used with a TV remote; phones are touched. */
+function Remote() {
+  useRemote();
+  return null;
+}
 
 export function App() {
   const [hash, setHash] = useState(() => location.hash);
@@ -15,7 +23,12 @@ export function App() {
   const route = parseRoute(hash);
   switch (route.name) {
     case "board":
-      return <BoardApp key={route.roomId} roomId={route.roomId} boardSecret={route.boardSecret} joinSecret={route.joinSecret ?? boardStore.get(route.roomId)?.joinSecret ?? null} />;
+      return (
+        <ConfirmProvider tv key={route.roomId}>
+          <Remote />
+          <BoardApp roomId={route.roomId} boardSecret={route.boardSecret} joinSecret={route.joinSecret ?? boardStore.get(route.roomId)?.joinSecret ?? null} />
+        </ConfirmProvider>
+      );
     case "join":
       return <PhoneApp key={`p${route.roomId}`} roomId={route.roomId} joinSecret={route.joinSecret} />;
     case "move":
@@ -23,6 +36,11 @@ export function App() {
     case "play":
       return <PhoneApp key={`p${route.roomId}`} roomId={route.roomId} />;
     default:
-      return <Home />;
+      return (
+        <>
+          <Remote />
+          <Home />
+        </>
+      );
   }
 }

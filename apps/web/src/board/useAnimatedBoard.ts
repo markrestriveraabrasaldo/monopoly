@@ -136,12 +136,16 @@ export function useAnimatedBoard(snap: RoomSnapshot | null, soundOn: boolean | n
     void sfx.unlock().then(() => setSoundBlocked(sfx.blocked));
   }, [sfx]);
 
-  // Any tap on the board lets the browser start sound.
+  // Any tap or remote button on the board lets the browser start sound.
   useEffect(() => {
     if (!soundBlocked) return;
     const on = () => unlockSound();
     document.addEventListener("pointerdown", on, { once: true });
-    return () => document.removeEventListener("pointerdown", on);
+    document.addEventListener("keydown", on, { once: true });
+    return () => {
+      document.removeEventListener("pointerdown", on);
+      document.removeEventListener("keydown", on);
+    };
   }, [soundBlocked, unlockSound]);
 
   const smoothness = useCallback(() => stageRef.current?.monitor?.latest ?? null, []);

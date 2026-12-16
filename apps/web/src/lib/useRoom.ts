@@ -150,7 +150,7 @@ export function useRoom(roomId: string, hello: Hello | null, factory?: SocketFac
             setPointed((p) => ({ seat: m.seat, at: m.at, n: (p?.n ?? 0) + 1 }));
             return;
           case "rematchInvite":
-            setRematchInvite({ roomId: m.roomId, from: m.from, answer: m.answer, started: m.started });
+            setRematchInvite({ roomId: m.roomId, from: m.from, answer: m.answer, started: m.started, cancelled: m.cancelled });
             return;
           case "rematchSeat":
             setRematchSeat({ roomId: m.roomId, seatSecret: m.seatSecret });

@@ -107,7 +107,11 @@ export function Home() {
   useEffect(() => {
     const unlock = () => void sharedAudio()?.resume().catch(() => {});
     document.addEventListener("pointerdown", unlock);
-    return () => document.removeEventListener("pointerdown", unlock);
+    document.addEventListener("keydown", unlock);
+    return () => {
+      document.removeEventListener("pointerdown", unlock);
+      document.removeEventListener("keydown", unlock);
+    };
   }, []);
   const create = async () => {
     setBusy(true);
