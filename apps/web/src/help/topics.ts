@@ -33,8 +33,10 @@ export type Block =
   | { kind: "steps"; title: Words; steps: Step[] }
   | { kind: "table"; title: Words; before?: Words; rows: Row[]; after?: Words; dice?: DiceExample };
 
+export type TopicId = "doubles" | "presinto" | "colour" | "stations" | "short" | "mortgage" | "bank" | "auction" | "trade" | "time";
+
 export interface Topic {
-  id: string;
+  id: TopicId;
   title: Words;
   /** What the topic answers, shown under its name in the list. */
   about: Words;

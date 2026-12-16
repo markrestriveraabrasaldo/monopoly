@@ -1,3 +1,4 @@
+import { HelpLink } from "../help/HelpDesk";
 import { useEffect, useState } from "react";
 import { manilaContent as C, transferFee, type Bundle, type ClosedOffer, type SeatId, type TradeOffer } from "@mte/engine";
 import { TokenArt } from "../art";
@@ -63,7 +64,10 @@ export function Trade({ pub, priv, act, start, draft: kept, setDraft: keep }: Ph
 
   return (
     <section className="panel trades" aria-label="Trades">
-      <h2>Trades</h2>
+      <div className="title-help">
+        <h2>Trades</h2>
+        <HelpLink topic="trade" />
+      </div>
       {pub.auction && <p className="notice">The auction comes first. You can trade again when it is over.</p>}
       {sent > 0 && !reduce && (
         <div key={sent} className="offer-flies" aria-hidden="true">

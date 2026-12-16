@@ -36,6 +36,7 @@ import { OfferNotice, useOfferArrivals } from "./OfferNotice";
 import { TurnSign } from "./TurnSign";
 import { isApplePhone, pageByName } from "../lib/lanName";
 import { useTurnPulse } from "./useTurnPulse";
+import { HelpDesk } from "../help/HelpDesk";
 import { Icon } from "../components/Icon";
 
 export function PhoneApp({ roomId, joinSecret, moveCode }: { roomId: string; joinSecret?: string; moveCode?: string }) {
@@ -49,6 +50,8 @@ export function PhoneApp({ roomId, joinSecret, moveCode }: { roomId: string; joi
   }, [roomId, joinSecret, moveCode]);
   const room = useRoom(roomId, hello);
   const [tab, setTab] = useState<Tab>("hand");
+  // Counts presses, so pressing the tab they are on also closes help.
+  const [pressed, setPressed] = useState(0);
   const [card, setCard] = useState<number | null>(null);
   // An offer being written stays here, so another tab, help or a lost connection doesn't lose it.
   const [draft, setDraft] = useState<Draft | null>(null);
@@ -261,29 +264,36 @@ export function PhoneApp({ roomId, joinSecret, moveCode }: { roomId: string; joi
           <>
             {pub.auction && <AuctionCard key={`${pub.auction.square}-${pub.auction.number}`} pub={pub} priv={priv} act={act} openCard={setCard} ms={now?.auction?.square === pub.auction.square ? (auctionMs ?? 0) : 0} />}
             {tab !== "trade" && !sign && <OfferNotice pub={pub} priv={priv} arrivals={arrivals} reduce={reduce} onOpen={() => setTab("trade")} />}
-            {tab === "hand" && <Hand {...props} moving={moving} news={news.list} card={drawn} onCloseCard={closeDrawn} />}
-            {tab === "manage" && <Manage {...props} />}
-            {tab === "trade" && <Trade {...props} draft={draft} setDraft={setDraft} />}
-            {tab === "options" && (
-              <Session
-                {...props}
-                phoneSounds={sounds}
-                roomId={roomId}
-                transfer={transfer}
-                requestTransfer={(seat) => room.conn!.send({ t: "transfer", seat })}
-                sound={room.sound}
-                soundLevel={room.soundLevel}
-                setSound={(s) => room.conn!.send({ t: "sound", ...s })}
-                motion={room.motion}
-                setMotion={(level) => room.conn!.send({ t: "motion", level })}
-                music={hostMusic}
-                rematch={(confirmed) => room.conn!.rematch(confirmed)}
-                hostLang={room.tutorial?.langChosen ? room.tutorial.lang : null}
-              />
-            )}
+            <HelpDesk
+              at={`${tab}-${pressed}`}
+              auctions={pub.settings.auctions}
+              myTurn={pub.turn?.player === priv.seat}
+              hostLang={room.tutorial?.langChosen ? room.tutorial.lang : null}
+              goToHand={() => setTab("hand")}
+            >
+              {tab === "hand" && <Hand {...props} moving={moving} news={news.list} card={drawn} onCloseCard={closeDrawn} />}
+              {tab === "manage" && <Manage {...props} />}
+              {tab === "trade" && <Trade {...props} draft={draft} setDraft={setDraft} />}
+              {tab === "options" && (
+                <Session
+                  {...props}
+                  phoneSounds={sounds}
+                  roomId={roomId}
+                  transfer={transfer}
+                  requestTransfer={(seat) => room.conn!.send({ t: "transfer", seat })}
+                  sound={room.sound}
+                  soundLevel={room.soundLevel}
+                  setSound={(s) => room.conn!.send({ t: "sound", ...s })}
+                  motion={room.motion}
+                  setMotion={(level) => room.conn!.send({ t: "motion", level })}
+                  music={hostMusic}
+                  rematch={(confirmed) => room.conn!.rematch(confirmed)}
+                />
+              )}
+            </HelpDesk>
             <nav className="tabs" aria-label="Phone sections">
               {PHONE_TABS.map(([id, label]) => (
-                <button key={id} type="button" aria-current={tab === id} onClick={() => setTab(id)}>
+                <button key={id} type="button" aria-current={tab === id} onClick={() => { setTab(id); setPressed((n) => n + 1); }}>
                   {label}
                   {id === "trade" && waiting > 0 && (
                     <>

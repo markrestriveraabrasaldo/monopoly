@@ -12,7 +12,7 @@ test("a player reads every help topic on a 320 pixel phone during another player
   await reader.setViewportSize({ width: 320, height: 640 });
   const before = await board.getByLabel("Players").innerText();
   await tab(reader, /Options/).click();
-  await reader.getByRole("button", { name: /Paano 'to/ }).click();
+  await reader.getByRole("button", { name: /How does this work/ }).click();
   for (const lang of ["English", "Taglish"]) {
     await reader.getByRole("radio", { name: lang }).click();
     const topics = reader.getByRole("listitem").getByRole("button");

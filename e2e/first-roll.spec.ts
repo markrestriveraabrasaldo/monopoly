@@ -67,6 +67,7 @@ test("nothing rolls on its own: after a wait the host chooses to roll for a play
 
   // The host starts a new game from the phone: everyone is told and the board shows a fresh QR code.
   await ana.getByRole("navigation", { name: "Phone sections" }).getByRole("button", { name: "Options" }).click();
+  await ana.getByRole("button", { name: /Start over/ }).click();
   await ana.getByRole("button", { name: "New game with a new QR code" }).click();
   await expect(ana.getByRole("dialog")).toContainText("Everyone's phone will say the host started a new game");
   await ana.getByRole("dialog").getByRole("button", { name: "Start a new game" }).click();

@@ -7,9 +7,9 @@ import { Narrator, type VoiceStatus } from "../tutorial/narrator";
 import { allLines, type Lang } from "../tutorial/script";
 import { TOPICS, type Block, type DiceExample, type Row, type Topic } from "./topics";
 
-const UI = {
-  title: "Paano 'to?",
-  button: "Maikling paliwanag sa mga nakakalitong rules",
+export const UI = {
+  title: { en: "How does this work?", tl: "Paano 'to?" },
+  button: { en: "Short answers about the confusing rules", tl: "Maikling paliwanag sa mga nakakalitong rules" },
   pick: { en: "Pick what you want to understand. Only you can see this.", tl: "Pumili ng gusto mong maintindihan. Ikaw lang ang makakakita nito." },
   turn: { en: "It's your turn!", tl: "Turn mo na!" },
   noVoice: { en: "The voice could not play. You can still read it here.", tl: "Hindi ma-play ang boses. Puwede mo pa rin itong basahin." },
@@ -20,28 +20,17 @@ export function hasVoice(topic: Topic, lang: Lang, manifest: Record<string, unkn
   return topic.voice.length > 0 && topic.voice.every((id) => `${lang}/${id}` in manifest);
 }
 
-const Mark = () => (
+export const Mark = () => (
   <span className="help-mark" aria-hidden="true">
     ?
   </span>
 );
 
-/** The button in Options that opens the topics. */
-export function HelpButton({ onClick }: { onClick: () => void }) {
-  return (
-    <button type="button" className="help-item help-open" onClick={onClick}>
-      <span>
-        <b>
-          <Mark /> {UI.title}
-        </b>
-        <small>{UI.button}</small>
-      </span>
-      <i aria-hidden="true" />
-    </button>
-  );
-}
-
 export interface HelpProps {
+  /** A topic to open straight away. Back then leaves help, to where the player was. */
+  start?: string | null;
+  /** Told when the player switches the language. */
+  onLang?: (lang: Lang) => void;
   /** Whether places nobody buys are auctioned in this game. */
   auctions?: boolean;
   /** Whether it is this player's turn now: if it starts while they read, the page tells them. */
@@ -55,10 +44,10 @@ export interface HelpProps {
 }
 
 /** The help topics, on this phone only: the list, then one topic at a time. Nothing here is sent to the room. */
-export function HelpTopics({ auctions = true, myTurn, hostLang = null, onClose, goToHand, makeNarrator, manifest }: HelpProps) {
+export function HelpTopics({ start = null, onLang, auctions = true, myTurn, hostLang = null, onClose, goToHand, makeNarrator, manifest }: HelpProps) {
   const [own, setOwn] = useState<Lang | null>(() => helpLangStore.get());
-  const lang = own ?? hostLang ?? "tl";
-  const [openId, setOpenId] = useState<string | null>(null);
+  const lang = own ?? hostLang ?? "en";
+  const [openId, setOpenId] = useState<string | null>(start);
   const topic = TOPICS.find((t) => t.id === openId);
   const wasMyTurn = useRef(myTurn);
   const [turnStarted, setTurnStarted] = useState(false);
@@ -75,7 +64,17 @@ export function HelpTopics({ auctions = true, myTurn, hostLang = null, onClose, 
   const choose = (l: Lang) => {
     setOwn(l);
     helpLangStore.set(l);
+    onLang?.(l);
   };
+  const languages = (
+    <div className="segmented" role="radiogroup" aria-label="Help language">
+      {(["tl", "en"] as const).map((l) => (
+        <button key={l} type="button" role="radio" aria-checked={lang === l} onClick={() => choose(l)}>
+          {l === "tl" ? "Taglish" : "English"}
+        </button>
+      ))}
+    </div>
+  );
 
   return (
     <>
@@ -88,9 +87,9 @@ export function HelpTopics({ auctions = true, myTurn, hostLang = null, onClose, 
         </p>
       )}
       {topic ? (
-        <TopicPage key={`${topic.id}-${lang}`} topic={topic} off={!auctions} lang={lang} onBack={() => setOpenId(null)} makeNarrator={makeNarrator} manifest={manifest} />
+        <TopicPage key={`${topic.id}-${lang}`} topic={topic} off={!auctions} lang={lang} languages={start ? languages : null} onBack={start ? onClose : () => setOpenId(null)} makeNarrator={makeNarrator} manifest={manifest} />
       ) : (
-        <section className="panel help" aria-label={UI.title}>
+        <section className="panel help" aria-label={UI.title[lang]}>
           <div className="help-bar">
             <button type="button" onClick={onClose}>
               Back
@@ -98,16 +97,10 @@ export function HelpTopics({ auctions = true, myTurn, hostLang = null, onClose, 
           </div>
           <section className="settings-card">
             <h3 className="settings-card-title help-title">
-              <Mark /> {UI.title}
+              <Mark /> {UI.title[lang]}
             </h3>
             <p className="setting-hint">{UI.pick[lang]}</p>
-            <div className="segmented" role="radiogroup" aria-label="Help language">
-              {(["tl", "en"] as const).map((l) => (
-                <button key={l} type="button" role="radio" aria-checked={lang === l} onClick={() => choose(l)}>
-                  {l === "tl" ? "Taglish" : "English"}
-                </button>
-              ))}
-            </div>
+            {languages}
             <ul className="help-list">
               {TOPICS.map((t) => (
                 <li key={t.id}>
@@ -128,7 +121,7 @@ export function HelpTopics({ auctions = true, myTurn, hostLang = null, onClose, 
   );
 }
 
-function TopicPage({ topic, off, lang, onBack, makeNarrator, manifest }: { topic: Topic; off: boolean; lang: Lang; onBack: () => void } & Pick<HelpProps, "makeNarrator" | "manifest">) {
+function TopicPage({ topic, off, lang, languages, onBack, makeNarrator, manifest }: { topic: Topic; off: boolean; lang: Lang; /** The language switch, when this page was opened by itself. */ languages: ReactNode; onBack: () => void } & Pick<HelpProps, "makeNarrator" | "manifest">) {
   const voice = useTopicVoice(topic, lang, makeNarrator);
   return (
     <section className="panel help" aria-label={topic.title[lang]}>
@@ -147,6 +140,7 @@ function TopicPage({ topic, off, lang, onBack, makeNarrator, manifest }: { topic
           {UI.noVoice[lang]}
         </p>
       )}
+      {languages}
       <h2>{topic.title[lang]}</h2>
       {off && topic.off && <p className="notice">{topic.off[lang]}</p>}
       <p>{topic.intro[lang]}</p>

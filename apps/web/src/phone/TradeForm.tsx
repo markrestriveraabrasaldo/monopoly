@@ -1,3 +1,4 @@
+import { HelpLink } from "../help/HelpDesk";
 import { useEffect, useState, type ReactNode } from "react";
 import { isOwnable, manilaContent as C, type Bundle, type SeatId } from "@mte/engine";
 import { ReleaseLogo } from "../components/ReleaseCard";
@@ -165,9 +166,12 @@ export function TradeForm({
 
   return (
     <section className="panel trade-form" aria-label="Make an offer">
-      <h2>
-        {counter ? "Counter-offer" : "Offer"} to {them}
-      </h2>
+      <div className="title-help">
+        <h2>
+          {counter ? "Counter-offer" : "Offer"} to {them}
+        </h2>
+        <HelpLink topic="trade" />
+      </div>
       {draft.counters !== null && !counter && (
         <p className="notice" role="status">
           {them}'s offer closed. What you send now is a new offer.

@@ -1,7 +1,7 @@
-import { HelpButton, HelpTopics } from "../help/HelpTopics";
+import { HelpButton } from "../help/HelpDesk";
 import { HostMusic, type HostMusicProps } from "./HostMusic";
 import { useState } from "react";
-import { KICK_AFTER_AUTO_TURNS, type MotionLevel, type TutorialLang } from "@mte/engine";
+import { KICK_AFTER_AUTO_TURNS, type MotionLevel } from "@mte/engine";
 import { SettingRow } from "../components/SettingRow";
 import { fromLevel, shownLevel, Volume } from "../components/Volume";
 import { useConfirm } from "../components/ConfirmDialog";
@@ -14,6 +14,7 @@ import { useSamePlayers } from "./Rematch";
 import { useAction } from "./useAction";
 import { Icon } from "../components/Icon";
 import { PassHost } from "./PassHost";
+import { useBankruptcy } from "./useBankruptcy";
 
 export interface SessionProps extends PhoneProps {
   /** This phone's own short sounds. */
@@ -33,8 +34,6 @@ export interface SessionProps extends PhoneProps {
   /** How much the board animates, which the host may change. */
   motion?: MotionLevel | null;
   setMotion?: (level: MotionLevel) => void;
-  /** The language the host picked for the tutorial: help starts in it. */
-  hostLang?: TutorialLang | null;
   /** Calls everyone to a new game. */
   rematch?: (confirmed: boolean) => Promise<Ack>;
 }
@@ -50,14 +49,15 @@ const MOTION_CHOICES: { level: MotionLevel; label: string }[] = [
 export const NEWGAME_BODY =
   "Everyone's phone will say the host started a new game. The board shows a new QR code, and everyone joins again from it. This game can't be continued.";
 
-export function Session({ pub, priv, act, roomId, transfer, requestTransfer, origin = location.origin, sound = null, soundLevel, setSound, music, motion = null, setMotion, goTo, hostLang = null, rematch, phoneSounds }: SessionProps) {
+export function Session({ pub, priv, act, roomId, transfer, requestTransfer, origin = location.origin, sound = null, soundLevel, setSound, music, motion = null, setMotion, rematch, phoneSounds }: SessionProps) {
   const confirm = useConfirm();
   const { run, busy, error } = useAction(act);
+  const bankrupt = useBankruptcy(run);
   const isHost = pub.host === priv.seat;
   const turn = pub.turn;
   const current = pub.players.find((p) => p.id === turn?.player);
   const [showTransfer, setShowTransfer] = useState(false);
-  const [help, setHelp] = useState(false);
+  const [overOpen, setOverOpen] = useState(false);
   // A player can owe money off their own turn too (the fee on inherited mortgaged properties).
   const debt = pub.players.find((p) => p.id === priv.seat)?.debt ?? null;
   const inDebt = debt !== null;
@@ -66,25 +66,9 @@ export function Session({ pub, priv, act, roomId, transfer, requestTransfer, ori
 
   const { call: samePlayers, calling, error: callError } = useSamePlayers(pub, priv.seat, rematch);
 
-  if (help) return <HelpTopics auctions={pub.settings.auctions} myTurn={turn?.player === priv.seat} hostLang={hostLang} onClose={() => setHelp(false)} goToHand={() => goTo?.("hand")} />;
-
   return (
     <section className="panel" aria-label="Game options">
-      <HelpButton onClick={() => setHelp(true)} />
-      {phoneSounds && (
-        <section className="settings-card" aria-label="This phone">
-          <h3 className="settings-card-title">This phone</h3>
-          <SettingRow title="Phone sounds" hint="For your turn, a trade offer and rent you get. Only on your phone.">
-            <div className="segmented" role="radiogroup" aria-label="Phone sounds">
-              {[true, false].map((on) => (
-                <button key={String(on)} type="button" role="radio" aria-checked={phoneSounds.on === on} onClick={() => phoneSounds.set(on)}>
-                  {on ? "On" : "Off"}
-                </button>
-              ))}
-            </div>
-          </SettingRow>
-        </section>
-      )}
+      <HelpButton />
       {isHost && (
         <>
           <h2>Host controls</h2>
@@ -111,34 +95,24 @@ export function Session({ pub, priv, act, roomId, transfer, requestTransfer, ori
               </SettingRow>
             )}
           </section>
-          <section className="settings-card start-over" aria-label="Start over">
-            <h3 className="settings-card-title">Start over</h3>
-            <p>Ends this game for everyone, with no winner.</p>
-            {rematch && (
-              <>
-                <button type="button" className="primary big" disabled={busy || calling} onClick={() => samePlayers()}>
-                  {calling ? "Calling everyone…" : "New game with same players"}
+        </>
+      )}
+      {phoneSounds && (
+        <section className="settings-card" aria-label="This phone">
+          <h3 className="settings-card-title">This phone</h3>
+          <SettingRow title="Phone sounds" hint="For your turn, a trade offer and rent you get. Only on your phone.">
+            <div className="segmented" role="radiogroup" aria-label="Phone sounds">
+              {[true, false].map((on) => (
+                <button key={String(on)} type="button" role="radio" aria-checked={phoneSounds.on === on} onClick={() => phoneSounds.set(on)}>
+                  {on ? "On" : "Off"}
                 </button>
-                <p className="start-over-hint">Each one gets an invitation, no scanning.</p>
-                {callError && (
-                  <p className="error" role="alert">
-                    {callError}
-                  </p>
-                )}
-              </>
-            )}
-            <button
-              type="button"
-              className="big"
-              disabled={busy || calling}
-              onClick={async () => {
-                if (await confirm("Start a new game?", { body: NEWGAME_BODY, confirmLabel: "Start a new game" })) await run({ type: "newGame", confirmed: true });
-              }}
-            >
-              New game with a new QR code
-            </button>
-            <p className="start-over-hint">For a different group. Everyone scans.</p>
-          </section>
+              ))}
+            </div>
+          </SettingRow>
+        </section>
+      )}
+      {isHost && (
+        <>
           <section className="settings-card" aria-label="Board screen">
             <h3 className="settings-card-title">
               <Icon name="tv" /> Board screen
@@ -238,10 +212,7 @@ export function Session({ pub, priv, act, roomId, transfer, requestTransfer, ori
             type="button"
             className="danger"
             disabled={busy || !!pub.auction}
-            onClick={async () => {
-              if (await confirm("Declare bankruptcy?", { body: "Everything you own goes to who you owe. You're out of the game.", confirmLabel: "Declare bankruptcy" }))
-                await run({ type: "declareBankruptcy", confirmed: true });
-            }}
+            onClick={() => void bankrupt()}
           >
             Declare bankruptcy
           </button>
@@ -257,6 +228,46 @@ export function Session({ pub, priv, act, roomId, transfer, requestTransfer, ori
           Leave game
         </button>
       </div>
+      {isHost && (
+        <section className="settings-card start-over" aria-label="Start over">
+          <button type="button" className="start-over-row" aria-expanded={overOpen} onClick={() => setOverOpen(!overOpen)}>
+            <span>
+              <b>Start over</b>
+              <small>End this game and begin a new one</small>
+            </span>
+            <i aria-hidden="true" />
+          </button>
+          {overOpen && (
+            <>
+            <p>Ends this game for everyone, with no winner.</p>
+            {rematch && (
+              <>
+                <button type="button" className="primary big" disabled={busy || calling} onClick={() => samePlayers()}>
+                  {calling ? "Calling everyone…" : "New game with same players"}
+                </button>
+                <p className="start-over-hint">Each one gets an invitation, no scanning.</p>
+                {callError && (
+                  <p className="error" role="alert">
+                    {callError}
+                  </p>
+                )}
+            </>
+          )}
+          <button
+            type="button"
+            className="big"
+            disabled={busy || calling}
+            onClick={async () => {
+              if (await confirm("Start a new game?", { body: NEWGAME_BODY, confirmLabel: "Start a new game" })) await run({ type: "newGame", confirmed: true });
+            }}
+          >
+            New game with a new QR code
+          </button>
+          <p className="start-over-hint">For a different group. Everyone scans.</p>
+            </>
+          )}
+        </section>
+      )}
       {error && (
         <p className="error" role="alert">
           {error}

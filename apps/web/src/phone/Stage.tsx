@@ -1,3 +1,4 @@
+import { HelpLink } from "../help/HelpDesk";
 import { manilaContent as C, isOwnable, MAX_DETENTION_ATTEMPTS } from "@mte/engine";
 import { useEffect, useState } from "react";
 import { SquareArt, TokenArt } from "../art";
@@ -92,6 +93,7 @@ export function PresintoStage({ used, waiting }: { used: number; waiting: boolea
         <p>
           {used} of {MAX_DETENTION_ATTEMPTS} tries used.{waiting ? " You still collect rent." : ""}
         </p>
+        <HelpLink topic="presinto" />
       </div>
     </div>
   );

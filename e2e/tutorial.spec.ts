@@ -58,12 +58,12 @@ test("help on every phone starts in the language the host picked, also after a r
   await startGame(host, other);
   await other.reload();
   await tab(other, /Options/).click();
-  await other.getByRole("button", { name: /Paano 'to/ }).click();
+  await other.getByRole("button", { name: /How does this work/ }).click();
   await expect(other.getByRole("button", { name: /^Mortgage/ })).toBeVisible();
   await other.getByRole("radio", { name: "Taglish" }).click();
   await expect(other.getByRole("button", { name: /^Sangla/ })).toBeVisible();
   await tab(host, /Options/).click();
-  await host.getByRole("button", { name: /Paano 'to/ }).click();
+  await host.getByRole("button", { name: /How does this work/ }).click();
   await expect(host.getByRole("button", { name: /^Mortgage/ })).toBeVisible();
 });
 

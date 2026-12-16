@@ -59,6 +59,8 @@ describe("starting over in the middle of a game", () => {
         <Session pub={f.pub()} priv={f.priv(seat)} act={a} openCard={vi.fn()} roomId="r" transfer={null} requestTransfer={vi.fn()} rematch={rematch} />
       </ConfirmProvider>,
     );
+    const over = screen.queryByRole("button", { name: /Start over/ });
+    if (over) fireEvent.click(over);
     return { a, rematch };
   };
 

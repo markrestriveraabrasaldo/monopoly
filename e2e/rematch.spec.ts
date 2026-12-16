@@ -109,6 +109,7 @@ test("the host calls a rematch in the middle of a game", async ({ browser }) => 
   const ben = await join(browser, joinLink, "Ben", /Tricycle/);
   await startGame(ana, ben);
   await tab(ana, /Options/).click();
+  await ana.getByRole("button", { name: /Start over/ }).click();
   await ana.getByRole("button", { name: "New game with same players" }).click();
   await fits(ana);
   await ana.getByRole("button", { name: "Keep playing" }).click();

@@ -7,6 +7,7 @@ import { useConfirm } from "../components/ConfirmDialog";
 import { money, nameOf, rentWords, squareName } from "../lib/format";
 import { buildingCost, groupsOf, housesText, mortgageValue, whyNot, type PropertyAction } from "../lib/property";
 import { useReducedMotion } from "../lib/useReducedMotion";
+import { HelpLink } from "../help/HelpDesk";
 import { CashCounter } from "./CashCounter";
 import { GameButton } from "./GameButton";
 import { OwnedSigns } from "./Hand";
@@ -29,7 +30,10 @@ export function Manage({ pub, priv, act, openCard, start = null }: PhoneProps & 
   return (
     <section className="panel manage-page" aria-label="Manage properties">
       <RentDue pub={pub} priv={priv} act={act} />
-      <h2>Your properties</h2>
+      <div className="title-help">
+        <h2>Your properties</h2>
+        <HelpLink topic="colour" />
+      </div>
       <div className="manage-cash">
         <span>You have</span>
         <CashCounter value={priv.cash} />

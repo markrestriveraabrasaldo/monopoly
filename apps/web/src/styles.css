@@ -1625,3 +1625,18 @@ button.settling[aria-disabled="true"] { opacity: 1; cursor: pointer; box-shadow:
 .square.lit::after { content: ""; position: absolute; inset: 0; border-radius: 0.5cqw; box-shadow: 0 0 0 0.5cqw var(--yellow), 0 0 1.6cqw 0.9cqw rgba(242, 194, 48, 0.85); pointer-events: none; }
 .motion-full .square.lit::after { animation: lit-on 250ms calc(var(--lit) * 250ms) ease-out backwards; }
 @keyframes lit-on { from { opacity: 0; } to { opacity: 1; } }
+
+/* ---- Help where it is needed, and a shorter Options (tidier-options-and-help) ---- */
+.help-link { display: inline-flex; align-items: center; gap: 0.4rem; min-height: 44px; padding: 0.2rem 0.3rem; border: 0; background: none; box-shadow: none; color: inherit; font-weight: 800; font-size: 0.92rem; line-height: 1.15; text-align: left; text-decoration: underline; text-underline-offset: 0.2em; }
+.help-link .help-mark { flex: none; font-size: 0.75rem; border-width: 2.5px; color: var(--ink); }
+.title-help { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 0.8rem; }
+.title-help h2 { min-width: 0; overflow-wrap: anywhere; }
+.start-over-row { width: 100%; display: flex; align-items: center; justify-content: space-between; text-align: left; min-height: 48px; padding: 0.45rem 0.75rem; }
+.start-over-row b { display: block; }
+.start-over-row small { display: block; font-weight: 600; color: #5b5346; font-size: 0.84rem; line-height: 1.2; }
+.start-over-row i { width: 10px; height: 10px; border: solid var(--ink); border-width: 0 4px 4px 0; transform: rotate(45deg); flex: none; margin-right: 0.3rem; }
+.start-over-row[aria-expanded="true"] i { transform: rotate(225deg); }
+.start-over { padding: 0.7rem; margin-top: 1rem; }
+.start-over-row + p { margin-top: 0.8rem; }
+.help > .segmented { margin-bottom: 1rem; }
+.settings-card .start-over-row { border: 0; box-shadow: none; background: none; padding: 0.2rem 0.1rem; }
