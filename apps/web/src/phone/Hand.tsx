@@ -8,6 +8,7 @@ import { money, nameOf, setColor, squareName } from "../lib/format";
 import { useReducedMotion } from "../lib/useReducedMotion";
 import { CashCounter } from "./CashCounter";
 import { GameButton } from "./GameButton";
+import type { Moving } from "../lib/inStep";
 import type { PhoneProps } from "./types";
 import { PingButton } from "./PingButton";
 import { owesRent, RentDue } from "./RentDue";
@@ -16,8 +17,15 @@ import { useAction } from "./useAction";
 /** How long the phone shakes the dice before showing a roll it made itself. */
 export const DICE_REVEAL_MS = 1200;
 
+/** What the phone says while a token moves on the board. */
+function movingLine({ player, dice }: Moving, seat: string, name: (id: string) => string): string {
+  const mine = player === seat;
+  if (!dice) return mine ? "Rolling… Watch the board!" : `${name(player)} is rolling. Watch the board!`;
+  return mine ? `You rolled ${dice[0] + dice[1]}. Watch your token on the board!` : `${name(player)} rolled ${dice[0] + dice[1]}. Watch the board!`;
+}
+
 /** Own cash, properties, held cards and the turn actions. */
-export function Hand({ pub, priv, act, point, openCard, goTo }: PhoneProps) {
+export function Hand({ pub, priv, act, point, openCard, goTo, moving = null }: PhoneProps) {
   const confirm = useConfirm();
   const { run, busy, error, setError } = useAction(act);
   const reduce = useReducedMotion();
@@ -31,7 +39,7 @@ export function Hand({ pub, priv, act, point, openCard, goTo }: PhoneProps) {
 
   // Why a turn button can't be used right now; null when it can.
   const why = (extra: string | null): string | null =>
-    !myTurn ? "It's not your turn." : pub.paused ? "The game is paused." : busy ? "Wait a moment." : extra;
+    !myTurn ? "It's not your turn." : pub.paused ? "The game is paused." : moving ? "Wait for your token to get there." : busy ? "Wait a moment." : extra;
 
   const [rolling, setRolling] = useState(false);
   const roll = async () => {
@@ -44,6 +52,13 @@ export function Hand({ pub, priv, act, point, openCard, goTo }: PhoneProps) {
     }
     setRolling(false);
   };
+  // The board's dice have landed, so the phone's land too.
+  const landed = !!moving?.dice;
+  useEffect(() => {
+    if (landed) setRolling(false);
+  }, [landed]);
+  const shaking = rolling || (myTurn && !!moving && !landed && !reduce);
+  const dice = moving ? moving.dice : turn?.lastDice;
 
   const buy = async () => {
     const sq = turn?.pendingBuy;
@@ -59,7 +74,7 @@ export function Hand({ pub, priv, act, point, openCard, goTo }: PhoneProps) {
   );
 
   const rentDue = owesRent(pub, priv.seat);
-  const hint = nextStep(pub, priv.seat, priv.releaseCards.length);
+  const hint = moving ? movingLine(moving, priv.seat, name) : nextStep(pub, priv.seat, priv.releaseCards.length);
   const opening = openingLine(pub, priv.seat);
   const tryNo = detentionTry(pub, priv.seat);
 
@@ -76,7 +91,7 @@ export function Hand({ pub, priv, act, point, openCard, goTo }: PhoneProps) {
       )}
       <HeldReleaseCard count={priv.releaseCards.length} />
       <div className="actions">
-        <GameButton className={`primary big roll-btn${rolling ? " shaking" : ""}`} unavailable={rolling || rollWhy !== null} reason={rollWhy ?? "Rolling…"} onPress={roll} onRefused={setError}>
+        <GameButton className={`primary big roll-btn${shaking ? " shaking" : ""}`} unavailable={shaking || rollWhy !== null} reason={rollWhy ?? "Rolling…"} onPress={roll} onRefused={setError}>
           Roll dice
           {tryNo !== null && myTurn && !turn?.rolled && <span className="roll-sub">for doubles, try {tryNo} of {MAX_DETENTION_ATTEMPTS}</span>}
         </GameButton>
@@ -107,16 +122,16 @@ export function Hand({ pub, priv, act, point, openCard, goTo }: PhoneProps) {
         </GameButton>
       </div>
       <div className="dice" aria-label="Last roll" aria-live="polite">
-        {rolling ? (
+        {shaking ? (
           <>
             <span className="pdie rolling" aria-hidden="true">?</span>
             <span className="pdie rolling" aria-hidden="true">?</span>
             <span className="muted">Rolling…</span>
           </>
         ) : (
-          turn?.lastDice && (
+          dice && (
             <>
-              <span className="pdie">{turn.lastDice[0]}</span>+<span className="pdie">{turn.lastDice[1]}</span>
+              <span className="pdie">{dice[0]}</span>+<span className="pdie">{dice[1]}</span>
             </>
           )
         )}

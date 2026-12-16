@@ -8,6 +8,7 @@ import type { Hello } from "../lib/net";
 import { go, goInstead } from "../lib/routes";
 import { seatStore } from "../lib/storage";
 import { useReducedMotion } from "../lib/useReducedMotion";
+import { useInStep } from "../lib/inStep";
 import { useRoom } from "../lib/useRoom";
 import { Hand } from "./Hand";
 import { OpeningRoll } from "./OpeningRoll";
@@ -109,17 +110,20 @@ export function PhoneApp({ roomId, joinSecret, moveCode }: { roomId: string; joi
   const transferMsg = room.messages.filter((m) => m.t === "transferCode").at(-1);
   const transfer = transferMsg && transferMsg.t === "transferCode" ? { seat: transferMsg.seat, code: transferMsg.code, expiresAt: transferMsg.expiresAt } : null;
 
-  const pub = room.snap?.public ?? null;
-  const priv = room.snap?.private ?? null;
+  // After a roll the phone waits for the token on the board, so it does not say where it lands first. The clocks don't wait.
+  const { snap, moving } = useInStep(room.snap, room.motion ?? "full");
+  const now = room.snap?.public ?? null;
+  const pub = snap?.public ?? null;
+  const priv = snap?.private ?? null;
   const receivedAt = room.snap?.receivedAt ?? Date.now();
-  const turnMs = useCountdown(pub?.clocks.turnRemainingMs ?? null, receivedAt, pub ? turnTimerRunning(pub) : false);
-  const gameMs = useCountdown(pub?.clocks.gameRemainingMs ?? null, receivedAt, pub ? gameClockRunning(pub) : false);
+  const turnMs = useCountdown(now?.clocks.turnRemainingMs ?? null, receivedAt, now ? turnTimerRunning(now) : false);
+  const gameMs = useCountdown(now?.clocks.gameRemainingMs ?? null, receivedAt, now ? gameClockRunning(now) : false);
   const reduce = useReducedMotion();
-  const [moment, closeMoment] = usePhoneMoment(room.snap);
+  const [moment, closeMoment] = usePhoneMoment(snap);
   // Confetti on the result screen only for a phone that saw the game end live, not one opened afterwards.
   const phase = pub?.phase;
   const [sawEnd, setSawEnd] = useState<"live" | "late" | null>(null);
-  if (phase === "ended" && sawEnd === null) setSawEnd(room.snap?.fresh ? "late" : "live");
+  if (phase === "ended" && sawEnd === null) setSawEnd(snap?.fresh ? "late" : "live");
   if (phase && phase !== "ended" && sawEnd !== null) setSawEnd(null);
 
   // When the last opening roll settles who goes first, this phone keeps the dice up until they land, then shows
@@ -220,7 +224,7 @@ export function PhoneApp({ roomId, joinSecret, moveCode }: { roomId: string; joi
         {pub.paused && <p className="banner">The host paused the game.</p>}
         {pub.finalTurn && pub.phase === "playing" && <p className="banner">Time's up: this is the final turn.</p>}
         {moment && pub.phase === "playing" && <PhoneMomentCard moment={moment} onClose={closeMoment} />}
-        {room.snap?.events
+        {snap?.events
           .filter((e) => e.type === "cardDrawn" && e.player === priv.seat)
           .map((e, i) => (
             <p className="banner" key={i}>
@@ -249,7 +253,7 @@ export function PhoneApp({ roomId, joinSecret, moveCode }: { roomId: string; joi
         ) : (
           <>
             {tab !== "trade" && !sign && <OfferNotice pub={pub} priv={priv} arrivals={arrivals} reduce={reduce} onOpen={() => setTab("trade")} />}
-            {tab === "hand" && <Hand {...props} />}
+            {tab === "hand" && <Hand {...props} moving={moving} />}
             {tab === "manage" && <Manage {...props} />}
             {tab === "trade" && <Trade {...props} />}
             {tab === "options" && (

@@ -29,6 +29,7 @@ import { PlayerList } from "./PlayerList";
 import { useAnimatedBoard } from "./useAnimatedBoard";
 import { useNudge } from "./useNudge";
 import { TutorialBoard } from "./Tutorial";
+import { useTold } from "../lib/inStep";
 import { useKeepAwake } from "../lib/keepAwake";
 import { useTips } from "./useTips";
 import { forgetGame, rememberGame } from "../lib/lastGame";
@@ -59,9 +60,11 @@ export function BoardApp({ roomId, boardSecret, joinSecret, origin = location.or
     // This screen asked for it, so there is nothing to explain here.
     if (room.fatal === "game_cancelled") goInstead("#/");
   }, [roomId, room.fatal]);
-  const lines = useHistory(room.snap?.events, latestPub);
+  // What the board says in words or by voice waits until the token has got there.
+  const told = useTold(room.snap, anim.whenIdle);
+  const lines = useHistory(told?.events, told?.public ?? null);
   const nudge = useNudge(latestPub);
-  const tip = useTips(room.snap, room.tutorial, room.sound !== false, (t) => room.conn?.send({ t: "tutorialTipPlayed", tip: t }));
+  const tip = useTips(told, room.tutorial, room.sound !== false, (t) => room.conn?.send({ t: "tutorialTipPlayed", tip: t }));
   // YouTube's player keeps a TV awake by itself; without it the silent video does.
   const [videoPlays, setVideoPlays] = useState(false);
   const youtube = !!room.music?.playlist;
@@ -213,11 +216,11 @@ export function BoardApp({ roomId, boardSecret, joinSecret, origin = location.or
             </>
           }
         >
-          <CenterPanel pub={latestPub} shown={shown} latest={lines[0] ?? null} />
+          <CenterPanel pub={{ ...(told?.public ?? latestPub), paused: latestPub.paused }} shown={shown} latest={lines[0] ?? null} />
         </Board>
         <aside className="sidebar">
           <SideHeader turnMs={turnMs} gameMs={gameMs} />
-          <PlayerList pub={pub} latest={latestPub} />
+          <PlayerList pub={pub} latest={told?.public ?? latestPub} moving={rolledSince(told?.public.turn, latestPub.turn)} />
           <div className="side-row">
             <History lines={lines} pub={latestPub} />
             {link && pub.phase === "playing" && <RejoinQr link={link} />}
@@ -245,6 +248,10 @@ export function BoardApp({ roomId, boardSecret, joinSecret, origin = location.or
     </main>
   );
 }
+
+/** Whether the player on turn has rolled since the state the board still talks about. */
+const rolledSince = (told: PublicView["turn"] | undefined, now: PublicView["turn"]): boolean =>
+  !!told && (told.player !== now?.player || told.rolled !== now.rolled || told.doubles !== now.doubles);
 
 export function BoardControls(props: {
   /** Levels: 0 is off. */

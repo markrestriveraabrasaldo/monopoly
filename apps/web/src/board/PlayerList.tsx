@@ -2,7 +2,7 @@ import { manilaContent as C, type PublicView } from "@mte/engine";
 import type { CSSProperties } from "react";
 import { TokenArt } from "../art";
 import { ReleaseLogo } from "../components/ReleaseCard";
-import { decidingLine, money, releaseCardText, setColor, tokenOf } from "../lib/format";
+import { decidingLine, money, nameOf, releaseCardText, setColor, tokenOf } from "../lib/format";
 
 const KIND_CHIP: Record<string, string> = { transit: "#14378a", utility: "#16a085" };
 
@@ -11,12 +11,13 @@ const KIND_CHIP: Record<string, string> = { transit: "#14378a", utility: "#16a08
  * they own, the count, and their status. While the game is in progress a placard never shows cash;
  * final cash and net worth appear only once it has ended.
  */
-export function PlayerList({ pub, latest = pub }: { pub: PublicView; latest?: PublicView }) {
+export function PlayerList({ pub, latest = pub, moving = false }: { pub: PublicView; latest?: PublicView; moving?: boolean }) {
   const inOrder = pub.order.length ? pub.order.map((id) => pub.players.find((p) => p.id === id)!).filter(Boolean) : pub.players;
   // Players who went out move to the bottom, the most recent first.
   const ordered = [...inOrder.filter((p) => p.inGame), ...inOrder.filter((p) => !p.inGame).sort((a, b) => (b.outOrder ?? 0) - (a.outOrder ?? 0))];
-  // What the current player is deciding comes from the latest state, so it never lags behind the dice.
-  const deciding = latest.paused ? null : decidingLine(latest);
+  // What the current player is deciding comes from the state the board talks about, which waits for the token.
+  // The player it calls about to roll is already rolling then.
+  const deciding = latest.paused ? null : moving && latest.turn?.rollOwed ? `${nameOf(latest)(latest.turn.player)} is on the move` : decidingLine(latest);
   const results = pub.phase === "ended" ? pub.results : null;
   const dense = ordered.length > 4;
   return (

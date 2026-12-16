@@ -1,4 +1,5 @@
 import type { Action, PointAt, PrivateView, PublicView } from "@mte/engine";
+import type { Moving } from "../lib/inStep";
 import type { Ack } from "../lib/net";
 
 export interface PhoneProps {
@@ -10,6 +11,8 @@ export interface PhoneProps {
   point?: (at: PointAt) => Promise<Ack>;
   /** Opens a property's card on this phone only. */
   openCard?: (square: number) => void;
+  /** A token on its way on the board. Until it arrives, `pub` and `priv` are from before that roll. */
+  moving?: Moving | null;
   /** Switches to another section of the phone. */
   goTo?: (tab: Tab) => void;
 }

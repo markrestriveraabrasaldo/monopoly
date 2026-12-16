@@ -10,6 +10,7 @@ The owner played on a 2024 LG TV and could not leave the QR page, could not use 
 - **Remote:** everything a person can press on a board screen can be reached with the arrow buttons and pressed with OK: start page, tour, QR page, questions, game, Settings, Screen check, music player and winner screen. Back closes what is open. A strong yellow ring shows where you are.
 - **Keep the TV awake:** on a television the board plays a small silent video behind the page while a room is open, which held back the screen saver of the owner's LG TV. The host's YouTube video does the same, so the silent one stops while it plays. It rests after 20 minutes in which nobody did anything.
 - **YouTube music:** the song in the host's link plays first, the music goes on after a spoken tip, and the player's buttons fit on a small phone.
+- **Phones in step with the TV:** after a roll, phones, the TV's history and its voice tips wait until the token has arrived. On tablets the "It's your turn!" sign no longer sits on the Roll dice button.
 - **Less typing:** a short address opens the game's start page. On TVs the first of the three start page cards says to save the page, so it is typed once. A web page about the game, for people who search for it, is left for later.
 - **Notices stay out of the way:** a message at the top of the board, such as the one about simple motion, pushed Settings off the bottom of the screen. It now lies over the flags.
 

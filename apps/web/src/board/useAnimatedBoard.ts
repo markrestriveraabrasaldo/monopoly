@@ -36,6 +36,8 @@ export interface AnimatedBoard {
   unlockSound: () => void;
   /** A jeepney horn, for a ping. */
   honk: () => void;
+  /** Calls a function once no motion is playing. */
+  whenIdle: (fn: () => void) => void;
 }
 
 /** Feeds each state from the server through the animator, and plays sound for the steps that run. */
@@ -154,5 +156,7 @@ export function useAnimatedBoard(snap: RoomSnapshot | null, soundOn: boolean | n
 
   const honk = useCallback(() => void sfx.play("turn"), [sfx]);
 
-  return { rootRef, shown, level, setLevel, trimmed, reason, smoothness, busy, ignoreFrames, slowNotice, soundBlocked, unlockSound, honk };
+  const whenIdle = useCallback((fn: () => void) => animatorRef.current!.whenIdle(fn), []);
+
+  return { whenIdle, rootRef, shown, level, setLevel, trimmed, reason, smoothness, busy, ignoreFrames, slowNotice, soundBlocked, unlockSound, honk };
 }
