@@ -13,7 +13,7 @@ Players look at Hand most of the time, yet most of it is greyed buttons. Dice ar
 - **A card you can read.** A drawn Tsismis or Suerte card appears as a card on the phone of the player who drew it.
 - **Presinto looks like Presinto,** with the tries left and the ways out.
 - **Money received** shows who paid you and for what.
-- **Short sounds on phones** for your turn, an offer, and rent received, with a switch on each phone. They are on at first.
+- **Short sounds on phones** for your turn, an offer, and rent received, with a switch in each phone's Options. They are on at first (owner's choice, 2026-12-17).
 - **The phone stays awake** during a game where the browser allows it.
 
 **This changes an earlier decision.** Phones were silent on purpose, so the TV was the only sound in the room. These three sounds are short, and each player hears only their own.

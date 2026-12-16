@@ -107,7 +107,7 @@ Every button SHALL respond visibly within 100 milliseconds of a press. A press o
 - **THEN** one purchase is made
 
 ### Requirement: Dice reveal
-When a player rolls, their phone SHALL show the Roll control shaking for about 1.2 seconds before two large drawn dice land on the rolled values, with their total. The phone SHALL NOT wait for the board screen.
+When a player rolls, their phone SHALL show the Roll control shaking for about 1.2 seconds before two large drawn dice land on the rolled values, with their total. The phone's dice SHALL land with the board's. The phone SHALL NOT need anything from the board screen for this.
 
 #### Scenario: Roll reveal
 - **WHEN** a player presses Roll and the server accepts it
@@ -122,7 +122,7 @@ When a player rolls, their phone SHALL show the Roll control shaking for about 1
 - **THEN** the shake stops and the phone shows the reason, with no dice values
 
 ### Requirement: Turn signal
-When a player's turn starts, their phone SHALL show a large "It's your turn!" sign with their vehicle for about 2.5 seconds on any tab, SHALL light the screen edge, and SHALL vibrate briefly where the device allows it. The sign SHALL NOT block taps. It SHALL play the turn sound unless sounds are off on that phone.
+When a player's turn starts, their phone SHALL show a large "It's your turn!" sign with their vehicle for about 2.5 seconds on any tab, SHALL light the screen edge, and SHALL vibrate briefly where the device allows it. The sign SHALL NOT block taps, and on a tablet it SHALL be below the turn buttons, where the screen is free. The phone SHALL play the turn sound unless sounds are off on that phone.
 
 #### Scenario: Turn starts
 - **WHEN** it becomes a player's turn
@@ -135,3 +135,7 @@ When a player's turn starts, their phone SHALL show a large "It's your turn!" si
 #### Scenario: Not a new turn
 - **WHEN** the player rolls again after doubles, or their phone reconnects during their turn
 - **THEN** the sign does not show again and the phone does not vibrate
+
+#### Scenario: On a tablet
+- **WHEN** a turn starts on a screen at least 600 wide and 700 high
+- **THEN** the sign shows in the lower part of the screen and covers none of the turn buttons

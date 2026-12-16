@@ -40,7 +40,7 @@ The system SHALL offer every topic in Taglish and English, with button names and
 
 #### Scenario: Saved choice cannot be read
 - **WHEN** the phone's saved choice is missing or not a known language
-- **THEN** help follows the host's pick, or opens in Taglish if there is none
+- **THEN** help follows the host's pick, or opens in English if there is none
 
 #### Scenario: Nobody chose a language
 - **WHEN** neither the host nor the player picked a language

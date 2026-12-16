@@ -7,7 +7,7 @@
 ## Decisions
 
 - **Help can be opened from any tab at a given topic,** and Back returns to that tab with everything as it was, including a trade being written.
-- **Starting language:** the player's own choice, then the host's, then English. This changes the last step from Taglish, so it is the owner's call in the review.
+- **Starting language:** the player's own choice, then the host's, then English. This changes the last step from Taglish, and the owner chose it on 2026-12-17.
 - **Bankruptcy stays in Options too,** for a player who wants to stop early.
 
 ## What can go wrong, handled

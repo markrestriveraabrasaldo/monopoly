@@ -3,7 +3,7 @@
 ## ADDED Requirements
 
 ### Requirement: Sounds on phones
-A phone SHALL play a sound of at most one second when its player's turn starts, when they get a trade offer and when they receive rent. Each phone SHALL have its own switch, on at first and remembered on that phone. The same message SHALL always be visible too.
+A phone SHALL play a sound of at most one second when its player's turn starts, when they get a trade offer and when they receive rent. Each phone SHALL have its own switch in Options, on at first and remembered on that phone. The same message SHALL always be visible too.
 
 #### Scenario: Your turn
 - **WHEN** Ben's turn starts
