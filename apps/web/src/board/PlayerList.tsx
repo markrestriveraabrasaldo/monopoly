@@ -2,9 +2,12 @@ import { manilaContent as C, type PublicView } from "@mte/engine";
 import type { CSSProperties } from "react";
 import { TokenArt } from "../art";
 import { ReleaseLogo } from "../components/ReleaseCard";
-import { decidingLine, money, nameOf, releaseCardText, setColor, tokenOf } from "../lib/format";
+import { decidingLine, doingShort, money, nameOf, releaseCardText, setColor, tokenOf } from "../lib/format";
 
 const KIND_CHIP: Record<string, string> = { transit: "#14378a", utility: "#16a085" };
+
+/** A longer line would be too small to read across a room, so it becomes a few words. The centre of the board says it in full. */
+const LONG = 39;
 
 /**
  * One placard per player: a stripe and token in their colour, their name, a chip for each sign
@@ -18,8 +21,10 @@ export function PlayerList({ pub, latest = pub, moving = false }: { pub: PublicV
   // What the current player is deciding comes from the state the board talks about, which waits for the token.
   // The player it calls about to roll is already rolling then.
   const deciding = latest.paused ? null : moving && latest.turn?.rollOwed ? `${nameOf(latest)(latest.turn.player)} is on the move` : decidingLine(latest);
+  const brief = moving && latest.turn?.rollOwed ? "On the move" : doingShort(latest);
   const results = pub.phase === "ended" ? pub.results : null;
   const dense = ordered.length > 4;
+  const doing = brief && (dense || (deciding ?? "").length > LONG) ? brief : deciding;
   return (
     <ul className={`player-list placards n${ordered.length}${dense ? " dense" : ""}`} aria-label="Players">
       {ordered.map((p, i) => {
@@ -96,7 +101,11 @@ export function PlayerList({ pub, latest = pub, moving = false }: { pub: PublicV
                   {release}
                 </div>
               )}
-              {deciding && p.inGame && latest.turn?.player === p.id && <span className="deciding">{deciding}</span>}
+              {deciding && p.inGame && latest.turn?.player === p.id && (
+                <span className="deciding" style={{ "--len": (doing ?? "").length } as CSSProperties}>
+                  {doing}
+                </span>
+              )}
               {result && (
                 <span className="final">
                   Cash {money(result.cash)} · Worth {money(result.netWorth)}

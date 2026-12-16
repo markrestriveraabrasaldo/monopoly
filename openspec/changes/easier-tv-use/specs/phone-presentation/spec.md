@@ -25,6 +25,36 @@ After a roll every phone SHALL keep showing the game as it was before the roll u
 - **WHEN** a phone reconnects or is looked at again while a token is moving
 - **THEN** it shows the current game at once
 
+### Requirement: What happened, on every phone
+Everything that happens in the game SHALL show on every phone as a small pop-up above the tabs: rent, taxes, cards with their words, passing Kilometer Zero, Presinto, buying, building, mortgaging, debts, players leaving or losing connection, and turns the game finished. It SHALL wait for the token like the rest of the phone, and SHALL show nothing the board's history does not show. What happened to this player SHALL stand out and show the money with a plus or a minus.
+
+#### Scenario: Rent
+- **WHEN** a player lands on another player's property and pays rent
+- **THEN** their phone says who they paid, for which property and how much, the owner's phone says who landed there and how much they got, and the others say who paid whom
+
+#### Scenario: A card
+- **WHEN** a player draws a Tsismis or Suerte card
+- **THEN** every phone shows its words, and the player's own also shows the money it gave or took
+
+#### Scenario: Nothing to pay
+- **WHEN** a player lands on their own property, a mortgaged one or a free stop
+- **THEN** their phone says so, and why
+
+### Requirement: Pop-ups stay out of the way
+Pop-ups SHALL take no taps, SHALL leave the turn buttons free, and SHALL leave after 6 seconds, or 9 for this player's own. The Hand screen SHALL then keep the latest four under "What happened".
+
+#### Scenario: A lot at once
+- **WHEN** more happens than fits
+- **THEN** at most three pop-ups show, and what happened to this player is never pushed out by what happened to others
+
+#### Scenario: Busy on another tab
+- **WHEN** a player is on Properties, Trade or Options
+- **THEN** only what happened to them pops up
+
+#### Scenario: Just connected
+- **WHEN** a phone reconnects
+- **THEN** nothing old pops up
+
 ## MODIFIED Requirements
 
 ### Requirement: Dice reveal

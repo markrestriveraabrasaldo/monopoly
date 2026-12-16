@@ -9,6 +9,8 @@ import { useReducedMotion } from "../lib/useReducedMotion";
 import { CashCounter } from "./CashCounter";
 import { GameButton } from "./GameButton";
 import type { Moving } from "../lib/inStep";
+import { NewsList } from "./News";
+import type { NewsItem } from "../lib/news";
 import type { PhoneProps } from "./types";
 import { PingButton } from "./PingButton";
 import { owesRent, RentDue } from "./RentDue";
@@ -25,7 +27,7 @@ function movingLine({ player, dice }: Moving, seat: string, name: (id: string) =
 }
 
 /** Own cash, properties, held cards and the turn actions. */
-export function Hand({ pub, priv, act, point, openCard, goTo, moving = null }: PhoneProps) {
+export function Hand({ pub, priv, act, point, openCard, goTo, moving = null, news = [] }: PhoneProps & { news?: NewsItem[] }) {
   const confirm = useConfirm();
   const { run, busy, error, setError } = useAction(act);
   const reduce = useReducedMotion();
@@ -142,6 +144,7 @@ export function Hand({ pub, priv, act, point, openCard, goTo, moving = null }: P
         </p>
       )}
       <PingButton at="token" label="Find my token on the board" pub={pub} priv={priv} point={point} />
+      <NewsList items={news} />
       <h3>Your properties</h3>
       {owned.length > 0 && openCard && <p className="muted">Tap one for its rent and prices.</p>}
       <OwnedSigns owned={owned} onOpen={openCard} />

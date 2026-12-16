@@ -399,7 +399,7 @@ describe("idle nudge (4.6)", () => {
     const f = started(3);
     f.rollTo("s1", "Kuryente Co-op");
     render(<PlayerList pub={f.pub()} />);
-    expect(screen.getByText("Ana is deciding whether to buy Kuryente Co-op")).toBeTruthy();
+    expect(screen.getByText("Buy Kuryente Co-op?")).toBeTruthy();
   });
 });
 

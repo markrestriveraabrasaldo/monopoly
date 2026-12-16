@@ -3,7 +3,7 @@ import type { ClientMessage, MusicCommand } from "@mte/engine";
 import { ConfirmProvider } from "../components/ConfirmDialog";
 import { formatClock, useCountdown } from "../components/Countdown";
 import { gameClockRunning, turnTimerRunning } from "../lib/clocks";
-import { describeEvent, nameOf, reasonText } from "../lib/format";
+import { nameOf, reasonText } from "../lib/format";
 import type { Hello } from "../lib/net";
 import { go, goInstead } from "../lib/routes";
 import { seatStore } from "../lib/storage";
@@ -25,6 +25,8 @@ import { TutorialBox, TutorialCard } from "./TutorialCard";
 import { Trade } from "./Trade";
 import { PropertyCard } from "./PropertyCard";
 import type { Tab } from "./types";
+import { NewsPops } from "./News";
+import { useNews } from "../lib/news";
 import { OfferNotice, useOfferArrivals } from "./OfferNotice";
 import { TurnSign } from "./TurnSign";
 import { isApplePhone, pageByName } from "../lib/lanName";
@@ -120,6 +122,7 @@ export function PhoneApp({ roomId, joinSecret, moveCode }: { roomId: string; joi
   const gameMs = useCountdown(now?.clocks.gameRemainingMs ?? null, receivedAt, now ? gameClockRunning(now) : false);
   const reduce = useReducedMotion();
   const [moment, closeMoment] = usePhoneMoment(snap);
+  const news = useNews(snap);
   // Confetti on the result screen only for a phone that saw the game end live, not one opened afterwards.
   const phase = pub?.phase;
   const [sawEnd, setSawEnd] = useState<"live" | "late" | null>(null);
@@ -224,13 +227,6 @@ export function PhoneApp({ roomId, joinSecret, moveCode }: { roomId: string; joi
         {pub.paused && <p className="banner">The host paused the game.</p>}
         {pub.finalTurn && pub.phase === "playing" && <p className="banner">Time's up: this is the final turn.</p>}
         {moment && pub.phase === "playing" && <PhoneMomentCard moment={moment} onClose={closeMoment} />}
-        {snap?.events
-          .filter((e) => e.type === "cardDrawn" && e.player === priv.seat)
-          .map((e, i) => (
-            <p className="banner" key={i}>
-              {describeEvent(e, name)}
-            </p>
-          ))}
         {pub.phase === "ended" && rematchInvite && (view === "rematch" || pub.endReason === "newGame") ? (
           <RematchInvite pub={pub} seat={priv.seat} invite={rematchInvite} refused={room.rematchRefused} answer={(a) => room.conn!.send({ t: "rematchAnswer", ...a })} onResults={() => setView("results")} />
         ) : pub.phase === "ended" && rematchSeat ? (
@@ -253,7 +249,7 @@ export function PhoneApp({ roomId, joinSecret, moveCode }: { roomId: string; joi
         ) : (
           <>
             {tab !== "trade" && !sign && <OfferNotice pub={pub} priv={priv} arrivals={arrivals} reduce={reduce} onOpen={() => setTab("trade")} />}
-            {tab === "hand" && <Hand {...props} moving={moving} />}
+            {tab === "hand" && <Hand {...props} moving={moving} news={news.list} />}
             {tab === "manage" && <Manage {...props} />}
             {tab === "trade" && <Trade {...props} />}
             {tab === "options" && (
@@ -285,6 +281,8 @@ export function PhoneApp({ roomId, joinSecret, moveCode }: { roomId: string; joi
                 </button>
               ))}
             </nav>
+            {/* Elsewhere a player is busy with something, so only what happened to them pops up. */}
+            <NewsPops items={tab === "hand" ? news.pops : news.pops.filter((i) => i.mine)} reduce={reduce} />
             {sign && me && <TurnSign token={me.token} reduce={reduce} />}
             {shield && tab !== "trade" && <div className="tap-shield" aria-hidden="true" />}
             {card !== null && <PropertyCard index={card} {...props} onClose={closeCard} />}

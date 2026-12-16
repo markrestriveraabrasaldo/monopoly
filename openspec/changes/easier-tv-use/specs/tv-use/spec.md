@@ -96,6 +96,14 @@ While a room is open, the board SHALL try to keep the screen on, with the browse
 - **WHEN** the host's YouTube video plays
 - **THEN** the silent video stops, already while YouTube gets ready, and starts again 20 seconds after YouTube goes quiet
 
+#### Scenario: YouTube is paused
+- **WHEN** the host's YouTube video has been paused for 10 seconds on a television
+- **THEN** its player is put away so the silent video can play in its box, in plain view, and the box says it is paused; Play goes on with the same song at the same second, and Next and Previous work
+
+#### Scenario: The TV refuses the silent video for a while
+- **WHEN** the silent video should be playing but is not moving
+- **THEN** it is started again every 10 seconds until it moves
+
 #### Scenario: Everyone left
 - **WHEN** nobody does anything for 20 minutes
 - **THEN** the TV may rest again, until somebody does something

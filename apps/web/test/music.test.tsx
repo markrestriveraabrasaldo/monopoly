@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
-import { AUTOPLAY_WAIT_MS, SOUND_CHECK_MS, BoardMusic, forgetPlace, onLocalNetwork, referrerFor, MAX_SKIPS, PLAYLIST_TITLE, SKIPPED, PLAYLIST_VOLUME } from "../src/board/BoardMusic";
+import { PUT_AWAY_MS, AUTOPLAY_WAIT_MS, SOUND_CHECK_MS, BoardMusic, forgetPlace, onLocalNetwork, referrerFor, MAX_SKIPS, PLAYLIST_TITLE, SKIPPED, PLAYLIST_VOLUME } from "../src/board/BoardMusic";
 import { setDucked } from "../src/sound/duck";
 import { playlistId, youtubeLink } from "../src/lib/playlist";
 import { HostMusic } from "../src/phone/HostMusic";
@@ -441,6 +441,62 @@ describe("board music (add-cheerful-music)", () => {
     expect(again.player.loadPlaylist).not.toHaveBeenCalled();
     again.unmount();
     forgetPlace();
+  });
+
+  it("on a TV puts a paused player away, and Play or Next brings it back at the same place", async () => {
+    vi.useFakeTimers();
+    const ua = vi.spyOn(navigator, "userAgent", "get").mockReturnValue("Mozilla/5.0 (Linux; NetCast; U) Chrome/120.0.0.0 Safari/537.36 SmartTV/10.0 Colt/2.0");
+    const yt = fakeYouTube();
+    const p = Object.assign(yt.player, { getPlaylist: () => ["a", "b", "c"], getPlaylistIndex: () => 2, getCurrentTime: () => 61.7, loadPlaylist: vi.fn(), cuePlaylist: vi.fn() });
+    const view = (cmd: "play" | "next" | "pause", n: number) => <BoardMusic on playlist={PL} music={fakeMusic()} load={yt.load} command={{ cmd, n }} />;
+    const { rerender, unmount } = render(view("play", 0));
+    await act(async () => {});
+    act(() => yt.ready());
+    act(() => yt.state(1));
+    rerender(view("pause", 1));
+    act(() => yt.state(2));
+    // A short pause keeps the player.
+    act(() => void vi.advanceTimersByTime(PUT_AWAY_MS - 1));
+    expect(p.destroy).not.toHaveBeenCalled();
+    act(() => void vi.advanceTimersByTime(1));
+    expect(p.destroy).toHaveBeenCalledTimes(1);
+    expect(document.querySelector("[data-awake-spot]")).toBeTruthy();
+    const box = screen.getByLabelText("Now playing").textContent;
+    expect(box).toContain("Tadhana");
+    expect(box).toContain("Paused");
+    rerender(view("play", 2));
+    await act(async () => {});
+    act(() => yt.ready());
+    expect(p.loadPlaylist).toHaveBeenLastCalledWith(["a", "b", "c"], 2, 61);
+    expect(document.querySelector("[data-awake-spot]")).toBeNull();
+    // Paused again, then Next: the list starts over after its last song.
+    act(() => yt.state(1));
+    act(() => yt.state(2));
+    act(() => void vi.advanceTimersByTime(PUT_AWAY_MS));
+    expect(p.destroy).toHaveBeenCalledTimes(2);
+    fireEvent.click(screen.getByRole("button", { name: "Next song" }));
+    await act(async () => {});
+    act(() => yt.ready());
+    expect(p.loadPlaylist).toHaveBeenLastCalledWith(["a", "b", "c"], 0, 0);
+    unmount();
+    forgetPlace();
+    ua.mockRestore();
+    vi.useRealTimers();
+  });
+
+  it("on a laptop a paused player stays where it is", async () => {
+    vi.useFakeTimers();
+    const yt = fakeYouTube();
+    const { unmount } = render(<BoardMusic on playlist={PL} music={fakeMusic()} load={yt.load} />);
+    await act(async () => {});
+    act(() => yt.ready());
+    act(() => yt.state(1));
+    act(() => yt.state(2));
+    act(() => void vi.advanceTimersByTime(PUT_AWAY_MS * 3));
+    expect(yt.player.destroy).not.toHaveBeenCalled();
+    unmount();
+    forgetPlace();
+    vi.useRealTimers();
   });
 
   it("falls back when YouTube can't be reached at all", async () => {

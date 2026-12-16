@@ -83,6 +83,9 @@ tr.winner { font-weight: 800; color: var(--green); }
    because a TV draws a video's colour a little differently and blinks when it starts over. */
 body:has(> .keep-awake) { isolation: isolate; }
 .keep-awake { position: fixed; right: 20px; bottom: 20px; width: 200px; height: 200px; object-fit: cover; z-index: -1; opacity: 0.006; pointer-events: none; }
+/* In the box of a paused YouTube player it is in plain view, which surely counts. */
+.keep-awake.in-view { right: auto; bottom: auto; z-index: 5; opacity: 1; border-radius: 6px; }
+.now-playing-player.put-away { background: #000; }
 .remote-lost { position: fixed; z-index: 60; bottom: 0.2rem; left: 50%; transform: translateX(-50%); width: max-content; max-width: 92vw; margin: 0; padding: 0.35rem 1rem; background: var(--yellow); color: var(--ink); border: 3px solid var(--ink); font-size: clamp(15px, 1.3vw, 30px); font-weight: 800; }
 /* Beside the board and left of Settings, so it hides no place. */
 .remote-lost.on-board { left: 54.2%; transform: none; font-size: clamp(13px, 1.1vw, 26px); }
@@ -254,7 +257,7 @@ body:has(> .keep-awake) { isolation: isolate; }
 .turn-flash { position: fixed; inset: 0; z-index: 29; pointer-events: none; box-shadow: inset 0 0 0 10px var(--yellow); animation: turn-flash 0.6s 4 both; }
 @keyframes turn-flash { 50% { opacity: 0.15; } }
 /* On a tablet the buttons are close to the top and the space below them is free. */
-@media (min-width: 600px) and (min-height: 700px) { .turn-sign { top: auto; bottom: 16vh; } }
+@media (min-width: 600px) and (min-height: 700px) { .turn-sign { top: auto; bottom: 27vh; } }
 .turn-sign.still, .turn-flash.still { animation: none; }
 .transfer { text-align: center; }
 .coin-burst { position: absolute; left: 50%; top: 50%; width: 1rem; height: 1rem; border-radius: 50%; background: var(--yellow); border: 2px solid var(--ink); pointer-events: none; animation: coin-out 600ms ease-out forwards; }
@@ -380,6 +383,8 @@ body:has(> .keep-awake) { isolation: isolate; }
 .stage-right { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 1.6cqw; min-width: 0; }
 .turn-banner { margin: 0; display: flex; align-items: center; gap: 1.2cqw; background: var(--who, #2980b9); border: 0.45cqw solid var(--ink); border-radius: 0.7cqw; padding: 0.6cqw 2cqw; transform: rotate(1.5deg); box-shadow: 0 0.7cqw 0 rgba(0, 0, 0, 0.3); font-family: var(--display); font-size: clamp(18px, 3.6cqw, 72px); line-height: 1.05; color: #fff; text-shadow: 0.25cqw 0.25cqw 0 var(--ink); text-transform: uppercase; }
 .turn-banner strong { font-weight: 400; }
+/* Beside a card there is less room, so a long name is written smaller. */
+.stage-row:has(> :nth-child(2)) .turn-banner { max-width: 100%; box-sizing: border-box; font-size: min(clamp(18px, 3.6cqw, 72px), 32cqw / var(--word, 8)); }
 .turn-text { text-align: left; text-wrap: balance; }
 .banner-token { width: 8.6cqw; height: auto; flex: none; filter: drop-shadow(0.25cqw 0 0 var(--cream)) drop-shadow(-0.25cqw 0 0 var(--cream)) drop-shadow(0 0.25cqw 0 var(--cream)) drop-shadow(0 -0.25cqw 0 var(--cream)); }
 .dice-big { display: flex; gap: 1cqw; align-items: center; justify-content: center; }
@@ -508,7 +513,9 @@ aside:not(:has(.now-playing)) .history { max-height: 30vh; }
 .history { list-style: none; margin: 0; flex: 1 1 auto; min-width: 0; overflow: hidden; padding: 0.8vw 1.2vw; font-size: clamp(12px, 1.05vw, 28px); line-height: 1.3; background: var(--teal-dark); color: var(--cream); border: 0.2vw solid var(--yellow); border-radius: 0.5vw; max-height: 22vh; min-height: 4rem; position: relative; }
 /* Older lines fade out at the bottom instead of being cut in half. */
 .history::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 2.4em; background: linear-gradient(rgba(23, 87, 77, 0), var(--teal-dark) 85%); pointer-events: none; }
-.history li { padding: 0.15vw 0; }
+.history li { padding: 0.35vw 0; }
+.history li + li { border-top: 0.12vw dashed rgba(251, 246, 230, 0.3); }
+.history li > div + div { margin-top: 0.25vw; }
 .history .who { display: inline-block; padding: 0 0.35em; border-radius: 0.3em; color: #fff; font-weight: 800; text-shadow: 0 1px 0 rgba(0, 0, 0, 0.45); line-height: 1.25; }
 .rejoin-qr { flex: none; display: flex; align-items: center; gap: 0.8vw; margin: 0; padding: 0.7vw 1vw; background: var(--cream); color: var(--ink); border: 0.25vw solid var(--ink); border-radius: 0.4vw; box-shadow: 0 0.35vw 0 rgba(0, 0, 0, 0.3); transform: rotate(-0.8deg); text-align: left; }
 .rejoin-qr svg { width: clamp(80px, 7.5vw, 190px); height: auto; }
@@ -1076,6 +1083,60 @@ label.release-check { display: grid; grid-template-columns: auto 2.4rem 1fr; gap
 .placards.dense .release-badge { padding: 0; border: 0; background: none; gap: 0.2vw; }
 .placards.dense .release-badge .release-logo { width: clamp(16px, 1.4vw, 38px); }
 
+/* A wide screen: the text in a placard is never taller or wider than its placard, however many play. */
+@media (min-aspect-ratio: 1/1) {
+  .placard { container-type: size; }
+  .placards:is(.n3, .n4, .n5, .n6, .n7, .n8) { flex: 1 1 62vh; }
+  .placard-text:has(.deciding, .final) { gap: min(0.45vw, 4cqh); }
+  .placard-text:has(.deciding, .final) .pname { font-size: min(clamp(18px, 1.9vw, 50px), 36cqh); }
+  .placard-text:has(.deciding, .final) .own-line { flex-direction: row; align-items: center; gap: 0.7vw; }
+  .placard-text:has(.deciding, .final) .set-dot { width: min(clamp(10px, 1vw, 26px), 18cqh); height: min(clamp(10px, 1vw, 26px), 18cqh); }
+  .placard-text:has(.deciding, .final) .chips.mini { max-height: 38cqh; }
+  .placard-text :is(.deciding, .final) { white-space: nowrap; font-size: min(clamp(12px, 1.06vw, 28px), 24cqh, (100cqi - 19vw) / var(--len, 30) * 1.95); }
+  .placard-token { max-height: 100cqh; }
+  .placards:not(.dense) .placard { padding-top: 0.35vw; padding-bottom: 0.35vw; }
+  .placards:not(.dense) .placard-text { gap: min(0.45vw, 5cqh); }
+  .placards:not(.dense) .placard-text:not(:has(.deciding, .final)) .pname { font-size: min(clamp(18px, 1.9vw, 50px), 48cqh); }
+  .placards:not(.dense) .chips.mini { max-height: 40cqh; }
+  .placards:not(.dense) .owns { font-size: min(clamp(14px, 1.6vw, 42px), 60cqh); }
+  .placards:not(.dense) .kind-chip { font-size: min(clamp(11px, 0.95vw, 26px), 20cqh); line-height: 1.15; }
+  .placards.dense .placard { padding-top: 0.3vw; padding-bottom: 0.3vw; }
+  .placards.dense .placard-text .pname { font-size: min(clamp(14px, 1.35vw, 36px), 46cqh); }
+  .placards.dense .placard-text .owns { font-size: min(clamp(11px, 0.95vw, 26px), 34cqh); }
+  .placards.dense .placard-text:has(.deciding, .final) .pname { font-size: min(clamp(14px, 1.35vw, 36px), 32cqh); }
+  .placards.dense .placard-text:has(.deciding, .final) .owns { font-size: min(clamp(11px, 0.95vw, 26px), 24cqh); }
+  .placards.dense .placard-text:has(.deciding, .final) .set-dot { width: min(clamp(8px, 0.75vw, 20px), 12cqh); height: min(clamp(8px, 0.75vw, 20px), 12cqh); }
+  .placards.dense .placard-text:has(.deciding, .final) .release-logo { width: min(clamp(16px, 1.4vw, 38px), 30cqh); }
+  .placards.dense .placard-text :is(.deciding, .final) { font-size: min(clamp(12px, 1.06vw, 28px), 26cqh, (100cqi - 5vw) / var(--len, 30) * 2.05); }
+  /* The song's box sits beside the history, so the placards keep the height it would take. */
+  .sidebar:has(.now-playing-player) { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto auto; gap: 1vw; }
+  .sidebar:has(.now-playing-player) > * { grid-column: 1 / -1; }
+  .sidebar:has(.now-playing-player) > .placards { max-height: none; }
+  .sidebar:has(.now-playing-player) > .now-playing { grid-area: 3 / 1; }
+  .sidebar:has(.now-playing-player) > .side-row { grid-area: 3 / 2; height: 0; min-height: 100%; }
+  .sidebar:has(.now-playing-player) .history { max-height: none; }
+  .sidebar:has(.now-playing-player) .rejoin-qr { flex-direction: column; justify-content: center; text-align: center; width: 9vw; padding: 0.5vw; }
+  .sidebar:has(.now-playing-player) .rejoin-qr svg { width: min(7vw, 120px); }
+  .sidebar:has(.now-playing-player) .rejoin-qr :is(h3, .scan) { font-size: clamp(11px, 1vw, 26px); }
+}
+
+/* What just happened, above a phone's tabs. */
+.news-pops { position: fixed; left: 12px; right: 12px; bottom: calc(4.2rem + env(safe-area-inset-bottom)); z-index: 25; max-width: 28.5rem; margin: 0 auto; display: flex; flex-direction: column; gap: 8px; pointer-events: none; }
+.news-pop { display: flex; align-items: center; gap: 10px; background: var(--ink); color: var(--cream); border: 2px solid var(--cream); border-radius: 12px; padding: 7px 10px; box-shadow: 0 4px 0 rgba(0, 0, 0, 0.35); font-size: 15px; line-height: 1.3; animation: news-in 0.35s cubic-bezier(.2, 1.4, .4, 1); }
+.news-pops.still .news-pop { animation: none; }
+@keyframes news-in { from { transform: translateY(40px); opacity: 0; } }
+.news-pop.mine { background: var(--yellow); color: var(--ink); border: 3px solid var(--ink); }
+.news-art { flex: none; width: 46px; height: 40px; background: var(--cream); border: 2px solid var(--ink); border-radius: 8px; padding: 2px; box-sizing: border-box; }
+.news-words { flex: 1; min-width: 0; display: flex; flex-direction: column; overflow-wrap: anywhere; font-weight: 700; }
+.news-words b { font-family: var(--sign); font-weight: 400; font-size: 19px; letter-spacing: 0.03em; line-height: 1.15; text-transform: uppercase; }
+.news-cash { flex: none; font-family: var(--display); font-size: 17px; color: #fff; background: var(--green); border: 2px solid var(--ink); border-radius: 8px; padding: 4px 7px; }
+.news-cash.paid { background: var(--red); }
+.news-list ul { list-style: none; margin: 0; padding: 0; }
+.news-list li { padding: 0.4rem 0; border-top: 2px dashed rgba(0, 0, 0, 0.15); font-size: 0.95rem; line-height: 1.35; }
+.news-list li.mine { font-weight: 800; }
+.news-list .got { color: var(--green); }
+.news-list .paid { color: var(--red); }
+
 /* The join screen. --l is one hundredth of a 16:9 screen, so it looks the same on every TV. */
 .lobby-board { --l: min(1vw, 1.778vh); display: grid; grid-template: "title title" auto "join side" minmax(0, 1fr) "note note" auto / auto minmax(0, 1fr); gap: calc(1.5 * var(--l)) calc(2 * var(--l)); height: 100vh; padding: calc(3.9vh + 0.9 * var(--l)) calc(3 * var(--l)) calc(2 * var(--l) + 10px); color: var(--cream); }
 .lobby-flags { position: absolute; left: 0; right: 0; top: 0; height: 3.9vh; pointer-events: none; }
@@ -1108,7 +1169,7 @@ label.release-check { display: grid; grid-template-columns: auto 2.4rem 1fr; gap
 .lobby-side .now-playing .np-buttons { justify-content: center; }
 .lobby-side:has(.now-playing) .seat { padding-left: calc(1.6 * var(--l)); padding-right: calc(0.6 * var(--l)); gap: calc(0.6 * var(--l)); }
 .lobby-side:has(.now-playing) .seat-token { width: 26cqi; }
-@media (max-height: 900px) { .lobby-side .np-buttons, .lobby-side .np-artist { display: none; } .lobby-side .np-title { -webkit-line-clamp: 1; } }
+@media (max-height: 1010px) { .lobby-side .np-buttons, .lobby-side .np-artist { display: none; } .lobby-side .np-title { -webkit-line-clamp: 1; } }
 /* TVs go idle when nobody touches the remote, because everyone plays on a phone. */
 .tv-reminder { grid-area: note; display: grid; grid-template-columns: calc(5.6 * var(--l)) 1fr; gap: calc(1.6 * var(--l)); align-items: center; padding: calc(0.8 * var(--l)) calc(1.8 * var(--l)); background: var(--yellow); color: var(--ink); border: 3px solid var(--ink); border-radius: calc(1 * var(--l)); box-shadow: 0 calc(0.4 * var(--l)) 0 var(--ink); }
 .tv-reminder svg { display: block; width: 100%; height: auto; }

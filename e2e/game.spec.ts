@@ -35,7 +35,7 @@ test("one board and three phones play a game to a time-limit result", async ({ b
   // The second player lands on it and pays rent.
   await setDice(b, roomId, 5, 6);
   await b.getByRole("button", { name: "Roll dice" }).click();
-  await expect(board.getByLabel("Game history")).toContainText(`${B} paid ₱70 rent to ${A} for Sampaloc`);
+  await expect(board.getByLabel("Game history")).toContainText(`${B} paid ₱70 rent${A} got it for Sampaloc`);
   await expect(b.getByLabel("Your cash")).toHaveText("₱14,930");
   await expect(a.getByLabel("Your cash")).toHaveText("₱14,070");
   await b.getByRole("button", { name: "End turn" }).click();
@@ -59,7 +59,7 @@ test("one board and three phones play a game to a time-limit result", async ({ b
   await expect(b.getByRole("group", { name: `Offer from ${A}` })).toContainText(/You get\s*Sampaloc\s*You give\s*₱1,500/);
   await b.getByRole("button", { name: "Accept" }).click();
   await b.getByRole("dialog").getByRole("button", { name: "Accept" }).click();
-  await expect(board.getByLabel("Game history")).toContainText(`${A} and ${B} traded: ${A} gave Sampaloc · ${B} gave cash`);
+  await expect(board.getByLabel("Game history")).toContainText(`A trade is done${A} gave Sampaloc${B} gave cash`);
   await expect(board.getByLabel("Game history")).not.toContainText("1,500");
   await expect(board.locator(`[data-square="${place("Sampaloc")}"]`)).toHaveAttribute("aria-label", `Sampaloc, owned by ${B}, rent ₱70`);
   // The card about the finished trade stays until each trader taps it away.

@@ -262,6 +262,57 @@ export function tradeSummary(e: { a: SeatId; b: SeatId; aGave: Gave; bGave: Gave
   return `${name(e.a)} gave ${gaveText(e.aGave)} · ${name(e.b)} gave ${gaveText(e.bGave)}`;
 }
 
+/**
+ * An event for the board's history: every player it is about starts a line of their own, so nobody has to
+ * read a whole sentence to find a name. Null for events the history leaves out.
+ */
+export function historyRows(e: GameEvent, name: (id: SeatId | "bank" | null) => string): string[] | null {
+  const person = (id: SeatId | "bank" | null | undefined): id is SeatId => !!id && id !== "bank";
+  switch (e.type) {
+    case "started": {
+      const rolls = e.rolls ?? [];
+      return [
+        "The game has started",
+        ...e.order.map((id, i) => {
+          const t = rolls.filter((r) => r.player === id).map((r) => r.dice[0] + r.dice[1]);
+          if (!t.length) return i === 0 ? `${name(id)} goes first` : `${name(id)} is number ${i + 1}`;
+          const tied = t.length > 1 ? ` (tied, re-rolled ${t.slice(1).join(", then ")})` : "";
+          return i === 0 ? `${name(id)} goes first with ${t[0]}${tied}` : `${name(id)} rolled ${t[0]}${tied}`;
+        }),
+      ];
+    }
+    case "openingTied":
+      return e.players.map((id) => `${name(id)} tied and rolls again`);
+    case "rentPaid":
+      return [`${name(e.from)} paid ${money(e.amount)} rent`, `${name(e.to)} got it for ${squareName(e.square)}`];
+    case "inDebt":
+      return person(e.creditor) ? [`${name(e.player)} owes ${money(e.amount)} and must raise the money`, `${name(e.creditor)} is waiting for it`] : [describeEvent(e, name)!];
+    case "debtPaid":
+      return person(e.creditor) ? [`${name(e.player)} paid the ${money(e.amount)} they owed`, `${name(e.creditor)} got it`] : [describeEvent(e, name)!];
+    case "offerOpened":
+      return [`${name(e.from)} made a trade offer`, `${name(e.to)} can answer it`];
+    case "offerClosed":
+      if (e.outcome === "declined") return [`${name(e.to)} said no to the trade`];
+      if (e.outcome === "withdrawn") return [`${name(e.from)} took the trade offer back`];
+      if (e.outcome === "countered") return [`${name(e.to)} made a counter-offer`];
+      return [`${name(e.from)}'s trade offer was closed`];
+    case "traded":
+      return ["A trade is done", `${name(e.a)} gave ${gaveText(e.aGave)}`, `${name(e.b)} gave ${gaveText(e.bGave)}`];
+    case "autoPlayed":
+      return [e.by === "timer" ? `${name(e.player)} ran out of time, so the game finished the turn` : `${name(e.player)} was skipped by the host`];
+    case "waiting":
+      return [`${name(e.player)} is offline, so the game waits`];
+    case "out":
+      return e.reason === "bankrupt" && person(e.creditor) ? [`${name(e.player)} went bankrupt`, `${name(e.creditor)} was owed the money`] : [describeEvent(e, name)!];
+    case "ended":
+      return e.reason === "newGame" ? [describeEvent(e, name)!] : ["Game over", ...e.winners.map((w) => `${name(w)} wins!`)];
+    default: {
+      const line = describeEvent(e, name);
+      return line === null ? null : [line];
+    }
+  }
+}
+
 /** What the current player has to do now, as words to finish "... on your phone". Null when nothing is due. */
 export function pendingAction(pub: PublicView): string | null {
   const t = pub.turn;
@@ -287,6 +338,16 @@ export function decidingLine(pub: PublicView): string | null {
   }
   if (t.rollOwed) return `${who} is about to roll`;
   return `${who} can build, trade or end the turn`;
+}
+
+/** The same for a small placard, which shows the name already: a few words, so they can be large. */
+export function doingShort(pub: PublicView): string | null {
+  const t = pub.turn;
+  if (pub.phase !== "playing" || !t) return null;
+  if (t.debt) return `Raising ${money(t.debt.amount)} for ${nameOf(pub)(t.debt.creditor)}`;
+  if (pub.players.find((p) => p.id === t.player)?.detained && !t.rolled) return `Leaving ${PRESINTO}: how?`;
+  if (t.pendingBuy !== null) return `Buy ${squareName(t.pendingBuy)}?`;
+  return t.rollOwed ? "About to roll" : "Build, trade or end turn";
 }
 
 /** The nudge after 20 seconds without an action. */

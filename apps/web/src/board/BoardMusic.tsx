@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from "react";
+import { AWAKE_SPOT } from "../lib/keepAwake";
+import { isTv } from "../lib/screenInfo";
 import { NORMAL_LEVEL, type MusicCommand, type NowPlaying } from "@mte/engine";
 import { loudness } from "../sound/volume";
 import { leaveVideo } from "../lib/remote";
@@ -129,6 +131,12 @@ function keepPlace(link: string, p: YtPlayer | null, play: boolean): void {
   if (ids?.length && index >= 0 && index < ids.length) place = { link, ids, index, seconds: Math.floor(p?.getCurrentTime?.() ?? 0), play };
 }
 
+/**
+ * A paused YouTube player still holds a TV's only video player, and the screen saver comes. So on a TV it is put
+ * away after this long, before the silent video that keeps the TV awake starts (AFTER_YOUTUBE_MS).
+ */
+export const PUT_AWAY_MS = 10_000;
+
 export interface BoardMusicProps {
   on: boolean;
   playlist: string | null;
@@ -228,25 +236,49 @@ function YouTubeCard({
       else playMuted(p);
     }, SOUND_CHECK_MS);
   };
+  // The list whose paused player was put away. The song and the second are kept in `place`.
+  const link = `${playlist}/${startWith ?? ""}`;
+  const [awayFor, setAwayFor] = useState<string | null>(null);
+  const away = awayFor === link;
+  const [paused, setPaused] = useState(false);
+  useEffect(() => {
+    if (!paused || away || !isTv(navigator.userAgent)) return;
+    const t = setTimeout(() => setAwayFor(link), PUT_AWAY_MS);
+    return () => clearTimeout(t);
+  }, [paused, away, link]);
+  /** Brings the player back where it was, or a song further or back. */
+  const bringBack = (step = 0) => {
+    if (place?.link === link) {
+      const n = place.ids.length;
+      place = { ...place, play: true, ...(step && { index: (place.index + step + n) % n, seconds: 0 }) };
+    }
+    setAwayFor(null);
+  };
+  const skip = (step: 1 | -1) => {
+    if (away) return bringBack(step);
+    if (step > 0) playerRef.current?.nextVideo();
+    else playerRef.current?.previousVideo();
+  };
   const ask = (play: boolean) => {
     wanted.current = play;
+    if (away) return play ? bringBack() : undefined;
     if (play && muted.current && playerRef.current) return trySound(playerRef.current);
     if (play) playerRef.current?.playVideo();
     else playerRef.current?.pauseVideo();
   };
 
   useEffect(() => {
+    if (away) return;
     let player: YtPlayer | null = null;
     let live = true;
     let misses = 0;
     let started = false;
-    const link = `${playlist}/${startWith ?? ""}`;
     const from = place?.link === link ? place : null;
     wanted.current = from?.play ?? true;
     muted.current = tried.current = false;
     setNeedsTap(false);
     setSkipped(false);
-    setSong(null);
+    if (!from) setSong(null);
     let wait: ReturnType<typeof setTimeout> | undefined;
     const readSong = (p: YtPlayer) => {
       const d = p.getVideoData?.();
@@ -283,6 +315,8 @@ function YouTubeCard({
             onStateChange: (e) => {
               if (!live) return;
               setPlaying(e.data === 1);
+              // A song that waits where it was paused on the screen before counts too.
+              setPaused(e.data === 2 || (e.data === 5 && from?.play === false));
               if (e.data === 5) readSong(e.target);
               if (e.data === 2) quietSince.current = Date.now();
               if (e.data === 1) {
@@ -313,6 +347,8 @@ function YouTubeCard({
     );
     return () => {
       live = false;
+      setPlaying(false);
+      setPaused(false);
       clearTimeout(wait);
       clearTimeout(check.current);
       if (started) keepPlace(link, playerRef.current, wanted.current);
@@ -320,17 +356,24 @@ function YouTubeCard({
       leaveVideo();
       player?.destroy();
     };
-  }, [playlist, startWith, load]);
+  }, [playlist, startWith, load, link, away]);
 
   // Quieter while the tutorial narrator speaks. A TV may stop the player for the voice: then it goes on afterwards.
   const tipFrom = useRef(0);
+  const back = useRef(() => {});
+  back.current = () => {
+    if (away) bringBack();
+  };
   useEffect(
     () =>
       onDuck((on) => {
         const p = playerRef.current;
         p?.setVolume(volumeAt(loud.current));
         if (on) tipFrom.current = Date.now();
-        else if (p && wanted.current && quietSince.current !== null && quietSince.current >= tipFrom.current - TIP_PAUSE_MS) p.playVideo();
+        else if (wanted.current && quietSince.current !== null && quietSince.current >= tipFrom.current - TIP_PAUSE_MS) {
+          if (p) p.playVideo();
+          else back.current();
+        }
       }),
     [],
   );
@@ -365,12 +408,10 @@ function YouTubeCard({
   useEffect(() => {
     if (!command || command.n === seen.current) return;
     seen.current = command.n;
-    const p = playerRef.current;
-    if (!p) return;
+    if (!playerRef.current && !away) return;
     if (command.cmd === "pause") ask(false);
     else if (command.cmd === "play") ask(true);
-    else if (command.cmd === "previous") p.previousVideo();
-    else p.nextVideo();
+    else skip(command.cmd === "previous" ? -1 : 1);
   }, [command]);
 
   // Tell the host's phone what is playing.
@@ -382,11 +423,18 @@ function YouTubeCard({
   const off = level === 0;
   return (
     <section className="now-playing" aria-label="Now playing">
-      <div ref={slot} className="now-playing-player" />
+      {away ? <div className="now-playing-player put-away" {...{ [AWAKE_SPOT]: "" }} /> : <div ref={slot} className="now-playing-player" />}
       <div className="np-text">
         <span className="np-label">{PLAYLIST_TITLE}</span>
         <span className="np-title">{song?.title ?? "Loading the playlist…"}</span>
-        {song?.artist && <span className="np-artist">{song.artist}</span>}
+        {/* In place of the artist, so the box keeps its size. */}
+        {away ? (
+          <span className="np-tap" role="status">
+            Paused
+          </span>
+        ) : (
+          song?.artist && <span className="np-artist">{song.artist}</span>
+        )}
         {skipped && song && (
           <span className="np-tap" role="note">
             {SKIPPED}
@@ -408,13 +456,13 @@ function YouTubeCard({
           </span>
         ) : (
           <span className="np-buttons">
-            <button type="button" disabled={!p} onClick={() => p?.previousVideo()}>
+            <button type="button" disabled={!p && !away} onClick={() => skip(-1)}>
               Previous song
             </button>
-            <button type="button" disabled={!p} onClick={() => ask(!playing)}>
+            <button type="button" disabled={!p && !away} onClick={() => ask(!playing)}>
               {playing ? "Pause" : "Play"}
             </button>
-            <button type="button" disabled={!p} onClick={() => p?.nextVideo()}>
+            <button type="button" disabled={!p && !away} onClick={() => skip(1)}>
               Next song
             </button>
           </span>

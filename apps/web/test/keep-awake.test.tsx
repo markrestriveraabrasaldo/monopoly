@@ -1,6 +1,6 @@
 import { act, fireEvent, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { AFTER_YOUTUBE_MS, REST_MS, useKeepAwake } from "../src/lib/keepAwake";
+import { AFTER_YOUTUBE_MS, CHECK_MS, REST_MS, useKeepAwake } from "../src/lib/keepAwake";
 
 const LG = "Mozilla/5.0 (Linux; NetCast; U) Chrome/120.0.0.0 Safari/537.36 SmartTV/10.0 Colt/2.0";
 type Tube = "none" | "waiting" | "playing";
@@ -94,6 +94,32 @@ describe("keeping the screen on (easier-tv-use)", () => {
     expect(play).not.toHaveBeenCalled();
     act(() => void vi.advanceTimersByTime(1));
     expect(play).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps trying when the TV refuses the silent video, and shows it where the board left room", () => {
+    onTv();
+    const load = vi.spyOn(HTMLMediaElement.prototype, "load").mockImplementation(() => {});
+    const { rerender, unmount } = start("playing");
+    const spot = document.createElement("div");
+    spot.setAttribute("data-awake-spot", "");
+    document.body.append(spot);
+    play.mockClear();
+    load.mockClear();
+    rerender({ open: true, youtube: "waiting", activity: 0 });
+    act(() => void vi.advanceTimersByTime(AFTER_YOUTUBE_MS));
+    expect(play).toHaveBeenCalledTimes(1);
+    expect(clip()!.classList.contains("in-view")).toBe(true);
+    // jsdom's video never moves, like one the TV refused.
+    act(() => void vi.advanceTimersByTime(CHECK_MS * 3));
+    expect(load.mock.calls.length).toBeGreaterThanOrEqual(2);
+    expect(play.mock.calls.length).toBeGreaterThanOrEqual(3);
+    play.mockClear();
+    rerender({ open: true, youtube: "playing", activity: 0 });
+    act(() => void vi.advanceTimersByTime(CHECK_MS * 3));
+    expect(play).not.toHaveBeenCalled();
+    expect(clip()!.classList.contains("in-view")).toBe(false);
+    spot.remove();
+    unmount();
   });
 
   it("lets the TV rest after 20 quiet minutes, and wakes it when somebody does something", async () => {

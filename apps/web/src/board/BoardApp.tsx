@@ -216,7 +216,7 @@ export function BoardApp({ roomId, boardSecret, joinSecret, origin = location.or
             </>
           }
         >
-          <CenterPanel pub={{ ...(told?.public ?? latestPub), paused: latestPub.paused }} shown={shown} latest={lines[0] ?? null} />
+          <CenterPanel pub={{ ...(told?.public ?? latestPub), paused: latestPub.paused }} shown={shown} latest={lines[0]?.text ?? null} />
         </Board>
         <aside className="sidebar">
           <SideHeader turnMs={turnMs} gameMs={gameMs} />
@@ -248,6 +248,9 @@ export function BoardApp({ roomId, boardSecret, joinSecret, origin = location.or
     </main>
   );
 }
+
+/** Letters in the longest word, which can't wrap. */
+const longestWord = (s: string): number => Math.max(...s.split(/\s+/).map((w) => w.length));
 
 /** Whether the player on turn has rolled since the state the board still talks about. */
 const rolledSince = (told: PublicView["turn"] | undefined, now: PublicView["turn"]): boolean =>
@@ -613,7 +616,7 @@ export function CenterPanel({ pub, shown, latest = null }: { pub: PublicView; sh
         )}
         <div className="stage-right">
           {current && (
-            <p className="turn-banner" data-turn-banner style={{ "--who": tok?.color ?? "#2980b9" } as CSSProperties}>
+            <p className="turn-banner" data-turn-banner style={{ "--who": tok?.color ?? "#2980b9", "--word": longestWord(`${current.nickname}'s`) } as CSSProperties}>
               <TokenArt id={current.token} color={tok?.color ?? "#888"} className="banner-token" />
               <span className="turn-text">
                 <strong>{current.nickname}</strong>'s turn

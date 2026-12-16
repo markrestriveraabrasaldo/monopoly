@@ -9,6 +9,7 @@ import { CenterPanel, LobbyBoard, SideHeader } from "../src/board/BoardApp";
 import { History, useHistory } from "../src/board/History";
 import { PlayerList } from "../src/board/PlayerList";
 import { Home } from "../src/Home";
+import { historyRows, nameOf } from "../src/lib/format";
 import { joinLink, parseRoute } from "../src/lib/routes";
 import { boardStore } from "../src/lib/storage";
 import { lobby, started, place } from "./fixtures";
@@ -135,9 +136,38 @@ describe("history, banners and results (12.3)", () => {
     const { result } = renderHook(() => useHistory(events, pub));
     render(<History lines={result.current} />);
     const text = screen.getByLabelText("Game history").textContent ?? "";
-    expect(text).toContain("Ana and Ben traded: Ana gave Sampaloc · Ben gave Tondo, Paco, a release card + cash");
-    expect(text).toContain("Carla paid ₱70 rent to Ana for Sampaloc");
-    expect(text.split("traded")[1]!.split("Carla")[0]).not.toMatch(/₱/);
+    const entries = screen.getAllByRole("listitem").map((li) => [...li.children].map((c) => c.textContent));
+    // Newest first, and every player starts a line of their own.
+    expect(entries).toEqual([
+      ["Carla paid ₱70 rent", "Ana got it for Sampaloc"],
+      ["A trade is done", "Ana gave Sampaloc", "Ben gave Tondo, Paco, a release card + cash"],
+    ]);
+    expect(text.split("trade")[1]).not.toMatch(/₱/);
+  });
+
+  it("never puts a second player's name in the middle of a history line", () => {
+    const pub = started(3).pub();
+    const name = nameOf(pub);
+    const events: GameEvent[] = [
+      { type: "started", order: ["s2", "s1", "s3"], rolls: [{ player: "s1", dice: [1, 2], round: 1 }, { player: "s2", dice: [5, 6], round: 1 }, { player: "s3", dice: [1, 2], round: 1 }, { player: "s1", dice: [4, 4], round: 2 }, { player: "s3", dice: [1, 1], round: 2 }] },
+      { type: "openingTied", players: ["s1", "s3"], round: 1 },
+      { type: "rentPaid", from: "s1", to: "s2", square: 1, amount: 60 },
+      { type: "inDebt", player: "s1", creditor: "s2", amount: 60, for: "rent" },
+      { type: "debtPaid", player: "s1", creditor: "s2", amount: 60 },
+      { type: "offerOpened", from: "s1", to: "s2" },
+      { type: "offerClosed", from: "s1", to: "s2", outcome: "declined" },
+      { type: "offerClosed", from: "s1", to: "s2", outcome: "closed" },
+      { type: "autoPlayed", player: "s1", by: "timer" },
+      { type: "out", player: "s1", reason: "bankrupt", creditor: "s2", properties: [], owed: null },
+      { type: "ended", winners: ["s2", "s3"], reason: "timeLimit" },
+    ] as GameEvent[];
+    for (const e of events)
+      for (const row of historyRows(e, name)!) {
+        const found = [...row.matchAll(/Ana|Ben|Carla/g)];
+        expect(found.length, row).toBeLessThanOrEqual(1);
+        if (found[0]) expect(found[0].index, row).toBe(0);
+      }
+    expect(historyRows(events[0]!, name)).toEqual(["The game has started", "Ben goes first with 11", "Ana rolled 3 (tied, re-rolled 8)", "Carla rolled 3 (tied, re-rolled 2)"]);
   });
 
   it("shows paused, waiting and final-turn banners", () => {
