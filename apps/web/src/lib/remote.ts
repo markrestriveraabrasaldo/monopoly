@@ -93,7 +93,11 @@ export function useRemote(): void {
     let last: Box | null = null;
     let chosen: HTMLElement | null = null;
     let timers: ReturnType<typeof setTimeout>[] = [];
+    // The ring follows this mark, not the browser's focus: around full screen a TV can take the focus from the whole
+    // page, and then the button is still the chosen one but nothing would show it.
     const choose = (el: HTMLElement) => {
+      if (chosen !== el) chosen?.removeAttribute("data-chosen");
+      el.dataset.chosen = "";
       chosen = el;
       last = el.getBoundingClientRect();
     };
@@ -101,7 +105,15 @@ export function useRemote(): void {
       if (root.dataset.remote === undefined) return;
       const all = reachable();
       const now = all.find((el) => el === document.activeElement);
-      if (now) return choose(now);
+      if (now) {
+        // The page itself lost the keys: let go and take hold again, so the TV sends them here.
+        if (!document.hasFocus()) {
+          window.focus();
+          now.blur();
+          now.focus();
+        }
+        return choose(now);
+      }
       const next = all.find((el) => el === chosen) ?? all.find((el) => "first" in el.dataset) ?? (last && near(last, all)) ?? begin(all);
       if (!next) return;
       next.focus();

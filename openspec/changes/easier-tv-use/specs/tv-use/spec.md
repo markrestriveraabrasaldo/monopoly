@@ -15,7 +15,7 @@ On every board screen the arrow buttons SHALL be able to reach every button that
 
 #### Scenario: Full screen
 - **WHEN** someone presses Full screen or Exit full screen with the remote
-- **THEN** that button is still chosen afterwards
+- **THEN** the same button, now with its other name, is still chosen and keeps its ring during and after the change, even if the TV takes the keys from the page for a moment
 
 #### Scenario: Choosing the tour's language
 - **WHEN** someone presses Watch how to play with the remote

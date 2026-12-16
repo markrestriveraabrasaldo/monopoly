@@ -36,11 +36,11 @@ button {
 button:active:not(:disabled):not([aria-disabled="true"]) { transform: translateY(3px) scale(0.97); box-shadow: 0 1px 0 var(--ink); }
 button:focus-visible { outline: 4px solid var(--yellow); outline-offset: 2px; }
 /* Moving with a TV remote: a ring that shows from across the room, on yellow buttons and pale panels too. */
-:root[data-remote] :focus { outline: max(5px, 0.36vw) solid var(--yellow); outline-offset: max(4px, 0.26vw); box-shadow: 0 0 0 max(4px, 0.26vw) var(--ink), 0 0 0 max(12px, 0.8vw) var(--ink); z-index: 3; }
+:root[data-remote] [data-chosen] { outline: max(5px, 0.36vw) solid var(--yellow); outline-offset: max(4px, 0.26vw); box-shadow: 0 0 0 max(4px, 0.26vw) var(--ink), 0 0 0 max(12px, 0.8vw) var(--ink); z-index: 3; }
 :root[data-remote] .segmented { overflow: visible; }
 :root[data-remote] .segmented button:first-child { border-radius: 9px 0 0 9px; }
 :root[data-remote] .segmented button:last-child { border-radius: 0 9px 9px 0; }
-:root[data-remote] .segmented :focus { border-radius: 9px; box-shadow: 0 0 0 max(4px, 0.26vw) var(--ink); }
+:root[data-remote] .segmented [data-chosen] { border-radius: 9px; box-shadow: 0 0 0 max(4px, 0.26vw) var(--ink); }
 .modal-tv .modal { max-width: max(24rem, 38vw); padding: 1.9vw; border-width: 5px; border-radius: 22px; color: var(--ink); }
 .modal-tv h2 { margin: 0 0 0.7vw; font-size: max(1.5rem, 2.2vw); }
 .modal-tv p { margin: 0; font-weight: 700; font-size: max(1rem, 1.35vw); }

@@ -119,6 +119,24 @@ describe("the remote on a page", () => {
     expect(chosen()).toBe("Three");
   });
 
+  it("takes hold of the button again, with its ring, when the TV took the keys from the whole page", () => {
+    vi.useFakeTimers();
+    render(<Page />);
+    press("right");
+    const main = document.activeElement as HTMLElement;
+    const focus = vi.spyOn(main, "focus");
+    vi.spyOn(window, "focus").mockImplementation(() => {});
+    vi.spyOn(document, "hasFocus").mockReturnValue(false);
+    fireEvent(document, new Event("fullscreenchange"));
+    expect(main.dataset.chosen).toBe("");
+    act(() => void vi.advanceTimersByTime(3000));
+    expect(focus).toHaveBeenCalled();
+    expect(document.activeElement).toBe(main);
+    press("right");
+    expect(main.dataset.chosen).toBeUndefined();
+    expect((document.activeElement as HTMLElement).dataset.chosen).toBe("");
+  });
+
   it("a question keeps the arrows inside it", () => {
     render(<Page dialog />);
     press("down");
