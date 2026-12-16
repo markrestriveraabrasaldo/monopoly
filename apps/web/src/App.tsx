@@ -8,11 +8,11 @@ import { useKeysLost, useRemote } from "./lib/remote";
 import { PhoneApp } from "./phone/PhoneApp";
 
 /** The shared screens can be used with a TV remote; phones are touched. */
-function Remote() {
+function Remote({ board = false }: { board?: boolean }) {
   useRemote();
   if (!useKeysLost()) return null;
   return (
-    <p className="banner remote-lost" role="status">
+    <p className={board ? "banner remote-lost on-board" : "banner remote-lost"} role="status">
       Remote not working? Point at the game and press OK once.
     </p>
   );
@@ -30,7 +30,7 @@ export function App() {
     case "board":
       return (
         <ConfirmProvider tv key={route.roomId}>
-          <Remote />
+          <Remote board />
           <BoardApp roomId={route.roomId} boardSecret={route.boardSecret} joinSecret={route.joinSecret ?? boardStore.get(route.roomId)?.joinSecret ?? null} />
         </ConfirmProvider>
       );

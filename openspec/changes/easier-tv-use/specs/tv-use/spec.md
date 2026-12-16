@@ -19,7 +19,7 @@ On every board screen the arrow buttons SHALL be able to reach every button that
 
 #### Scenario: The TV's browser keeps the remote
 - **WHEN** a board screen on a television has not been getting the remote's buttons for more than 4 seconds, such as after an address is typed or full screen ends
-- **THEN** it says to point at the game and press OK once, until the buttons arrive again
+- **THEN** it says at the bottom of the screen, away from the address bar, to point at the game and press OK once, until the buttons arrive again
 
 #### Scenario: Choosing the tour's language
 - **WHEN** someone presses Watch how to play with the remote
