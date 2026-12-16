@@ -514,6 +514,8 @@ export const REASON_TEXT: Record<string, string> = {
   no_offer: "That offer is already closed.",
   kick_not_allowed: "You can only kick a player after 3 timed-out turns.",
   player_connected: "That player is still connected.",
+  player_offline: "That player is offline right now, so they can't be the host.",
+  not_host: "Only the host can do that.",
   game_over: "This game is over. Scan the QR code on the board to join the new one.",
   game_cancelled: "This game was cancelled on the TV. Scan the new QR code when the next game is ready.",
   room_not_found: "This room doesn't exist any more.",

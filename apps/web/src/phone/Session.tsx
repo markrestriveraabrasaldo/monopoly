@@ -13,6 +13,7 @@ import type { Ack } from "../lib/net";
 import { useSamePlayers } from "./Rematch";
 import { useAction } from "./useAction";
 import { Icon } from "../components/Icon";
+import { PassHost } from "./PassHost";
 
 export interface SessionProps extends PhoneProps {
   roomId: string;
@@ -144,6 +145,7 @@ export function Session({ pub, priv, act, roomId, transfer, requestTransfer, ori
             )}
           </section>
           {music && <HostMusic {...music} />}
+          <PassHost pub={pub} seat={priv.seat} busy={busy} pass={(seat) => run({ type: "handHost", seat })} />
           {others.length > 0 && (
             <h3 className="settings-section-title">Players</h3>
           )}
@@ -179,9 +181,6 @@ export function Session({ pub, priv, act, roomId, transfer, requestTransfer, ori
                       Kick
                     </button>
                   )}
-                  <button type="button" disabled={busy} onClick={() => run({ type: "handHost", seat: p.id })}>
-                    Make host
-                  </button>
                   <button
                     type="button"
                     disabled={busy}

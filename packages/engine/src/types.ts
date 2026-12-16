@@ -309,6 +309,7 @@ export type Reason =
   | "no_offer"
   | "not_party"
   | "player_connected"
+  | "player_offline"
   | "player_not_connected"
   | "kick_not_allowed"
   | "not_waiting";

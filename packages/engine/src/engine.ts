@@ -1290,6 +1290,8 @@ const HANDLERS: Handlers = {
     const host = requireHost(s, ctx);
     const target = player(s, a.seat);
     if (target.id === host.id || !target.inGame) refuse("not_allowed");
+    // A host who is not there could not resume, skip or start anything.
+    if (!target.connected) refuse("player_offline");
     setHost(s, target.id, events);
   },
 

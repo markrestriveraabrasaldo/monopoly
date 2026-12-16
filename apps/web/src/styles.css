@@ -1366,3 +1366,10 @@ label.release-check { display: grid; grid-template-columns: auto 2.4rem 1fr; gap
 .seat.nope .seat-token, .seat.nope .pname { opacity: 0.45; }
 .celebration-actions { text-align: right; }
 .celebration-actions .rematch-hint { margin: 0 0 calc(14 * var(--u)); max-width: calc(320 * var(--u)); padding: calc(10 * var(--u)) calc(16 * var(--u)); background: var(--cream); color: var(--ink); border: 3px solid var(--ink); border-radius: 12px; font-weight: 700; font-size: calc(22 * var(--u)); line-height: 1.3; text-align: left; }
+
+/* Passing the host: one button per player who can take over. */
+.pass-list { display: grid; gap: 0.5rem; padding: 0.1rem 0 0.9rem; }
+.pass-list p { margin: 0; }
+.pass-to { display: flex; align-items: center; gap: 0.7rem; text-align: left; min-height: 3.2rem; padding: 0.35rem 0.8rem; }
+.pass-to .token-art { width: 3rem; height: auto; flex: none; }
+.pass-to span { min-width: 0; overflow-wrap: anywhere; }
