@@ -1,104 +1,153 @@
-import { manilaContent as C, liftCost } from "@mte/engine";
+import { liftCost, rentQuote } from "@mte/engine";
+import { useEffect, useRef, useState } from "react";
+import { SquareArt } from "../art";
+import { textOn } from "../art/palette";
+import { Buildings, HouseIcon } from "../components/Buildings";
 import { useConfirm } from "../components/ConfirmDialog";
-import { money, setColor, squareName } from "../lib/format";
+import { money, nameOf, rentWords, squareName } from "../lib/format";
+import { buildingCost, groupsOf, housesText, mortgageValue, whyNot, type PropertyAction } from "../lib/property";
+import { useReducedMotion } from "../lib/useReducedMotion";
+import { CashCounter } from "./CashCounter";
+import { GameButton } from "./GameButton";
+import { OwnedSigns } from "./Hand";
 import type { PhoneProps } from "./types";
-import { RentDue } from "./RentDue";
+import { owesRent, RentDue } from "./RentDue";
 import { useAction } from "./useAction";
 
-/** Build, sell, mortgage and lift on the player's own properties. The engine checks every rule. */
-export function Manage({ pub, priv, act, openCard }: PhoneProps) {
-  const confirm = useConfirm();
-  const { run, busy, error } = useAction(act);
-  const disabled = busy || pub.paused || pub.phase !== "playing";
-  const owned = Object.entries(pub.properties)
-    .filter(([, p]) => p.owner === priv.seat)
-    .map(([i, p]) => ({ index: Number(i), ...p }));
+/** How long a small moment on a card plays. It never stops a tap. */
+export const CARD_MOMENT_MS = 900;
 
-  const buildingCost = (i: number): number | null => {
-    const sq = C.squares[i];
-    if (sq?.kind !== "district") return null;
-    return C.sets.find((s) => s.id === sq.set)?.buildingCost ?? null;
-  };
-  const wholeColour = (i: number): boolean => {
-    const sq = C.squares[i];
-    return sq?.kind === "district" && C.squares.every((q) => q.kind !== "district" || q.set !== sq.set || pub.properties[q.index]?.owner === priv.seat);
-  };
-  const mortgageValue = (i: number): number => {
-    const sq = C.squares[i];
-    return sq && "mortgageValue" in sq ? sq.mortgageValue : 0;
+/**
+ * The player's own places, by colour. Tapping one opens what can be done with it, and every button that can't
+ * be used says why. `start` opens one straight away (the tutorial's example).
+ */
+export function Manage({ pub, priv, act, openCard, start = null }: PhoneProps & { start?: number | null }) {
+  const [open, setOpen] = useState<number | null>(start);
+  const groups = groupsOf(pub, priv.seat);
+  const debt = pub.players.find((p) => p.id === priv.seat)?.debt;
+
+  return (
+    <section className="panel manage-page" aria-label="Manage properties">
+      <RentDue pub={pub} priv={priv} act={act} />
+      <h2>Your properties</h2>
+      <div className="manage-cash">
+        <span>You have</span>
+        <CashCounter value={priv.cash} />
+      </div>
+      {debt && !owesRent(pub, priv.seat) && (
+        <p className="notice">
+          You owe {nameOf(pub)(debt.creditor)} {money(debt.amount)}. Sell houses or mortgage a place to raise it.
+        </p>
+      )}
+      {groups.length === 0 ? (
+        <p className="muted">You don't own any places yet. The ones you buy will show here.</p>
+      ) : (
+        <p className="muted">Tap a place to build, sell or mortgage.</p>
+      )}
+      {groups.map((g) => (
+        <section key={g.key} className={`place-group${g.whole ? " whole" : ""}`} aria-label={g.name}>
+          <h3 style={{ background: g.color, color: textOn(g.color) }}>
+            <span>{g.name}</span>
+            <span className="group-count">
+              {g.mine.length} of {g.all.length}
+            </span>
+          </h3>
+          <p className="group-says">{g.says}</p>
+          <OwnedSigns owned={g.mine.map((index) => ({ index, ...pub.properties[index]! }))} open={open} onOpen={(i) => setOpen((was) => (was === i ? null : i))} />
+          {open !== null && g.mine.includes(open) && <OpenPlace key={open} index={open} pub={pub} priv={priv} act={act} openCard={openCard} />}
+        </section>
+      ))}
+    </section>
+  );
+}
+
+type Moment = { kind: "built" | "sold" | "mortgaged" | "lifted"; n: number };
+
+/** One place with its actions: what each costs or brings, and why it can't be used when it can't. */
+function OpenPlace({ index, pub, priv, act, openCard }: { index: number } & Pick<PhoneProps, "pub" | "priv" | "act" | "openCard">) {
+  const confirm = useConfirm();
+  const { run, busy, error, setError } = useAction(act);
+  const reduce = useReducedMotion();
+  const p = pub.properties[index]!;
+  const name = squareName(index);
+  const cost = buildingCost(index);
+
+  // A small moment when this place has really changed, so a refused action plays nothing.
+  const before = useRef(p);
+  const [moment, setMoment] = useState<Moment | null>(null);
+  useEffect(() => {
+    const was = before.current;
+    before.current = p;
+    const kind = p.level > was.level ? "built" : p.level < was.level ? "sold" : p.mortgaged && !was.mortgaged ? "mortgaged" : !p.mortgaged && was.mortgaged ? "lifted" : null;
+    if (kind && !reduce) setMoment((m) => ({ kind, n: (m?.n ?? 0) + 1 }));
+  }, [p, reduce]);
+  useEffect(() => {
+    if (!moment) return;
+    const t = setTimeout(() => setMoment(null), CARD_MOMENT_MS);
+    return () => clearTimeout(t);
+  }, [moment]);
+
+  // A plain function, not a component, so an update never rebuilds a button under a thumb.
+  const button = (action: PropertyAction, label: string, money_: string, press: () => void, primary = false) => {
+    const why = busy ? null : whyNot(action, index, pub, priv);
+    return (
+      <div className="place-action">
+        <GameButton className={primary && !why ? "primary" : undefined} unavailable={busy || why !== null} reason={why?.text ?? "Wait a moment."} onPress={press} onRefused={setError}>
+          {label} <span className="gain">({money_})</span>
+        </GameButton>
+        {why && <p className="why-not">{why.text}</p>}
+      </div>
+    );
   };
 
   return (
-    <section className="panel" aria-label="Manage properties">
-      <RentDue pub={pub} priv={priv} act={act} />
-      <h2>Manage properties</h2>
-      {owned.length === 0 && <p className="muted">You don't own any properties yet.</p>}
-      <ul className="manage">
-        {owned.map((p) => {
-          const cost = buildingCost(p.index);
-          return (
-            <li key={p.index}>
-              <div>
-                <span className="swatch" style={{ background: setColor(p.index) ?? "#888" }} />
-                <strong>{squareName(p.index)}</strong> {p.mortgaged && <span className="tag warn">mortgaged</span>}
-                {p.level > 0 && <span className="tag">level {p.level}</span>}
-                {openCard && (
-                  <button type="button" className="details" aria-label={`${squareName(p.index)} details`} onClick={() => openCard(p.index)}>
-                    Details
-                  </button>
-                )}
-              </div>
-              <div className="row small">
-                {cost !== null && !p.mortgaged && (
-                  <>
-                    {wholeColour(p.index) && (
-                      <button
-                        type="button"
-                        disabled={disabled || p.level >= 5}
-                        onClick={async () => {
-                          if (await confirm(`Build on ${squareName(p.index)} for ${money(cost)}?`, { confirmLabel: "Build" }))
-                            await run({ type: "build", square: p.index, confirmed: true });
-                        }}
-                      >
-                        Build ({money(cost)})
-                      </button>
-                    )}
-                    <button type="button" disabled={disabled || p.level === 0} onClick={() => run({ type: "sellBuilding", square: p.index })}>
-                      Sell building <span className="gain">(+{money(cost / 2)})</span>
-                    </button>
-                  </>
-                )}
-                {!p.mortgaged ? (
-                  <button
-                    type="button"
-                    disabled={disabled || p.level > 0}
-                    onClick={async () => {
-                      if (
-                        await confirm(`Mortgage ${squareName(p.index)}?`, {
-                          body: `You get ${money(mortgageValue(p.index))}. No rent is collected while it is mortgaged.`,
-                          confirmLabel: "Mortgage",
-                        })
-                      )
-                        await run({ type: "mortgage", square: p.index, confirmed: true });
-                    }}
-                  >
-                    Mortgage <span className="gain">(+{money(mortgageValue(p.index))})</span>
-                  </button>
-                ) : (
-                  <button type="button" disabled={disabled} onClick={() => run({ type: "liftMortgage", square: p.index })}>
-                    Lift mortgage ({money(liftCost(p.index))})
-                  </button>
-                )}
-              </div>
-            </li>
-          );
-        })}
-      </ul>
+    <div className="open-place" role="group" aria-label={`${name}: what you can do`}>
+      <div className="open-top">
+        <div className={`open-art${moment ? ` fx-${moment.kind}` : ""}`}>
+          <SquareArt index={index} />
+          {p.mortgaged && <span className="open-stamp">Mortgaged</span>}
+          {moment?.kind === "lifted" && <span className="open-stamp going" aria-hidden="true">Mortgaged</span>}
+          {(moment?.kind === "built" || moment?.kind === "sold") && (
+            <span key={moment.n} className="open-house" aria-hidden="true">
+              <HouseIcon />
+            </span>
+          )}
+        </div>
+        <div>
+          <strong className="open-name">{name}</strong>
+          <p>{p.mortgaged ? "No rent while it is mortgaged." : `Now: ${rentWords(rentQuote(pub.properties, index))}`}</p>
+          {p.level > 0 && (
+            <p className="open-houses">
+              <span className="prop-houses" aria-hidden="true">
+                <Buildings level={p.level} />
+              </span>
+              {housesText(p.level)}
+            </p>
+          )}
+        </div>
+      </div>
+      {cost > 0 &&
+        !p.mortgaged &&
+        button("build", p.level === 4 ? "Build a tower" : "Build a house", money(cost), async () => {
+          if (await confirm(`Build on ${name} for ${money(cost)}?`, { confirmLabel: "Build" })) await run({ type: "build", square: index, confirmed: true });
+        }, true)}
+      {p.level > 0 && button("sellBuilding", p.level >= 5 ? "Sell the tower" : "Sell a house", `+${money(cost / 2)}`, () => void run({ type: "sellBuilding", square: index }))}
+      {p.mortgaged
+        ? button("liftMortgage", "Lift mortgage", money(liftCost(index)), () => void run({ type: "liftMortgage", square: index }), true)
+        : button("mortgage", "Mortgage", `+${money(mortgageValue(index))}`, async () => {
+            if (await confirm(`Mortgage ${name}?`, { body: `You get ${money(mortgageValue(index))}. No rent is collected while it is mortgaged.`, confirmLabel: "Mortgage" }))
+              await run({ type: "mortgage", square: index, confirmed: true });
+          })}
+      {openCard && (
+        <button type="button" aria-label={`${name} details`} onClick={() => openCard(index)}>
+          Details
+        </button>
+      )}
       {error && (
         <p className="error" role="alert">
           {error}
         </p>
       )}
-    </section>
+    </div>
   );
 }

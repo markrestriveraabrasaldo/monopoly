@@ -45,7 +45,7 @@ describe("Trade tab with several offers", () => {
     fireEvent.click(screen.getAllByRole("button", { name: "Decline" })[1]!);
     expect(a).toHaveBeenCalledWith({ type: "declineOffer", offer: 2 });
     // Only Dodong has no open offer with Ana.
-    expect(screen.getAllByRole("button", { name: /^Trade with/ }).map((x) => x.textContent)).toEqual(["Trade with Dodong"]);
+    expect(screen.getAllByRole("button", { name: /^Trade with/ }).map((x) => x.querySelector("span")!.textContent)).toEqual(["Trade with Dodong"]);
   });
 
   it("a waiting player sees their own offer, who else is trading, and whom they can trade with", () => {

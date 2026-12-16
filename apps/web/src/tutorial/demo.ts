@@ -216,6 +216,9 @@ export function sceneFor(id: string | null): Scene {
   return { pub, history, shown: { pub, landed: null, card: null, payment: null, moment: null, ...show }, priv: privateView(s, seat)!, gameMs };
 }
 
+/** The place Lito has open on Properties. */
+export const DEMO_PLACE = SKY[0]!;
+
 /** The offer Lito is putting together while the trading line is spoken. */
 export const DEMO_DRAFT = {
   to: NENA,

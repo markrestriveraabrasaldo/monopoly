@@ -9,6 +9,7 @@ export function GameButton({
   reason = "You can't do that right now.",
   onPress,
   onRefused,
+  pressed,
   className,
   children,
 }: {
@@ -16,6 +17,8 @@ export function GameButton({
   reason?: string;
   onPress: () => void;
   onRefused?: (reason: string) => void;
+  /** For a button that stays picked or not. */
+  pressed?: boolean;
   className?: string;
   children: ReactNode;
 }) {
@@ -26,6 +29,7 @@ export function GameButton({
     <button
       type="button"
       aria-disabled={unavailable || undefined}
+      aria-pressed={pressed}
       className={[className, refused ? "refused" : ""].filter(Boolean).join(" ") || undefined}
       onClick={() => {
         if (unavailable) {

@@ -252,7 +252,7 @@ export const CHAPTERS: Chapter[] = [
       },
       {
         id: "money-2",
-        target: phone("manage", "Sell building"),
+        target: phone("manage", "Sell a house"),
         en: "You can sell buildings back for half their cost, or mortgage a place for half its price. But a mortgaged place earns no rent until you lift the mortgage.",
         tl: "Puwede mong ibenta ang mga bahay sa kalahati ng presyo. Puwede mo ring isangla ang lugar mo, kalahati rin ng presyo ang makukuha mo. Pero walang renta ang nakasangla hangga't hindi mo natutubos.",
       },

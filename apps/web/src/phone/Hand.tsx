@@ -6,6 +6,7 @@ import { useConfirm } from "../components/ConfirmDialog";
 import { detentionTry, nextStep, openingLine } from "../lib/explain";
 import { money, nameOf, setColor, squareName } from "../lib/format";
 import { useReducedMotion } from "../lib/useReducedMotion";
+import { housesText } from "../lib/property";
 import { CashCounter } from "./CashCounter";
 import { GameButton } from "./GameButton";
 import type { Moving } from "../lib/inStep";
@@ -155,7 +156,7 @@ export function Hand({ pub, priv, act, point, openCard, goTo, moving = null, new
 type Owned = { index: number; level: number; mortgaged: boolean };
 
 /** The player's properties as little route signs. A new one gets a SOLD stamp; a new building pops on. */
-export function OwnedSigns({ owned, onOpen }: { owned: Owned[]; onOpen?: (square: number) => void }) {
+export function OwnedSigns({ owned, onOpen, open }: { owned: Owned[]; onOpen?: (square: number) => void; /** On Properties a tap opens the place's actions under the cards; this is the one that is open, if any. */ open?: number | null }) {
   const seen = useRef<Map<number, number> | null>(null);
   const [fresh, setFresh] = useState<{ bought: number[]; built: number[] }>({ bought: [], built: [] });
   const key = owned.map((o) => `${o.index}:${o.level}`).join(",");
@@ -179,17 +180,25 @@ export function OwnedSigns({ owned, onOpen }: { owned: Owned[]; onOpen?: (square
       {owned.map((p) => {
         const color = setColor(p.index);
         return (
-          <li key={p.index} className={`sign-card${p.mortgaged ? " mortgaged" : ""}${fresh.bought.includes(p.index) ? " stamped" : ""}`} data-sign={p.index}>
+          <li key={p.index} className={`sign-card${p.mortgaged ? " mortgaged" : ""}${open === p.index ? " open" : ""}${fresh.bought.includes(p.index) ? " stamped" : ""}`} data-sign={p.index}>
             <div className="card-band" style={{ background: color ?? "#d9ccb6" }} aria-hidden="true" />
             <div className="card-name">{squareName(p.index)}</div>
             <SquareArt index={p.index} />
             <div className="card-tags">
               {p.level > 0 && (
-                <span className={`tag${fresh.built.includes(p.index) ? " new-house" : ""}`}>{p.level === 5 ? "tower" : `${p.level} house${p.level > 1 ? "s" : ""}`}</span>
+                <span className={`tag houses-tag${fresh.built.includes(p.index) ? " new-house" : ""}`}>{housesText(p.level)}</span>
               )}
               {p.mortgaged && <span className="tag warn">mortgaged</span>}
             </div>
-            {onOpen && <button type="button" className="sign-open" aria-label={`${squareName(p.index)} details`} onClick={() => onOpen(p.index)} />}
+            {onOpen && (
+              <button
+                type="button"
+                className="sign-open"
+                aria-label={open === undefined ? `${squareName(p.index)} details` : squareName(p.index)}
+                aria-expanded={open === undefined ? undefined : open === p.index}
+                onClick={() => onOpen(p.index)}
+              />
+            )}
           </li>
         );
       })}

@@ -23,6 +23,7 @@ import { Session } from "./Session";
 import { PHONE_TABS } from "./tabs";
 import { TutorialBox, TutorialCard } from "./TutorialCard";
 import { Trade } from "./Trade";
+import type { Draft } from "./TradeForm";
 import { PropertyCard } from "./PropertyCard";
 import type { Tab } from "./types";
 import { NewsPops } from "./News";
@@ -45,6 +46,8 @@ export function PhoneApp({ roomId, joinSecret, moveCode }: { roomId: string; joi
   const room = useRoom(roomId, hello);
   const [tab, setTab] = useState<Tab>("hand");
   const [card, setCard] = useState<number | null>(null);
+  // An offer being written stays here, so another tab, help or a lost connection doesn't lose it.
+  const [draft, setDraft] = useState<Draft | null>(null);
   const closeCard = useCallback(() => setCard(null), []);
   const [joinError, setJoinError] = useState<string | null>(null);
 
@@ -251,7 +254,7 @@ export function PhoneApp({ roomId, joinSecret, moveCode }: { roomId: string; joi
             {tab !== "trade" && !sign && <OfferNotice pub={pub} priv={priv} arrivals={arrivals} reduce={reduce} onOpen={() => setTab("trade")} />}
             {tab === "hand" && <Hand {...props} moving={moving} news={news.list} />}
             {tab === "manage" && <Manage {...props} />}
-            {tab === "trade" && <Trade {...props} />}
+            {tab === "trade" && <Trade {...props} draft={draft} setDraft={setDraft} />}
             {tab === "options" && (
               <Session
                 {...props}

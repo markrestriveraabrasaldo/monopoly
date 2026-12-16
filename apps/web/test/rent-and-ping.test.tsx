@@ -138,7 +138,9 @@ describe("Rent to pay (phone-presentation)", () => {
       </ConfirmProvider>,
     );
     expect(panel()).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Sell building (+₱250)" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Tondo" }));
+    expect(screen.getByRole("button", { name: "Sell a house (+₱250)" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Cubao" }));
     expect(screen.getByRole("button", { name: "Mortgage (+₱1,000)" })).toBeTruthy();
   });
 
@@ -189,14 +191,16 @@ describe("property cards (phone-presentation)", () => {
       const { dialog } = card(f, places[0]!.index);
       for (const rent of places[0]!.rent) expect(dialog.textContent).toContain(money(rent));
       cleanup();
-      render(<ConfirmProvider><Manage pub={f.pub()} priv={f.priv("s1")} act={fakeAct()} /></ConfirmProvider>);
+      render(<ConfirmProvider><Manage pub={f.pub()} priv={f.priv("s1")} act={fakeAct()} start={places[0]!.index} /></ConfirmProvider>);
       f.do("s1", { type: "build", square: places[0]!.index, confirmed: true });
       const paid = before - f.priv("s1").cash;
-      expect(screen.getAllByRole("button", { name: `Build (${money(paid)})` })).toHaveLength(places.length);
+      expect(screen.getByRole("button", { name: `Build a house (${money(paid)})` })).toBeTruthy();
       expect(dialog.textContent).toContain(money(paid));
+      cleanup();
+      render(<ConfirmProvider><Manage pub={f.pub()} priv={f.priv("s1")} act={fakeAct()} start={places[0]!.index} /></ConfirmProvider>);
       f.do("s1", { type: "sellBuilding", square: places[0]!.index });
       const back = f.priv("s1").cash - (before - paid);
-      expect(screen.getAllByRole("button", { name: `Sell building (+${money(back)})` })).toHaveLength(places.length);
+      expect(screen.getByRole("button", { name: `Sell a house (+${money(back)})` })).toBeTruthy();
       cleanup();
     }
   });
@@ -250,6 +254,8 @@ describe("property cards (phone-presentation)", () => {
         <Manage pub={f.pub()} priv={f.priv("s1")} act={fakeAct()} openCard={open} />
       </ConfirmProvider>,
     );
+    expect(screen.queryByRole("button", { name: "Santa Mesa" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Sampaloc" }));
     expect(screen.getAllByRole("button", { name: / details$/ }).map((b) => b.getAttribute("aria-label"))).toEqual(["Sampaloc details"]);
     fireEvent.click(screen.getByRole("button", { name: "Sampaloc details" }));
     expect(open).toHaveBeenCalledWith(place("Sampaloc"));

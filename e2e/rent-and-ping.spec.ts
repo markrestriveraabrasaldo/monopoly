@@ -44,13 +44,14 @@ test("a player short on rent raises it, sees the gap shrink, pays when ready and
   const due = p.getByRole("region", { name: "Rent to pay" });
   await expect(due).toContainText("You still need ₱480");
   await due.getByRole("button", { name: "Sell or mortgage" }).click();
-  await p.getByRole("button", { name: "Sell building (+₱250)" }).and(p.locator(":enabled")).click();
+  await p.getByRole("button", { name: "Sell a house (+₱250)" }).click();
   await expect(due).toContainText("You still need ₱230");
   // The panel and its amounts come back after the phone reloads.
   await p.reload();
   await expect(due).toContainText("You still need ₱230");
   await tab(p, /Properties/).click();
-  await p.getByRole("listitem").filter({ hasText: "Paco" }).getByRole("button", { name: "Mortgage (+₱300)" }).click();
+  await p.getByRole("button", { name: "Paco", exact: true }).click();
+  await p.getByRole("button", { name: "Mortgage (+₱300)" }).click();
   await p.getByRole("dialog").getByRole("button", { name: "Mortgage" }).click();
   await expect(due).toContainText("You have enough. After paying you keep ₱70");
   await expect(board.getByText(`${payer} must raise ₱980 for ${owner}`)).toBeVisible();
@@ -64,6 +65,7 @@ test("a player short on rent raises it, sees the gap shrink, pays when ready and
   await expect(o.getByText("It's your turn.")).toBeVisible();
   await o.setViewportSize({ width: 320, height: 568 });
   await tab(o, /Properties/).click();
+  await o.getByRole("button", { name: "Bonifacio Global City", exact: true }).click();
   await o.getByRole("button", { name: "Bonifacio Global City details" }).click();
   const card = o.getByRole("dialog", { name: "Bonifacio Global City" });
   await expect(card.getByRole("button", { name: "Close" })).toBeInViewport({ ratio: 1 });

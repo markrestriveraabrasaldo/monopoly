@@ -17,7 +17,7 @@ test("four phones: the player on turn chooses between offers, and everyone is to
     await tab(p, /Trade/).click();
     await p.getByRole("button", { name: `Trade with ${A}` }).click();
     await p.getByLabel("Cash you give").fill(cash);
-    for (const x of places) await p.getByLabel("Make an offer").getByLabel(x).check();
+    for (const x of places) await p.getByLabel("Make an offer").getByRole("button", { name: x, exact: true }).click();
     await p.getByRole("button", { name: "Send offer" }).click();
     await expect(p.getByRole("group", { name: `Offer to ${A}` })).toBeVisible();
   };

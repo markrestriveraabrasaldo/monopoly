@@ -51,7 +51,7 @@ test("one board and three phones play a game to a time-limit result", async ({ b
   // The first player sells Sampaloc to the second for ₱1,500.
   await tab(a, /Trade/).click();
   await a.getByRole("button", { name: `Trade with ${B}` }).click();
-  await a.getByLabel("Sampaloc").check();
+  await a.getByRole("button", { name: "Sampaloc", exact: true }).click();
   await a.getByLabel("Cash you get").fill("1500");
   await a.getByRole("button", { name: "Send offer" }).click();
   await expect(c.getByText(/wants to trade|1,500/)).toHaveCount(0);

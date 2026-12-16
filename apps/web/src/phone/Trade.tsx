@@ -1,147 +1,60 @@
-import { useState } from "react";
-import { transferFee, type Bundle, type ClosedOffer, type SeatId, type TradeOffer } from "@mte/engine";
+import { useEffect, useState } from "react";
+import { manilaContent as C, transferFee, type Bundle, type ClosedOffer, type SeatId, type TradeOffer } from "@mte/engine";
+import { TokenArt } from "../art";
 import { useConfirm } from "../components/ConfirmDialog";
 import { ReleaseLogo } from "../components/ReleaseCard";
-import { listNames, money, nameOf, squareName, tokenOf } from "../lib/format";
+import { listNames, money, nameOf, setColor, squareName, tokenOf } from "../lib/format";
+import { tradeFacts } from "../lib/property";
+import { useReducedMotion } from "../lib/useReducedMotion";
+import { describeBundle, emptyBundle, TradeForm, type Draft, type SetDraft } from "./TradeForm";
 import type { PhoneProps } from "./types";
 import { useAction } from "./useAction";
 
-const emptyBundle = (): Bundle => ({ properties: [], cash: 0, releaseCards: [] });
+/** How long the envelope flies after an offer is sent. */
+const SENT_MS = 1000;
 
-function describeBundle(b: Bundle, join: (parts: string[]) => string = (p) => p.join(" + ")): string {
-  const parts = [...b.properties.map(squareName)];
-  if (b.cash > 0) parts.push(money(b.cash));
-  if (b.releaseCards.length) parts.push(`${b.releaseCards.length} release card${b.releaseCards.length > 1 ? "s" : ""}`);
-  return parts.length ? join(parts) : "nothing";
-}
-
-interface Draft {
-  to: string;
-  give: Bundle;
-  get: Bundle;
-  /** The offer this one answers, or null for a new offer. */
-  counters: number | null;
+/** An offer on its way: an envelope with a red seal, drawn for this game. */
+function Envelope() {
+  return (
+    <svg viewBox="0 0 64 44">
+      <path d="M3 3h58v38H3z" fill="#fbf6e6" stroke="#1b1b1b" strokeWidth="3.5" strokeLinejoin="round" />
+      <path d="M3 5 32 26 61 5" fill="none" stroke="#1b1b1b" strokeWidth="3.5" strokeLinejoin="round" />
+      <circle cx="32" cy="25" r="6.5" fill="#c81e1e" stroke="#1b1b1b" strokeWidth="3" />
+    </svg>
+  );
 }
 
 /** Trade screen: this player's open offers, the ones that just closed and why, and a form to make one. `start` opens the form already filled in (the tutorial's example). */
-export function Trade({ pub, priv, act, start }: PhoneProps & { start?: Draft }) {
+export function Trade({ pub, priv, act, start, draft: kept, setDraft: keep }: PhoneProps & { start?: Draft; /** An offer being written, kept by the page so it survives another tab or a lost connection. */ draft?: Draft | null; setDraft?: SetDraft }) {
   const confirm = useConfirm();
   const { run, busy, error } = useAction(act);
+  const reduce = useReducedMotion();
   const name = nameOf(pub);
-  const [draft, setDraft] = useState<Draft | null>(start ?? null);
+  const [own, setOwn] = useState<Draft | null>(start ?? null);
+  const draft = keep ? (kept ?? null) : own;
+  const setDraft: SetDraft = keep ?? setOwn;
   const others = pub.players.filter((p) => p.inGame && p.id !== priv.seat);
   const disabled = busy || pub.paused || pub.phase !== "playing";
 
-  const ownedBy = (seat: string) =>
-    Object.entries(pub.properties)
-      .filter(([, p]) => p.owner === seat && p.level === 0)
-      .map(([i]) => Number(i));
-
-  const cardsOf = (seat: SeatId) => pub.players.find((p) => p.id === seat)?.releaseCards ?? [];
+  const [sent, setSent] = useState(0);
+  useEffect(() => {
+    if (!sent) return;
+    const t = setTimeout(() => setSent(0), SENT_MS);
+    return () => clearTimeout(t);
+  }, [sent]);
 
   if (draft) {
-    // The offer being answered can close while the form is open; what was filled in is kept as a new offer.
-    const counter = draft.counters !== null && priv.offers.some((o) => o.id === draft.counters);
-    const toggle = (side: "give" | "get", sq: number) =>
-      setDraft((d) => {
-        if (!d) return d;
-        const list = d[side].properties;
-        const next = list.includes(sq) ? list.filter((x) => x !== sq) : [...list, sq];
-        return { ...d, [side]: { ...d[side], properties: next } };
-      });
-    const releaseRows = (side: "give" | "get", seat: SeatId) => {
-      const held = cardsOf(seat);
-      return held.map((id) => (
-        <label key={id} className="check release-check">
-          <input
-            type="checkbox"
-            checked={draft[side].releaseCards.includes(id)}
-            onChange={() =>
-              setDraft((d) => {
-                if (!d) return d;
-                const list = d[side].releaseCards;
-                return { ...d, [side]: { ...d[side], releaseCards: list.includes(id) ? list.filter((x) => x !== id) : [...list, id] } };
-              })
-            }
-          />
-          <ReleaseLogo />
-          <span>
-            <b>Release card</b> <small>{side === "give" ? "Out of Presinto free, once" : `${name(seat)} has ${held.length === 1 ? "one" : "two"}`}</small>
-          </span>
-        </label>
-      ));
+    const send = async ({ give, get, counter }: { give: Bundle; get: Bundle; counter: boolean }) => {
+      const ok = counter ? await run({ type: "counterOffer", offer: draft.counters!, give, get }) : await run({ type: "offer", to: draft.to, give, get });
+      if (!ok) return;
+      setDraft(null);
+      setSent((n) => n + 1);
     };
-    const setCash = (side: "give" | "get", v: string) =>
-      setDraft((d) => (d ? { ...d, [side]: { ...d[side], cash: Math.max(0, Math.floor(Number(v) || 0)) } } : d));
-    const submit = async () => {
-      // Something ticked earlier may have changed owner since, and is no longer in the list to untick.
-      const still = (b: Bundle, seat: SeatId): Bundle => ({
-        ...b,
-        properties: b.properties.filter((i) => pub.properties[i]?.owner === seat),
-        releaseCards: b.releaseCards.filter((id) => cardsOf(seat).includes(id)),
-      });
-      const give = still(draft.give, priv.seat);
-      const get = still(draft.get, draft.to);
-      const ok = counter
-        ? await run({ type: "counterOffer", offer: draft.counters!, give, get })
-        : await run({ type: "offer", to: draft.to, give, get });
-      if (ok) setDraft(null);
-    };
-    return (
-      <section className="panel" aria-label="Make an offer">
-        <h2>{counter ? "Counter-offer" : "Offer"} to {name(draft.to)}</h2>
-        {draft.counters !== null && !counter && (
-          <p className="notice" role="status">
-            {name(draft.to)}'s offer closed. What you send now is a new offer.
-          </p>
-        )}
-        <fieldset>
-          <legend>You give</legend>
-          {ownedBy(priv.seat).map((sq) => (
-            <label key={sq} className="check">
-              <input type="checkbox" checked={draft.give.properties.includes(sq)} onChange={() => toggle("give", sq)} />
-              {squareName(sq)}
-            </label>
-          ))}
-          <label>
-            Cash
-            <input type="number" min={0} inputMode="numeric" aria-label="Cash you give" value={draft.give.cash} onChange={(e) => setCash("give", e.target.value)} />
-          </label>
-          {releaseRows("give", priv.seat)}
-        </fieldset>
-        <fieldset>
-          <legend>You get</legend>
-          {ownedBy(draft.to).map((sq) => (
-            <label key={sq} className="check">
-              <input type="checkbox" checked={draft.get.properties.includes(sq)} onChange={() => toggle("get", sq)} />
-              {squareName(sq)}
-            </label>
-          ))}
-          <label>
-            Cash
-            <input type="number" min={0} inputMode="numeric" aria-label="Cash you get" value={draft.get.cash} onChange={(e) => setCash("get", e.target.value)} />
-          </label>
-          {releaseRows("get", draft.to)}
-        </fieldset>
-        <div className="row">
-          <button type="button" onClick={() => setDraft(null)}>
-            Cancel
-          </button>
-          <button type="button" className="primary" disabled={disabled} onClick={submit}>
-            Send offer
-          </button>
-        </div>
-        {error && (
-          <p className="error" role="alert">
-            {error}
-          </p>
-        )}
-      </section>
-    );
+    return <TradeForm pub={pub} priv={priv} draft={draft} setDraft={setDraft} disabled={disabled} error={error} send={(d) => void send(d)} />;
   }
 
   const incoming = priv.offers.filter((o) => o.to === priv.seat);
-  const sent = priv.offers.filter((o) => o.from === priv.seat);
+  const mine = priv.offers.filter((o) => o.from === priv.seat);
   const onTurn = pub.turn?.player ?? null;
   const myTurn = onTurn === priv.seat;
   const withMe = (id: SeatId) => priv.offers.some((o) => o.from === id || o.to === id);
@@ -151,13 +64,18 @@ export function Trade({ pub, priv, act, start }: PhoneProps & { start?: Draft })
   return (
     <section className="panel trades" aria-label="Trades">
       <h2>Trades</h2>
+      {sent > 0 && !reduce && (
+        <div key={sent} className="offer-flies" aria-hidden="true">
+          <Envelope />
+        </div>
+      )}
       {incoming.length > 0 && <h3 className="settings-card-title">Offers for you</h3>}
       {incoming.map(incomingCard)}
-      {sent.length > 0 && <h3 className="settings-card-title">{sent.length > 1 ? "Offers" : "Offer"} you sent</h3>}
-      {sent.map(sentCard)}
+      {mine.length > 0 && <h3 className="settings-card-title">{mine.length > 1 ? "Offers" : "Offer"} you sent</h3>}
+      {mine.map(sentCard)}
       {myTurn && priv.offers.length > 0 && (
         <p className="muted">
-          {sent.length > 0
+          {mine.length > 0
             ? "Offers that are still open close when you end your turn."
             : `${incoming.length > 1 ? "Pick the one you want. " : ""}Offers you don't answer close when you end your turn.`}
         </p>
@@ -171,8 +89,9 @@ export function Trade({ pub, priv, act, start }: PhoneProps & { start?: Draft })
       {free.length > 0 && (
         <div className="stack">
           {free.map((p) => (
-            <button key={p.id} type="button" disabled={disabled} onClick={() => setDraft({ to: p.id, give: emptyBundle(), get: emptyBundle(), counters: null })}>
-              Trade with {p.nickname}
+            <button key={p.id} type="button" className="trade-with" disabled={disabled} onClick={() => setDraft({ to: p.id, give: emptyBundle(), get: emptyBundle(), counters: null })}>
+              <TokenArt id={p.token} color={tokenOf(p.token)?.color ?? "#888"} />
+              <span>Trade with {p.nickname}</span>
             </button>
           ))}
         </div>
@@ -194,10 +113,26 @@ export function Trade({ pub, priv, act, start }: PhoneProps & { start?: Draft })
   function bundle(b: Bundle) {
     return (
       <>
+        {b.properties.length > 0 && (
+          <span className="mini-places" aria-hidden="true">
+            {b.properties.map((i) => (
+              <i key={i} style={{ background: setColor(i) ?? (C.squares[i]!.kind === "utility" ? "#16a085" : "#14378a") }} />
+            ))}
+          </span>
+        )}
         {b.releaseCards.length > 0 && <ReleaseLogo className="inline" />}
         {describeBundle(b)}
       </>
     );
+  }
+
+  /** What a swap completes and what the bank asks, as plain facts. */
+  function factLines(other: SeatId, give: Bundle, get: Bundle) {
+    return tradeFacts(pub, priv.seat, other, give, get).map((f) => (
+      <p key={f} className="offer-fact">
+        {f}
+      </p>
+    ));
   }
 
   function who(seat: SeatId, text: string) {
@@ -224,6 +159,7 @@ export function Trade({ pub, priv, act, start }: PhoneProps & { start?: Draft })
           <dt>You give</dt>
           <dd>{bundle(offer.get)}</dd>
         </dl>
+        {factLines(offer.from, offer.get, offer.give)}
         {short > 0 && (
           <p className="need-cash">
             You have {money(priv.cash)}. You need {money(short)} more to accept{fee > 0 ? `, with the ${money(fee)} bank fee for ${listNames(mortgaged.map(squareName))} (mortgaged)` : ""}. Only you can see this.
@@ -235,7 +171,7 @@ export function Trade({ pub, priv, act, start }: PhoneProps & { start?: Draft })
             className="primary"
             disabled={disabled || short > 0}
             onClick={async () => {
-              if (await confirm("Accept this trade?", { body: `You get ${describeBundle(offer.give)} and give ${describeBundle(offer.get)}.`, confirmLabel: "Accept" }))
+              if (await confirm("Accept this trade?", { body: [`You get ${describeBundle(offer.give)} and give ${describeBundle(offer.get)}.`, ...tradeFacts(pub, priv.seat, offer.from, offer.get, offer.give)].join(" "), confirmLabel: "Accept" }))
                 await run({ type: "acceptOffer", offer: offer.id, confirmed: true });
             }}
           >
@@ -263,6 +199,7 @@ export function Trade({ pub, priv, act, start }: PhoneProps & { start?: Draft })
           <dt>You get</dt>
           <dd>{bundle(offer.get)}</dd>
         </dl>
+        {factLines(offer.to, offer.give, offer.get)}
         {rivals.length > 0 && (
           <p className="muted">
             {listNames(rivals)} {rivals.length > 1 ? "have offers" : "has an offer"} open with {name(offer.to)} too. {name(offer.to)} can choose.

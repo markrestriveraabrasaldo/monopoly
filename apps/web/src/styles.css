@@ -223,7 +223,7 @@ body:has(> .keep-awake) { isolation: isolate; }
 .tabs button { min-width: 0; padding: 0.45rem 0.15rem; font-size: clamp(0.85rem, 3.9vw, 1.1rem); white-space: nowrap; overflow: hidden; border-color: var(--cream); background: var(--teal-dark); color: var(--cream); box-shadow: none; font-family: var(--sign); font-weight: 400; letter-spacing: 0.02em; text-transform: uppercase; }
 .tabs button[aria-current="true"] { background: var(--yellow); color: var(--ink); }
 /* Trade offers: one card each, with their own buttons. */
-.trades .stack { justify-items: start; }
+
 .offer-card { background: #fffaf0; border: 3px solid var(--ink); border-radius: 14px; padding: 0.7rem 0.8rem; margin: 0 0 0.7rem; }
 .offer-who { display: flex; align-items: center; gap: 0.5rem; font-weight: 800; margin: 0 0 0.4rem; }
 .offer-who i { flex: none; width: 15px; height: 15px; border-radius: 50%; border: 3px solid var(--ink); }
@@ -1373,3 +1373,70 @@ label.release-check { display: grid; grid-template-columns: auto 2.4rem 1fr; gap
 .pass-to { display: flex; align-items: center; gap: 0.7rem; text-align: left; min-height: 3.2rem; padding: 0.35rem 0.8rem; }
 .pass-to .token-art { width: 3rem; height: auto; flex: none; }
 .pass-to span { min-width: 0; overflow-wrap: anywhere; }
+
+/* Properties: the player's places by colour, and what can be done with the open one. */
+.manage-page > .muted { margin: 0.2rem 0 0.9rem; }
+.manage-cash { display: flex; align-items: baseline; justify-content: center; gap: 0.6rem; margin: 0 0 0.3rem; font-weight: 800; }
+.manage-cash .cash { font-size: 1.7rem; margin: 0; }
+.place-group { margin: 0 0 1.2rem; }
+.phone .place-group h3 { display: flex; justify-content: space-between; align-items: center; gap: 0.6rem; margin: 0; padding: 0.4rem 0.75rem; border: 3px solid var(--ink); border-radius: 10px; font-family: var(--sign); font-weight: 400; text-transform: uppercase; letter-spacing: 0.04em; font-size: 1.15rem; }
+.group-count { white-space: nowrap; }
+.place-group.whole h3 { box-shadow: inset 0 0 0 3px var(--yellow); }
+.group-says { margin: 0.35rem 0.2rem 0.55rem; font-size: 0.92rem; line-height: 1.3; }
+.sign-card.open { background: var(--yellow); }
+.houses-tag { background: var(--green); }
+.open-place { display: grid; gap: 0.6rem; margin: 0.7rem 0 0; padding: 0.75rem; background: #fffaf0; border: 3px solid var(--ink); border-radius: 14px; box-shadow: 0 4px 0 var(--ink); }
+.open-top { display: grid; grid-template-columns: 5.6rem minmax(0, 1fr); gap: 0.8rem; align-items: center; }
+.open-top p { margin: 0.2rem 0 0; }
+.open-art { position: relative; }
+.open-art > svg { display: block; width: 100%; height: auto; }
+.open-name { font-family: var(--sign); font-weight: 400; text-transform: uppercase; letter-spacing: 0.03em; font-size: 1.35rem; line-height: 1.1; overflow-wrap: anywhere; }
+.open-houses { display: flex; align-items: center; gap: 0.5rem; }
+.place-action .game-btn, .place-action button { width: 100%; }
+.why-not { margin: 0.3rem 0.2rem 0; color: var(--muted); font-size: 0.88rem; font-weight: 700; line-height: 1.25; }
+.open-stamp { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%) rotate(-14deg); padding: 0 0.35rem; font-family: var(--display); font-size: 0.8rem; color: var(--red); background: rgba(251, 246, 230, 0.92); border: 3px solid var(--red); border-radius: 6px; }
+.fx-mortgaged .open-stamp { animation: stamp-in 450ms ease-out both; }
+.open-stamp.going { animation: stamp-off 700ms ease-in both; }
+@keyframes stamp-off { to { transform: translate(-30%, -190%) rotate(24deg); opacity: 0; } }
+.open-house { position: absolute; left: 50%; bottom: 2%; width: 2.6rem; height: 2.6rem; margin-left: -1.3rem; }
+.open-house .house { width: 100%; height: 100%; margin: 0; }
+.fx-built .open-house { animation: house-drop 850ms cubic-bezier(0.3, 0, 0.4, 1) both; }
+.fx-sold .open-house { animation: house-off 850ms ease-in both; }
+@keyframes house-drop { 0% { transform: translateY(-9rem) rotate(-8deg); opacity: 0; } 15% { opacity: 1; } 55% { transform: none; } 68% { transform: translateY(-0.7rem) scale(1.04, 0.97); } 80%, 100% { transform: none; } }
+@keyframes house-off { 0%, 20% { transform: none; opacity: 1; } 100% { transform: translateY(-8rem) rotate(12deg); opacity: 0; } }
+
+/* Trade: small cards for both sides, cash, and what the offer means. */
+.trade-with { display: flex; align-items: center; gap: 0.8rem; width: 100%; text-align: left; padding: 0.4rem 0.9rem; }
+.trade-with .token-art { width: 3.2rem; height: auto; flex: none; }
+.trade-with span { min-width: 0; overflow-wrap: anywhere; }
+.trades { position: relative; }
+.trades .stack { justify-items: stretch; }
+.trade-form fieldset { padding: 0.4rem 0.7rem 0.8rem; min-width: 0; }
+.trade-form legend { padding: 0.1rem 0.6rem; font-family: var(--sign); font-weight: 400; text-transform: uppercase; letter-spacing: 0.04em; font-size: 1.1rem; border-radius: 8px; color: var(--cream); background: var(--red); border: 3px solid var(--ink); }
+.trade-form .side-get legend { background: var(--green); }
+.pick-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(5.1rem, 1fr)); gap: 0.55rem; margin: 0.4rem 0 0.7rem; align-items: start; }
+.pick { position: relative; display: flex; flex-direction: column; align-items: center; width: 100%; min-height: 5rem; padding: 0 0.25rem 0.35rem; overflow: hidden; box-shadow: 0 3px 0 var(--ink); border-radius: 10px; }
+.pick-band { align-self: stretch; height: 0.85rem; margin: 0 -0.25rem 0.3rem; border-bottom: 3px solid var(--ink); }
+.pick-name { display: grid; flex: 1; place-items: center; font-family: var(--sign); font-weight: 400; text-transform: uppercase; letter-spacing: 0.02em; font-size: 0.98rem; line-height: 1.05; overflow-wrap: anywhere; }
+.pick-price { font-size: 0.85rem; }
+.pick-mortgaged { align-self: stretch; margin: 0.15rem -0.25rem -0.35rem; background: var(--red); color: var(--cream); font-family: var(--sign); font-weight: 400; font-size: 0.78rem; letter-spacing: 0.05em; text-transform: uppercase; }
+.pick.picked { background: var(--yellow); outline: 3px solid var(--ink); outline-offset: 1px; }
+.pick.picked .pick-name::before { content: ""; position: absolute; right: 0.4rem; bottom: 0.55rem; width: 0.36rem; height: 0.7rem; border: solid var(--green); border-width: 0 4px 4px 0; transform: rotate(42deg); }
+.pick-cell .why-not { display: block; font-size: 0.78rem; line-height: 1.15; }
+.cash-pick label { margin: 0.3rem 0 0.4rem; }
+.cash-pick label > span { display: flex; justify-content: space-between; align-items: baseline; gap: 0.6rem; margin-bottom: 0.25rem; }
+.cash-pick small { color: var(--muted); text-align: right; }
+.cash-pick input[aria-invalid="true"] { border-color: var(--red); }
+.cash-pick .error { margin: 0.4rem 0 0; }
+.cash-quick { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.4rem; }
+.cash-quick button { padding: 0.3rem 0.1rem; font-size: 0.88rem; white-space: nowrap; }
+.offer-summary { margin: 0.9rem 0 0.8rem; padding: 0.6rem 0.8rem; background: #fff0c2; border: 3px solid var(--ink); border-radius: 12px; }
+.offer-summary p { margin: 0.2rem 0; line-height: 1.35; overflow-wrap: anywhere; }
+.offer-fact, .offer-card p.offer-fact:not(.offer-who) { margin: 0.35rem 0; padding: 0.1rem 0 0.1rem 0.65rem; border-left: 5px solid var(--green); font-weight: 800; line-height: 1.3; }
+.send-row { display: grid; grid-template-columns: 1fr 2fr; }
+.mini-places { display: inline-flex; gap: 0.15rem; margin-right: 0.4rem; vertical-align: -0.1rem; }
+.mini-places i { width: 0.75rem; height: 0.95rem; border: 2px solid var(--ink); border-radius: 3px; }
+.offer-flies { position: absolute; z-index: 5; left: 50%; top: 5rem; width: 5rem; margin-left: -2.5rem; pointer-events: none; animation: offer-flies 1s ease-in both; }
+.offer-flies svg { display: block; width: 100%; height: auto; }
+@keyframes offer-flies { 0% { transform: scale(0.3); opacity: 0; } 25% { transform: scale(1.15) rotate(-6deg); opacity: 1; } 45% { transform: scale(1) rotate(-3deg); } 100% { transform: translate(40vw, -15rem) rotate(18deg) scale(0.7); opacity: 0; } }
+@media (max-width: 359px) { .cash-quick { grid-template-columns: repeat(2, minmax(0, 1fr)); } }

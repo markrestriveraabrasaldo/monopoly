@@ -7,7 +7,7 @@ import { onResize } from "../lib/onResize";
 import { PHONE_TABS } from "../phone/tabs";
 import { Trade } from "../phone/Trade";
 import type { PhoneTab } from "../tutorial/script";
-import { DEMO_DRAFT, type Scene } from "../tutorial/demo";
+import { DEMO_DRAFT, DEMO_PLACE, type Scene } from "../tutorial/demo";
 
 const nothing = () => Promise.resolve({ ok: true });
 const ignore = () => {};
@@ -53,7 +53,7 @@ export function TutorialPhone({ scene, tab, press, drafting = false, label }: { 
             <span>{formatClock(scene.gameMs)} left</span>
           </header>
           {shownTab === "hand" && <Hand {...props} />}
-          {shownTab === "manage" && <Manage {...props} />}
+          {shownTab === "manage" && <Manage {...props} start={DEMO_PLACE} />}
           {shownTab === "trade" && <Trade key={String(drafting)} {...props} start={drafting ? DEMO_DRAFT : undefined} />}
           {shownTab === "options" && <Session {...props} roomId="" transfer={null} requestTransfer={ignore} sound setSound={ignore} motion="full" setMotion={ignore} />}
         </div>
