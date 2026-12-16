@@ -612,8 +612,9 @@ export function CenterPanel({ pub, shown, latest = null, auctionMs = null, soon 
     );
   const dice = stagePub.turn?.lastDice ?? null;
   const tok = current ? tokenOf(current.token) : undefined;
-  // The sign beside it says it itself.
-  const hint = view.note ? null : boardHint(stagePub);
+  // The Presinto sign beside it says it itself. After "Not sold", a double still needs its "rolls again".
+  const cell = view.note?.kind === "freed" || view.note?.kind === "stayed";
+  const hint = cell ? null : boardHint(stagePub);
   const trading = tradingLine(pub);
   const t = stagePub.turn;
   const away = t && !t.rolled && !dice && !stagePub.opening && !beforeFirstRoll(stagePub) ? oneAway(stagePub) : [];

@@ -1617,6 +1617,10 @@ button.settling[aria-disabled="true"] { opacity: 1; cursor: pointer; box-shadow:
 .side-row .rejoin-qr { flex-direction: column; justify-content: center; gap: 0.35vw; padding: 0.45vw 0.7vw 0.35vw; width: min-content; text-align: center; }
 .sidebar:not(:has(.now-playing-player)) > .side-row { flex-shrink: 0; }
 .side-row .rejoin-qr :is(h3, .scan) { font-size: clamp(12px, 1.05vw, 28px); margin: 0; white-space: nowrap; }
+/* One or two players and a song: that row is wide and low, so the words go beside the code. */
+@media (min-aspect-ratio: 1/1) {
+  .sidebar:has(.now-playing-player):has(.placards:is(.n1, .n2)) > .side-row .rejoin-qr { flex-direction: row; gap: 0.8vw; width: auto; text-align: left; }
+}
 /* Easy to point at with a TV remote. */
 .settings-pop button { min-height: max(44px, 2.6vw); }
 .settings-why { grid-column: 2; margin: -0.2rem 0 0.2rem; font-weight: 700; font-size: clamp(13px, 0.9vw, 24px); line-height: 1.25; max-width: 30em; }

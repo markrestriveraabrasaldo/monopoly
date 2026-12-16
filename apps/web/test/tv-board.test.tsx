@@ -1,6 +1,6 @@
 import { act as rAct, cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { completed, DUR, fromPublic, planTimeline, type Note, type Step } from "../src/anim/plan";
+import { applySteps, completed, DUR, fromPublic, planTimeline, type Note, type Step } from "../src/anim/plan";
 import { Animator, STILL_MS } from "../src/anim/player";
 import { BoardControls, CenterPanel, SideHeader } from "../src/board/BoardApp";
 import { MomentLayer } from "../src/board/Moments";
@@ -108,6 +108,17 @@ describe("Presinto", () => {
     expect(s.textContent).toContain("Out!Doubles got Ana out");
   });
 
+  it("once out, the board stops saying they are in Presinto, also while the vehicle drives", () => {
+    const f = inside(1);
+    const shown = fromPublic(f.pub());
+    f.events = [];
+    f.do("s1", { type: "roll" }, dice(4, 4));
+    const { steps } = planTimeline(f.events, shown);
+    const at = applySteps(shown, steps.slice(0, steps.findIndex((s) => s.kind === "hop") + 1));
+    render(<CenterPanel pub={f.pub()} shown={{ ...at, note: null }} />);
+    expect(document.querySelector(".center-panel")!.textContent).not.toContain("In Presinto");
+  });
+
   it("the fee and a release card say how, and that the player can roll", () => {
     const f = inside(0);
     const fee = after(f, () => f.do("s1", { type: "payRelease", confirmed: true } as never)).steps.at(-1) as Note;
@@ -143,6 +154,15 @@ describe("not bought", () => {
     expect(kinds(steps)).toEqual(["notSold"]);
     render(<CenterPanel pub={f.pub()} shown={{ ...shown, note: steps[0] as Note }} />);
     expect(document.querySelector(".landed")!.textContent).toContain("Not soldThe next player to land here can buy it");
+  });
+
+  it("still says that a double rolls again", () => {
+    const f = started(3).rollTo("s1", "Pandacan", 2, 2);
+    const shown = { ...fromPublic(f.pub()), landed: place("Pandacan") };
+    f.do("s1", { type: "decline" });
+    const { steps } = planTimeline(f.events, shown);
+    render(<CenterPanel pub={f.pub()} shown={{ ...shown, pub: f.pub(), note: steps[0] as Note }} />);
+    expect(screen.getByLabelText("What is happening").textContent).toBe("Doubles! Ana rolls again");
   });
 
   it("is left out when an auction follows", () => {

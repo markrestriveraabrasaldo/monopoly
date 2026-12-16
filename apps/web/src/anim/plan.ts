@@ -256,7 +256,7 @@ export function applyStep(s: Shown, step: Step): Shown {
     case "finalTurn": {
       const next = { ...s, sold: null, moment: null, note: step };
       // They stand in Presinto until they drive off; the sign takes the place of the last square's.
-      if (step.kind === "freed") return { ...next, landed: null, pub: { ...pub, players: pub.players.map((p) => (p.id === step.player ? { ...p, detained: false } : p)) } };
+      if (step.kind === "freed") return { ...next, landed: null, pub: { ...pub, players: pub.players.map((p) => (p.id === step.player ? { ...p, detained: false, detentionTries: null } : p)) } };
       return step.kind === "stayed" ? { ...next, landed: null } : next;
     }
     case "celebrate":
