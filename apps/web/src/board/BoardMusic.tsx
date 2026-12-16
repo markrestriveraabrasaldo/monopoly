@@ -16,6 +16,11 @@ interface YtPlayer {
   mute(): void;
   unMute(): void;
   getPlayerState?(): number;
+  getPlaylist?(): string[] | null;
+  getPlaylistIndex?(): number;
+  getCurrentTime?(): number;
+  loadPlaylist?(ids: string[], index: number, seconds: number): void;
+  cuePlaylist?(ids: string[], index: number, seconds: number): void;
   destroy(): void;
 }
 interface YtApi {
@@ -106,6 +111,21 @@ export const AUTOPLAY_WAIT_MS = 10_000;
 
 /** After turning the sound on without a tap: a browser that forbids it has stopped the song by now. */
 export const SOUND_CHECK_MS = 1000;
+
+/**
+ * Where the host's list was when a screen of the game closed. The QR page, the tutorial and the game each have a
+ * player of their own, and a player cannot move between them, so the next one goes on from here. The song ids are
+ * kept too, because YouTube puts a Mix in another order each time.
+ */
+let place: { link: string; ids: string[]; index: number; seconds: number; play: boolean } | null = null;
+/** The host took the list away: the same link starts from its beginning next time. */
+export const forgetPlace = (): void => void (place = null);
+
+function keepPlace(link: string, p: YtPlayer | null, play: boolean): void {
+  const ids = p?.getPlaylist?.();
+  const index = p?.getPlaylistIndex?.() ?? -1;
+  if (ids?.length && index >= 0 && index < ids.length) place = { link, ids, index, seconds: Math.floor(p?.getCurrentTime?.() ?? 0), play };
+}
 
 export interface BoardMusicProps {
   on: boolean;
@@ -206,7 +226,9 @@ function YouTubeCard({
     let live = true;
     let misses = 0;
     let started = false;
-    wanted.current = true;
+    const link = `${playlist}/${startWith ?? ""}`;
+    const from = place?.link === link ? place : null;
+    wanted.current = from?.play ?? true;
     muted.current = tried.current = false;
     setNeedsTap(false);
     setSkipped(false);
@@ -225,14 +247,16 @@ function YouTubeCard({
           host: "https://www.youtube-nocookie.com",
           width: 200,
           height: 200,
-          ...(startWith && { videoId: startWith }),
-          playerVars: { listType: "playlist", list: playlist, autoplay: 1, loop: 1, playsinline: 1, rel: 0, modestbranding: 1 },
+          ...(startWith && !from && { videoId: startWith }),
+          playerVars: { ...(!from && { listType: "playlist", list: playlist, autoplay: 1 }), loop: 1, playsinline: 1, rel: 0, modestbranding: 1 },
           events: {
             onReady: (e) => {
               playerRef.current = e.target;
               e.target.setVolume(isDucked() ? PLAYLIST_VOLUME * DUCK_SHARE : PLAYLIST_VOLUME);
               e.target.setLoop(true);
-              e.target.playVideo();
+              if (!from) e.target.playVideo();
+              else if (from.play) e.target.loadPlaylist?.(from.ids, from.index, from.seconds);
+              else e.target.cuePlaylist?.(from.ids, from.index, from.seconds);
               wait = setTimeout(() => {
                 if (live && !started && !muted.current && wanted.current) playMuted(e.target);
               }, AUTOPLAY_WAIT_MS);
@@ -245,6 +269,7 @@ function YouTubeCard({
             onStateChange: (e) => {
               if (!live) return;
               setPlaying(e.data === 1);
+              if (e.data === 5) readSong(e.target);
               if (e.data === 2) quietSince.current = Date.now();
               if (e.data === 1) {
                 misses = 0;
@@ -263,7 +288,7 @@ function YouTubeCard({
             onError: (e) => {
               if (!live) return;
               misses += 1;
-              if (startWith && !started) setSkipped(true);
+              if (startWith && !started && !from) setSkipped(true);
               if (misses >= MAX_SKIPS || e.data === 2 || !playerRef.current) fail.current();
               else playerRef.current.nextVideo();
             },
@@ -276,6 +301,7 @@ function YouTubeCard({
       live = false;
       clearTimeout(wait);
       clearTimeout(check.current);
+      if (started) keepPlace(link, playerRef.current, wanted.current);
       playerRef.current = null;
       leaveVideo();
       player?.destroy();

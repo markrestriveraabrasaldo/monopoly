@@ -3,7 +3,7 @@ import { Buildings } from "../components/Buildings";
 import { FullscreenButton } from "../components/FullscreenButton";
 import { useConfirm } from "../components/ConfirmDialog";
 import { NewGameButton } from "../components/NewGameButton";
-import { BoardMusic } from "./BoardMusic";
+import { BoardMusic, forgetPlace } from "./BoardMusic";
 import { startNewGame } from "../lib/newGame";
 import { beforeFirstRoll, boardHint, openingOrder, ordinal } from "../lib/explain";
 import { manilaContent as C, type InvitedPlayer, type PublicView } from "@mte/engine";
@@ -63,6 +63,9 @@ export function BoardApp({ roomId, boardSecret, joinSecret, origin = location.or
   // YouTube's player keeps a TV awake by itself; without it the silent video does.
   const [videoPlays, setVideoPlays] = useState(false);
   const youtube = !!room.music?.on && !!room.music.playlist;
+  useEffect(() => {
+    if (room.music && !room.music.playlist) forgetPlace();
+  }, [room.music]);
   useKeepAwake(!!latestPub && !room.fatal, youtube ? (videoPlays ? "playing" : "waiting") : "none", room.snap?.events.length ? room.snap : room.tutorial);
   const receivedAt = room.snap?.receivedAt ?? Date.now();
   const turnMs = useCountdown(latestPub?.clocks.turnRemainingMs ?? null, receivedAt, latestPub ? turnTimerRunning(latestPub) : false);

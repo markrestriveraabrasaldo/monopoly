@@ -50,3 +50,18 @@ A song that only needs time to load SHALL NOT be muted. The board SHALL mute a Y
 #### Scenario: The browser refuses sound
 - **WHEN** the browser stops the song as soon as its sound is turned on
 - **THEN** it plays muted, and the board and the host's phone say that a tap on the board turns the sound on
+
+### Requirement: Music goes on from screen to screen
+When the board changes between the QR page, the tutorial and the game, the host's YouTube list SHALL go on at the same song and the same second, in the same order. A short pause while the next screen loads the song is allowed.
+
+#### Scenario: The game starts
+- **WHEN** the host starts the game while a YouTube song plays on the QR page
+- **THEN** the game goes on with that song where it was, and Next plays the song that was next
+
+#### Scenario: The host had paused it
+- **WHEN** the song was paused when the screen changed
+- **THEN** it stays paused, and Play goes on where it was
+
+#### Scenario: Another link
+- **WHEN** the host sets another link, or sets the same one again after switching to the game's own music
+- **THEN** it starts from its beginning

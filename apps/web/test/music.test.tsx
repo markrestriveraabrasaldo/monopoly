@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
-import { AUTOPLAY_WAIT_MS, SOUND_CHECK_MS, BoardMusic, onLocalNetwork, referrerFor, MAX_SKIPS, PLAYLIST_TITLE, SKIPPED, PLAYLIST_VOLUME } from "../src/board/BoardMusic";
+import { AUTOPLAY_WAIT_MS, SOUND_CHECK_MS, BoardMusic, forgetPlace, onLocalNetwork, referrerFor, MAX_SKIPS, PLAYLIST_TITLE, SKIPPED, PLAYLIST_VOLUME } from "../src/board/BoardMusic";
 import { setDucked } from "../src/sound/duck";
 import { playlistId, youtubeLink } from "../src/lib/playlist";
 import { HostMusic } from "../src/phone/HostMusic";
@@ -360,6 +360,43 @@ describe("board music (add-cheerful-music)", () => {
       Reflect.deleteProperty(navigator, "userActivation");
       vi.useRealTimers();
     }
+  });
+
+  it("goes on at the same song and second on the game's next screen, and stays paused if it was", async () => {
+    const at = { getPlaylist: () => ["a", "b", "c"], getPlaylistIndex: () => 1, getCurrentTime: () => 61.7 };
+    const screenOf = async (playlist = PL, command: { cmd: "pause"; n: number } | null = null) => {
+      const yt = fakeYouTube();
+      const more = Object.assign(yt.player, at, { loadPlaylist: vi.fn(), cuePlaylist: vi.fn() });
+      const view = (c: typeof command) => <BoardMusic on playlist={playlist} song="lmpb0f3guVw" music={fakeMusic()} load={yt.load} command={c} />;
+      const { unmount, rerender } = render(view(null));
+      await act(async () => {});
+      act(() => yt.ready());
+      act(() => yt.state(1));
+      if (command) rerender(view(command));
+      return { yt, player: more, unmount };
+    };
+    forgetPlace();
+    const qr = await screenOf();
+    expect(qr.yt.opts[0]).toMatchObject({ videoId: "lmpb0f3guVw" });
+    expect(qr.player.loadPlaylist).not.toHaveBeenCalled();
+    qr.unmount();
+    const game = await screenOf(PL, { cmd: "pause", n: 1 });
+    expect(game.yt.opts[0]).not.toHaveProperty("videoId");
+    expect(game.player.loadPlaylist).toHaveBeenCalledWith(["a", "b", "c"], 1, 61);
+    game.unmount();
+    const paused = await screenOf();
+    expect(paused.player.cuePlaylist).toHaveBeenCalledWith(["a", "b", "c"], 1, 61);
+    expect(paused.player.loadPlaylist).not.toHaveBeenCalled();
+    paused.unmount();
+    // Another link, or the same one after the host took it away, starts from its beginning.
+    const other = await screenOf("PLanotherone1234");
+    expect(other.player.loadPlaylist).not.toHaveBeenCalled();
+    other.unmount();
+    forgetPlace();
+    const again = await screenOf("PLanotherone1234");
+    expect(again.player.loadPlaylist).not.toHaveBeenCalled();
+    again.unmount();
+    forgetPlace();
   });
 
   it("falls back when YouTube can't be reached at all", async () => {
