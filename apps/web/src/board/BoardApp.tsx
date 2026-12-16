@@ -64,7 +64,7 @@ export function BoardApp({ roomId, boardSecret, joinSecret, origin = location.or
   const tip = useTips(room.snap, room.tutorial, room.sound !== false, (t) => room.conn?.send({ t: "tutorialTipPlayed", tip: t }));
   // YouTube's player keeps a TV awake by itself; without it the silent video does.
   const [videoPlays, setVideoPlays] = useState(false);
-  const youtube = !!room.music?.on && !!room.music.playlist;
+  const youtube = !!room.music?.playlist;
   useEffect(() => {
     setEffectsLevel(room.soundLevel);
     return () => setEffectsLevel(NORMAL_LEVEL);

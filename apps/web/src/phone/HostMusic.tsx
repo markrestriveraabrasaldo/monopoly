@@ -39,13 +39,14 @@ export function HostMusic({ music, send, nowPlaying = null, control }: HostMusic
       <SettingRow title="Music on the board" hint={music.playlist ? "Your YouTube songs" : "The game's own tune"} wide>
         <Volume label="Music volume" level={shownLevel(music)} onChange={(n) => send(fromLevel(n))} />
       </SettingRow>
-      {music.playlist && music.on && (
+      {music.playlist && (
         <div className="host-now-playing" aria-label="Now playing on the board">
           <span className="np-label">{PLAYLIST_TITLE}</span>
           <span className="np-title">{nowPlaying?.title || "Starting on the board…"}</span>
           {nowPlaying?.artist && <span className="np-artist">{nowPlaying.artist}</span>}
           {nowPlaying?.skipped && <p className="note">{SKIPPED}</p>}
-          {nowPlaying?.needsTap && <p className="note">The board's browser started it muted. Tap the board once to hear it.</p>}
+          {!music.on && <p className="note">Music is off, so the board plays this without sound.</p>}
+          {music.on && nowPlaying?.needsTap && <p className="note">The board's browser started it muted. Tap the board once to hear it.</p>}
           {control && (
             <div className="np-controls">
               <button type="button" aria-label="Previous song" onClick={() => control("previous")}>

@@ -75,7 +75,7 @@ The board's Settings and the host's phone SHALL each show two volumes, one for g
 
 #### Scenario: Music off and on again
 - **WHEN** music is turned down to Off while a YouTube song plays, and then up again
-- **THEN** the song goes on where it was
+- **THEN** the player stays on the screen and the song goes on without sound, both screens say that music is off, and the sound comes back without starting the song over
 
 #### Scenario: With a remote
 - **WHEN** someone uses a TV remote in Settings
@@ -92,3 +92,16 @@ The board's Settings and the host's phone SHALL each show two volumes, one for g
 #### Scenario: Not the host
 - **WHEN** a player who is not the host sends a level
 - **THEN** the server refuses it and the level is unchanged
+
+## MODIFIED Requirements
+
+### Requirement: Room music setting
+Each room SHALL have a music setting that is on when the room is created, kept apart from the sound setting. The board and the host's phone SHALL each have a Music control, and the setting and playlist SHALL survive a refresh of either screen. With music off, the game's own tune SHALL stop, and a YouTube playlist SHALL stay on the screen and play without sound.
+
+#### Scenario: Board turns music off
+- **WHEN** someone turns music off on the board
+- **THEN** no music is heard, effects still play, and the host's control shows music as off
+
+#### Scenario: Refresh keeps the playlist
+- **WHEN** a playlist is set and the board is refreshed
+- **THEN** the board plays the same playlist

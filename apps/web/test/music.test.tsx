@@ -215,6 +215,27 @@ describe("board music (add-cheerful-music)", () => {
     expect(screen.getAllByText(SKIPPED)).toHaveLength(2);
   });
 
+  it("music off keeps the player and the song, without sound, and says so", async () => {
+    const yt = fakeYouTube();
+    const music = fakeMusic();
+    const view = (on: boolean) => <BoardMusic on={on} playlist={PL} level={7} music={music} load={yt.load} />;
+    const { rerender } = render(view(true));
+    await act(async () => {});
+    act(() => yt.ready());
+    rerender(view(false));
+    expect(yt.player.setVolume).toHaveBeenLastCalledWith(0);
+    expect(screen.getByRole("region", { name: "Now playing" }).textContent).toContain("Music is off");
+    expect(yt.player.pauseVideo).not.toHaveBeenCalled();
+    act(() => setDucked(true));
+    act(() => setDucked(false));
+    expect(yt.player.setVolume).toHaveBeenLastCalledWith(0);
+    expect(music.set).not.toHaveBeenCalledWith(true);
+    rerender(view(true));
+    expect(yt.player.setVolume).toHaveBeenLastCalledWith(58);
+    expect(screen.queryByText(/Music is off/)).toBeNull();
+    expect(yt.opts).toHaveLength(1);
+  });
+
   it("changes how loud YouTube plays without starting the song over, also during a tip", async () => {
     const yt = fakeYouTube();
     const music = fakeMusic();

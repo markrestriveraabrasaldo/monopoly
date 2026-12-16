@@ -154,7 +154,8 @@ export function BoardMusic({ on, playlist, song, level = NORMAL_LEVEL, command =
   const [failedFor, setFailedFor] = useState<string | null>(null);
   const link = `${playlist}/${song ?? ""}`;
   const failed = !!playlist && failedFor === link;
-  const youtube = on && !!playlist && !failed;
+  // With music off the player stays and goes on without sound.
+  const youtube = !!playlist && !failed;
 
   useEffect(() => music.setLevel(level), [music, level]);
   useEffect(() => {
@@ -162,7 +163,7 @@ export function BoardMusic({ on, playlist, song, level = NORMAL_LEVEL, command =
   }, [on, youtube, music]);
 
   if (!youtube) return null;
-  return <YouTubeCard playlist={playlist!} startWith={song} level={level} load={load} command={command} onReport={onReport} onFail={() => {
+  return <YouTubeCard playlist={playlist!} startWith={song} level={on ? level : 0} load={load} command={command} onReport={onReport} onFail={() => {
         setFailedFor(link);
         onReport?.({ title: "", artist: "", playing: false, needsTap: false });
       }} />;
@@ -179,6 +180,7 @@ function YouTubeCard({
 }: {
   playlist: string;
   startWith?: string;
+  /** 0 while music is off. */
   level: number;
   load: () => Promise<YtApi>;
   command: { cmd: MusicCommand; n: number } | null;
@@ -377,6 +379,7 @@ function YouTubeCard({
   }, [song, playing, needsTap, skipped]);
 
   const p = playerRef.current;
+  const off = level === 0;
   return (
     <section className="now-playing" aria-label="Now playing">
       <div ref={slot} className="now-playing-player" />
@@ -394,7 +397,12 @@ function YouTubeCard({
             YouTube often won't play on a board opened from a Wi-Fi address like this one. Open the board from the online link to hear your playlist.
           </span>
         )}
-        {needsTap ? (
+        {off && (
+          <span className="np-tap" role="status">
+            Music is off, so this plays without sound.
+          </span>
+        )}
+        {needsTap && !off ? (
           <span className="np-tap" role="status">
             Playing muted. Tap the board to hear it.
           </span>

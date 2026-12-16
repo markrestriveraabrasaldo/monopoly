@@ -19,5 +19,6 @@ test("the host sets a YouTube playlist from the lobby; only the host sees the fi
 
   await board.getByRole("button", { name: "Music on" }).click();
   await expect(ana.getByRole("group", { name: "Music volume" }).locator(".volume-now")).toHaveText("Off");
-  await expect(board.getByRole("region", { name: "Now playing" })).toHaveCount(0);
+  await expect(board.getByRole("region", { name: "Now playing" })).toContainText("Music is off");
+  await expect(ana.getByLabel("Now playing on the board")).toContainText("Music is off");
 });
