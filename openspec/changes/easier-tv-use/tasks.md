@@ -2,7 +2,7 @@
 
 ## 1. Try and show
 
-- [ ] 1.1 A test page for the owner's LG TV, served from the laptop: does the screen saver stay away, and which remote buttons arrive
+- [ ] 1.1 A test page for the owner's LG TV, served from the laptop: does the screen saver stay away with the YouTube list and with the silent video, and which remote buttons arrive
 - [ ] 1.2 Pictures of the QR page with its new button, both questions, the ring and the card about saving the page; the owner approves them
 
 ## 2. Cancel from the QR page
@@ -15,10 +15,11 @@
 - [ ] 3.1 Moving with arrows, OK and Back; tests on every board screen, inside dialogs and past the playlist
 - [ ] 3.2 Motion as three buttons and the ring; tests
 
-## 4. Keep awake and easy opening
+## 4. Keep awake, web page and easy opening
 
-- [ ] 4.1 Screen lock, and the clip on LG if 1.1 passed; tests for refused, never answered, playlist on and 20 quiet minutes
-- [ ] 4.2 The short address and the card about saving the page; tests. Putting the address online waits for the owner's go-ahead
+- [ ] 4.1 The owner picks the default list. Screen lock, then the default list (or the silent video) if 1.1 passed; tests for refused, never answered, a host's playlist, music off, a list that ends, YouTube failing and 20 quiet minutes
+- [ ] 4.2 The web page with its search and sharing details, sitemap and Play now; tests for its facts against the game's content. The owner approves the sample first
+- [ ] 4.3 The short address and the card about saving the page; tests. Putting either online waits for the owner's go-ahead
 
 ## 5. Wrap-up
 

@@ -7,11 +7,11 @@
 ## Decisions
 
 - **Cancelling** is a new board message, `cancelLobby`. The room checks that the sender is the board and that it is still a lobby, tells every phone `game_cancelled`, closes the connections and deletes itself with the existing clean-up. In a rematch lobby the finished game's room withdraws its invitations. The message version goes up by one.
-- **Arrows** are one key listener on the page. It looks for the nearest visible button only when a key is pressed, so it costs nothing between presses. Dialogs keep the arrows inside. The embedded playlist is skipped. Motion in Settings becomes three buttons, because a drop-down takes the arrows for itself.
+- **Arrows** are one key listener on the board's pages, never on phones. It looks for the nearest visible button only when a key is pressed, so it costs nothing between presses. Dialogs keep the arrows inside. YouTube's own frame is skipped, and its Previous, Pause and Next are the game's buttons. Motion in Settings becomes three buttons, because a drop-down takes the arrows for itself. A browser test finds every button on every board screen by itself and fails if one cannot be reached.
 - **Back** is Escape on a computer and code 461 on LG. It closes what is open. With nothing open the browser handles it as usual.
-- **Keep awake** first asks for the browser's screen lock and gives up waiting after two seconds, because on LG it may never answer. On an LG TV it then plays a looping silent H.264 clip of a few kilobytes, one frame a second, stretched behind the board.
-- **Try it on the TV first.** LG does not say whether a covered or looping video counts. Task 1.1 is a test page the owner leaves open on the TV. The rest of keep-awake is built only if it passes.
-- **Short address:** a tiny redirect on the same free account, such as `mte.play-alpha.workers.dev`, 26 characters instead of 44.
+- **Keep awake** first asks for the browser's screen lock and gives up waiting after two seconds, because on LG it may never answer. Only then does the existing YouTube player start with the default list, looping. A list is used because a single song's "next related video" is chosen by YouTube and can change or stop. A YouTube Mix made from one song, which the game already supports, is the other way to keep going. The fallback is a silent H.264 clip of 26 KB behind the board.
+- **Try it on the TV first.** LG does not say whether a small, covered or looping video counts. Task 1.1 has two tests: the game with a song link from the host's phone, and a test page with the silent video. Each is left alone for 20 minutes. Keep-awake is built only with the one that passes.
+- **Web page:** one static page with plain HTML text, no scripts, the game's fonts and drawings and two real pictures of a game. It has a title and description for search results, a sharing picture, structured data of type VideoGame, a sitemap and a robots file. It is its own small site at the short address, such as `mte.play-alpha.workers.dev`, 26 characters instead of 44. An address of the game's own can replace it later without changing the page.
 
 ## Kept fast
 
