@@ -1,7 +1,8 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
-import { AUTOPLAY_WAIT_MS, BoardMusic, onLocalNetwork, referrerFor, MAX_SKIPS, PLAYLIST_TITLE, PLAYLIST_VOLUME } from "../src/board/BoardMusic";
-import { playlistId } from "../src/lib/playlist";
+import { AUTOPLAY_WAIT_MS, BoardMusic, onLocalNetwork, referrerFor, MAX_SKIPS, PLAYLIST_TITLE, SKIPPED, PLAYLIST_VOLUME } from "../src/board/BoardMusic";
+import { setDucked } from "../src/sound/duck";
+import { playlistId, youtubeLink } from "../src/lib/playlist";
 import { HostMusic } from "../src/phone/HostMusic";
 import type { Music } from "../src/sound/music";
 
@@ -38,6 +39,12 @@ describe("playlist links (add-cheerful-music)", () => {
     ["https://youtube.com/shorts/dQw4w9WgXcQ", "RDdQw4w9WgXcQ"],
   ])("finds the playlist in %s", (input, id) => expect(playlistId(input)).toBe(id));
 
+  it("remembers which song the link is to, so it plays first", () => {
+    expect(youtubeLink(`https://youtube.com/watch?v=dQw4w9WgXcQ&list=${PL}&index=2`)).toEqual({ playlist: PL, song: "dQw4w9WgXcQ" });
+    expect(youtubeLink("https://youtu.be/dQw4w9WgXcQ")).toEqual({ playlist: "RDdQw4w9WgXcQ", song: "dQw4w9WgXcQ" });
+    expect(youtubeLink(`https://www.youtube.com/playlist?list=${PL}`)?.song).toBeUndefined();
+  });
+
   it.each([
     "",
     "https://www.youtube.com/watch?v=short",
@@ -68,7 +75,7 @@ describe("host's music controls on the phone (add-cheerful-music)", () => {
     render(<HostMusic music={{ on: true, playlist: null }} send={send} />);
     fireEvent.change(screen.getByLabelText("YouTube playlist link"), { target: { value: "https://youtu.be/5FiRcHM5wL4?si=77Ka1lZTwqrn6GZ9" } });
     fireEvent.click(screen.getByRole("button", { name: "Play on the board" }));
-    expect(send).toHaveBeenCalledWith({ playlist: "RD5FiRcHM5wL4", on: true });
+    expect(send).toHaveBeenCalledWith({ playlist: "RD5FiRcHM5wL4", song: "5FiRcHM5wL4", on: true });
   });
 
   it("shows the host what the board plays, with play, pause and next buttons", () => {
@@ -112,7 +119,6 @@ describe("board music (add-cheerful-music)", () => {
   const fakeYouTube = () => {
     const player = {
       setVolume: vi.fn(),
-      setShuffle: vi.fn(),
       setLoop: vi.fn(),
       playVideo: vi.fn(),
       pauseVideo: vi.fn(),
@@ -176,6 +182,47 @@ describe("board music (add-cheerful-music)", () => {
     expect(yt.player.pauseVideo).toHaveBeenCalled();
     fireEvent.click(screen.getByRole("button", { name: "Next song" }));
     expect(yt.player.nextVideo).toHaveBeenCalled();
+  });
+
+  it("starts with the song in the host's link and never shuffles", async () => {
+    const yt = fakeYouTube();
+    render(<BoardMusic on playlist={PL} song="dQw4w9WgXcQ" music={fakeMusic()} load={yt.load} />);
+    await act(async () => {});
+    act(() => yt.ready());
+    expect(yt.opts[0]).toMatchObject({ videoId: "dQw4w9WgXcQ", playerVars: { list: PL } });
+  });
+
+  it("says so, on the board and the host's phone, when YouTube won't play the host's song here", async () => {
+    const yt = fakeYouTube();
+    const onReport = vi.fn();
+    render(<BoardMusic on playlist={PL} song="dQw4w9WgXcQ" music={fakeMusic()} load={yt.load} onReport={onReport} />);
+    await act(async () => {});
+    act(() => yt.ready());
+    act(() => void yt.error(150));
+    act(() => yt.state(1));
+    expect(screen.getByText(SKIPPED)).toBeTruthy();
+    expect(onReport).toHaveBeenLastCalledWith(expect.objectContaining({ title: "Tadhana", skipped: true }));
+    render(<HostMusic music={{ on: true, playlist: PL }} send={vi.fn()} nowPlaying={{ title: "Tadhana", artist: "", playing: true, needsTap: false, skipped: true }} />);
+    expect(screen.getAllByText(SKIPPED)).toHaveLength(2);
+  });
+
+  it("goes on after a spoken tip when the TV stopped the song for it, but not when someone paused it", async () => {
+    const yt = fakeYouTube();
+    render(<BoardMusic on playlist={PL} music={fakeMusic()} load={yt.load} />);
+    await act(async () => {});
+    act(() => yt.ready());
+    act(() => yt.state(1));
+    yt.player.playVideo.mockClear();
+    act(() => yt.state(2));
+    act(() => setDucked(true));
+    act(() => setDucked(false));
+    expect(yt.player.playVideo).toHaveBeenCalledTimes(1);
+    act(() => yt.state(1));
+    fireEvent.click(screen.getByRole("button", { name: "Pause" }));
+    act(() => yt.state(2));
+    act(() => setDucked(true));
+    act(() => setDucked(false));
+    expect(yt.player.playVideo).toHaveBeenCalledTimes(1);
   });
 
   it("skips a song that can't play on the board and keeps the playlist going", async () => {

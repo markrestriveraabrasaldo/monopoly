@@ -58,39 +58,27 @@ On every board screen the arrow buttons SHALL be able to reach every button that
 - **THEN** the next arrow press chooses the button now standing there, or the main button if there is none
 
 ### Requirement: Keeping the TV awake
-While a game is played, or players wait in the lobby, the board SHALL try to keep the screen on. Where the browser cannot do it by itself, the board SHALL play a default YouTube list that goes on to the next song and starts over at the end. It SHALL stop after 20 minutes in which nobody did anything. Where it cannot, the game SHALL go on and the board SHALL say what to do about the screen saver on that TV.
+While a room is open, the board SHALL try to keep the screen on. It SHALL ask the browser for its screen lock where there is one. On a television it SHALL also play a small silent video behind the page, unless the host's YouTube video is playing. It SHALL stop after 20 minutes in which nobody did anything. The video SHALL NOT change how the board looks. Where it cannot keep the screen on, the game SHALL go on, and the QR page SHALL still say what to do about the screen saver.
 
-#### Scenario: The browser can do it
-- **WHEN** a game is played in a browser that can keep the screen on
-- **THEN** the screen stays on during play
+#### Scenario: A laptop
+- **WHEN** a room is open in a browser that can keep the screen on
+- **THEN** the screen stays on and no extra video plays
+
+#### Scenario: A TV
+- **WHEN** a room is open on a television and no YouTube video plays
+- **THEN** the silent video plays and starts over when it ends, with the room's music on or off
 
 #### Scenario: The browser refuses or never answers
-- **WHEN** the request fails or gets no answer
-- **THEN** the game goes on and the reminder is shown
+- **WHEN** the request for the screen lock fails or gets no answer
+- **THEN** a television still plays the silent video, and the game goes on
 
-#### Scenario: An LG TV that cannot turn it off
-- **WHEN** the board cannot keep an LG TV awake
-- **THEN** the QR page says to press a button on the remote when the screen saver appears, instead of asking to turn it off
+#### Scenario: The host's YouTube plays
+- **WHEN** the host's YouTube video plays
+- **THEN** the silent video stops, and starts again 20 seconds after YouTube goes quiet
 
 #### Scenario: Everyone left
 - **WHEN** nobody does anything for 20 minutes
-- **THEN** the TV may rest again
-
-#### Scenario: A song ends
-- **WHEN** a song of the default list ends
-- **THEN** the next one starts by itself, and after the last one the first starts again
-
-#### Scenario: The host sets a playlist
-- **WHEN** the host sets their own YouTube playlist
-- **THEN** it plays instead of the default list
-
-#### Scenario: Music is off
-- **WHEN** the room's music is turned off on a TV that needs the list
-- **THEN** the list goes on without sound
-
-#### Scenario: YouTube cannot play
-- **WHEN** the default list cannot be played
-- **THEN** the game's own music plays, the game goes on and the reminder is shown
+- **THEN** the TV may rest again, until somebody does something
 
 ### Requirement: A web page about the game
 A short address SHALL open a web page that says what the game is, how to start, what happens in a game, what is needed, how to win and what is stored. It SHALL have a Play now button that opens the game. Its text SHALL be readable without scripts, with a title, description and sharing picture. Every fact on it SHALL match the game. It SHALL NOT track visitors.

@@ -39,6 +39,21 @@ describe("room music setting (add-cheerful-music)", () => {
     expect((await b.next("music")).playlist).toBeNull();
   });
 
+  it("keeps the song a link starts with, tells the board when only the song changes, and forgets it with the next link", async () => {
+    const { room, players } = await startedRoom(2);
+    const ana = players[0]!.client;
+    const b = await board(room);
+    await b.next("music");
+    ana.send({ t: "music", playlist: PL, song: "dQw4w9WgXcQ" });
+    expect(await b.next("music")).toEqual({ t: "music", on: true, playlist: PL, song: "dQw4w9WgXcQ" });
+    ana.send({ t: "music", playlist: PL, song: "5FiRcHM5wL4" });
+    expect((await b.next("music")).song).toBe("5FiRcHM5wL4");
+    expect((await (await board(room)).next("music")).song).toBe("5FiRcHM5wL4");
+    ana.send({ t: "music", playlist: PL });
+    expect((await b.next("music")).song).toBeUndefined();
+    for (const song of ["short", "<script>xx", 5]) expect(parseClientMessage(JSON.stringify({ t: "music", playlist: PL, song }))).toBeNull();
+  });
+
   it("the board can turn music off but cannot set a playlist", async () => {
     const { room, players } = await startedRoom(2);
     const b = await board(room);

@@ -162,7 +162,7 @@ export function PhoneApp({ roomId, joinSecret, moveCode }: { roomId: string; joi
   const act = room.conn.act.bind(room.conn);
   const hostMusic = {
     music: room.music,
-    send: (m: { on?: boolean; playlist?: string | null }) => room.conn!.send({ t: "music", ...m }),
+    send: (m: { on?: boolean; playlist?: string | null; song?: string }) => room.conn!.send({ t: "music", ...m }),
     nowPlaying: room.nowPlaying,
     control: (cmd: MusicCommand) => room.conn!.send({ t: "musicControl", cmd }),
   };

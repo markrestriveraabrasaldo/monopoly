@@ -1,0 +1,37 @@
+# game-sound Specification Delta
+
+## ADDED Requirements
+
+### Requirement: The host's link plays first
+The board SHALL start the host's YouTube list with the song the link points to, or with the list's first song, and SHALL go on in the list's order. When that song is not allowed to play outside YouTube, the board and the host's phone SHALL say why another one plays. On every phone the player's buttons SHALL keep their labels inside.
+
+#### Scenario: A link to one song
+- **WHEN** the host pastes a link to one song
+- **THEN** that song plays first, and YouTube's mix for it goes on afterwards
+
+#### Scenario: A song inside a playlist
+- **WHEN** the host pastes a link to a song in a playlist
+- **THEN** that song plays first, and the rest of the playlist follows
+
+#### Scenario: The song may not play here
+- **WHEN** YouTube refuses the song in the host's link
+- **THEN** the next one plays, and the board and the host's phone say why
+
+#### Scenario: A bad song id
+- **WHEN** a music message carries a song that is not a YouTube video id
+- **THEN** the server refuses it and the setting is unchanged
+
+#### Scenario: A small phone
+- **WHEN** the host's phone is 320 pixels wide
+- **THEN** Back, Pause and Next each show their whole label
+
+### Requirement: Music goes on after a spoken tip
+When a television stops the YouTube video because the tutorial or a tip speaks, the board SHALL start it again when the voice is done. Music that someone paused SHALL stay paused.
+
+#### Scenario: The TV stopped it
+- **WHEN** a tip speaks and the TV stops the song for it
+- **THEN** the song goes on after the tip
+
+#### Scenario: The host paused it
+- **WHEN** the host paused the song before the tip
+- **THEN** it stays paused after the tip

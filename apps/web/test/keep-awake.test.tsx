@@ -1,0 +1,88 @@
+import { act, fireEvent, renderHook } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { AFTER_YOUTUBE_MS, REST_MS, useKeepAwake } from "../src/lib/keepAwake";
+
+const LG = "Mozilla/5.0 (Linux; NetCast; U) Chrome/120.0.0.0 Safari/537.36 SmartTV/10.0 Colt/2.0";
+type Tube = "none" | "waiting" | "playing";
+const start = (youtube: Tube = "none") => renderHook((p: { open: boolean; youtube: Tube; activity: unknown }) => useKeepAwake(p.open, p.youtube, p.activity), { initialProps: { open: true, youtube, activity: 0 } });
+const clip = () => document.querySelector<HTMLVideoElement>("video.keep-awake");
+
+describe("keeping the screen on (easier-tv-use)", () => {
+  let play: ReturnType<typeof vi.spyOn>;
+  let pause: ReturnType<typeof vi.spyOn>;
+  const release = vi.fn(() => Promise.resolve());
+  const request = vi.fn((): Promise<unknown> => Promise.resolve({ release }));
+  beforeEach(() => {
+    vi.useFakeTimers();
+    play = vi.spyOn(HTMLMediaElement.prototype, "play").mockResolvedValue(undefined);
+    pause = vi.spyOn(HTMLMediaElement.prototype, "pause").mockImplementation(() => {});
+    Object.defineProperty(navigator, "wakeLock", { configurable: true, value: { request } });
+    request.mockClear();
+    release.mockClear();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+    Reflect.deleteProperty(navigator, "wakeLock");
+  });
+  const onTv = () => vi.spyOn(navigator, "userAgent", "get").mockReturnValue(LG);
+
+  it("a laptop asks for the screen lock and plays no video", () => {
+    start();
+    expect(request).toHaveBeenCalledWith("screen");
+    expect(clip()).toBeNull();
+  });
+
+  it("a TV plays a silent looping video, even when the lock is refused or never answered, and removes it at the end", async () => {
+    onTv();
+    for (const answer of [Promise.reject(new Error("no")), new Promise(() => {})]) {
+      request.mockReturnValueOnce(answer);
+      play.mockClear();
+      const { unmount } = start();
+      await act(async () => {});
+      expect(play).toHaveBeenCalledTimes(1);
+      expect(clip()!.muted && clip()!.loop).toBe(true);
+      unmount();
+      expect(clip()).toBeNull();
+    }
+  });
+
+  it("makes way for YouTube's video, and comes back a while after it goes quiet", () => {
+    onTv();
+    const { rerender } = start();
+    pause.mockClear();
+    play.mockClear();
+    rerender({ open: true, youtube: "playing", activity: 0 });
+    expect(pause).toHaveBeenCalled();
+    rerender({ open: true, youtube: "waiting", activity: 0 });
+    // Between two songs: not yet.
+    act(() => void vi.advanceTimersByTime(AFTER_YOUTUBE_MS - 1));
+    expect(play).not.toHaveBeenCalled();
+    act(() => void vi.advanceTimersByTime(1));
+    expect(play).toHaveBeenCalledTimes(1);
+  });
+
+  it("lets the TV rest after 20 quiet minutes, and wakes it when somebody does something", async () => {
+    onTv();
+    const { rerender } = start();
+    await act(async () => {});
+    act(() => void vi.advanceTimersByTime(REST_MS - 1000));
+    rerender({ open: true, youtube: "none", activity: 1 });
+    pause.mockClear();
+    act(() => void vi.advanceTimersByTime(REST_MS - 1));
+    expect(pause).not.toHaveBeenCalled();
+    act(() => void vi.advanceTimersByTime(1));
+    expect(pause).toHaveBeenCalled();
+    expect(release).toHaveBeenCalled();
+    play.mockClear();
+    fireEvent.keyDown(window, { key: "ArrowLeft" });
+    expect(play).toHaveBeenCalledTimes(1);
+  });
+
+  it("does nothing while no room is open", () => {
+    onTv();
+    renderHook(() => useKeepAwake(false, "none", 0));
+    expect(request).not.toHaveBeenCalled();
+    expect(clip()).toBeNull();
+  });
+});

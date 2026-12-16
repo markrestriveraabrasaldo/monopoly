@@ -10,7 +10,6 @@ interface YtPlayer {
   nextVideo(): void;
   previousVideo(): void;
   getVideoData?(): { title?: string; author?: string };
-  setShuffle(on: boolean): void;
   setLoop(on: boolean): void;
   playVideo(): void;
   mute(): void;
@@ -25,6 +24,7 @@ interface YtApi {
       host: string;
       width: number;
       height: number;
+      videoId?: string;
       playerVars: Record<string, string | number>;
       events: {
         onReady?: (e: { target: YtPlayer }) => void;
@@ -82,6 +82,12 @@ export const MAX_SKIPS = 5;
 /** The mini player's title. */
 export const PLAYLIST_TITLE = "Marikina Medley";
 
+/** Why another song plays than the one in the host's link. */
+export const SKIPPED = "YouTube doesn't let that song play here, so another one plays.";
+
+/** A pause this close before a tip starts was the TV's doing: some TVs play only one sound source at a time. */
+export const TIP_PAUSE_MS = 1500;
+
 /** How long the board waits for a first song before it says YouTube may not play on a Wi-Fi address. */
 export const NO_SONG_HINT_MS = 10_000;
 
@@ -96,6 +102,8 @@ export const AUTOPLAY_WAIT_MS = 2500;
 export interface BoardMusicProps {
   on: boolean;
   playlist: string | null;
+  /** The song the host's link points to; the list starts with it. */
+  song?: string;
   /** The host's last play, pause or next. */
   command?: { cmd: MusicCommand; n: number } | null;
   /** Tells the host's phone what is playing. */
@@ -110,9 +118,10 @@ export interface BoardMusicProps {
  * 200 or more, so the video sits small at its left. Without a playlist, the game's own tune plays and nothing
  * shows. If the playlist can't play here, the game's own tune comes back.
  */
-export function BoardMusic({ on, playlist, command = null, onReport, music = sharedMusic(), load = loadYouTube }: BoardMusicProps) {
+export function BoardMusic({ on, playlist, song, command = null, onReport, music = sharedMusic(), load = loadYouTube }: BoardMusicProps) {
   const [failedFor, setFailedFor] = useState<string | null>(null);
-  const failed = !!playlist && failedFor === playlist;
+  const link = `${playlist}/${song ?? ""}`;
+  const failed = !!playlist && failedFor === link;
   const youtube = on && !!playlist && !failed;
 
   useEffect(() => {
@@ -120,17 +129,22 @@ export function BoardMusic({ on, playlist, command = null, onReport, music = sha
   }, [on, youtube, music]);
 
   if (!youtube) return null;
-  return <YouTubeCard playlist={playlist!} load={load} command={command} onReport={onReport} onFail={() => setFailedFor(playlist)} />;
+  return <YouTubeCard playlist={playlist!} startWith={song} load={load} command={command} onReport={onReport} onFail={() => {
+        setFailedFor(link);
+        onReport?.({ title: "", artist: "", playing: false, needsTap: false });
+      }} />;
 }
 
 function YouTubeCard({
   playlist,
+  startWith,
   load,
   command,
   onReport,
   onFail,
 }: {
   playlist: string;
+  startWith?: string;
   load: () => Promise<YtApi>;
   command: { cmd: MusicCommand; n: number } | null;
   onReport?: (np: NowPlaying) => void;
@@ -147,11 +161,24 @@ function YouTubeCard({
   // The browser wouldn't start it with sound: it plays muted until someone taps the board.
   const [needsTap, setNeedsTap] = useState(false);
   const [noSong, setNoSong] = useState(false);
+  const [skipped, setSkipped] = useState(false);
+  // Whether someone wants music now, and when the player last went quiet without anyone asking.
+  const wanted = useRef(true);
+  const quietSince = useRef<number | null>(null);
+  const ask = (play: boolean) => {
+    wanted.current = play;
+    if (play) playerRef.current?.playVideo();
+    else playerRef.current?.pauseVideo();
+  };
 
   useEffect(() => {
     let player: YtPlayer | null = null;
     let live = true;
     let misses = 0;
+    let started = false;
+    wanted.current = true;
+    setSkipped(false);
+    setSong(null);
     let wait: ReturnType<typeof setTimeout> | undefined;
     const readSong = (p: YtPlayer) => {
       const d = p.getVideoData?.();
@@ -166,12 +193,12 @@ function YouTubeCard({
           host: "https://www.youtube-nocookie.com",
           width: 200,
           height: 200,
+          ...(startWith && { videoId: startWith }),
           playerVars: { listType: "playlist", list: playlist, autoplay: 1, loop: 1, playsinline: 1, rel: 0, modestbranding: 1 },
           events: {
             onReady: (e) => {
               playerRef.current = e.target;
               e.target.setVolume(isDucked() ? PLAYLIST_VOLUME * DUCK_SHARE : PLAYLIST_VOLUME);
-              e.target.setShuffle(true);
               e.target.setLoop(true);
               e.target.playVideo();
               // Browsers block sound until someone has touched the page. Muted playback is always allowed.
@@ -186,8 +213,12 @@ function YouTubeCard({
             onStateChange: (e) => {
               if (!live) return;
               setPlaying(e.data === 1);
+              if (e.data === 2) quietSince.current = Date.now();
               if (e.data === 1) {
                 misses = 0;
+                started = true;
+                wanted.current = true;
+                quietSince.current = null;
                 readSong(e.target);
               }
             },
@@ -196,6 +227,7 @@ function YouTubeCard({
             onError: (e) => {
               if (!live) return;
               misses += 1;
+              if (startWith && !started) setSkipped(true);
               if (misses >= MAX_SKIPS || e.data === 2 || !playerRef.current) fail.current();
               else playerRef.current.nextVideo();
             },
@@ -210,10 +242,20 @@ function YouTubeCard({
       playerRef.current = null;
       player?.destroy();
     };
-  }, [playlist, load]);
+  }, [playlist, startWith, load]);
 
-  // Quieter while the tutorial narrator speaks.
-  useEffect(() => onDuck((on) => playerRef.current?.setVolume(on ? PLAYLIST_VOLUME * DUCK_SHARE : PLAYLIST_VOLUME)), []);
+  // Quieter while the tutorial narrator speaks. A TV may stop the player for the voice: then it goes on afterwards.
+  const tipFrom = useRef(0);
+  useEffect(
+    () =>
+      onDuck((on) => {
+        const p = playerRef.current;
+        p?.setVolume(on ? PLAYLIST_VOLUME * DUCK_SHARE : PLAYLIST_VOLUME);
+        if (on) tipFrom.current = Date.now();
+        else if (p && wanted.current && quietSince.current !== null && quietSince.current >= tipFrom.current - TIP_PAUSE_MS) p.playVideo();
+      }),
+    [],
+  );
 
   // Nothing has played for a while on a Wi-Fi address: say why, since YouTube often refuses those.
   useEffect(() => {
@@ -245,16 +287,16 @@ function YouTubeCard({
     seen.current = command.n;
     const p = playerRef.current;
     if (!p) return;
-    if (command.cmd === "pause") p.pauseVideo();
-    else if (command.cmd === "play") p.playVideo();
+    if (command.cmd === "pause") ask(false);
+    else if (command.cmd === "play") ask(true);
     else if (command.cmd === "previous") p.previousVideo();
     else p.nextVideo();
   }, [command]);
 
   // Tell the host's phone what is playing.
   useEffect(() => {
-    report.current?.({ title: song?.title ?? "", artist: song?.artist ?? "", playing, needsTap });
-  }, [song, playing, needsTap]);
+    report.current?.({ title: song?.title ?? "", artist: song?.artist ?? "", playing, needsTap, ...(skipped && { skipped }) });
+  }, [song, playing, needsTap, skipped]);
 
   const p = playerRef.current;
   return (
@@ -264,6 +306,11 @@ function YouTubeCard({
         <span className="np-label">{PLAYLIST_TITLE}</span>
         <span className="np-title">{song?.title ?? "Loading the playlist…"}</span>
         {song?.artist && <span className="np-artist">{song.artist}</span>}
+        {skipped && song && (
+          <span className="np-tap" role="note">
+            {SKIPPED}
+          </span>
+        )}
         {noSong && !song && (
           <span className="np-tap" role="note">
             YouTube often won't play on a board opened from a Wi-Fi address like this one. Open the board from the online link to hear your playlist.
@@ -278,7 +325,7 @@ function YouTubeCard({
             <button type="button" disabled={!p} onClick={() => p?.previousVideo()}>
               Previous song
             </button>
-            <button type="button" disabled={!p} onClick={() => (playing ? p?.pauseVideo() : p?.playVideo())}>
+            <button type="button" disabled={!p} onClick={() => ask(!playing)}>
               {playing ? "Pause" : "Play"}
             </button>
             <button type="button" disabled={!p} onClick={() => p?.nextVideo()}>

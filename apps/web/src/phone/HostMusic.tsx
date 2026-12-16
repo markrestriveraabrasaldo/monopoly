@@ -1,13 +1,13 @@
 import { useState } from "react";
 import type { MusicCommand, NowPlaying } from "@mte/engine";
-import { PLAYLIST_TITLE } from "../board/BoardMusic";
-import { playlistId } from "../lib/playlist";
+import { PLAYLIST_TITLE, SKIPPED } from "../board/BoardMusic";
+import { youtubeLink } from "../lib/playlist";
 import { SettingRow, Toggle } from "../components/Toggle";
 import { Icon } from "../components/Icon";
 
 export interface HostMusicProps {
   music: { on: boolean; playlist: string | null } | null;
-  send: (m: { on?: boolean; playlist?: string | null }) => void;
+  send: (m: { on?: boolean; playlist?: string | null; song?: string }) => void;
   /** What the board's playlist plays now, as the board says. */
   nowPlaying?: NowPlaying | null;
   /** Play, pause or skip on the board. */
@@ -21,14 +21,14 @@ export function HostMusic({ music, send, nowPlaying = null, control }: HostMusic
   if (!music) return null;
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
-    const id = playlistId(link);
-    if (!id) {
+    const found = youtubeLink(link);
+    if (!found) {
       const shown = link.trim().length > 80 ? `${link.trim().slice(0, 80)}…` : link.trim();
       return setError(`No YouTube playlist or song found in "${shown}". Paste a YouTube playlist or song link.`);
     }
     setError(null);
     setLink("");
-    send({ playlist: id, on: true });
+    send({ ...found, on: true });
   };
   return (
     <section className="settings-card host-music" aria-label="Board music">
@@ -43,6 +43,7 @@ export function HostMusic({ music, send, nowPlaying = null, control }: HostMusic
           <span className="np-label">{PLAYLIST_TITLE}</span>
           <span className="np-title">{nowPlaying?.title || "Starting on the board…"}</span>
           {nowPlaying?.artist && <span className="np-artist">{nowPlaying.artist}</span>}
+          {nowPlaying?.skipped && <p className="note">{SKIPPED}</p>}
           {nowPlaying?.needsTap && <p className="note">The board's browser started it muted. Tap the board once to hear it.</p>}
           {control && (
             <div className="np-controls">
@@ -61,7 +62,7 @@ export function HostMusic({ music, send, nowPlaying = null, control }: HostMusic
                 )}
               </button>
               <button type="button" aria-label="Next song" onClick={() => control("next")}>
-                Next <Icon name="next" />
+                <Icon name="next" /> Next
               </button>
             </div>
           )}

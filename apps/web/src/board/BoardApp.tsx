@@ -27,6 +27,7 @@ import { PlayerList } from "./PlayerList";
 import { useAnimatedBoard } from "./useAnimatedBoard";
 import { useNudge } from "./useNudge";
 import { TutorialBoard } from "./Tutorial";
+import { useKeepAwake } from "../lib/keepAwake";
 import { useTips } from "./useTips";
 import { forgetGame, rememberGame } from "../lib/lastGame";
 import { boardStore } from "../lib/storage";
@@ -59,6 +60,10 @@ export function BoardApp({ roomId, boardSecret, joinSecret, origin = location.or
   const lines = useHistory(room.snap?.events, latestPub);
   const nudge = useNudge(latestPub);
   const tip = useTips(room.snap, room.tutorial, room.sound !== false, (t) => room.conn?.send({ t: "tutorialTipPlayed", tip: t }));
+  // YouTube's player keeps a TV awake by itself; without it the silent video does.
+  const [videoPlays, setVideoPlays] = useState(false);
+  const youtube = !!room.music?.on && !!room.music.playlist;
+  useKeepAwake(!!latestPub && !room.fatal, youtube ? (videoPlays ? "playing" : "waiting") : "none", room.snap?.events.length ? room.snap : room.tutorial);
   const receivedAt = room.snap?.receivedAt ?? Date.now();
   const turnMs = useCountdown(latestPub?.clocks.turnRemainingMs ?? null, receivedAt, latestPub ? turnTimerRunning(latestPub) : false);
   const gameMs = useCountdown(latestPub?.clocks.gameRemainingMs ?? null, receivedAt, latestPub ? gameClockRunning(latestPub) : false);
@@ -108,9 +113,18 @@ export function BoardApp({ roomId, boardSecret, joinSecret, origin = location.or
     );
 
   const link = joinSecret ? joinLink(origin, roomId, joinSecret) : null;
-  const music = room.music ?? { on: true, playlist: null };
+  const music = room.music ?? { on: true, playlist: null, song: undefined };
   const musicCard = (
-    <BoardMusic on={music.on} playlist={music.playlist} command={room.musicCommand} onReport={(np) => room.conn?.send({ t: "nowPlaying", ...np })} />
+    <BoardMusic
+      on={music.on}
+      playlist={music.playlist}
+      song={music.song}
+      command={room.musicCommand}
+      onReport={(np) => {
+        setVideoPlays(np.playing);
+        room.conn?.send({ t: "nowPlaying", ...np });
+      }}
+    />
   );
   const setMusic = (on: boolean) => room.conn?.send({ t: "music", on });
   if (latestPub.phase === "lobby" && room.tutorial?.playing)

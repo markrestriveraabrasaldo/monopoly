@@ -22,8 +22,8 @@ export type ClientMessage =
   /** Host only: answer a rejoin request. */
   | { t: "rejoinAnswer"; requestId: string; allow: boolean }
   /** Board or host only: turn the room's sound effects on or off. */
-  /** Board or host: turn the room's music on or off. Host only: set or clear the YouTube playlist id. */
-  | { t: "music"; on?: boolean; playlist?: string | null }
+  /** Board or host: turn the room's music on or off. Host only: set or clear the YouTube playlist id, and the song it starts with. */
+  | { t: "music"; on?: boolean; playlist?: string | null; song?: string }
   /** Host only: play, pause, skip or go back on the board's playlist. */
   | { t: "musicControl"; cmd: MusicCommand }
   /** Board only: what the playlist is playing now, for the host's phone. */
@@ -94,8 +94,8 @@ export type ServerMessage =
   /** To the host's phone: the request was answered, withdrawn or lapsed. */
   | { t: "rejoinClosed"; requestId: string }
   /** To the board and every seat: whether the board plays sound effects. */
-  /** The room's music: on or off, and the host's YouTube playlist id (null for the game's own music). */
-  | { t: "music"; on: boolean; playlist: string | null }
+  /** The room's music: on or off, the host's YouTube playlist id (null for the game's own music) and the song it starts with. */
+  | { t: "music"; on: boolean; playlist: string | null; song?: string }
   /** To the board: the host pressed play, pause or next song. */
   | { t: "musicControl"; cmd: MusicCommand }
   /** To the host's phone: what the board's playlist is playing. */
@@ -166,6 +166,8 @@ export interface NowPlaying {
   artist: string;
   playing: boolean;
   needsTap: boolean;
+  /** The song the host picked may not play outside YouTube, so another one plays. */
+  skipped?: boolean;
 }
 
 export interface CreatedRoom {
@@ -183,3 +185,5 @@ export const TICK_MS = 10_000;
 
 /** A YouTube playlist id: what the host's playlist link is reduced to before it is sent. */
 export const PLAYLIST_ID = /^[A-Za-z0-9_-]{10,64}$/;
+/** A YouTube video id. */
+export const SONG_ID = /^[A-Za-z0-9_-]{11}$/;

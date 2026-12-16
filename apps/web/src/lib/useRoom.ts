@@ -28,7 +28,7 @@ export interface RoomHandle {
   /** Whether the board plays sound effects (the room's setting), once the server has said. */
   sound: boolean | null;
   /** The room's music: on or off, and the host's YouTube playlist id (null for the game's own music). */
-  music: { on: boolean; playlist: string | null } | null;
+  music: { on: boolean; playlist: string | null; song?: string } | null;
   /** How much the board animates, as the room sets it (null: the board's own choice). */
   motion: MotionLevel | null;
   /** Counts the times someone chose a level while this screen was connected, even the level it already had. */
@@ -69,7 +69,7 @@ export function useRoom(roomId: string, hello: Hello | null, factory?: SocketFac
   const [rejoinPending, setRejoinPending] = useState<RoomHandle["rejoinPending"]>(null);
   const [rejoinRequests, setRejoinRequests] = useState<RejoinRequest[]>([]);
   const [sound, setSound] = useState<boolean | null>(null);
-  const [music, setMusic] = useState<{ on: boolean; playlist: string | null } | null>(null);
+  const [music, setMusic] = useState<{ on: boolean; playlist: string | null; song?: string } | null>(null);
   const [motion, setMotion] = useState<MotionLevel | null>(null);
   const [motionChosen, setMotionChosen] = useState(0);
   // The first motion message after each welcome is the saved level. It is only news if it changed while we were away.
@@ -127,7 +127,7 @@ export function useRoom(roomId: string, hello: Hello | null, factory?: SocketFac
             setSound(m.on);
             return;
           case "music":
-            setMusic({ on: m.on, playlist: m.playlist });
+            setMusic({ on: m.on, playlist: m.playlist, song: m.song });
             return;
           case "motion":
             {
@@ -144,7 +144,7 @@ export function useRoom(roomId: string, hello: Hello | null, factory?: SocketFac
             setMusicCommand((c) => ({ cmd: m.cmd, n: (c?.n ?? 0) + 1 }));
             return;
           case "nowPlaying":
-            setNowPlaying({ title: m.title, artist: m.artist, playing: m.playing, needsTap: m.needsTap });
+            setNowPlaying({ title: m.title, artist: m.artist, playing: m.playing, needsTap: m.needsTap, skipped: m.skipped });
             return;
           case "pointed":
             setPointed((p) => ({ seat: m.seat, at: m.at, n: (p?.n ?? 0) + 1 }));

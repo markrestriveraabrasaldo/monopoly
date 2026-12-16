@@ -17,7 +17,7 @@
 
 ## 4. Keep awake, web page and easy opening
 
-- [ ] 4.1 The owner picks the default list. Screen lock, then the default list (or the silent video) if 1.1 passed; tests for refused, never answered, a host's playlist, music off, a list that ends, YouTube failing and 20 quiet minutes
+- [ ] 4.1 Screen lock and the silent video; tests for refused, never answered, YouTube playing and 20 quiet minutes. The host's link plays first, music goes on after a tip, and the phone's player buttons fit; tests
 - [ ] 4.2 The web page with its search and sharing details, sitemap and Play now; tests for its facts against the game's content. The owner approves the sample first
 - [ ] 4.3 The short address and the card about saving the page; tests. Putting either online waits for the owner's go-ahead
 

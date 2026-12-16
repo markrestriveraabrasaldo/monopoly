@@ -85,7 +85,7 @@ export interface RematchSetup {
 export type RematchReply = { ok: true } | { ok: false; reason: ServerError; taken: { nicknames: string[]; tokens: string[] } };
 
 /** Display choices that carry over to a rematch. */
-const CARRIED_PREFS = ["sound", "music", "playlist", "motion"];
+const CARRIED_PREFS = ["sound", "music", "playlist", "song", "motion"];
 
 /**
  * One game room. Processes one message at a time, saves after every accepted
@@ -609,7 +609,8 @@ export class RoomObject extends DurableObject<Env> {
   // ------------------------------------------------------------ music setting and the host's playlist (also outside the game state)
 
   private musicMessage(): Extract<ServerMessage, { t: "music" }> {
-    return { t: "music", on: this.meta("music") !== "0", playlist: this.meta("playlist") || null };
+    const song = this.meta("song");
+    return { t: "music", on: this.meta("music") !== "0", playlist: this.meta("playlist") || null, ...(song && { song }) };
   }
 
   /** The board or the host may turn music on or off; only the host may set the playlist. */
@@ -624,8 +625,10 @@ export class RoomObject extends DurableObject<Env> {
       this.ctx.storage.sql.exec("INSERT INTO meta (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value", key, value);
     if (msg.on !== undefined && msg.on !== before.on) set("music", msg.on ? "1" : "0");
     if (msg.playlist !== undefined && msg.playlist !== before.playlist) set("playlist", msg.playlist ?? "");
+    // The song belongs to the link it came with.
+    if (msg.playlist !== undefined) set("song", (msg.playlist && msg.song) || "");
     const after = this.musicMessage();
-    if (after.on === before.on && after.playlist === before.playlist) return;
+    if (after.on === before.on && after.playlist === before.playlist && after.song === before.song) return;
     for (const other of this.ctx.getWebSockets()) {
       const a = other.deserializeAttachment() as Attachment;
       if (a.role === "board" || a.role === "seat") this.send(other, after);
@@ -649,7 +652,7 @@ export class RoomObject extends DurableObject<Env> {
       this.send(ws, { t: "error", reason: "not_allowed" });
       return;
     }
-    this.nowPlaying = { t: "nowPlaying", title: msg.title, artist: msg.artist, playing: msg.playing, needsTap: msg.needsTap };
+    this.nowPlaying = { t: "nowPlaying", title: msg.title, artist: msg.artist, playing: msg.playing, needsTap: msg.needsTap, ...(msg.skipped && { skipped: true }) };
     const host = this.snap?.state.host;
     for (const other of this.ctx.getWebSockets()) {
       const a = other.deserializeAttachment() as Attachment;
