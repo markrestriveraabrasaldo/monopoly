@@ -1640,3 +1640,32 @@ button.settling[aria-disabled="true"] { opacity: 1; cursor: pointer; box-shadow:
 .start-over-row + p { margin-top: 0.8rem; }
 .help > .segmented { margin-bottom: 1rem; }
 .settings-card .start-over-row { border: 0; box-shadow: none; background: none; padding: 0.2rem 0.1rem; }
+
+/* A long name makes room for the clocks on a small phone. */
+.phone-top > span { flex: none; white-space: nowrap; }
+.phone-top > span:first-child { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+
+/* The longest names (16 letters), on the smallest phones and on the TV: smaller or shortened, never out of their box. */
+button { overflow-wrap: break-word; }
+.offer-notice { grid-template-columns: auto minmax(0, 1fr) auto; }
+.offer-notice button { flex: none; }
+.offer-notice-text { overflow-wrap: anywhere; }
+.turn-text { min-width: 0; overflow-wrap: anywhere; }
+.stage-row .turn-banner { max-width: 100%; box-sizing: border-box; }
+.stage-row:not(:has(> :nth-child(2))) .turn-banner { font-size: min(clamp(18px, 3.6cqw, 72px), 60cqw / var(--word, 8)); }
+.placards:not(.dense) .placard.long-name .pname { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; line-height: 1.15; }
+@media (min-width: 900px) {
+  .placards:not(.dense) .placard.long-name .placard-text .name-row .pname { font-size: min(clamp(14px, 1.9vw, 50px), 36cqh, (100cqi - 19vw) / var(--name-len) * 1.3); }
+}
+/* Three lines don't fit in a card when 3 or 4 play: what they are is beside the name instead of under it. */
+@media (min-aspect-ratio: 1/1) {
+  .placards:is(.n3, .n4) .placard.long-name:has(.deciding):has(.tags .tag) .name-row { flex-wrap: nowrap; }
+  .placards:is(.n3, .n4) .placard.long-name:has(.deciding):has(.tags .tag) .tags { flex-wrap: nowrap; flex: none; }
+  .placards:is(.n3, .n4) .placard.long-name:has(.deciding):has(.tags .tag) .placard-text .name-row .pname { font-size: min(clamp(14px, 1.9vw, 50px), 36cqh, (100cqi - 26vw) / var(--name-len) * 1.4); }
+}
+.landed-owner { max-width: 100%; overflow-wrap: anywhere; }
+.landed-owner .owner-chip { flex: none; }
+@media (min-aspect-ratio: 1/1) {
+  .placards.dense .placard.long-name .placard-text .name-row .pname { font-size: min(clamp(14px, 1.35vw, 36px), 46cqh, max(1.08vw, (100cqi - 8.4vw) / var(--name-len) * 1.35)); }
+  .placards.dense .placard.long-name .placard-text:has(.deciding, .final) .name-row .pname { font-size: min(clamp(14px, 1.35vw, 36px), 32cqh, max(1.08vw, (100cqi - 8.4vw) / var(--name-len) * 1.35)); }
+}

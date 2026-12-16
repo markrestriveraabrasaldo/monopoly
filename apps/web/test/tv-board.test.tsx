@@ -4,6 +4,7 @@ import { completed, DUR, fromPublic, planTimeline, type Note, type Step } from "
 import { Animator, STILL_MS } from "../src/anim/player";
 import { BoardControls, CenterPanel, SideHeader } from "../src/board/BoardApp";
 import { MomentLayer } from "../src/board/Moments";
+import { PlayerList } from "../src/board/PlayerList";
 import { noteText, oneAway } from "../src/lib/explain";
 import { turnTimerRunning } from "../src/lib/clocks";
 import { effectFor } from "../src/sound/sfx";
@@ -204,5 +205,16 @@ describe("the end of a turn and of the game", () => {
     expect(screen.getByText(/^Full: vehicles drive/)).toBeTruthy();
     rerender(<BoardControls {...props} level="off" />);
     expect(screen.getByText("Off: nothing moves. Words say what happened.")).toBeTruthy();
+  });
+});
+
+describe("the longest names on the TV", () => {
+  it("a card knows its name is long, so it can be made to fit", () => {
+    const f = started(2);
+    f.state.players[0]!.nickname = "Bartolome Santos";
+    const { container } = render(<PlayerList pub={f.pub()} />);
+    const cards = [...container.querySelectorAll<HTMLElement>(".placard")];
+    expect(cards.map((c) => c.classList.contains("long-name"))).toEqual([true, false]);
+    expect(cards[0]!.style.getPropertyValue("--name-len")).toBe("16");
   });
 });
