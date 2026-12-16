@@ -3,6 +3,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode }
 import { CHAPTERS, type Line, type Target } from "../tutorial/script";
 import { sceneFor } from "../tutorial/demo";
 import { Narrator, type VoiceStatus } from "../tutorial/narrator";
+import { makeVoice } from "../sound/voice";
 import { Board } from "./Board";
 import { CenterPanel, SideHeader } from "./BoardApp";
 import { History } from "./History";
@@ -21,7 +22,7 @@ export function currentLine(t: TutorialState): Line | null {
 }
 
 let shared: Narrator | null = null;
-const sharedNarrator = () => (shared ??= new Narrator());
+const sharedNarrator = () => (shared ??= new Narrator({ makeAudio: makeVoice }));
 
 /**
  * Plays the room's current tutorial line and tells the room when it has finished. Restarts the line when the

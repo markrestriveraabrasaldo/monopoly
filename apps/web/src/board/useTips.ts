@@ -1,6 +1,7 @@
 import { manilaContent as C, type GameEvent, type PublicView, type TipId, type TutorialState } from "@mte/engine";
 import { useEffect, useRef, useState } from "react";
 import type { RoomSnapshot } from "../lib/net";
+import { makeVoice } from "../sound/voice";
 import { Narrator } from "../tutorial/narrator";
 import { TIPS, type Tip } from "../tutorial/script";
 
@@ -103,4 +104,4 @@ export function useTips(
 }
 
 let shared: Narrator | null = null;
-const sharedTipNarrator = () => (shared ??= new Narrator());
+const sharedTipNarrator = () => (shared ??= new Narrator({ makeAudio: makeVoice }));

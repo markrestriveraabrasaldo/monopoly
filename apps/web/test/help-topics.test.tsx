@@ -6,7 +6,7 @@ import { ConfirmProvider } from "../src/components/ConfirmDialog";
 import { hasVoice, HelpTopics } from "../src/help/HelpTopics";
 import { EXAMPLE, TOPICS, type Topic } from "../src/help/topics";
 import { Session } from "../src/phone/Session";
-import { Narrator, type VoiceEl } from "../src/tutorial/narrator";
+import { LINE_GAP_MS, Narrator, type VoiceEl } from "../src/tutorial/narrator";
 import { allLines } from "../src/tutorial/script";
 import { fakeAct, started } from "./fixtures";
 
@@ -295,14 +295,21 @@ describe("Listen (3.1, 3.2)", () => {
   };
 
   it("plays the topic's recordings in order, then offers Listen again", () => {
+    vi.useFakeTimers();
+    const finish = (i: number) =>
+      act(() => {
+        made[i]!.onended!();
+        vi.advanceTimersByTime(LINE_GAP_MS);
+      });
     const { made } = open(/^Presinto/);
     fireEvent.click(btn("Listen"));
     expect(made.map((m) => m.src)).toEqual(["/tutorial/tl/special-3.mp3"]);
     expect(btn("Stop")).toBeTruthy();
-    act(() => made[0]!.onended!());
+    finish(0);
     expect(made[1]!.src).toBe("/tutorial/tl/special-4.mp3");
-    act(() => made[1]!.onended!());
+    finish(1);
     expect(btn("Listen")).toBeTruthy();
+    vi.useRealTimers();
   });
 
   it("stops on Stop, on Back, and when the page goes away or is hidden", () => {
