@@ -43,6 +43,10 @@ describe("playlist links (add-cheerful-music)", () => {
     expect(youtubeLink(`https://youtube.com/watch?v=dQw4w9WgXcQ&list=${PL}&index=2`)).toEqual({ playlist: PL, song: "dQw4w9WgXcQ" });
     expect(youtubeLink("https://youtu.be/dQw4w9WgXcQ")).toEqual({ playlist: "RDdQw4w9WgXcQ", song: "dQw4w9WgXcQ" });
     expect(youtubeLink(`https://www.youtube.com/playlist?list=${PL}`)?.song).toBeUndefined();
+    // A Mix is made from one song, named in its id; the player would leave that song out.
+    expect(youtubeLink("https://youtube.com/playlist?list=RDdQw4w9WgXcQ&playnext=1&si=abc")).toEqual({ playlist: "RDdQw4w9WgXcQ", song: "dQw4w9WgXcQ" });
+    expect(youtubeLink("RDAMVMdQw4w9WgXcQ")?.song).toBe("dQw4w9WgXcQ");
+    expect(youtubeLink("RDCLAK5uy_kmPRjHDECIcuVwnKsx2Ng7fyNgFKWNJFs")?.song).toBeUndefined();
   });
 
   it.each([

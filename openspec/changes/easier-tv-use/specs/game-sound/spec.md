@@ -9,6 +9,10 @@ The board SHALL start the host's YouTube list with the song the link points to, 
 - **WHEN** the host pastes a link to one song
 - **THEN** that song plays first, and YouTube's mix for it goes on afterwards
 
+#### Scenario: A link to a YouTube Mix
+- **WHEN** the host pastes a playlist link to a Mix that YouTube made from one song
+- **THEN** that song plays first, and the Mix goes on in the order YouTube gives it that time
+
 #### Scenario: A song inside a playlist
 - **WHEN** the host pastes a link to a song in a playlist
 - **THEN** that song plays first, and the rest of the playlist follows

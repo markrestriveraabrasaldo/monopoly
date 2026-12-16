@@ -17,7 +17,7 @@ export function youtubeLink(input: string): { playlist: string; song?: string } 
     .trim()
     .replace(/&amp;/gi, "&");
   if (!text) return null;
-  if (PLAYLIST_ID.test(text)) return { playlist: text };
+  if (PLAYLIST_ID.test(text)) return { playlist: text, song: mixSong(text) };
   // Share sheets can add words around the link ("Check out this playlist: https://…"): use the link itself.
   const found = text.match(/(?:https?:\/\/)?(?:[a-z0-9-]+\.)*(?:youtube\.com|youtu\.be|youtube-nocookie\.com)\/\S*/i);
   if (found && found[0] !== text) return youtubeLink(found[0]);
@@ -30,10 +30,16 @@ export function youtubeLink(input: string): { playlist: string; song?: string } 
   if (!YOUTUBE_HOSTS.has(url.hostname.toLowerCase())) return null;
   const list = url.searchParams.get("list") ?? text.match(/[?&]list=([A-Za-z0-9_-]{10,64})/)?.[1] ?? null;
   const song = videoId(url) ?? undefined;
-  if (list && PLAYLIST_ID.test(list)) return { playlist: list, song };
+  if (list && PLAYLIST_ID.test(list)) return { playlist: list, song: song ?? mixSong(list) };
   // A single song's link: play YouTube's Mix that starts from that song (its id is "RD" and the video id).
   return song ? { playlist: `RD${song}`, song } : null;
 }
+
+/**
+ * The song a YouTube Mix is made from, which is in the Mix's own id. The player leaves that song out unless it is
+ * asked for, and YouTube puts a Mix together anew each time, so without it every start would be another song.
+ */
+const mixSong = (list: string): string | undefined => list.match(/^RD(?:MM|AMVM)?([A-Za-z0-9_-]{11})$/)?.[1];
 
 /** The video id in a youtu.be/ID, watch?v=ID, shorts/ID or live/ID link. */
 function videoId(url: URL): string | null {
