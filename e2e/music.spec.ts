@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./test";
 import { join, openBoard } from "./helpers";
 
 test("the host sets a YouTube playlist from the lobby; only the host sees the field; the board shows Now playing", async ({ browser }) => {

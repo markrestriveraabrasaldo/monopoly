@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./test";
 import { join, openBoard, playOrder, setDice, startGame } from "./helpers";
 
 test("a phone says where the token lands only when the board shows it", async ({ browser }) => {

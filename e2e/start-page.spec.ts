@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./test";
 import { join, openBoard } from "./helpers";
 
 test("the start page fits a TV, a laptop and a phone, with nothing overlapping", async ({ page }) => {

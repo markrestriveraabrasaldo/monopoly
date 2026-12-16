@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./test";
 import { join, openBoard, phone, playOrder, setDice, tab, startGame } from "./helpers";
 
 test("refuses a ninth player", async ({ browser }) => {

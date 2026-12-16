@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./test";
 import { join, openBoard } from "./helpers";
 
 test("a TV keeps its silent video going behind the panels, also after an error", async ({ browser }) => {

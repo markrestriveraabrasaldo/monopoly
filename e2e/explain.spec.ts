@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./test";
 import { join, openBoard, playOrder, setDice, startGame } from "./helpers";
 
 const hint = (p: Page) => p.getByLabel("What you can do now");

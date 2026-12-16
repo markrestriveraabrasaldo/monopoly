@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./test";
 import { join } from "node:path";
 // @ts-expect-error: a plain JavaScript build script
 import { findSecrets } from "../scripts/check-secrets.mjs";

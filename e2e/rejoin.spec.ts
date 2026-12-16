@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./test";
 import { join, openBoard, phone, playOrder, startGame } from "./helpers";
 
 test("a player on a new phone rescans the board and the host lets them back in", async ({ browser }) => {

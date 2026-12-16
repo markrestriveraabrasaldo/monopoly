@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./test";
 import { join, openBoard, playOrder, setDice, startGame, tab } from "./helpers";
 
 test("a player reads every help topic on a 320 pixel phone during another player's turn; the board does not change; they hear when their turn starts", async ({ browser }) => {

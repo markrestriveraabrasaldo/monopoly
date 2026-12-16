@@ -1,4 +1,4 @@
-import { expect, test, type Browser, type Page } from "@playwright/test";
+import { expect, test, type Browser, type Page } from "./test";
 import { advance, join, openBoard, place, playOrder, setDice, setupRoom, startGame, tab } from "./helpers";
 
 /** A game with the turn timer off, at TV size; players in play order. */

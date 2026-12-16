@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./test";
 import { join, openBoard, place, playOrder, setDice, setupRoom, startGame, tab } from "./helpers";
 
 const TOKENS = [/Jeepney/, /Tricycle/, /Bangka/];

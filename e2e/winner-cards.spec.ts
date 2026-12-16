@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./test";
 import { advance, join, openBoard, setDice, startGame } from "./helpers";
 
 test("with eight players and long names, everyone's card fits on the winner screen", async ({ browser }) => {

@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./test";
 import { join, openBoard, place, playOrder, setDice, setupRoom, startGame, tab } from "./helpers";
 
 test("four phones: the player on turn chooses between offers, and everyone is told what happened", async ({ browser }) => {

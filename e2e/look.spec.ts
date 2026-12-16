@@ -1,4 +1,4 @@
-import { expect, test, type Browser, type Page } from "@playwright/test";
+import { expect, test, type Browser, type Page } from "./test";
 import { advance, join, openBoard, place, playOrder, setDice, setupRoom, tab, startGame as hostStarts } from "./helpers";
 
 /** What the board shows: where each token is, who owns what, and buildings. */

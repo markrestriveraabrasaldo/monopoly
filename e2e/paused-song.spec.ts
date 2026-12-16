@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./test";
 import { join } from "./helpers";
 
 test("on a TV a paused song makes room for the video that keeps the screen on, and Play goes on from there", async ({ browser }) => {

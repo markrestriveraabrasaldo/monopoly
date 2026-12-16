@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./test";
 import { join, openBoard, setDice } from "./helpers";
 
 test("players roll for the first turn on their phones; a tie rolls again; highest goes first", async ({ browser }) => {
