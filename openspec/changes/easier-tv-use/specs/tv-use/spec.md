@@ -9,6 +9,18 @@ On every board screen the arrow buttons SHALL be able to reach every button that
 - **WHEN** someone presses an arrow on the start page
 - **THEN** the ring appears on the main button
 
+#### Scenario: Opened on a TV
+- **WHEN** a board screen opens on a television
+- **THEN** its main button is already chosen, so the TV browser has a button to move to from its address bar
+
+#### Scenario: Full screen
+- **WHEN** someone presses Full screen or Exit full screen with the remote
+- **THEN** that button is still chosen afterwards
+
+#### Scenario: Choosing the tour's language
+- **WHEN** someone presses Watch how to play with the remote
+- **THEN** the first language is chosen, and Cancel or Back returns without starting the tour
+
 #### Scenario: Moving
 - **WHEN** the ring is on Start a new game and someone presses right
 - **THEN** it moves to the nearest button on the right

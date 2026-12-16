@@ -380,7 +380,7 @@ export function LobbyBoard({ pub, link, invited = null, online = true, onCancel,
       <div className="lobby-corner">
         {onCancel && <BackToStart n={n} online={online} onCancel={onCancel} />}
         {corner}
-        <FullscreenButton className="lobby-fullscreen" />
+        <FullscreenButton className="lobby-fullscreen" first />
       </div>
       <TitleSign />
       <section className="lobby-join">

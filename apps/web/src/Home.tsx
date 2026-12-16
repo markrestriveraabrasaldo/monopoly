@@ -113,6 +113,13 @@ export function Home() {
       document.removeEventListener("keydown", unlock);
     };
   }, []);
+  const choosing = tour === "choose";
+  useEffect(() => {
+    if (!choosing) return;
+    const esc = (e: KeyboardEvent) => e.key === "Escape" && setTour(null);
+    document.addEventListener("keydown", esc);
+    return () => document.removeEventListener("keydown", esc);
+  }, [choosing]);
   const create = async () => {
     setBusy(true);
     setError(null);
@@ -163,11 +170,14 @@ export function Home() {
           )}
           {tour === "choose" ? (
             <div className="home-lang" role="group" aria-label="Tutorial language">
-              <button type="button" onClick={() => setTour("tl")}>
+              <button type="button" data-first autoFocus onClick={() => setTour("tl")}>
                 Taglish
               </button>
               <button type="button" onClick={() => setTour("en")}>
                 English
+              </button>
+              <button type="button" className="home-lang-cancel" onClick={() => setTour(null)}>
+                Cancel
               </button>
             </div>
           ) : (

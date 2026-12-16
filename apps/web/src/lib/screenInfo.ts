@@ -28,6 +28,9 @@ const DEVICES: [RegExp, string][] = [
   [/Linux/, "Linux"],
 ];
 
+/** A television, as far as its browser says. */
+export const isTv = (ua: string | undefined): boolean => /Tizen|Web0S|webOS|Android TV|GoogleTV|BRAVIA|\bAFT\w+|SMART-TV|SmartTV/i.test(ua ?? "");
+
 /** "Chrome 94 on Samsung TV (Tizen 6.0)", or what can be told of it. */
 export function browserName(ua: string | undefined): string {
   if (!ua) return NOT_AVAILABLE;

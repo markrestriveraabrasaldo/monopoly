@@ -34,6 +34,8 @@ describe("the remote on a page", () => {
     document.elementFromPoint = () => null;
   });
   afterEach(() => {
+    delete document.documentElement.dataset.remote;
+    vi.useRealTimers();
     vi.restoreAllMocks();
     Reflect.deleteProperty(document, "elementFromPoint");
   });
@@ -85,6 +87,36 @@ describe("the remote on a page", () => {
     press("right");
     fireEvent.pointerDown(document.body);
     expect(document.documentElement.dataset.remote).toBeUndefined();
+  });
+
+  it("stays when a TV sends OK as a click on the chosen button", () => {
+    render(<Page />);
+    press("right");
+    fireEvent.pointerDown(document.activeElement!);
+    expect(document.documentElement.dataset.remote).toBe("");
+  });
+
+  it("chooses the main button by itself on a TV, and nothing on a laptop", () => {
+    vi.useFakeTimers();
+    const { unmount } = render(<Page />);
+    act(() => void vi.advanceTimersByTime(3000));
+    expect(document.activeElement).toBe(document.body);
+    unmount();
+    vi.spyOn(navigator, "userAgent", "get").mockReturnValue("Mozilla/5.0 (Web0S; Linux/SmartTV) Chrome/108.0.0.0");
+    render(<Page />);
+    act(() => void vi.advanceTimersByTime(3000));
+    expect(chosen()).toBe("Main");
+  });
+
+  it("gives the button back after full screen took the choice away", () => {
+    vi.useFakeTimers();
+    render(<Page />);
+    press("right");
+    press("right");
+    (document.activeElement as HTMLElement).blur();
+    fireEvent(document, new Event("fullscreenchange"));
+    act(() => void vi.advanceTimersByTime(3000));
+    expect(chosen()).toBe("Three");
   });
 
   it("a question keeps the arrows inside it", () => {

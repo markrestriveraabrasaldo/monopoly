@@ -92,6 +92,18 @@ describe("watch how to play", () => {
     expect(screen.getByRole("button", { name: "Start a new game" })).toBeTruthy();
   });
 
+  it("starts on the first language, and Cancel or Back returns without choosing", () => {
+    render(<Home />);
+    const open = () => fireEvent.click(screen.getByRole("button", { name: "Watch how to play" }));
+    open();
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "Taglish" }));
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(screen.queryByRole("button", { name: "Taglish" })).toBeNull();
+    open();
+    fireEvent.keyDown(document, { key: "Escape" });
+    expect(screen.getByRole("button", { name: "Watch how to play" })).toBeTruthy();
+  });
+
   it("moves between parts, and closes after the last one or with Escape", () => {
     const onClose = vi.fn();
     render(<HomeTour lang="en" onClose={onClose} />);

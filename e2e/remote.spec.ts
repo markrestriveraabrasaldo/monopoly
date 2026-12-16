@@ -186,3 +186,25 @@ test("the music player's buttons can be reached and pressed too", async ({ brows
   await choose(board, /^Pause/);
   await expect(card.getByRole("button", { name: "Play" })).toBeVisible();
 });
+
+test("on a TV a button is always chosen: on opening, through full screen, the languages and the QR page", async ({ browser }) => {
+  const userAgent = "Mozilla/5.0 (Web0S; Linux/SmartTV) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/108.0.5359.211 Safari/537.36";
+  const tv = await (await browser.newContext({ viewport: { width: 1920, height: 1080 }, userAgent })).newPage();
+  const on = (name: string) => expect.poll(() => chosen(tv)).toBe(name);
+  await tv.goto("/");
+  await on("Start a new game");
+  await choose(tv, /^Full screen/);
+  await on("Exit full screen");
+  await tv.keyboard.press("Enter");
+  await on("Full screen");
+  await choose(tv, /Watch how to play/);
+  await on("Taglish");
+  await tv.keyboard.press("ArrowDown");
+  await on("Cancel");
+  await tv.keyboard.press("Enter");
+  await on("Watch how to play");
+  await choose(tv, /Start a new game/);
+  await expect(tv.getByLabel("Join QR code")).toBeVisible();
+  // Not on the way back, so pressing OK twice does not leave the page.
+  await on("Full screen");
+});

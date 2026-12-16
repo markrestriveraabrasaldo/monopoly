@@ -1,4 +1,5 @@
 import { useEffect } from "react";
+import { isTv } from "./screenInfo";
 
 /** Lets a TV remote use the shared screens: arrows move between buttons, OK presses, Back closes what is open. */
 
@@ -10,7 +11,7 @@ const BACK = 461;
 const CONTROLS = "button:not(:disabled), a[href], select:not(:disabled), input:not(:disabled)";
 /** What Back closes. While one of the first two is open, the arrows stay inside it. */
 const DIALOGS = '[role="dialog"]';
-const CLOSABLE = `${DIALOGS}, .settings-pop, .tour-buttons`;
+const CLOSABLE = `${DIALOGS}, .settings-pop, .tour-buttons, .home-lang`;
 
 type Box = Pick<DOMRect, "left" | "right" | "top" | "bottom">;
 
@@ -71,40 +72,88 @@ export function move(dir: Direction, last: Box | null = null): HTMLElement | nul
   if (now) {
     const others = all.filter((el) => el !== now);
     next = others[nearest(now.getBoundingClientRect(), others.map((el) => el.getBoundingClientRect()), dir)];
-  } else next = (last && near(last, all)) ?? all.find((el) => el.classList.contains("primary")) ?? all[0];
+  } else next = (last && near(last, all)) ?? begin(all);
   next?.focus();
   return next ?? null;
 }
 
-/** One listener that does nothing until a button on the remote or keyboard is pressed. */
+/** Where to begin on a screen: the button marked `data-first`, then the main one, then the first. */
+const begin = (all: readonly HTMLElement[]): HTMLElement | undefined => all.find((el) => "first" in el.dataset) ?? all.find((el) => el.classList.contains("primary")) ?? all[0];
+
+/** How long after a change the choice is checked: pages load, questions open and the TV's browser redraws at their own pace. */
+const SETTLE_MS = [50, 300, 900, 2500];
+
+/**
+ * Nothing runs until a button on the remote or keyboard is pressed. Once one is, or on a TV from the start, there is
+ * always a chosen button: a TV's browser needs one to move into from its own address bar.
+ */
 export function useRemote(): void {
   useEffect(() => {
     const root = document.documentElement;
     let last: Box | null = null;
+    let chosen: HTMLElement | null = null;
+    let timers: ReturnType<typeof setTimeout>[] = [];
+    const choose = (el: HTMLElement) => {
+      chosen = el;
+      last = el.getBoundingClientRect();
+    };
+    const keep = () => {
+      if (root.dataset.remote === undefined) return;
+      const all = reachable();
+      const now = all.find((el) => el === document.activeElement);
+      if (now) return choose(now);
+      const next = all.find((el) => el === chosen) ?? all.find((el) => "first" in el.dataset) ?? (last && near(last, all)) ?? begin(all);
+      if (!next) return;
+      next.focus();
+      choose(next);
+    };
+    const settle = () => {
+      timers.forEach(clearTimeout);
+      timers = SETTLE_MS.map((ms) => setTimeout(keep, ms));
+    };
     const key = (e: KeyboardEvent) => {
       if (e.altKey || e.ctrlKey || e.metaKey) return;
       if (e.keyCode === BACK) {
         if (!document.querySelector(CLOSABLE)) return; // nothing open: the TV goes back as usual
         e.preventDefault();
         document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
-        return;
+        return settle();
       }
+      // OK or Back may change the screen under the chosen button.
+      if (e.key === "Enter" || e.key === "Escape") return settle();
       const dir = ARROWS[e.keyCode];
       if (!dir) return;
+      timers.forEach(clearTimeout);
       // The ring is for the remote; a mouse or a finger takes it away again.
       root.dataset.remote = "";
-      const chosen = move(dir, last);
-      if (!chosen) return;
+      const el = move(dir, last);
+      if (!el) return;
       e.preventDefault();
-      last = chosen.getBoundingClientRect();
+      choose(el);
     };
-    const pointer = () => delete root.dataset.remote;
+    const pointer = (e: Event) => {
+      // Some TVs send OK as a click on the chosen button.
+      if (root.dataset.remote !== undefined && chosen?.isConnected && chosen.contains(e.target as Node)) return settle();
+      delete root.dataset.remote;
+    };
+    // Full screen takes the keys away from the page on some TVs, and coming back from the address bar can too.
+    const back = () => {
+      if (root.dataset.remote === undefined) return;
+      window.focus();
+      settle();
+    };
     document.addEventListener("keydown", key);
     document.addEventListener("pointerdown", pointer);
+    document.addEventListener("fullscreenchange", back);
+    window.addEventListener("focus", settle);
+    if (isTv(navigator.userAgent)) root.dataset.remote = "";
+    back();
     return () => {
+      timers.forEach(clearTimeout);
       document.removeEventListener("keydown", key);
       document.removeEventListener("pointerdown", pointer);
-      pointer();
+      document.removeEventListener("fullscreenchange", back);
+      window.removeEventListener("focus", settle);
     };
   }, []);
 }
