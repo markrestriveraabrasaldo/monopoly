@@ -33,3 +33,23 @@ test("the player's buttons fit on a small phone", async ({ browser }) => {
     expect(fits).toBe(true);
   }
 });
+
+test("on a TV the arrows work again after a video took them, also when it is removed", async ({ browser }) => {
+  const tv = await browser.newContext({ userAgent: "Mozilla/5.0 (Linux; NetCast; U) AppleWebKit/537.36 Chrome/120.0.0.0 Safari/537.36 SmartTV/10.0 Colt/2.0" });
+  const page = await tv.newPage();
+  await page.goto("/");
+  const chosen = page.locator("[data-chosen]");
+  await expect(chosen).toHaveText("Start a new game");
+  await page.evaluate(() => {
+    const f = document.createElement("iframe");
+    f.srcdoc = "<button>video</button>";
+    f.style.cssText = "position:fixed;left:40%;bottom:0;width:200px;height:200px;z-index:99";
+    document.body.append(f);
+  });
+  await page.locator("iframe").click();
+  await expect(chosen).toBeFocused();
+  await page.evaluate(() => document.querySelector("iframe")!.remove());
+  await page.keyboard.press("ArrowRight");
+  await expect(chosen).toHaveText("Watch how to play");
+  await tv.close();
+});

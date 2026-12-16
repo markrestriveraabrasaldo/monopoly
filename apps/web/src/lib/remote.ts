@@ -80,6 +80,17 @@ export function move(dir: Direction, last: Box | null = null): HTMLElement | nul
 /** Where to begin on a screen: the button marked `data-first`, then the main one, then the first. */
 const begin = (all: readonly HTMLElement[]): HTMLElement | undefined => all.find((el) => "first" in el.dataset) ?? all.find((el) => el.classList.contains("primary")) ?? all[0];
 
+/**
+ * YouTube's video is a page of its own: while it has the keys, the board gets none. If it is removed then, an LG TV
+ * gives them to nobody until someone clicks, so the board takes them back first.
+ */
+export function leaveVideo(): void {
+  const at = document.activeElement;
+  if (at?.tagName !== "IFRAME") return;
+  (at as HTMLElement).blur();
+  window.focus();
+}
+
 /** How long after a change the choice is checked: pages load, questions open and the TV's browser redraws at their own pace. */
 const SETTLE_MS = [50, 300, 900, 2500];
 
@@ -154,14 +165,30 @@ export function useRemote(): void {
       window.focus();
       settle();
     };
+    // The video took the keys, after a click on it or by itself. A click on it has already counted.
+    const tv = isTv(navigator.userAgent);
+    let leaving: ReturnType<typeof setTimeout> | undefined;
+    const taken = () => {
+      if (!tv) return;
+      clearTimeout(leaving);
+      leaving = setTimeout(() => {
+        if (document.activeElement?.tagName !== "IFRAME") return;
+        leaveVideo();
+        root.dataset.remote = "";
+        settle();
+      }, SETTLE_MS[0]);
+    };
+    window.addEventListener("blur", taken);
     document.addEventListener("keydown", key);
     document.addEventListener("pointerdown", pointer);
     document.addEventListener("fullscreenchange", back);
     window.addEventListener("focus", settle);
-    if (isTv(navigator.userAgent)) root.dataset.remote = "";
+    if (tv) root.dataset.remote = "";
     back();
     return () => {
       timers.forEach(clearTimeout);
+      clearTimeout(leaving);
+      window.removeEventListener("blur", taken);
       document.removeEventListener("keydown", key);
       document.removeEventListener("pointerdown", pointer);
       document.removeEventListener("fullscreenchange", back);

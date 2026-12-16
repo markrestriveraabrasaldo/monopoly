@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { App } from "../src/App";
 import { LobbyBoard } from "../src/board/BoardApp";
 import { ConfirmProvider } from "../src/components/ConfirmDialog";
-import { nearest, useRemote } from "../src/lib/remote";
+import { leaveVideo, nearest, useRemote } from "../src/lib/remote";
 import { RematchInvite } from "../src/phone/Rematch";
 import { lobby, started } from "./fixtures";
 
@@ -135,6 +135,34 @@ describe("the remote on a page", () => {
     press("right");
     expect(main.dataset.chosen).toBeUndefined();
     expect((document.activeElement as HTMLElement).dataset.chosen).toBe("");
+  });
+
+  it("on a TV takes the keys back from YouTube's video, and before the video is removed", () => {
+    vi.useFakeTimers();
+    vi.spyOn(window, "focus").mockImplementation(() => {});
+    const agent = vi.spyOn(navigator, "userAgent", "get");
+    const video = document.body.appendChild(document.createElement("iframe"));
+    const take = () => {
+      video.focus();
+      fireEvent(window, new Event("blur"));
+      act(() => void vi.advanceTimersByTime(3000));
+    };
+    // On a laptop the keys stay with the video, so its own shortcuts work.
+    const laptop = render(<Page />);
+    take();
+    expect(document.activeElement).toBe(video);
+    const letGo = vi.spyOn(video, "blur");
+    leaveVideo();
+    expect(letGo).toHaveBeenCalled();
+    laptop.unmount();
+    agent.mockReturnValue("Mozilla/5.0 (Linux; NetCast; U) Chrome/120.0.0.0 Safari/537.36 SmartTV/10.0 Colt/2.0");
+    render(<Page />);
+    act(() => void vi.advanceTimersByTime(3000));
+    const main = document.activeElement as HTMLElement;
+    expect(main.tagName).toBe("BUTTON");
+    take();
+    expect(document.activeElement).toBe(main);
+    video.remove();
   });
 
   it("a question keeps the arrows inside it", () => {

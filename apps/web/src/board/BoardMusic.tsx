@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import type { MusicCommand, NowPlaying } from "@mte/engine";
+import { leaveVideo } from "../lib/remote";
 import { sharedMusic, type Music } from "../sound/music";
 import { DUCK_SHARE, isDucked, onDuck } from "../sound/duck";
 
@@ -240,6 +241,7 @@ function YouTubeCard({
       live = false;
       clearTimeout(wait);
       playerRef.current = null;
+      leaveVideo();
       player?.destroy();
     };
   }, [playlist, startWith, load]);
