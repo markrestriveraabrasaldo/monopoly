@@ -197,30 +197,39 @@ export function useRemote(): void {
   }, []);
 }
 
-/** Going into full screen takes the keys away for about three seconds on an LG TV; only a longer loss is worth a word. */
+/** Going into full screen takes the keys away for about three seconds on an LG TV; after this long they are lost. */
 const LOST_MS = 4000;
+/** After full screen ends an LG TV does not give them back at all, so that is worth saying sooner. */
+const LOST_AFTER_EXIT_MS = 1000;
 
 /**
  * On a TV: whether its browser keeps the remote for itself, as LG's does after an address is typed and after full
- * screen ends. No page can take it back (tried on a 2024 LG TV); one click with the pointer does.
+ * screen ends ("lost": no page can take it back, tried on a 2024 LG TV, but one click with the pointer does), or
+ * only for a moment, while the TV goes into full screen ("wait").
  */
-export function useKeysLost(): boolean {
-  const [lost, setLost] = useState(false);
+export function useKeysLost(): "wait" | "lost" | null {
+  const [state, setState] = useState<"wait" | "lost" | null>(null);
   useEffect(() => {
     if (!isTv(navigator.userAgent)) return;
     let timer: ReturnType<typeof setTimeout> | undefined;
-    const check = () => {
+    const check = (e?: Event) => {
       clearTimeout(timer);
-      if (document.hasFocus()) setLost(false);
-      else timer = setTimeout(() => setLost(!document.hasFocus()), LOST_MS);
+      if (document.hasFocus()) return setState(null);
+      const switched = e?.type === "fullscreenchange";
+      const entered = switched && !!document.fullscreenElement;
+      if (entered) setState("wait");
+      timer = setTimeout(() => setState(document.hasFocus() ? null : "lost"), switched && !entered ? LOST_AFTER_EXIT_MS : LOST_MS);
     };
-    const events = ["focus", "blur"] as const;
-    events.forEach((n) => window.addEventListener(n, check));
+    window.addEventListener("focus", check);
+    window.addEventListener("blur", check);
+    document.addEventListener("fullscreenchange", check);
     check();
     return () => {
       clearTimeout(timer);
-      events.forEach((n) => window.removeEventListener(n, check));
+      window.removeEventListener("focus", check);
+      window.removeEventListener("blur", check);
+      document.removeEventListener("fullscreenchange", check);
     };
   }, []);
-  return lost;
+  return state;
 }

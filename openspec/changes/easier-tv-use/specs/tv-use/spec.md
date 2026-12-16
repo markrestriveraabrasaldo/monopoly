@@ -17,6 +17,14 @@ On every board screen the arrow buttons SHALL be able to reach every button that
 - **WHEN** someone presses Full screen or Exit full screen with the remote
 - **THEN** the same button, now with its other name, is still chosen and keeps its ring during and after the change, even if the TV takes the keys from the page for a moment
 
+#### Scenario: The TV is busy going into full screen
+- **WHEN** full screen starts on a television and its browser holds the remote for a moment
+- **THEN** the screen says at once that the remote works again in about 3 seconds, until it does
+
+#### Scenario: The start page while moving
+- **WHEN** someone moves between the start page's buttons on a television
+- **THEN** the traffic at the bottom keeps driving, because the big picture is not drawn again
+
 #### Scenario: The video takes the remote
 - **WHEN** the YouTube video on a television gets the remote's buttons, by a click on it or by itself
 - **THEN** the board takes them back and the same button is chosen again
@@ -26,7 +34,7 @@ On every board screen the arrow buttons SHALL be able to reach every button that
 - **THEN** the arrows and OK keep working on the board without pointing at it first
 
 #### Scenario: The TV's browser keeps the remote
-- **WHEN** a board screen on a television has not been getting the remote's buttons for more than 4 seconds, such as after an address is typed or full screen ends
+- **WHEN** a board screen on a television has not been getting the remote's buttons for more than 4 seconds, such as after an address is typed, or for 1 second after full screen ends
 - **THEN** it says at the bottom of the screen, away from the address bar, to point at the game and press OK once, until the buttons arrive again
 
 #### Scenario: Choosing the tour's language

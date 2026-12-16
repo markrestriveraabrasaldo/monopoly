@@ -216,6 +216,38 @@ describe("the remote on a page", () => {
     expect(screen.queryByText(/Remote not working/)).toBeNull();
   });
 
+  it("on a TV says to wait a moment while it goes into full screen, and to point soon after it ends", () => {
+    vi.useFakeTimers();
+    vi.spyOn(window, "focus").mockImplementation(() => {});
+    vi.spyOn(navigator, "userAgent", "get").mockReturnValue("Mozilla/5.0 (Linux; NetCast; U) Chrome/120.0.0.0 Safari/537.36 SmartTV/10.0 Colt/2.0");
+    const has = vi.spyOn(document, "hasFocus").mockReturnValue(true);
+    let full: Element | null = document.documentElement;
+    Object.defineProperty(document, "fullscreenElement", { configurable: true, get: () => full });
+    location.hash = "";
+    render(<App />);
+    has.mockReturnValue(false);
+    fireEvent(window, new Event("blur"));
+    fireEvent(document, new Event("fullscreenchange"));
+    expect(screen.getByText(/One moment/)).toBeTruthy();
+    has.mockReturnValue(true);
+    fireEvent(window, new Event("focus"));
+    expect(screen.queryByText(/One moment/)).toBeNull();
+    // It does not come back by itself: the wait turns into what to do.
+    has.mockReturnValue(false);
+    fireEvent(document, new Event("fullscreenchange"));
+    act(() => void vi.advanceTimersByTime(4000));
+    expect(screen.queryByText(/One moment/)).toBeNull();
+    expect(screen.getByText(/Remote not working/)).toBeTruthy();
+    has.mockReturnValue(true);
+    fireEvent(window, new Event("focus"));
+    full = null;
+    has.mockReturnValue(false);
+    fireEvent(document, new Event("fullscreenchange"));
+    act(() => void vi.advanceTimersByTime(1000));
+    expect(screen.getByText(/Remote not working/)).toBeTruthy();
+    Reflect.deleteProperty(document, "fullscreenElement");
+  });
+
   it("phones do not listen to arrows", () => {
     location.hash = "#/play/room";
     render(<App />);

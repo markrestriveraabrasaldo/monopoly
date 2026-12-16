@@ -10,10 +10,11 @@ import { PhoneApp } from "./phone/PhoneApp";
 /** The shared screens can be used with a TV remote; phones are touched. */
 function Remote({ board = false }: { board?: boolean }) {
   useRemote();
-  if (!useKeysLost()) return null;
+  const keys = useKeysLost();
+  if (!keys) return null;
   return (
     <p className={board ? "banner remote-lost on-board" : "banner remote-lost"} role="status">
-      Remote not working? Point at the game and press OK once.
+      {keys === "wait" ? "One moment. The remote works again in about 3 seconds." : "Remote not working? Point at the game and press OK once."}
     </p>
   );
 }

@@ -37,6 +37,8 @@ button:active:not(:disabled):not([aria-disabled="true"]) { transform: translateY
 button:focus-visible { outline: 4px solid var(--yellow); outline-offset: 2px; }
 /* Moving with a TV remote: a ring that shows from across the room, on yellow buttons and pale panels too. */
 :root[data-remote] [data-chosen] { outline: max(5px, 0.36vw) solid var(--yellow); outline-offset: max(4px, 0.26vw); box-shadow: 0 0 0 max(4px, 0.26vw) var(--ink), 0 0 0 max(12px, 0.8vw) var(--ink); z-index: 3; }
+/* Layers of their own, so moving the ring does not redraw the big picture beside it and the traffic keeps driving on a TV. */
+:root[data-remote] :is(.home-preview, .home-menu button, .home-corner button) { will-change: transform; }
 :root[data-remote] .segmented { overflow: visible; }
 :root[data-remote] .segmented button:first-child { border-radius: 9px 0 0 9px; }
 :root[data-remote] .segmented button:last-child { border-radius: 0 9px 9px 0; }
