@@ -19,6 +19,8 @@ const BROWSERS: [RegExp, string][] = [
 const DEVICES: [RegExp, string][] = [
   [/Tizen ([\d.]+)/i, "Samsung TV (Tizen $1)"],
   [/Web0S|webOS/i, "LG TV (webOS)"],
+  // What the browser of a 2024 LG TV says, although it runs webOS.
+  [/NetCast/i, "LG TV"],
   [/Android TV|GoogleTV|BRAVIA/i, "Android TV"],
   [/\bAFT\w+/, "Fire TV"],
   [/Android ([\d.]+)/, "Android $1"],
@@ -29,7 +31,7 @@ const DEVICES: [RegExp, string][] = [
 ];
 
 /** A television, as far as its browser says. */
-export const isTv = (ua: string | undefined): boolean => /Tizen|Web0S|webOS|Android TV|GoogleTV|BRAVIA|\bAFT\w+|SMART-TV|SmartTV/i.test(ua ?? "");
+export const isTv = (ua: string | undefined): boolean => /Tizen|NetCast|Web0S|webOS|Android TV|GoogleTV|BRAVIA|\bAFT\w+|SMART-TV|SmartTV/i.test(ua ?? "");
 
 /** "Chrome 94 on Samsung TV (Tizen 6.0)", or what can be told of it. */
 export function browserName(ua: string | undefined): string {
