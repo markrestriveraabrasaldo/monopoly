@@ -143,11 +143,15 @@ The start page SHALL show its title, flags and street before the game's code has
 - **THEN** it loads itself again once, and never over and over
 
 ### Requirement: A light winner celebration
-The winner celebration SHALL keep its sign, parade, crown, puffs, fireworks, confetti, sun rays and standings, and SHALL be light enough for a TV's browser. Once the parade drives, nothing SHALL be added to or taken off the page for it, and the game behind it SHALL hold still.
+The winner celebration SHALL keep its sign, parade, crown, puffs, fireworks, confetti, sun rays and standings, and SHALL be light enough for a TV's browser. Once the parade drives, nothing SHALL be added to or taken off the page for it, its confetti and fireworks SHALL be drawn once and only moved, and the game behind it SHALL hold still.
 
 #### Scenario: Eight vehicles
 - **WHEN** a game with eight players ends
 - **THEN** the parade, puffs and glowing squares play without the board being worked out again
+
+#### Scenario: Nothing is drawn again
+- **WHEN** the celebration plays in full
+- **THEN** every movement is handed to the browser at the start, and each ends with the celebration
 
 #### Scenario: Still too slow
 - **WHEN** the screen cannot keep up even so

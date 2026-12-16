@@ -769,7 +769,11 @@ p.setting-hint { margin: 0.2rem 0 0.5rem; }
 .fiesta-dim { position: absolute; inset: 0; background: radial-gradient(ellipse at center, rgba(0, 0, 0, 0.15), rgba(0, 0, 0, 0.6)); }
 .fiesta-rays { position: absolute; left: 50%; top: 46%; width: calc(1500 * var(--u)); height: calc(1500 * var(--u)); margin: calc(-750 * var(--u)) 0 0 calc(-750 * var(--u)); }
 .fiesta-rays svg { display: block; width: 100%; height: 100%; }
-.celebration .confetti { position: absolute; inset: 0; width: 100%; height: 100%; }
+.celebration .confetti { position: absolute; inset: 0; }
+.confetti > * { position: absolute; left: 0; top: 0; will-change: transform; }
+.confetti svg { display: block; width: 100%; height: 100%; }
+.confetti-bunch { width: calc(280 * var(--u)); height: calc(280 * var(--u)); transform: translateY(-200%); }
+.firework { width: calc(600 * var(--u)); height: calc(600 * var(--u)); margin: calc(-300 * var(--u)); opacity: 0; }
 .fiesta-flags { position: absolute; left: -2%; width: 104%; height: calc(110 * var(--u)); }
 .fiesta-flags.first { top: 0; }
 .fiesta-flags.second { top: calc(36 * var(--u)); }
@@ -807,13 +811,19 @@ p.setting-hint { margin: 0.2rem 0 0.5rem; }
 .celebration-actions button { font-size: calc(30 * var(--u)); }
 .parade-car { left: 0; top: 0; width: 0; height: 0; will-change: transform; }
 .parade-car.winner { z-index: 2; }
-.parade-body { position: absolute; width: calc(150 * var(--u)); left: calc(-75 * var(--u)); top: calc(-62 * var(--u)); transition: transform 0.25s ease; }
+.parade-body { position: absolute; width: calc(150 * var(--u)); left: calc(-75 * var(--u)); top: calc(-62 * var(--u)); }
 .parade-car.winner .parade-body { width: calc(200 * var(--u)); left: calc(-100 * var(--u)); top: calc(-84 * var(--u)); }
 .parade-body svg { display: block; width: 100%; height: auto; filter: drop-shadow(0 calc(5 * var(--u)) 0 rgba(0, 0, 0, 0.35)); }
 .parade-crown { position: absolute; left: calc(-10 * var(--u)); top: calc(-98 * var(--u)); width: calc(56 * var(--u)); z-index: 2; animation: crown-bob 1.2s ease-in-out infinite alternate; }
 @keyframes crown-bob { to { transform: translateY(-6px) rotate(6deg); } }
-.parade-glow { z-index: -1; opacity: 0; will-change: opacity; border-radius: 6px; }
-.parade-puff { left: 0; top: 0; opacity: 0; will-change: transform, opacity; width: calc(26 * var(--u)); height: calc(26 * var(--u)); margin: calc(-13 * var(--u)); border-radius: 50%; background: #e9e1cc; border: calc(2 * var(--u)) solid rgba(27, 27, 27, 0.25); }
+.parade-glow { left: 0; top: 0; z-index: -1; opacity: 0; will-change: transform, opacity; border-radius: 6px; }
+/* Behind the vehicle, which is drawn facing left. */
+.parade-puffs { position: absolute; left: 100%; top: 52%; width: calc(52 * var(--u)); height: calc(34 * var(--u)); opacity: 0; transform-origin: 0 100%; }
+.parade-puffs i { position: absolute; width: calc(22 * var(--u)); height: calc(22 * var(--u)); left: 0; bottom: 0; box-sizing: border-box; border-radius: 50%; background: #e9e1cc; border: calc(2 * var(--u)) solid rgba(27, 27, 27, 0.25); }
+.parade-puffs i:nth-child(2) { left: calc(16 * var(--u)); bottom: calc(9 * var(--u)); }
+.parade-puffs i:nth-child(3) { left: calc(33 * var(--u)); bottom: calc(3 * var(--u)); width: calc(16 * var(--u)); height: calc(16 * var(--u)); }
+/* The screen turned out slow while the celebration plays: the extras go at once. */
+.trimmed .parade-puffs, .trimmed .confetti-bunch:nth-child(n + 9), .trimmed .firework:nth-child(n + 27) { display: none; }
 .parade-beep { position: absolute; left: calc(10 * var(--u)); top: calc(-120 * var(--u)); background: #fff; color: var(--ink); border: calc(4 * var(--u)) solid var(--ink); border-radius: calc(18 * var(--u)); padding: calc(2 * var(--u)) calc(14 * var(--u)); font-family: var(--sign); font-size: calc(28 * var(--u)); white-space: nowrap; opacity: 0; transform: scale(0.4); transform-origin: 0 100%; transition: opacity 0.12s, transform 0.18s cubic-bezier(.2, 1.8, .4, 1); z-index: 3; }
 .parade-beep.high { top: calc(-165 * var(--u)); }
 .parade-beep.on { opacity: 1; transform: scale(1); }
@@ -822,19 +832,19 @@ p.setting-hint { margin: 0.2rem 0 0.5rem; }
 .board-page:not(.motion-full) .celebration .parade { display: none; }
 /* The game behind it holds still, so the screen only has the celebration to draw. */
 .board-page.celebrating :is(.top-flags svg, .placard::before, .token, .turn-ring, .idle-puff) { animation: none !important; }
-.play-full .fiesta-dim { animation: words-in 800ms 2200ms both; }
-.play-full .fiesta-rays { animation: words-in 600ms 2400ms both, rays-spin 30s linear infinite; }
+.play-full .fiesta-dim { animation: words-in 800ms 2200ms backwards; }
+.play-full .fiesta-rays { animation: words-in 600ms 2400ms backwards, rays-spin 30s linear infinite; }
 @keyframes rays-spin { to { rotate: 360deg; } }
-.play-full .fiesta-flags { animation: flags-drop 1s 100ms cubic-bezier(.2, 1.4, .4, 1) both; }
+.play-full .fiesta-flags { animation: flags-drop 1s 100ms cubic-bezier(.2, 1.4, .4, 1) backwards; }
 .play-full .fiesta-flags.second { animation-delay: 350ms; }
 @keyframes flags-drop { from { transform: translateY(calc(-190 * var(--u))); } to { transform: none; } }
 .motion-full .fiesta-flags svg { animation: flags-sway 2.4s steps(18) infinite alternate; }
 @keyframes flags-sway { 0% { transform: rotate(-0.6deg); } 25% { transform: rotate(-0.444deg); } 50% { transform: rotate(0.0deg); } 75% { transform: rotate(0.444deg); } 100% { transform: rotate(0.6deg); } }
-.play-full .winner-sign { animation: sign-slam 700ms 2600ms cubic-bezier(.2, 1.6, .4, 1) both; }
+.play-full .winner-sign { animation: sign-slam 700ms 2600ms cubic-bezier(.2, 1.6, .4, 1) backwards, sign-breathe 1s 3400ms ease-in-out infinite alternate; }
 @keyframes sign-slam { from { transform: translate(-50%, -50%) scale(0) rotate(-8deg); } to { transform: translate(-50%, -50%) scale(1) rotate(-2deg); } }
-.play-full .winner-panalo { animation: panalo-pulse 1s 3400ms steps(8) infinite alternate; }
-@keyframes panalo-pulse { 0% { transform: scale(1.0); } 25% { transform: scale(1.0065); } 50% { transform: scale(1.025); } 75% { transform: scale(1.0435); } 100% { transform: scale(1.05); } }
-.play-full .winner-stand { animation: stand-up 700ms 10800ms cubic-bezier(.2, 1.3, .4, 1) both; }
+/* The whole sign breathes, not the word on it: a word growing inside a tilted sign is drawn again at every step. */
+@keyframes sign-breathe { to { scale: 1.03; } }
+.play-full .winner-stand { animation: stand-up 700ms 10800ms cubic-bezier(.2, 1.3, .4, 1) backwards; }
 @keyframes stand-up { from { transform: translate(-50%, 130%); } to { transform: translate(-50%, 0); } }
 
 /* While a player decides: a ring under their vehicle, an engine shake and a puff every 3 seconds, flags along the top. */
