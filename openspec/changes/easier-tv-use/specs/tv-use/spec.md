@@ -100,27 +100,12 @@ While a room is open, the board SHALL try to keep the screen on, with the browse
 - **WHEN** nobody does anything for 20 minutes
 - **THEN** the TV may rest again, until somebody does something
 
-### Requirement: A web page about the game
-A short address SHALL open a web page that says what the game is, how to start, what happens in a game, what is needed, how to win and what is stored. It SHALL have a Play now button that opens the game. Its text SHALL be readable without scripts, with a title, description and sharing picture. Every fact on it SHALL match the game. It SHALL NOT track visitors.
-
-#### Scenario: With a remote
-- **WHEN** the page opens on a TV and someone presses OK
-- **THEN** the game's start page opens, because Play now is already chosen
-
-#### Scenario: A search engine
-- **WHEN** a search engine reads the page
-- **THEN** it finds all the text, the description and the sitemap without running scripts
-
-#### Scenario: The game changes
-- **WHEN** a number or place in the game changes and the page still shows the old one
-- **THEN** a test fails
-
 ### Requirement: Opening the game again on a TV
-The game SHALL also be reachable from the short address of its web page. On a television the first of the start page's three cards SHALL say to save the page in the TV browser's menu, so nobody types the address again.
+A short address SHALL open the game's start page and nothing else. On a television the first of the start page's three cards SHALL say to save the page in the TV browser's menu, so nobody types the address again.
 
 #### Scenario: Short address
-- **WHEN** someone types the short address and presses Play now
-- **THEN** the start page opens
+- **WHEN** someone types the short address
+- **THEN** the start page opens, with Start a new game chosen on a television
 
 #### Scenario: On a TV
 - **WHEN** the start page opens on a television
@@ -132,7 +117,7 @@ The game SHALL also be reachable from the short address of its web page. On a te
 
 #### Scenario: Extra words in the address
 - **WHEN** someone adds a path or code to the short address
-- **THEN** only the web page opens
+- **THEN** only the start page opens
 
 ### Requirement: Light additions
 Remote control and keep-awake SHALL NOT make the board noticeably heavier to draw.

@@ -12,6 +12,7 @@ import { listNames, money } from "./lib/format";
 import { lastChampion, lastGame } from "./lib/lastGame";
 import { onResize } from "./lib/onResize";
 import { boardHash, go } from "./lib/routes";
+import { isTv } from "./lib/screenInfo";
 import { boardStore } from "./lib/storage";
 import { sceneFor } from "./tutorial/demo";
 import { startNewGame } from "./lib/newGame";
@@ -25,6 +26,8 @@ const STEPS = [
   { art: scanPhone, title: "Scan to join", text: "Your phone holds your cash, your places and your dice." },
   { art: crown, title: "Buy and trade", text: "Collect rent from your friends and become the richest tycoon." },
 ];
+/** On a TV the game is already open on the big screen, so its first card saves the typing next time. */
+const SAVE_STEP = { art: boardTv, title: "Save this page", text: "Bookmark it in the TV browser's menu, so you never type the address again." };
 /** The street along the bottom: these landmarks, with these vehicles driving past. */
 const STREET = ["tondo", "quiapo", "binondo", "intramuros", "ermita", "malate", "cubao", "rockwell", "ortigas", "bgc"];
 const TRAFFIC = ["jeepney", "tricycle", "kalesa", "bus", "taxi"];
@@ -189,7 +192,7 @@ export function Home() {
         </div>
         {error && <p className="error" role="alert">{error}</p>}
         <ol className="home-steps" aria-label="How to play">
-          {STEPS.map((s, i) => (
+          {(isTv(navigator.userAgent) ? [SAVE_STEP, ...STEPS.slice(1)] : STEPS).map((s, i) => (
             <li key={s.title}>
               <Drawn d={s.art} />
               <div>

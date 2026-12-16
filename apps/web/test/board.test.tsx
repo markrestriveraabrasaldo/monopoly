@@ -37,6 +37,18 @@ describe("board page and lobby (12.1)", () => {
     ]);
   });
 
+  it("tells people on a TV to save the page instead of opening it on a TV", () => {
+    const agent = vi.spyOn(navigator, "userAgent", "get").mockReturnValue("Mozilla/5.0 (Web0S; Linux/SmartTV) Chrome/108.0.0.0");
+    try {
+      render(<Home />);
+      const cards = within(screen.getByRole("list", { name: "How to play" })).getAllByRole("listitem");
+      expect(cards.map((li) => li.querySelector("b")!.textContent)).toEqual(["1. Save this page", "2. Scan to join", "3. Buy and trade"]);
+      expect(cards[0]!.textContent).toContain("never type the address again");
+    } finally {
+      agent.mockRestore();
+    }
+  });
+
   it("shows a join QR that encodes the join link and never the board secret", () => {
     const link = joinLink("https://game.test", "room123", "JOIN-SECRET");
     render(<LobbyBoard pub={lobby(2).pub()} link={link} />);

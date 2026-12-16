@@ -12,6 +12,7 @@
     "typecheck": "pnpm -r typecheck",
     "e2e": "playwright test --trace off",
     "deploy:preview": "pnpm build && pnpm --filter @mte/server deploy:preview",
+    "deploy:short": "pnpm --filter @mte/server exec wrangler deploy --config ../short/wrangler.jsonc",
     "deploy:live": "pnpm build && pnpm --filter @mte/server deploy:live"
   },
   "devDependencies": {

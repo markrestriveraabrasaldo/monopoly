@@ -15,11 +15,10 @@
 - [ ] 3.1 Moving with arrows, OK and Back; tests on every board screen, inside dialogs and past the playlist
 - [ ] 3.2 Motion as three buttons and the ring; tests
 
-## 4. Keep awake, web page and easy opening
+## 4. Keep awake and easy opening
 
 - [ ] 4.1 Screen lock and the silent video; tests for refused, never answered, YouTube playing and 20 quiet minutes. The host's link plays first, music goes on after a tip, and the phone's player buttons fit; tests
-- [ ] 4.2 The web page with its search and sharing details, sitemap and Play now; tests for its facts against the game's content. The owner approves the sample first
-- [ ] 4.3 The short address and the card about saving the page; tests. Putting either online waits for the owner's go-ahead
+- [ ] 4.2 The short address and the card about saving the page; tests. Pointing it at the live site waits for the owner's go-ahead
 
 ## 5. Wrap-up
 

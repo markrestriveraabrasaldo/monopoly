@@ -17,6 +17,7 @@ Shared rules for every AI coding agent (Claude Code, Codex, Cursor, Copilot and 
   - `e2e`: `pnpm e2e` (starts the app itself)
   - `deploy (preview)`: `pnpm deploy:preview` (needs a Cloudflare login or `CLOUDFLARE_API_TOKEN`; URL `manila-tycoon-exposed-preview.<subdomain>.workers.dev`)
   - `deploy (live)`: `pnpm deploy:live` (same, without `-preview` in the URL). Only with the owner's go-ahead.
+  - `deploy (short address)`: `pnpm deploy:short` (`mte.<subdomain>.workers.dev`, which only forwards to the site named in `apps/short/public/_redirects`)
   - After changing `apps/server/wrangler.jsonc`, run `pnpm --filter @mte/server types`.
 
 ## How we work: one change, one folder (OpenSpec)
