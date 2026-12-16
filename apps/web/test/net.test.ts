@@ -2,7 +2,7 @@ import { place } from "./fixtures";
 import { PROTOCOL_VERSION } from "@mte/engine";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, renderHook } from "@testing-library/react";
-import { RoomConnection, type SocketFactory } from "../src/lib/net";
+import { RoomConnection, WAKE_WAIT_MS, type SocketFactory } from "../src/lib/net";
 import { useRoom } from "../src/lib/useRoom";
 
 class FakeSocket {
@@ -132,6 +132,30 @@ describe("connection layer (11.1)", () => {
     await vi.advanceTimersByTimeAsync(1_000);
     expect(FakeSocket.all.length).toBe(2);
     conn.close();
+  });
+
+  it("asks at once when the page is looked at again, and replaces a connection that died while it was hidden", async () => {
+    const c = new RoomConnection("r", { seat: "x" }, factory, "ws://t");
+    const n = FakeSocket.all.length;
+    const ws = FakeSocket.all.at(-1)!;
+    ws.open();
+    ws.receive({ t: "welcome", role: "seat", seat: "s1", roomId: "r" });
+    await vi.advanceTimersByTimeAsync(10);
+    document.dispatchEvent(new Event("visibilitychange"));
+    expect(ws.sent.at(-1)).toEqual({ t: "ping" });
+    ws.receive({ t: "pong" });
+    await vi.advanceTimersByTimeAsync(WAKE_WAIT_MS + 1000);
+    expect(FakeSocket.all.length).toBe(n);
+    document.dispatchEvent(new Event("visibilitychange"));
+    await vi.advanceTimersByTimeAsync(WAKE_WAIT_MS + 1000);
+    expect(FakeSocket.all.length).toBe(n + 1);
+    // Waiting for its next try: coming back does not wait for it.
+    FakeSocket.all.at(-1)!.drop();
+    document.dispatchEvent(new Event("visibilitychange"));
+    expect(FakeSocket.all.length).toBe(n + 2);
+    c.close();
+    document.dispatchEvent(new Event("visibilitychange"));
+    expect(FakeSocket.all.length).toBe(n + 2);
   });
 
   it("gives up on a connection that never opens and tries again", async () => {

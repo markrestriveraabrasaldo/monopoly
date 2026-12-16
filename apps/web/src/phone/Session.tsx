@@ -2,7 +2,8 @@ import { HelpButton, HelpTopics } from "../help/HelpTopics";
 import { HostMusic, type HostMusicProps } from "./HostMusic";
 import { useState } from "react";
 import { KICK_AFTER_AUTO_TURNS, type MotionLevel, type TutorialLang } from "@mte/engine";
-import { SettingRow, Toggle } from "../components/Toggle";
+import { SettingRow } from "../components/SettingRow";
+import { fromLevel, shownLevel, Volume } from "../components/Volume";
 import { useConfirm } from "../components/ConfirmDialog";
 import { Qr } from "../components/Qr";
 import { moveLink } from "../lib/routes";
@@ -21,7 +22,9 @@ export interface SessionProps extends PhoneProps {
   origin?: string;
   /** The room's sound setting, which the host may change. It only affects the board's speakers. */
   sound?: boolean | null;
-  setSound?: (on: boolean) => void;
+  /** Its level, 1 to 10. */
+  soundLevel?: number;
+  setSound?: (s: { on: boolean; level?: number }) => void;
   /** The board's music and the host's playlist. */
   music?: HostMusicProps;
   /** How much the board animates, which the host may change. */
@@ -44,7 +47,7 @@ const MOTION_CHOICES: { level: MotionLevel; label: string }[] = [
 export const NEWGAME_BODY =
   "Everyone's phone will say the host started a new game. The board shows a new QR code, and everyone joins again from it. This game can't be continued.";
 
-export function Session({ pub, priv, act, roomId, transfer, requestTransfer, origin = location.origin, sound = null, setSound, music, motion = null, setMotion, goTo, hostLang = null, rematch }: SessionProps) {
+export function Session({ pub, priv, act, roomId, transfer, requestTransfer, origin = location.origin, sound = null, soundLevel, setSound, music, motion = null, setMotion, goTo, hostLang = null, rematch }: SessionProps) {
   const confirm = useConfirm();
   const { run, busy, error } = useAction(act);
   const isHost = pub.host === priv.seat;
@@ -124,8 +127,8 @@ export function Session({ pub, priv, act, roomId, transfer, requestTransfer, ori
               <Icon name="tv" /> Board screen
             </h3>
             {setSound && sound !== null && (
-              <SettingRow title="Sound effects" hint="Dice, steps and coins on the board's speakers.">
-                <Toggle on={sound} label="Board sound" onChange={setSound} />
+              <SettingRow title="Game sounds" hint="Dice, coins and the voice on the board." wide>
+                <Volume label="Game sounds volume" level={shownLevel({ on: sound, level: soundLevel })} onChange={(n) => setSound(fromLevel(n))} />
               </SettingRow>
             )}
             {setMotion && (

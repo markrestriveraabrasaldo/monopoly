@@ -1,4 +1,5 @@
 import { sharedAudio, type AudioLike } from "./audio";
+import { loudness } from "./volume";
 import { DUCK_SHARE, isDucked, onDuck } from "./duck";
 
 /**
@@ -112,7 +113,16 @@ export class Music {
   private offDuck = onDuck((on) => this.duck(on));
 
   private level(): number {
-    return this.ducked ? MUSIC_LEVEL * DUCK_SHARE : MUSIC_LEVEL;
+    return MUSIC_LEVEL * this.share * (this.ducked ? DUCK_SHARE : 1);
+  }
+
+  private share = 1;
+  /** The room's music level, 1 to 10. */
+  setLevel(level: number): void {
+    if (this.share === loudness(level)) return;
+    this.share = loudness(level);
+    const a = this.wanted ? this.audio() : null;
+    if (a && this.bus) this.fade(a, this.level(), 0.2);
   }
 
   /** Quieter while the narrator speaks; back to normal after. Does nothing while the music is off. */

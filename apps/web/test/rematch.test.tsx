@@ -1,7 +1,8 @@
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import type { InvitedPlayer } from "@mte/engine";
-import { describe, expect, it, vi } from "vitest";
-import { BoardControls, LobbyBoard } from "../src/board/BoardApp";
+import type { Ack } from "../src/lib/net";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { ASK_WAIT_MS, BoardControls, LobbyBoard } from "../src/board/BoardApp";
 import { ConfirmProvider } from "../src/components/ConfirmDialog";
 import { Lobby } from "../src/phone/Lobby";
 import { ResultScreen } from "../src/phone/Moments";
@@ -236,42 +237,93 @@ describe("changing a name or ride in the rematch's lobby", () => {
 });
 
 describe("New game with same players in the TV's settings", () => {
-  const settings = (connected: boolean) => {
-    const ask = vi.fn();
-    render(<BoardControls sound onSound={vi.fn()} level="full" onLevel={vi.fn()} soundBlocked={false} onUnlock={vi.fn()} onNewGame={vi.fn()} host={{ nickname: "Ana", connected }} onSamePlayers={ask} />);
+  const ask = vi.fn();
+  const settings = (connected: boolean, waiting = false) => <BoardControls sound={5} onSound={vi.fn()} level="full" onLevel={vi.fn()} soundBlocked={false} onUnlock={vi.fn()} onNewGame={vi.fn()} host={{ nickname: "Ana", connected }} onSamePlayers={ask} samePlayersAsked={waiting} />;
+  const open = (connected: boolean, waiting = false) => {
+    ask.mockClear();
+    const r = render(settings(connected, waiting));
     fireEvent.click(screen.getByRole("button", { name: "Settings" }));
-    return { ask, button: screen.getByRole("button", { name: "New game with same players" }) as HTMLButtonElement };
+    return r;
   };
 
-  it("sends the question to the host and says so", () => {
-    const { ask, button } = settings(true);
-    fireEvent.click(button);
+  it("sends the question to the host, says so until it is answered, and then says no", () => {
+    const { rerender } = open(true);
+    expect(screen.queryByRole("status")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "New game with same players" }));
     expect(ask).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole("status").textContent).toBe("Asking Ana…");
+    rerender(settings(true, true));
     expect(screen.getByRole("status").textContent).toBe("Ana, answer on your phone. This game goes on until you say yes.");
     expect(screen.getByRole("button", { name: "New game with a new QR code" })).toBeTruthy();
+    rerender(settings(true));
+    expect(screen.getByRole("status").textContent).toBe("Ana wants to keep playing.");
   });
 
-  it("says why it can't when the host's phone is offline", () => {
-    const { button } = settings(false);
-    expect(button.disabled).toBe(true);
-    expect(screen.getByText(/Ana is the host and their phone is offline/)).toBeTruthy();
+  it("says when the room does not answer, and asks again", () => {
+    vi.useFakeTimers();
+    try {
+      const { rerender } = open(true);
+      const button = screen.getByRole("button", { name: "New game with same players" });
+      fireEvent.click(button);
+      act(() => void vi.advanceTimersByTime(ASK_WAIT_MS));
+      expect(screen.getByRole("status").textContent).toBe("The question didn't reach Ana. Wait a moment and press again.");
+      fireEvent.click(button);
+      expect(ask).toHaveBeenCalledTimes(2);
+      expect(screen.getByRole("status").textContent).toBe("Asking Ana…");
+      rerender(settings(true, true));
+      act(() => void vi.advanceTimersByTime(ASK_WAIT_MS));
+      expect(screen.getByRole("status").textContent).toContain("answer on your phone");
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
-  it("opens the question on the host's phone, and only a yes starts it", async () => {
-    const rematch = vi.fn(async () => ({ ok: true }));
-    const view = (asked: number) => (
+  it("can ask while the host's phone is away, and still says it waits when Settings is opened again", () => {
+    open(false, true);
+    expect((screen.getByRole("button", { name: "New game with same players" }) as HTMLButtonElement).disabled).toBe(false);
+    expect(screen.getByRole("status").textContent).toContain("Ana's phone is away. The question is waiting there");
+  });
+
+  describe("on the host's phone", () => {
+    const rematch = vi.fn(async (): Promise<Ack> => ({ ok: true }));
+    const keepPlaying = vi.fn();
+    const view = (waiting: boolean, n: number) => (
       <ConfirmProvider>
-        <TvAsk asked={asked} pub={started(3).pub()} seat="s1" rematch={rematch} />
+        <TvAsk ask={{ waiting, n }} pub={started(3).pub()} seat="s1" rematch={rematch} keepPlaying={keepPlaying} />
       </ConfirmProvider>
     );
-    const { rerender } = render(view(0));
-    expect(screen.queryByRole("dialog")).toBeNull();
-    rerender(view(1));
-    expect(screen.getByRole("dialog").textContent).toContain("Someone asked for this on the TV.");
-    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Keep playing" })));
-    expect(rematch).not.toHaveBeenCalled();
-    rerender(view(2));
-    await act(async () => fireEvent.click(screen.getByRole("button", { name: "End and play again" })));
-    expect(rematch).toHaveBeenCalledWith(true);
+    beforeEach(() => {
+      rematch.mockClear();
+      keepPlaying.mockClear();
+      document.title = "Game";
+    });
+
+    it("stays until it is answered, names itself in the tab, and a no is sent to the room", () => {
+      const { rerender } = render(view(true, 1));
+      expect(screen.getByRole("dialog").textContent).toContain("Someone asked for this on the TV.");
+      expect(document.title).toContain("Answer the TV");
+      fireEvent.keyDown(document, { key: "Escape" });
+      expect(screen.getByRole("dialog")).toBeTruthy();
+      fireEvent.click(screen.getByRole("button", { name: "Keep playing" }));
+      expect(keepPlaying).toHaveBeenCalledTimes(1);
+      expect(rematch).not.toHaveBeenCalled();
+      expect(screen.queryByRole("dialog")).toBeNull();
+      expect(document.title).toBe("Game");
+      // The no got lost with the connection: the room still waits, so the question is back.
+      rerender(view(true, 2));
+      expect(screen.getByRole("dialog")).toBeTruthy();
+      rerender(view(false, 3));
+      expect(screen.queryByRole("dialog")).toBeNull();
+    });
+
+    it("a yes calls everyone, and a failure keeps the question with the reason", async () => {
+      rematch.mockResolvedValueOnce({ ok: false, reason: "try_again" });
+      render(view(true, 1));
+      await act(async () => fireEvent.click(screen.getByRole("button", { name: "End and play again" })));
+      expect(rematch).toHaveBeenCalledWith(true);
+      expect(screen.getByRole("alert").textContent).toContain("This game carries on.");
+      await act(async () => fireEvent.click(screen.getByRole("button", { name: "End and play again" })));
+      expect((screen.getByRole("button", { name: "Calling everyone…" }) as HTMLButtonElement).disabled).toBe(true);
+    });
   });
 });

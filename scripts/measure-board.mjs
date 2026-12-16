@@ -93,7 +93,7 @@ async function measure(players) {
   await hook("dice", { faces: [5, 6] });
   await during("roll and walk", 4500, () => roll(phones[a]));
   await endTurn(phones[a]);
-  await hook("setup", { owners: { 7: a, 8: a, 10: a, 17: c, 3: c, 6: a }, levels: { 7: 3, 8: 3, 10: 3 } });
+  await hook("setup", { owners: { 4: a, 7: a, 22: c, 1: c, 6: a }, levels: { 4: 3, 7: 3 } });
   await hook("dice", { faces: [3, 4] });
   await during("roll and rent", 5500, () => roll(phones[b]));
   await endTurn(phones[b]);
@@ -104,7 +104,7 @@ async function measure(players) {
   await phones[c].getByLabel("Cash you give").fill("500");
   await phones[c].getByRole("button", { name: "Send offer" }).click();
   await tab(phones[a], /Trade/);
-  await phones[a].getByLabel("Incoming offer").getByRole("button", { name: "Accept" }).click();
+  await phones[a].getByRole("group", { name: `Offer from ${c}` }).getByRole("button", { name: "Accept" }).click();
   await during("trade", 5000, () => phones[a].getByRole("dialog").getByRole("button", { name: "Accept" }).click());
   await hook("setup", { cash: { [c]: 50 } });
   await hook("dice", { faces: [3, 4] });

@@ -2,23 +2,29 @@ import { manilaContent as C, type PublicView } from "@mte/engine";
 import type { CSSProperties } from "react";
 import { TokenArt } from "../art";
 import { ReleaseLogo } from "../components/ReleaseCard";
-import { decidingLine, money, releaseCardText, setColor, tokenOf } from "../lib/format";
+import { decidingLine, doingShort, money, nameOf, releaseCardText, setColor, tokenOf } from "../lib/format";
 
 const KIND_CHIP: Record<string, string> = { transit: "#14378a", utility: "#16a085" };
+
+/** A longer line would be too small to read across a room, so it becomes a few words. The centre of the board says it in full. */
+const LONG = 39;
 
 /**
  * One placard per player: a stripe and token in their colour, their name, a chip for each sign
  * they own, the count, and their status. While the game is in progress a placard never shows cash;
  * final cash and net worth appear only once it has ended.
  */
-export function PlayerList({ pub, latest = pub }: { pub: PublicView; latest?: PublicView }) {
+export function PlayerList({ pub, latest = pub, moving = false }: { pub: PublicView; latest?: PublicView; moving?: boolean }) {
   const inOrder = pub.order.length ? pub.order.map((id) => pub.players.find((p) => p.id === id)!).filter(Boolean) : pub.players;
   // Players who went out move to the bottom, the most recent first.
   const ordered = [...inOrder.filter((p) => p.inGame), ...inOrder.filter((p) => !p.inGame).sort((a, b) => (b.outOrder ?? 0) - (a.outOrder ?? 0))];
-  // What the current player is deciding comes from the latest state, so it never lags behind the dice.
-  const deciding = latest.paused ? null : decidingLine(latest);
+  // What the current player is deciding comes from the state the board talks about, which waits for the token.
+  // The player it calls about to roll is already rolling then.
+  const deciding = latest.paused ? null : moving && latest.turn?.rollOwed ? `${nameOf(latest)(latest.turn.player)} is on the move` : decidingLine(latest);
+  const brief = moving && latest.turn?.rollOwed ? "On the move" : doingShort(latest);
   const results = pub.phase === "ended" ? pub.results : null;
   const dense = ordered.length > 4;
+  const doing = brief && (dense || (deciding ?? "").length > LONG) ? brief : deciding;
   return (
     <ul className={`player-list placards n${ordered.length}${dense ? " dense" : ""}`} aria-label="Players">
       {ordered.map((p, i) => {
@@ -95,7 +101,11 @@ export function PlayerList({ pub, latest = pub }: { pub: PublicView; latest?: Pu
                   {release}
                 </div>
               )}
-              {deciding && p.inGame && latest.turn?.player === p.id && <span className="deciding">{deciding}</span>}
+              {deciding && p.inGame && latest.turn?.player === p.id && (
+                <span className="deciding" style={{ "--len": (doing ?? "").length } as CSSProperties}>
+                  {doing}
+                </span>
+              )}
               {result && (
                 <span className="final">
                   Cash {money(result.cash)} · Worth {money(result.netWorth)}

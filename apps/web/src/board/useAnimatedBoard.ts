@@ -36,6 +36,8 @@ export interface AnimatedBoard {
   unlockSound: () => void;
   /** A jeepney horn, for a ping. */
   honk: () => void;
+  /** Calls a function once no motion is playing. */
+  whenIdle: (fn: () => void) => void;
 }
 
 /** Feeds each state from the server through the animator, and plays sound for the steps that run. */
@@ -136,12 +138,16 @@ export function useAnimatedBoard(snap: RoomSnapshot | null, soundOn: boolean | n
     void sfx.unlock().then(() => setSoundBlocked(sfx.blocked));
   }, [sfx]);
 
-  // Any tap on the board lets the browser start sound.
+  // Any tap or remote button on the board lets the browser start sound.
   useEffect(() => {
     if (!soundBlocked) return;
     const on = () => unlockSound();
     document.addEventListener("pointerdown", on, { once: true });
-    return () => document.removeEventListener("pointerdown", on);
+    document.addEventListener("keydown", on, { once: true });
+    return () => {
+      document.removeEventListener("pointerdown", on);
+      document.removeEventListener("keydown", on);
+    };
   }, [soundBlocked, unlockSound]);
 
   const smoothness = useCallback(() => stageRef.current?.monitor?.latest ?? null, []);
@@ -150,5 +156,7 @@ export function useAnimatedBoard(snap: RoomSnapshot | null, soundOn: boolean | n
 
   const honk = useCallback(() => void sfx.play("turn"), [sfx]);
 
-  return { rootRef, shown, level, setLevel, trimmed, reason, smoothness, busy, ignoreFrames, slowNotice, soundBlocked, unlockSound, honk };
+  const whenIdle = useCallback((fn: () => void) => animatorRef.current!.whenIdle(fn), []);
+
+  return { whenIdle, rootRef, shown, level, setLevel, trimmed, reason, smoothness, busy, ignoreFrames, slowNotice, soundBlocked, unlockSound, honk };
 }

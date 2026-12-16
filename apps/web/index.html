@@ -4,6 +4,33 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="referrer" content="no-referrer" />
+    <meta name="theme-color" content="#1f6f63" />
+    <link rel="preload" as="font" type="font/woff2" crossorigin href="/node_modules/@fontsource/bowlby-one/files/bowlby-one-latin-400-normal.woff2" />
+    <link rel="preload" as="font" type="font/woff2" crossorigin href="/node_modules/@fontsource/kaushan-script/files/kaushan-script-latin-400-normal.woff2" />
+    <link rel="preload" as="font" type="font/woff2" crossorigin href="/node_modules/@fontsource/nunito/files/nunito-latin-700-normal.woff2" />
+    <style>html { background: #1f6f63; } .in-game .first-picture { display: none; }</style>
+    <script>
+      // A phone that joins and a board that reopens go straight to their own screen, not past the start page.
+      if (location.hash.length > 2) document.documentElement.className = "in-game";
+      // While a new version is going out, a screen can be given a wrong file and would keep it. Fetch it afresh and start again, once.
+      addEventListener(
+        "error",
+        (e) => {
+          const url = e.target && (e.target.src || e.target.href);
+          if (!url || !url.startsWith(location.origin + "/assets/")) return;
+          try {
+            if (Date.now() - (Number(sessionStorage.getItem("mte:part-reload")) || 0) < 30000) return;
+            sessionStorage.setItem("mte:part-reload", String(Date.now()));
+          } catch {
+            return;
+          }
+          fetch(url, { cache: "reload" })
+            .catch(() => {})
+            .then(() => location.reload());
+        },
+        true,
+      );
+    </script>
     <title>Manila Tycoon Exposed</title>
   </head>
   <body>

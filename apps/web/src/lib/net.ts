@@ -23,6 +23,9 @@ export type ConnectionStatus = "connecting" | "open" | "reconnecting" | "unreach
 /** How often an open connection is checked, and how long silence means it is dead. */
 export const HEARTBEAT_MS = 15_000;
 export const DEAD_AFTER_MS = 40_000;
+/** How long a connection may take to answer once the page is looked at again. */
+export const WAKE_WAIT_MS = 2_500;
+const WAKE_EVENTS = ["pageshow", "online"] as const;
 export const UNREACHABLE_AFTER_FAILURES = 3;
 /** A connection that is not welcomed by the server in this time is abandoned and retried. */
 export const CONNECT_TIMEOUT_MS = 8_000;
@@ -82,7 +85,35 @@ export class RoomConnection {
     private url: string = defaultUrl(roomId),
   ) {
     this.connect();
+    for (const e of WAKE_EVENTS) globalThis.addEventListener?.(e, this.wake);
+    globalThis.document?.addEventListener("visibilitychange", this.wake);
   }
+
+  /**
+   * Someone is looking at the page again, or the network is back. A phone stops a hidden page, and its connection can
+   * be gone without a word, so ask at once instead of finding out many seconds later.
+   */
+  private wake = (): void => {
+    if (this.stopped || globalThis.document?.visibilityState === "hidden") return;
+    this.retry = 0;
+    const ws = this.ws;
+    if (!ws) {
+      if (this.timer) clearTimeout(this.timer);
+      this.connect();
+    } else if (this.authenticated) {
+      const asked = Date.now();
+      this.send({ t: "ping" });
+      setTimeout(() => {
+        if (this.ws !== ws || this.lastHeard >= asked) return;
+        this.dropped(ws);
+        try {
+          ws.close();
+        } catch {
+          // already closed
+        }
+      }, WAKE_WAIT_MS);
+    }
+  };
 
   /** Changes the credentials used on the next (re)connect, e.g. after taking a seat. */
   setHello(hello: Hello): void {
@@ -127,6 +158,8 @@ export class RoomConnection {
 
   close(): void {
     this.stopped = true;
+    for (const e of WAKE_EVENTS) globalThis.removeEventListener?.(e, this.wake);
+    globalThis.document?.removeEventListener("visibilitychange", this.wake);
     if (this.timer) clearTimeout(this.timer);
     this.stopHeartbeat();
     this.ws?.close(1000, "bye");

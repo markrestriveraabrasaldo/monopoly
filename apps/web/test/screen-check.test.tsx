@@ -12,6 +12,7 @@ const board = (over: Partial<AnimatedBoard> = {}): AnimatedBoard => ({
   setLevel: vi.fn(),
   trimmed: false,
   honk: vi.fn(),
+  whenIdle: (fn) => fn(),
   reason: { why: "start" },
   smoothness: () => null,
   busy: () => false,
@@ -78,6 +79,7 @@ describe("Screen check panel (screen-check)", () => {
     expect(browserName("Mozilla/5.0 (SMART-TV; LINUX; Tizen 6.0) AppleWebKit/537.36 (KHTML, like Gecko) 76.0.3809.146/6.0 TV Safari/537.36 Chrome/76.0")).toBe("Chrome 76 on Samsung TV (Tizen 6.0)");
     expect(browserName("Mozilla/5.0 (SMART-TV; Linux; Tizen 5.0) AppleWebKit/537.36 (KHTML, like Gecko) SamsungBrowser/2.2 Chrome/63.0.3239.84 TV Safari/537.36")).toBe("Samsung Internet 2, built on Chrome 63 on Samsung TV (Tizen 5.0)");
     expect(browserName("Mozilla/5.0 (Web0S; Linux/SmartTV) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/87.0.4280.88 Safari/537.36")).toBe("Chrome 87 on LG TV (webOS)");
+    expect(browserName("Mozilla/5.0 (Linux; NetCast; U) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36 SmartTV/10.0 Colt/2.0")).toBe("Chrome 120 on LG TV");
     expect(browserName("something else")).toBe("Unknown browser");
     vi.stubGlobal("CSS", { supports: (a: string) => a !== "translate" });
     expect(missingFeatures()).toContain("separate move and turn steps");
@@ -85,7 +87,7 @@ describe("Screen check panel (screen-check)", () => {
 
   it("is in the board's Settings", () => {
     const open = vi.fn();
-    render(<BoardControls sound onSound={vi.fn()} level="full" onLevel={vi.fn()} soundBlocked={false} onUnlock={vi.fn()} onScreenCheck={open} />);
+    render(<BoardControls sound={5} onSound={vi.fn()} level="full" onLevel={vi.fn()} soundBlocked={false} onUnlock={vi.fn()} onScreenCheck={open} />);
     fireEvent.click(screen.getByRole("button", { name: "Settings" }));
     fireEvent.click(screen.getByRole("button", { name: "Screen check" }));
     expect(open).toHaveBeenCalled();

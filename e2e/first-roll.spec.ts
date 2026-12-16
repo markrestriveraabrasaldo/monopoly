@@ -34,7 +34,7 @@ test("players roll for the first turn on their phones; a tie rolls again; highes
   await expect(ben.getByText("It's your turn.")).toBeVisible();
   await expect(ben.getByText("You rolled 7, tied and re-rolled 12, the highest, so you go first.")).toBeVisible();
   await expect(who).toContainText("Everyone rolled. Highest goes first.");
-  await expect(board.getByLabel("Game history")).toContainText("Ana and Ben tied and roll again");
+  await expect(board.getByLabel("Game history")).toContainText("Ana tied and rolls againBen tied and rolls again");
 });
 
 test("nothing rolls on its own: after a wait the host chooses to roll for a player, and can start a new game from the phone", async ({ browser }) => {

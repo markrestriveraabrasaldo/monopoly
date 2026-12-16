@@ -117,8 +117,27 @@ test("the host calls a rematch in the middle of a game", async ({ browser }) => 
   // The TV's settings ask the host, whose phone can be on any tab.
   await tab(ana, /Hand/).click();
   await board.getByRole("button", { name: "Settings" }).click();
-  await board.getByRole("button", { name: "New game with same players" }).click();
+  const same = board.getByRole("button", { name: "New game with same players" });
+  const panel = board.getByRole("group", { name: "Board settings" });
+  const before = { same: (await same.boundingBox())!, panel: (await panel.boundingBox())! };
+  await same.click();
   await expect(board.getByText("Ana, answer on your phone.")).toBeVisible();
+  // The answer goes under the buttons: they keep their size and place in a panel that is as wide as before.
+  const after = { same: (await same.boundingBox())!, panel: (await panel.boundingBox())! };
+  for (const k of ["x", "width", "height"] as const) expect(Math.abs(after.same[k] - before.same[k])).toBeLessThan(1);
+  expect(Math.abs(after.panel.width - before.panel.width)).toBeLessThan(1);
+  await expect(ana.getByRole("dialog")).toContainText("Someone asked for this on the TV.");
+  await fits(ana);
+  await ana.getByRole("button", { name: "Keep playing" }).click();
+  await expect(board.getByText("Ana wants to keep playing.")).toBeVisible();
+  // Asked again while Ana's phone is closed: the question is there when it comes back, and after a reload.
+  const url = ana.url();
+  await ana.goto("about:blank");
+  await same.click();
+  await expect(board.getByText("Ana's phone is away.")).toBeVisible();
+  await ana.goto(url);
+  await expect(ana.getByRole("dialog")).toContainText("Someone asked for this on the TV.");
+  await ana.reload();
   await expect(ana.getByRole("dialog")).toContainText("Someone asked for this on the TV.");
   await ana.getByRole("button", { name: "End and play again" }).click();
   await ben.getByRole("button", { name: "Yes, I'm in!" }).click();

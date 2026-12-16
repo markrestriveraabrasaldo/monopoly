@@ -24,7 +24,9 @@
         "bindings": [
           { "name": "ROOMS", "class_name": "RoomObject" },
           { "name": "LIMITER", "class_name": "LimiterObject" }
-        ]
+        ],
+        // Open test games take a new version at once, not up to 5 minutes later. Live keeps the default, so real games are not cut off.
+        "code_update_strategy": { "mode": "immediate" }
       }
     }
   }

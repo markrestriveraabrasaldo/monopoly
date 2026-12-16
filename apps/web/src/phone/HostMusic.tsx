@@ -1,13 +1,14 @@
 import { useState } from "react";
 import type { MusicCommand, NowPlaying } from "@mte/engine";
-import { PLAYLIST_TITLE } from "../board/BoardMusic";
-import { playlistId } from "../lib/playlist";
-import { SettingRow, Toggle } from "../components/Toggle";
+import { PLAYLIST_TITLE, SKIPPED } from "../board/BoardMusic";
+import { youtubeLink } from "../lib/playlist";
+import { SettingRow } from "../components/SettingRow";
+import { fromLevel, shownLevel, Volume } from "../components/Volume";
 import { Icon } from "../components/Icon";
 
 export interface HostMusicProps {
-  music: { on: boolean; playlist: string | null } | null;
-  send: (m: { on?: boolean; playlist?: string | null }) => void;
+  music: { on: boolean; playlist: string | null; level?: number } | null;
+  send: (m: { on?: boolean; level?: number; playlist?: string | null; song?: string }) => void;
   /** What the board's playlist plays now, as the board says. */
   nowPlaying?: NowPlaying | null;
   /** Play, pause or skip on the board. */
@@ -21,29 +22,31 @@ export function HostMusic({ music, send, nowPlaying = null, control }: HostMusic
   if (!music) return null;
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
-    const id = playlistId(link);
-    if (!id) {
+    const found = youtubeLink(link);
+    if (!found) {
       const shown = link.trim().length > 80 ? `${link.trim().slice(0, 80)}…` : link.trim();
       return setError(`No YouTube playlist or song found in "${shown}". Paste a YouTube playlist or song link.`);
     }
     setError(null);
     setLink("");
-    send({ playlist: id, on: true });
+    send({ ...found, on: true });
   };
   return (
     <section className="settings-card host-music" aria-label="Board music">
       <h3 className="settings-card-title">
         <Icon name="music" /> Music
       </h3>
-      <SettingRow title="Music on the board" hint={music.playlist ? "Your YouTube songs" : "The game's own tune"}>
-        <Toggle on={music.on} label="Board music" onChange={(on) => send({ on })} />
+      <SettingRow title="Music on the board" hint={music.playlist ? "Your YouTube songs" : "The game's own tune"} wide>
+        <Volume label="Music volume" level={shownLevel(music)} onChange={(n) => send(fromLevel(n))} />
       </SettingRow>
-      {music.playlist && music.on && (
+      {music.playlist && (
         <div className="host-now-playing" aria-label="Now playing on the board">
           <span className="np-label">{PLAYLIST_TITLE}</span>
           <span className="np-title">{nowPlaying?.title || "Starting on the board…"}</span>
           {nowPlaying?.artist && <span className="np-artist">{nowPlaying.artist}</span>}
-          {nowPlaying?.needsTap && <p className="note">The board's browser started it muted. Tap the board once to hear it.</p>}
+          {nowPlaying?.skipped && <p className="note">{SKIPPED}</p>}
+          {!music.on && <p className="note">Music is off, so the board plays this without sound.</p>}
+          {music.on && nowPlaying?.needsTap && <p className="note">The board's browser started it muted. Tap the board once to hear it.</p>}
           {control && (
             <div className="np-controls">
               <button type="button" aria-label="Previous song" onClick={() => control("previous")}>
@@ -61,7 +64,7 @@ export function HostMusic({ music, send, nowPlaying = null, control }: HostMusic
                 )}
               </button>
               <button type="button" aria-label="Next song" onClick={() => control("next")}>
-                Next <Icon name="next" />
+                <Icon name="next" /> Next
               </button>
             </div>
           )}

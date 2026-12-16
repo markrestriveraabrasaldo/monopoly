@@ -1,0 +1,7 @@
+{
+  "$schema": "../../node_modules/wrangler/config-schema.json",
+  // The short address to type on a TV: mte.<subdomain>.workers.dev. It only forwards (public/_redirects), so it runs no code.
+  "name": "mte",
+  "compatibility_date": "2026-12-01",
+  "assets": { "directory": "./public" }
+}
