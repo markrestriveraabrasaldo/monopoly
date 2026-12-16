@@ -152,8 +152,8 @@ describe("the host starts a rematch", () => {
     const { room, players } = await startedRoom(2);
     const tv = await board(room);
     const ana = players[0]!.client;
-    ana.send({ t: "sound", on: false });
-    ana.send({ t: "music", playlist: "PLabcdefghij1234" });
+    ana.send({ t: "sound", on: false, level: 3 });
+    ana.send({ t: "music", playlist: "PLabcdefghij1234", level: 7 });
     ana.send({ t: "motion", level: "simple" });
     ana.send({ t: "tutorialLang", lang: "tl" });
     await settle();
@@ -163,8 +163,8 @@ describe("the host starts a rematch", () => {
     await ask(ana, { confirmed: true });
     const c = await board(await tv.next("rematchBoard"));
     expect((await c.latestState()).public.settings).toEqual({ turnSeconds: 0, timeLimitMinutes: 60 });
-    expect((await c.next("sound")).on).toBe(false);
-    expect((await c.next("music")).playlist).toBe("PLabcdefghij1234");
+    expect(await c.next("sound")).toEqual({ t: "sound", on: false, level: 3 });
+    expect(await c.next("music")).toMatchObject({ playlist: "PLabcdefghij1234", level: 7 });
     expect((await c.next("motion")).level).toBe("simple");
     expect((await c.next("tutorial")).state).toMatchObject({ lang: "tl", langChosen: true, playing: false });
   });
@@ -385,21 +385,64 @@ describe("changing a name or vehicle in the rematch's lobby", () => {
 });
 
 describe("New game with same players, pressed on the board", () => {
-  it("only asks the host's phone, and the game goes on", async () => {
+  const askedNow = async (c: Client, waiting: boolean) => expect(await c.next("rematchAsked")).toEqual({ t: "rematchAsked", waiting });
+
+  it("asks and starts nothing, and the host's no is shown on the board", async () => {
     const { room, players } = await startedRoom(2);
     const tv = await board(room);
     tv.send({ t: "askRematch" });
-    await players[0]!.client.next("rematchAsk");
-    await settle();
-    expect(players[1]!.client.msgs.some((m) => m.t === "rematchAsk")).toBe(false);
+    await askedNow(tv, true);
+    await askedNow(players[0]!.client, true);
     expect((await players[1]!.client.latestState()).public.phase).toBe("playing");
     expect(tv.msgs.some((m) => m.t === "rematchBoard")).toBe(false);
+    players[0]!.client.send({ t: "keepPlaying" });
+    await askedNow(tv, false);
   });
 
-  it("is refused from a phone", async () => {
-    const { players } = await startedRoom(2);
-    players[1]!.client.send({ t: "askRematch" });
+  it("waits for a host whose phone is away, and for a board that is refreshed, until it is answered", async () => {
+    const { room, players } = await startedRoom(2);
+    const tv = await board(room);
+    const [ana] = players;
+    ana!.client.close();
+    await settle();
+    tv.send({ t: "askRematch" });
+    await askedNow(tv, true);
+    const back = await Client.open(room.roomId);
+    back.send({ t: "hello", seat: ana!.secret });
+    await askedNow(back, true);
+    await askedNow(await board(room), true);
+    expect((await ask(back, { confirmed: true })).ok).toBe(true);
+    const later = await board(room);
+    await later.next("rematchBoard");
+    expect(later.msgs.some((m) => m.t === "rematchAsked")).toBe(false);
+  });
+
+  it("is refused from a phone, and only the host may answer", async () => {
+    const { room, players } = await startedRoom(2);
+    const ben = players[1]!.client;
+    ben.send({ t: "askRematch" });
+    expect(await ben.next("error")).toMatchObject({ reason: "not_allowed" });
+    const tv = await board(room);
+    tv.send({ t: "askRematch" });
+    await askedNow(tv, true);
+    ben.clear();
+    ben.send({ t: "keepPlaying" });
+    expect(await ben.next("error")).toMatchObject({ reason: "not_host" });
+    await askedNow(await board(room), true);
+  });
+});
+
+describe("cancelling a rematch from its QR page (easier-tv-use 2.1)", () => {
+  it("tells those who have not answered, and nobody is led to the deleted room", async () => {
+    const { old, players, next, newTv, host } = await rematch(3);
+    newTv.send({ t: "cancelLobby" });
+    expect(await host.next("error")).toMatchObject({ reason: "game_cancelled", fatal: true });
+    expect(await players[1]!.client.next("rematchInvite", (m) => m.cancelled === true)).toMatchObject({ roomId: next.roomId });
+    say(players[1]!.client, true);
     expect(await players[1]!.client.next("error")).toMatchObject({ reason: "not_allowed" });
-    expect(players[0]!.client.msgs.some((m) => m.t === "rematchAsk")).toBe(false);
+    expect(await ask(players[0]!.client, {}, "again")).toMatchObject({ ok: false, reason: "game_cancelled" });
+    const tv = await board(old);
+    await settle();
+    expect(tv.msgs.some((m) => m.t === "rematchBoard")).toBe(false);
   });
 });

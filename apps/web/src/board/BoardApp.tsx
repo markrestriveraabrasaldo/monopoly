@@ -1,11 +1,15 @@
 import { Die } from "../components/Die";
 import { Buildings } from "../components/Buildings";
 import { FullscreenButton } from "../components/FullscreenButton";
+import { useConfirm } from "../components/ConfirmDialog";
+import { fromLevel, shownLevel, Volume } from "../components/Volume";
+import { setEffectsLevel, setOverYouTube } from "../sound/volume";
 import { NewGameButton } from "../components/NewGameButton";
-import { BoardMusic } from "./BoardMusic";
+import { BoardMusic, forgetPlace } from "./BoardMusic";
+import { TitleSign } from "./TitleSign";
 import { startNewGame } from "../lib/newGame";
 import { beforeFirstRoll, boardHint, openingOrder, ordinal } from "../lib/explain";
-import { manilaContent as C, type InvitedPlayer, type PublicView } from "@mte/engine";
+import { manilaContent as C, NORMAL_LEVEL, type InvitedPlayer, type PublicView } from "@mte/engine";
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { Drawn, SquareArt, TokenArt } from "../art";
 import { sleepyTv } from "../art/moments";
@@ -26,6 +30,8 @@ import { PlayerList } from "./PlayerList";
 import { useAnimatedBoard } from "./useAnimatedBoard";
 import { useNudge } from "./useNudge";
 import { TutorialBoard } from "./Tutorial";
+import { useTold } from "../lib/inStep";
+import { useKeepAwake } from "../lib/keepAwake";
 import { useTips } from "./useTips";
 import { forgetGame, rememberGame } from "../lib/lastGame";
 import { boardStore } from "../lib/storage";
@@ -51,11 +57,31 @@ export function BoardApp({ roomId, boardSecret, joinSecret, origin = location.or
     if (latestPub) rememberGame(roomId, latestPub);
   }, [roomId, latestPub]);
   useEffect(() => {
-    if (room.fatal === "room_not_found") forgetGame(roomId);
+    if (room.fatal === "room_not_found" || room.fatal === "game_cancelled") forgetGame(roomId);
+    // This screen asked for it, so there is nothing to explain here.
+    if (room.fatal === "game_cancelled") goInstead("#/");
   }, [roomId, room.fatal]);
-  const lines = useHistory(room.snap?.events, latestPub);
+  // What the board says in words or by voice waits until the token has got there.
+  const told = useTold(room.snap, anim.whenIdle);
+  const lines = useHistory(told?.events, told?.public ?? null);
   const nudge = useNudge(latestPub);
-  const tip = useTips(room.snap, room.tutorial, room.sound !== false, (t) => room.conn?.send({ t: "tutorialTipPlayed", tip: t }));
+  const tip = useTips(told, room.tutorial, room.sound !== false, (t) => room.conn?.send({ t: "tutorialTipPlayed", tip: t }));
+  // YouTube's player keeps a TV awake by itself; without it the silent video does.
+  const [videoPlays, setVideoPlays] = useState(false);
+  const youtube = !!room.music?.playlist;
+  useEffect(() => {
+    setEffectsLevel(room.soundLevel);
+    return () => setEffectsLevel(NORMAL_LEVEL);
+  }, [room.soundLevel]);
+  const overYouTube = youtube && videoPlays && !!room.music?.on;
+  useEffect(() => {
+    setOverYouTube(overYouTube);
+    return () => setOverYouTube(false);
+  }, [overYouTube]);
+  useEffect(() => {
+    if (room.music && !room.music.playlist) forgetPlace();
+  }, [room.music]);
+  useKeepAwake(!!latestPub && !room.fatal, youtube ? (videoPlays ? "playing" : "waiting") : "none", room.snap?.events.length ? room.snap : room.tutorial);
   const receivedAt = room.snap?.receivedAt ?? Date.now();
   const turnMs = useCountdown(latestPub?.clocks.turnRemainingMs ?? null, receivedAt, latestPub ? turnTimerRunning(latestPub) : false);
   const gameMs = useCountdown(latestPub?.clocks.gameRemainingMs ?? null, receivedAt, latestPub ? gameClockRunning(latestPub) : false);
@@ -105,9 +131,19 @@ export function BoardApp({ roomId, boardSecret, joinSecret, origin = location.or
     );
 
   const link = joinSecret ? joinLink(origin, roomId, joinSecret) : null;
-  const music = room.music ?? { on: true, playlist: null };
+  const music: NonNullable<typeof room.music> = room.music ?? { on: true, playlist: null, song: undefined, level: undefined };
   const musicCard = (
-    <BoardMusic on={music.on} playlist={music.playlist} command={room.musicCommand} onReport={(np) => room.conn?.send({ t: "nowPlaying", ...np })} />
+    <BoardMusic
+      on={music.on}
+      playlist={music.playlist}
+      song={music.song}
+      level={music.level}
+      command={room.musicCommand}
+      onReport={(np) => {
+        setVideoPlays(np.playing);
+        room.conn?.send({ t: "nowPlaying", ...np });
+      }}
+    />
   );
   const setMusic = (on: boolean) => room.conn?.send({ t: "music", on });
   if (latestPub.phase === "lobby" && room.tutorial?.playing)
@@ -126,6 +162,8 @@ export function BoardApp({ roomId, boardSecret, joinSecret, origin = location.or
         pub={latestPub}
         link={link}
         invited={room.invited}
+        online={room.status === "open"}
+        onCancel={() => room.conn?.send({ t: "cancelLobby" })}
         corner={
           <button type="button" className="lobby-music" aria-pressed={music.on} onClick={() => setMusic(!music.on)}>
             {music.on ? "Music on" : "Music off"}
@@ -142,8 +180,8 @@ export function BoardApp({ roomId, boardSecret, joinSecret, origin = location.or
   const gameFlags = anim.level === "full" && pub.phase === "playing";
   const controls = (
     <BoardControls
-      sound={room.sound !== false}
-      onSound={(on) => room.conn?.send({ t: "sound", on })}
+      sound={shownLevel({ on: room.sound !== false, level: room.soundLevel })}
+      onSound={(n) => room.conn?.send({ t: "sound", ...fromLevel(n) })}
       level={anim.level}
       onLevel={(l) => {
         anim.setLevel(l);
@@ -153,15 +191,16 @@ export function BoardApp({ roomId, boardSecret, joinSecret, origin = location.or
       onUnlock={anim.unlockSound}
       host={latestPub.players.find((p) => p.id === latestPub.host) ?? null}
       onSamePlayers={() => room.conn?.send({ t: "askRematch" })}
+      samePlayersAsked={room.rematchAsk.waiting}
       onNewGame={() => room.conn?.send({ t: "closeForNewGame" })}
-      music={music.on}
-      onMusic={setMusic}
+      music={shownLevel(music)}
+      onMusic={(n) => room.conn?.send({ t: "music", ...fromLevel(n) })}
       onScreenCheck={() => setChecking(true)}
     />
   );
 
   return (
-    <main className={`board-page motion-${anim.level}${gameFlags ? " has-flags" : ""}${anim.trimmed ? " trimmed" : ""}${latestPub.paused ? " paused" : ""}`} ref={(el) => void (anim.rootRef.current = el)}>
+    <main className={`board-page motion-${anim.level}${gameFlags ? " has-flags" : ""}${anim.trimmed ? " trimmed" : ""}${latestPub.paused ? " paused" : ""}${anim.shown?.moment?.kind === "celebrate" || anim.shown?.pub.phase === "ended" ? " celebrating" : ""}`} ref={(el) => void (anim.rootRef.current = el)}>
       {room.status !== "open" && <p className="banner warn">Reconnecting…</p>}
       {anim.slowNotice && <p className="banner">This screen was struggling, so the board switched to simple motion. You can choose Full again in Settings.</p>}
       {gameFlags && <TopFlags />}
@@ -178,11 +217,11 @@ export function BoardApp({ roomId, boardSecret, joinSecret, origin = location.or
             </>
           }
         >
-          <CenterPanel pub={latestPub} shown={shown} latest={lines[0] ?? null} />
+          <CenterPanel pub={{ ...(told?.public ?? latestPub), paused: latestPub.paused }} shown={shown} latest={lines[0]?.text ?? null} />
         </Board>
         <aside className="sidebar">
           <SideHeader turnMs={turnMs} gameMs={gameMs} />
-          <PlayerList pub={pub} latest={latestPub} />
+          <PlayerList pub={pub} latest={told?.public ?? latestPub} moving={rolledSince(told?.public.turn, latestPub.turn)} />
           <div className="side-row">
             <History lines={lines} pub={latestPub} />
             {link && pub.phase === "playing" && <RejoinQr link={link} />}
@@ -211,9 +250,17 @@ export function BoardApp({ roomId, boardSecret, joinSecret, origin = location.or
   );
 }
 
+/** Letters in the longest word, which can't wrap. */
+const longestWord = (s: string): number => Math.max(...s.split(/\s+/).map((w) => w.length));
+
+/** Whether the player on turn has rolled since the state the board still talks about. */
+const rolledSince = (told: PublicView["turn"] | undefined, now: PublicView["turn"]): boolean =>
+  !!told && (told.player !== now?.player || told.rolled !== now.rolled || told.doubles !== now.doubles);
+
 export function BoardControls(props: {
-  sound: boolean;
-  onSound: (on: boolean) => void;
+  /** Levels: 0 is off. */
+  sound: number;
+  onSound: (level: number) => void;
   level: MotionLevel;
   onLevel: (l: MotionLevel) => void;
   soundBlocked: boolean;
@@ -221,8 +268,10 @@ export function BoardControls(props: {
   onNewGame?: () => void;
   host?: { nickname: string; connected: boolean } | null;
   onSamePlayers?: () => void;
-  music?: boolean;
-  onMusic?: (on: boolean) => void;
+  /** The host has not answered the question about the same players yet. */
+  samePlayersAsked?: boolean;
+  music?: number;
+  onMusic?: (level: number) => void;
   onScreenCheck?: () => void;
 }) {
   // Everything but the sound prompt sits behind one Settings button, so the sidebar stays calm.
@@ -254,26 +303,22 @@ export function BoardControls(props: {
       {open && (
         <div className="settings-pop" role="group" aria-label="Board settings">
           <div className="settings-grid">
-            <span className="settings-label">Sound effects</span>
-            <button type="button" aria-pressed={props.sound} onClick={() => props.onSound(!props.sound)}>
-              {props.sound ? "Sound on" : "Sound off"}
-            </button>
+            <span className="settings-label">Game sounds</span>
+            <Volume label="Game sounds volume" level={props.sound} onChange={props.onSound} />
             {props.onMusic && (
               <>
                 <span className="settings-label">Music</span>
-                <button type="button" aria-pressed={props.music} onClick={() => props.onMusic!(!props.music)}>
-                  {props.music ? "Music on" : "Music off"}
-                </button>
+                <Volume label="Music volume" level={props.music ?? 0} onChange={props.onMusic} />
               </>
             )}
-            <label className="settings-label" htmlFor="motion-pick">
-              Motion
-            </label>
-            <select id="motion-pick" value={props.level} onChange={(e) => props.onLevel(e.target.value as MotionLevel)} aria-label="Motion">
-              <option value="full">Full</option>
-              <option value="simple">Simple</option>
-              <option value="off">Off</option>
-            </select>
+            <span className="settings-label">Motion</span>
+            <span className="segmented" role="radiogroup" aria-label="Motion">
+              {(["full", "simple", "off"] as const).map((l) => (
+                <button key={l} type="button" role="radio" aria-checked={props.level === l} onClick={() => props.onLevel(l)}>
+                  {{ full: "Full", simple: "Simple", off: "Off" }[l]}
+                </button>
+              ))}
+            </span>
             <span className="settings-label">Screen</span>
             <FullscreenButton />
             {props.onScreenCheck && (
@@ -292,7 +337,7 @@ export function BoardControls(props: {
             )}
           </div>
           <div className="settings-new">
-            {props.host && props.onSamePlayers && <SamePlayersButton host={props.host} onAsk={props.onSamePlayers} />}
+            {props.host && props.onSamePlayers && <SamePlayersButton host={props.host} waiting={!!props.samePlayersAsked} onAsk={props.onSamePlayers} />}
             <NewGameButton confirmFirst label="New game with a new QR code" onLeave={props.onNewGame} />
           </div>
         </div>
@@ -301,44 +346,99 @@ export function BoardControls(props: {
   );
 }
 
-/** The host decides about a rematch, so the board only asks them on their phone. */
-function SamePlayersButton({ host, onAsk }: { host: { nickname: string; connected: boolean }; onAsk: () => void }) {
-  const [asked, setAsked] = useState(false);
+/** How long the room may take to take the question over before the board says that it got lost. */
+export const ASK_WAIT_MS = 4000;
+
+/** The host decides about a rematch, so the board only asks them on their phone. The question waits there for them. */
+function SamePlayersButton({ host, waiting, onAsk }: { host: { nickname: string; connected: boolean }; waiting: boolean; onAsk: () => void }) {
+  // What became of a press here: on its way, with the room, or lost. Every press says something at once.
+  const [press, setPress] = useState<{ is: "sending" | "sent" | "lost"; n: number } | null>(null);
+  const sending = press?.is === "sending" ? press.n : 0;
+  useEffect(() => {
+    if (waiting) setPress((p) => ({ is: "sent", n: p?.n ?? 0 }));
+  }, [waiting]);
+  useEffect(() => {
+    if (!sending) return;
+    const t = setTimeout(() => setPress((p) => (p?.is === "sending" ? { ...p, is: "lost" } : p)), ASK_WAIT_MS);
+    return () => clearTimeout(t);
+  }, [sending]);
+  let note: string | null = null;
+  if (waiting)
+    note = host.connected
+      ? `${host.nickname}, answer on your phone. This game goes on until you say yes.`
+      : `${host.nickname}'s phone is away. The question is waiting there for when they open the game again.`;
+  else if (press?.is === "sending") note = `Asking ${host.nickname}…`;
+  else if (press?.is === "lost") note = `The question didn't reach ${host.nickname}. Wait a moment and press again.`;
+  // Answered with no while these settings were open.
+  else if (press) note = `${host.nickname} wants to keep playing.`;
   return (
     <>
       <button
         type="button"
         className="primary"
-        disabled={!host.connected}
         onClick={() => {
-          setAsked(true);
+          if (!waiting) setPress((p) => ({ is: "sending", n: (p?.n ?? 0) + 1 }));
           onAsk();
         }}
       >
         New game with same players
       </button>
-      {!host.connected ? (
-        <span className="new-game-note">{host.nickname} is the host and their phone is offline. Open the game on that phone first.</span>
-      ) : (
-        asked && (
-          <span className="new-game-note" role="status">
-            {host.nickname}, answer on your phone. This game goes on until you say yes.
-          </span>
-        )
+      {note && (
+        <span className="new-game-note" role="status">
+          {note}
+        </span>
       )}
     </>
   );
 }
 
+/** Leaves the QR page. Players who already joined are not left waiting: the board asks first, and their phones are told. */
+function BackToStart({ n, online, onCancel }: { n: number; online: boolean; onCancel: () => void }) {
+  const ask = useConfirm();
+  const [failed, setFailed] = useState(false);
+  const live = useRef(online);
+  live.current = online;
+  useEffect(() => {
+    if (online) setFailed(false);
+  }, [online]);
+  const press = async () => {
+    if (!n) {
+      // Nobody is waiting. Without a connection the empty room goes away by itself.
+      if (online) onCancel();
+      else go("");
+      return;
+    }
+    const body = `${n === 1 ? "1 player has joined. Their phone" : `${n} players have joined. Their phones`} will say the game was cancelled, and this QR code stops working.`;
+    if (!(await ask("Cancel this game?", { body, confirmLabel: "Cancel game", cancelLabel: "Keep waiting", keep: true }))) return;
+    if (live.current) onCancel();
+    else setFailed(true);
+  };
+  return (
+    <div className="lobby-back">
+      <button type="button" onClick={() => void press()}>
+        Back to start page
+      </button>
+      {failed && (
+        <p className="error" role="alert">
+          Couldn't cancel: this screen is offline. Try again when it reconnects.
+        </p>
+      )}
+    </div>
+  );
+}
+
 /** The screen everyone looks at while joining: the code, the eight seats and what happens next. */
-export function LobbyBoard({ pub, link, invited = null, corner, children }: { pub: PublicView; link: string | null; invited?: InvitedPlayer[] | null; corner?: React.ReactNode; children?: React.ReactNode }) {
+export function LobbyBoard({ pub, link, invited = null, online = true, onCancel, corner, children }: { pub: PublicView; link: string | null; invited?: InvitedPlayer[] | null; online?: boolean; onCancel?: () => void; corner?: React.ReactNode; children?: React.ReactNode }) {
   const n = pub.players.length;
   const host = pub.players.find((p) => p.id === pub.host)?.nickname;
   return (
     <main className="board-page lobby-board">
       <LobbyFlags />
-      {corner}
-      <FullscreenButton className="lobby-fullscreen" />
+      <div className="lobby-corner">
+        {onCancel && <BackToStart n={n} online={online} onCancel={onCancel} />}
+        {corner}
+        <FullscreenButton className="lobby-fullscreen" first />
+      </div>
       <TitleSign />
       <section className="lobby-join">
         <h2>{invited ? "New player? Scan" : "Scan to join"}</h2>
@@ -465,22 +565,6 @@ export function SideHeader({ turnMs, gameMs }: { turnMs: number | null; gameMs: 
   );
 }
 
-/** The game title painted like a jeepney's name board. */
-export function TitleSign() {
-  const words = C.title.split(" ");
-  const last = words.pop()!;
-  return (
-    <h1 className="title-sign" aria-label={C.title}>
-      <span className="title-main" aria-hidden="true">
-        {words.join(" ")}
-      </span>
-      <span className="title-script" aria-hidden="true">
-        {last}!
-      </span>
-    </h1>
-  );
-}
-
 /**
  * The middle of the board: whose turn it is, the dice, the square just landed on, a drawn card and
  * the latest public payment. Built from the public view only.
@@ -517,7 +601,7 @@ export function CenterPanel({ pub, shown, latest = null }: { pub: PublicView; sh
         )}
         <div className="stage-right">
           {current && (
-            <p className="turn-banner" data-turn-banner style={{ "--who": tok?.color ?? "#2980b9" } as CSSProperties}>
+            <p className="turn-banner" data-turn-banner style={{ "--who": tok?.color ?? "#2980b9", "--word": longestWord(`${current.nickname}'s`) } as CSSProperties}>
               <TokenArt id={current.token} color={tok?.color ?? "#888"} className="banner-token" />
               <span className="turn-text">
                 <strong>{current.nickname}</strong>'s turn

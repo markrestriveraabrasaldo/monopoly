@@ -25,6 +25,7 @@ import {
   type ClientMessage,
   type MotionLevel,
   type MusicCommand,
+  NORMAL_LEVEL,
   type CreatedRoom,
   type InvitedPlayer,
   type RematchAnswer,
@@ -66,6 +67,8 @@ interface RematchRecord {
   host: SeatId;
   from: string;
   started: boolean;
+  /** The board cancelled the rematch before it started. */
+  cancelled?: boolean;
   /** Each invited seat's answer, and the secret of its seat in the new room (made at the first yes). */
   invited: Record<SeatId, { answer: RematchAnswer; secret?: string }>;
   hostSecret: string;
@@ -83,7 +86,7 @@ export interface RematchSetup {
 export type RematchReply = { ok: true } | { ok: false; reason: ServerError; taken: { nicknames: string[]; tokens: string[] } };
 
 /** Display choices that carry over to a rematch. */
-const CARRIED_PREFS = ["sound", "music", "playlist", "motion"];
+const CARRIED_PREFS = ["sound", "soundLevel", "music", "musicLevel", "playlist", "song", "motion"];
 
 /**
  * One game room. Processes one message at a time, saves after every accepted
@@ -307,7 +310,7 @@ export class RoomObject extends DurableObject<Env> {
       this.send(ws, { t: "error", reason: "not_authenticated" });
       return;
     }
-    if (msg.t === "sound") return this.setSound(ws, att, msg.on);
+    if (msg.t === "sound") return this.setSound(ws, att, msg);
     if (msg.t === "motion") return this.setMotion(ws, att, msg.level);
     if (msg.t === "music") return this.setMusic(ws, att, msg);
     if (msg.t === "musicControl") return this.musicControl(ws, att, msg.cmd);
@@ -325,13 +328,17 @@ export class RoomObject extends DurableObject<Env> {
       else if (this.snap?.state.phase === "ended") this.ctx.storage.sql.exec("INSERT INTO meta (key, value) VALUES ('board_left', '1') ON CONFLICT(key) DO NOTHING");
       return;
     }
+    if (msg.t === "cancelLobby") return this.cancelLobby(ws, att);
     if (msg.t === "rematch") return this.startRematch(ws, att, msg.id, msg.confirmed === true);
     if (msg.t === "askRematch") {
       if (att.role !== "board") return this.send(ws, { t: "error", reason: "not_allowed" });
       const s = this.snap!.state;
       if (s.phase === "lobby" || s.endReason === "newGame" || !s.host) return;
-      for (const phone of this.socketsFor(s.host)) this.send(phone, { t: "rematchAsk" });
-      return;
+      return this.setRematchAsked(true);
+    }
+    if (msg.t === "keepPlaying") {
+      if (att.role !== "seat" || this.snap!.state.host !== att.seat) return this.send(ws, { t: "error", reason: "not_host" });
+      return this.setRematchAsked(false);
     }
     if (msg.t === "rematchAnswer") return this.answerRematch(ws, att, msg);
     if (msg.t === "join") return this.join(ws, att, msg.nickname, msg.token);
@@ -371,7 +378,7 @@ export class RoomObject extends DurableObject<Env> {
         ws.serializeAttachment({ role: "board", client: att.client } satisfies Attachment);
         if (this.meta("board_left")) this.ctx.storage.sql.exec("DELETE FROM meta WHERE key = 'board_left'");
         this.send(ws, { t: "welcome", role: "board", roomId });
-        this.send(ws, { t: "sound", on: this.soundOn() });
+        this.send(ws, this.soundMessage());
     this.send(ws, this.musicMessage());
     this.send(ws, this.motionMessage());
         this.send(ws, this.tutorialMessage());
@@ -429,7 +436,7 @@ export class RoomObject extends DurableObject<Env> {
   private async authenticateSeat(ws: WebSocket, client: string, seat: SeatId): Promise<void> {
     ws.serializeAttachment({ role: "seat", client, seat } satisfies Attachment);
     this.send(ws, { t: "welcome", role: "seat", seat, roomId: this.roomId! });
-    this.send(ws, { t: "sound", on: this.soundOn() });
+    this.send(ws, this.soundMessage());
     this.send(ws, this.musicMessage());
     this.send(ws, this.motionMessage());
     this.send(ws, this.tutorialMessage());
@@ -445,23 +452,34 @@ export class RoomObject extends DurableObject<Env> {
 
   // ------------------------------------------------------------ sound setting (a display preference, kept outside the game state)
 
+  /** The level somebody chose, or nothing while it is the normal one. */
+  private level(key: "soundLevel" | "musicLevel"): { level?: number } {
+    const level = Number(this.meta(key)) || NORMAL_LEVEL;
+    return level === NORMAL_LEVEL ? {} : { level };
+  }
+
   /** Sound effects on the board are on until the board or the host turns them off. */
-  private soundOn(): boolean {
-    return this.meta("sound") !== "0";
+  private soundMessage(): Extract<ServerMessage, { t: "sound" }> {
+    return { t: "sound", on: this.meta("sound") !== "0", ...this.level("soundLevel") };
   }
 
   /** Only the board screen and the current host's phone may change the room's sound setting. */
-  private setSound(ws: WebSocket, att: Attachment, on: boolean): void {
+  private setSound(ws: WebSocket, att: Attachment, msg: Extract<ClientMessage, { t: "sound" }>): void {
     const allowed = att.role === "board" || (att.role === "seat" && this.snap!.state.host === att.seat);
     if (!allowed) {
       this.send(ws, { t: "error", reason: "not_host" });
       return;
     }
-    if (on === this.soundOn()) return;
-    this.ctx.storage.sql.exec("INSERT INTO meta (key, value) VALUES ('sound', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value", on ? "1" : "0");
+    const before = this.soundMessage();
+    const set = (key: string, value: string) =>
+      this.ctx.storage.sql.exec("INSERT INTO meta (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value", key, value);
+    if (msg.on !== before.on) set("sound", msg.on ? "1" : "0");
+    if (msg.level !== undefined) set("soundLevel", String(msg.level));
+    const after = this.soundMessage();
+    if (after.on === before.on && after.level === before.level) return;
     for (const other of this.ctx.getWebSockets()) {
       const a = other.deserializeAttachment() as Attachment;
-      if (a.role === "board" || a.role === "seat") this.send(other, { t: "sound", on });
+      if (a.role === "board" || a.role === "seat") this.send(other, after);
     }
   }
 
@@ -606,7 +624,8 @@ export class RoomObject extends DurableObject<Env> {
   // ------------------------------------------------------------ music setting and the host's playlist (also outside the game state)
 
   private musicMessage(): Extract<ServerMessage, { t: "music" }> {
-    return { t: "music", on: this.meta("music") !== "0", playlist: this.meta("playlist") || null };
+    const song = this.meta("song");
+    return { t: "music", on: this.meta("music") !== "0", playlist: this.meta("playlist") || null, ...(song && { song }), ...this.level("musicLevel") };
   }
 
   /** The board or the host may turn music on or off; only the host may set the playlist. */
@@ -621,8 +640,11 @@ export class RoomObject extends DurableObject<Env> {
       this.ctx.storage.sql.exec("INSERT INTO meta (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value", key, value);
     if (msg.on !== undefined && msg.on !== before.on) set("music", msg.on ? "1" : "0");
     if (msg.playlist !== undefined && msg.playlist !== before.playlist) set("playlist", msg.playlist ?? "");
+    // The song belongs to the link it came with.
+    if (msg.playlist !== undefined) set("song", (msg.playlist && msg.song) || "");
+    if (msg.level !== undefined) set("musicLevel", String(msg.level));
     const after = this.musicMessage();
-    if (after.on === before.on && after.playlist === before.playlist) return;
+    if (after.on === before.on && after.playlist === before.playlist && after.song === before.song && after.level === before.level) return;
     for (const other of this.ctx.getWebSockets()) {
       const a = other.deserializeAttachment() as Attachment;
       if (a.role === "board" || a.role === "seat") this.send(other, after);
@@ -646,7 +668,7 @@ export class RoomObject extends DurableObject<Env> {
       this.send(ws, { t: "error", reason: "not_allowed" });
       return;
     }
-    this.nowPlaying = { t: "nowPlaying", title: msg.title, artist: msg.artist, playing: msg.playing, needsTap: msg.needsTap };
+    this.nowPlaying = { t: "nowPlaying", title: msg.title, artist: msg.artist, playing: msg.playing, needsTap: msg.needsTap, ...(msg.skipped && { skipped: true }) };
     const host = this.snap?.state.host;
     for (const other of this.ctx.getWebSockets()) {
       const a = other.deserializeAttachment() as Attachment;
@@ -786,7 +808,7 @@ export class RoomObject extends DurableObject<Env> {
     this.send(ws, { t: "seated", seat, seatSecret: secret });
     ws.serializeAttachment({ role: "seat", client: att.client, seat } satisfies Attachment);
     this.send(ws, { t: "welcome", role: "seat", seat, roomId: this.roomId! });
-    this.send(ws, { t: "sound", on: this.soundOn() });
+    this.send(ws, this.soundMessage());
     this.send(ws, this.musicMessage());
     this.send(ws, this.motionMessage());
     this.send(ws, this.tutorialMessage());
@@ -870,6 +892,7 @@ export class RoomObject extends DurableObject<Env> {
     const s = this.snap!.state;
     const done = this.rematch();
     if (s.host !== att.seat && done?.host !== att.seat) return refuse("not_host");
+    if (done?.cancelled) return refuse("game_cancelled");
     if (!done) {
       if (s.phase === "lobby") return refuse("wrong_phase");
       // The board already opened another game, so there is nothing to call everyone back to.
@@ -929,6 +952,7 @@ export class RoomObject extends DurableObject<Env> {
         this.ctx.storage.transactionSync(() => {
           this.writeRows(snap);
           this.saveRematch(record);
+          this.ctx.storage.sql.exec("DELETE FROM meta WHERE key = 'rematch_asked'");
         });
       } catch (err) {
         logError({ room: this.roomId ?? undefined, event: "save_failed" }, err);
@@ -951,7 +975,7 @@ export class RoomObject extends DurableObject<Env> {
   private async answerRematch(ws: WebSocket, att: Attachment, msg: Extract<ClientMessage, { t: "rematchAnswer" }>): Promise<void> {
     const rec = this.rematch();
     const mine = att.role === "seat" ? rec?.invited[att.seat] : undefined;
-    if (att.role !== "seat" || !rec || !mine) return this.send(ws, { t: "error", reason: "not_allowed" });
+    if (att.role !== "seat" || !rec || !mine || rec.cancelled) return this.send(ws, { t: "error", reason: "not_allowed" });
     const seat = att.seat;
     const me = findPlayer(this.snap!.state, seat)!;
     if (msg.yes && !mine.secret) {
@@ -983,16 +1007,35 @@ export class RoomObject extends DurableObject<Env> {
     for (const ws of this.ctx.getWebSockets()) this.sendRematch(ws);
   }
 
+  /** From the new room: the board cancelled it before its game began. */
+  async rematchCancelled(roomId: string): Promise<void> {
+    const rec = this.snap && this.rematch();
+    if (!rec || rec.room.roomId !== roomId || rec.started) return;
+    this.saveRematch({ ...rec, cancelled: true });
+    for (const ws of this.ctx.getWebSockets()) this.sendRematch(ws);
+  }
+
+  /** The board's question to the host is kept until it is answered: the host's phone may be asleep or closed. */
+  private setRematchAsked(waiting: boolean): void {
+    if (waiting) this.ctx.storage.sql.exec("INSERT OR REPLACE INTO meta (key, value) VALUES ('rematch_asked', '1')");
+    else this.ctx.storage.sql.exec("DELETE FROM meta WHERE key = 'rematch_asked'");
+    for (const ws of this.ctx.getWebSockets()) {
+      const { role } = ws.deserializeAttachment() as Attachment;
+      if (role === "board" || role === "seat") this.send(ws, { t: "rematchAsked", waiting });
+    }
+  }
+
   /** Tells one screen what it needs: where the rematch is (finished game), or who is invited (the rematch's lobby). */
   private sendRematch(ws: WebSocket): void {
     const att = ws.deserializeAttachment() as Attachment;
     if (att.role === "pending") return;
+    if (att.role !== "joiner" && this.meta("rematch_asked")) this.send(ws, { t: "rematchAsked", waiting: true });
     const rec = this.rematch();
-    if (rec && att.role === "board") this.send(ws, { t: "rematchBoard", ...rec.room });
+    if (rec && !rec.cancelled && att.role === "board") this.send(ws, { t: "rematchBoard", ...rec.room });
     if (rec && att.role === "seat") {
       const mine = rec.invited[att.seat];
-      if (att.seat === rec.host) this.send(ws, { t: "rematchSeat", roomId: rec.room.roomId, seatSecret: rec.hostSecret });
-      else if (mine) this.send(ws, { t: "rematchInvite", roomId: rec.room.roomId, from: rec.from, answer: mine.answer, started: rec.started });
+      if (att.seat === rec.host && !rec.cancelled) this.send(ws, { t: "rematchSeat", roomId: rec.room.roomId, seatSecret: rec.hostSecret });
+      else if (mine) this.send(ws, { t: "rematchInvite", roomId: rec.room.roomId, from: rec.from, answer: mine.answer, started: rec.started, ...(rec.cancelled && { cancelled: true }) });
     }
     if (!rec && this.meta("rematch_from") && this.snap?.state.phase === "lobby") this.send(ws, this.lobbyMessage());
   }
@@ -1204,12 +1247,27 @@ export class RoomObject extends DurableObject<Env> {
     await this.ctx.storage.setAlarm(next);
   }
 
-  /** Deletes everything this room stored. */
-  async destroy(): Promise<void> {
+  /** Board only, and only before the game starts: everyone is told, and the room is gone at once. */
+  private async cancelLobby(ws: WebSocket, att: Attachment): Promise<void> {
+    if (att.role !== "board") return this.send(ws, { t: "error", reason: "not_allowed" });
+    if (this.snap!.state.phase !== "lobby") return this.send(ws, { t: "error", reason: "wrong_phase" });
+    const from = this.meta("rematch_from");
+    const roomId = this.roomId!;
+    await this.destroy("game_cancelled");
+    if (!from) return;
+    try {
+      await this.env.ROOMS.getByName(from).rematchCancelled(roomId);
+    } catch (err) {
+      logError({ room: from, event: "rematch_cancelled_failed" }, err);
+    }
+  }
+
+  /** Deletes everything this room stored, and tells every screen why. */
+  async destroy(reason: "room_not_found" | "game_cancelled" = "room_not_found"): Promise<void> {
     for (const ws of this.ctx.getWebSockets()) {
-      this.send(ws, { t: "error", reason: "room_not_found", fatal: true });
+      this.send(ws, { t: "error", reason, fatal: true });
       try {
-        ws.close(4004, "room_not_found");
+        ws.close(4004, reason);
       } catch {
         // ignore
       }

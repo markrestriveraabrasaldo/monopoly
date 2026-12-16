@@ -79,7 +79,7 @@ test("a player short on rent raises it, sees the gap shrink, pays when ready and
   // With animations off the place is still marked, without moving.
   await o.waitForTimeout(500);
   await board.getByRole("button", { name: /Settings/ }).click();
-  await board.getByLabel("Motion").selectOption("off");
+  await board.getByRole("radio", { name: "Off" }).click();
   await card.getByRole("button", { name: "Show on board" }).click();
   await expect(board.locator(`[data-ping="${place("Bonifacio Global City")}"] .ping-plate`)).toBeVisible();
   expect(await board.evaluate(() => [...document.querySelectorAll(".ping-square, .ping-plate")].map((r) => getComputedStyle(r).animationName))).toEqual(["none", "none"]);

@@ -1,0 +1,26 @@
+# Tasks
+
+## 1. Try and show
+
+- [x] 1.1 A test page for the owner's LG TV, served from the laptop: does the screen saver stay away with the YouTube list and with the silent video, and which remote buttons arrive
+- [x] 1.2 Pictures of the QR page with its new button, both questions, the ring and the card about saving the page; the owner approves them
+
+## 2. Cancel from the QR page
+
+- [x] 2.1 `cancelLobby` in the room; tests for a lobby, a rematch lobby, a started game, a phone and a forged message
+- [x] 2.2 The button, the question and what the phones say; tests for nobody seated, players seated and no connection
+
+## 3. Remote
+
+- [x] 3.1 Moving with arrows, OK and Back; tests on every board screen, inside dialogs and past the playlist
+- [x] 3.2 Motion as three buttons and the ring; tests
+
+## 4. Keep awake and easy opening
+
+- [x] 4.1 Screen lock and the silent video; tests for refused, never answered, YouTube playing and 20 quiet minutes. The host's link plays first, music goes on after a tip, and the phone's player buttons fit; tests
+- [x] 4.2 The short address and the card about saving the page; tests. Pointing it at the live site waits for the owner's go-ahead
+
+## 5. Wrap-up
+
+- [x] 5.1 Measure against the limits in the design and report the numbers
+- [x] 5.2 Compare with the samples, try it on the LG TV, then `pnpm check` and `pnpm e2e` locally

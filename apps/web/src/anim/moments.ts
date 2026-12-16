@@ -472,125 +472,148 @@ export async function celebrateEffect(root: HTMLElement, step: Extract<Step, { k
   const ease = (t: number) => (t < A ? (vmax * t * t) / (2 * A) : t < 1 - D ? vmax * (t - A / 2) : 1 - (vmax * (1 - t) * (1 - t)) / (2 * D));
   const cars = ids.map((id, i) => {
     const win = step.winners.includes(id);
-    const el = make(layer, `parade-car${win ? " winner" : ""}`, `${win ? `<div class="parade-crown">${svg(crown)}</div>` : ""}<div class="parade-beep">${HONKS[i % HONKS.length]}</div><div class="parade-body">${vehicle(ctx.view, id)}</div>`);
-    return { el, win, body: qs(el, ".parade-body")!, beep: qs(el, ".parade-beep")!, face: -1, last: 0, start: -i * GAP, end: endWin - i * GAP };
+    const el = make(layer, `parade-car${win ? " winner" : ""}`, `${win ? `<div class="parade-crown">${svg(crown)}</div>` : ""}<div class="parade-beep">${HONKS[i % HONKS.length]}</div><div class="parade-body">${ctx.trimmed() ? "" : PUFFS}${vehicle(ctx.view, id)}</div>`);
+    return { el, win, body: qs(el, ".parade-body")!, beep: qs(el, ".parade-beep")!, face: -1, start: -i * GAP, end: endWin - i * GAP };
   });
   const honk = (c: (typeof cars)[number] | undefined, at: number) => {
     if (!c) return;
     setTimeout(() => c.beep.classList.add("on"), at);
     setTimeout(() => c.beep.classList.remove("on"), at + 900);
   };
-  const lit = new Set<number>();
-  const t0 = performance.now() + SET_OFF;
-  const frame = (now: number) => {
-    if (!layer.isConnected) return;
-    const t = Math.min(1, Math.max(0, (now - t0) / DRIVE));
-    const e = ease(t);
-    cars.forEach((c, i) => {
-      const d = c.start + (c.end - c.start) * e;
-      const p = at(d < 0 ? d + lapLen : d);
-      if (Math.abs(p.dx) > Math.abs(p.dy) * 1.5) c.face = p.dx < 0 ? -1 : 1;
-      const speed = Math.abs(d - c.last);
-      c.last = d;
-      const bob = t < 1 ? Math.sin(now / 70 + i) * Math.min(3 * u, speed * 0.4) : 0;
-      const keep = (c.win ? 106 : 81) * u;
-      c.el.style.transform = `translate(${Math.min(s.width - keep, Math.max(keep, p.x))}px, ${p.y + bob}px)`;
-      c.body.style.transform = `scaleX(${c.face === -1 ? 1 : -1})`; // the drawings face left
-      if (speed > 6 * u && !ctx.trimmed() && Math.random() < 0.35) {
-        const puff = make(layer, "parade-puff");
-        place(puff, p.x - c.face * (c.win ? 120 : 85) * u, p.y + 22 * u);
-        void play(puff, [{ opacity: 0.55, transform: "scale(.4)" }, { opacity: 0, transform: `translate(${-c.face * 30 * u}px,${-18 * u}px) scale(1.6)` }], { duration: 700, easing: "ease-out" }).done.then(() => puff.remove());
-      }
-      if (i === 0 && d >= 0 && d <= lapLen && !lit.has(p.sq)) {
-        lit.add(p.sq);
-        const off = "0 0 0 0 rgba(242,194,48,0)";
-        void play(s.square(p.sq), [{ boxShadow: off, filter: "brightness(1)" }, { boxShadow: `0 0 0 ${6 * u}px #f2c230, 0 0 ${28 * u}px ${8 * u}px rgba(242,194,48,.9)`, filter: "brightness(1.25)", offset: 0.25 }, { boxShadow: off, filter: "brightness(1)" }], { duration: 900, fill: "none" });
-      }
-    });
-    if (t < 1) requestAnimationFrame(frame);
-    else
-      cars.forEach((c, i) => {
-        c.beep.classList.toggle("high", i % 2 === 1);
-        honk(c, 250 + i * 330);
-      });
+  /** Where a car is, `t` of the way through the drive. */
+  const spot = (c: (typeof cars)[number], t: number) => {
+    const d = c.start + (c.end - c.start) * ease(t);
+    return { d, ...at(d < 0 ? d + lapLen : d) };
   };
-  requestAnimationFrame(frame);
+  // The whole drive is worked out once and handed to the browser, which moves the cars by itself: they stay smooth on a busy TV.
+  const samples = Math.round(DRIVE / 50);
+  cars.forEach((c, i) => {
+    const keep = (c.win ? 106 : 81) * u;
+    let last = c.start;
+    const frames = Array.from({ length: samples + 1 }, (_, k) => {
+      const p = spot(c, k / samples);
+      const bob = k < samples ? Math.sin((k * 50) / 70 + i) * Math.min(3 * u, Math.abs(p.d - last) * 0.13) : 0;
+      last = p.d;
+      return { transform: `translate(${Math.min(s.width - keep, Math.max(keep, p.x)).toFixed(1)}px, ${(p.y + bob).toFixed(1)}px)` };
+    });
+    c.el.style.transform = frames[0]!.transform;
+    void play(c.el, frames, { duration: DRIVE, delay: SET_OFF });
+  });
+  // Which way each car faces is known beforehand too: the drawings face left, and turn round within a quarter of a second.
+  cars.forEach((c) => {
+    const look = (face: number) => `scaleX(${face === -1 ? 1 : -1})`;
+    const turns: Keyframe[] = [{ offset: 0, transform: look(c.face) }];
+    for (let k = 0; k <= samples; k++) {
+      const p = spot(c, k / samples);
+      const face = Math.abs(p.dx) > Math.abs(p.dy) * 1.5 ? (p.dx < 0 ? -1 : 1) : c.face;
+      if (face === c.face) continue;
+      turns.push({ offset: k / samples, transform: look(c.face) }, { offset: Math.min(1, k / samples + 250 / DRIVE), transform: look(face) });
+      c.face = face;
+    }
+    void play(c.body, [...turns, { offset: 1, transform: look(c.face) }], { duration: DRIVE, delay: SET_OFF });
+    void play(qs(c.body, ".parade-puffs"), [{ opacity: 0.6, transform: "scale(.4)" }, { opacity: 0, transform: "scale(1.5)" }], { duration: 960, delay: SET_OFF + 300, iterations: Math.floor((DRIVE * 0.9) / 960), easing: "ease-out", fill: "none" });
+  });
+  // The winner reaches a square at a time known beforehand. Squares of one size share a few glows, which hop ahead while they are dark.
+  const light = `0 0 0 ${6 * u}px #f2c230, 0 0 ${28 * u}px ${8 * u}px rgba(242,194,48,.9), inset 0 0 0 ${200 * u}px rgba(255,255,255,.25)`;
+  const glows: { size: string; w: number; h: number; hops: Hop[] }[] = [];
+  for (let k = 0, seen = -1; k <= samples; k++) {
+    const p = spot(cars[0]!, k / samples);
+    if (p.d > lapLen) break;
+    if (p.sq <= seen) continue;
+    seen = p.sq;
+    const r = s.box(s.square(p.sq)) ?? { left: 0, top: 0, width: 0, height: 0 };
+    const at = SET_OFF + (k / samples) * DRIVE;
+    const size = `${Math.round(r.width)}x${Math.round(r.height)}`;
+    let glow = glows.find((g) => g.size === size && at - g.hops[g.hops.length - 1]!.at > GLOW + 20);
+    if (!glow) glows.push((glow = { size, w: r.width, h: r.height, hops: [] }));
+    glow.hops.push({ at, x: r.left, y: r.top });
+  }
+  for (const g of glows) {
+    const el = make(layer, "parade-glow");
+    Object.assign(el.style, { width: `${g.w}px`, height: `${g.h}px`, boxShadow: light });
+    hop(el, g.hops, GLOW, ms, [[0, "", 0], [0.25, "", 1], [1, "", 0]]);
+  }
+  cars.forEach((c, i) =>
+    setTimeout(() => {
+      c.beep.classList.toggle("high", i % 2 === 1);
+      honk(c, 250 + i * 330);
+    }, SET_OFF + DRIVE),
+  );
   // A honk now and then on the way round.
   [1300, 2600, 3900, 5200].forEach((at, k) => honk(cars[(k + 1) % cars.length], at));
-  fireworks(qs(root, "[data-confetti]") as HTMLCanvasElement | null, ms, u, ctx.trimmed);
+  fiesta(qs(root, "[data-confetti]"), ms, u, ctx.trimmed());
   await wait(ms);
 }
 
-/** Fireworks (about two bursts a second, never more than 3) and falling confetti, on one canvas that exists only during the celebration. */
-/** Sparks in one firework, and pieces of confetti let go per tick: all of them, or fewer on a slow screen. */
-export const SPARKS = { full: 70, trimmed: 35 } as const;
-export const CONFETTI = { full: 6, trimmed: 2 } as const;
+/** A small cloud behind a vehicle, riding along with it. */
+const PUFFS = `<div class="parade-puffs"><i></i><i></i><i></i></div>`;
+/** How long a square stays lit after the winner reaches it. */
+const GLOW = 900;
 
-function fireworks(canvas: HTMLCanvasElement | null, ms: number, u: number, trimmed: () => boolean): void {
-  const g = canvas?.getContext?.("2d");
-  if (!canvas || !g) return;
-  const W = (canvas.width = canvas.clientWidth || 1920);
-  const H = (canvas.height = canvas.clientHeight || 1080);
-  type Bit = { x: number; y: number; vx: number; vy: number; life: number; c: string; paper: boolean; r: number; w: number };
-  let bits: Bit[] = [];
-  const pick = () => FIESTA[Math.floor(Math.random() * FIESTA.length)]!;
-  const burst = (x: number, y: number) => {
-    const c = pick();
-    const sparks = trimmed() ? SPARKS.trimmed : SPARKS.full;
-    for (let k = 0; k < sparks; k++) {
-      const a = Math.random() * Math.PI * 2;
-      const v = (2 + Math.random() * 7) * u;
-      bits.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 70 + Math.random() * 30, c, paper: false, r: 0, w: 0 });
+type Hop = { at: number; x: number; y: number };
+/** One element that appears at several places, one after the other. `look` is what it does each time: [part of the time, extra transform, opacity]. */
+function hop(el: HTMLElement, hops: Hop[], life: number, total: number, look: [number, string, number][]): void {
+  const frames: Keyframe[] = [];
+  for (const h of hops) {
+    const pose = ([, extra, opacity]: [number, string, number]) => ({ transform: `translate(${h.x.toFixed(1)}px, ${h.y.toFixed(1)}px) ${extra}`.trim(), opacity });
+    // It jumps to its next place while nobody can see it.
+    if (!frames.length) frames.push({ offset: 0, ...pose(look[0]!), opacity: 0 });
+    frames.push({ offset: Math.min(1, Math.max(0, h.at - 1) / total), ...pose(look[0]!), opacity: 0 });
+    for (const l of look) frames.push({ offset: Math.min(1, (h.at + l[0] * life) / total), ...pose(l) });
+  }
+  const end = frames[frames.length - 1]!;
+  void play(el, [...frames, { ...end, offset: 1, opacity: 0 }], { duration: total });
+}
+
+/** Bunches of confetti and fireworks: all of them, or fewer on a slow screen. */
+export const BUNCHES = { full: 24, trimmed: 8 } as const;
+export const FIREWORKS = { full: 4, trimmed: 2 } as const;
+const PIECES = 22;
+const SPARKS = 64;
+const BURST = 1500;
+
+const between = (a: number, b: number) => a + Math.random() * (b - a);
+const anyColor = () => FIESTA[Math.floor(Math.random() * FIESTA.length)]!;
+
+/**
+ * Falling confetti and fireworks. Each bunch and each firework is drawn once, and the browser moves the finished
+ * pictures by itself: nothing is drawn again while they play, which is what a TV is slow at.
+ */
+function fiesta(sky: HTMLElement | null, ms: number, u: number, trimmed: boolean): void {
+  if (!sky) return;
+  const W = sky.clientWidth || 1920;
+  const H = sky.clientHeight || 1080;
+  const size = 280 * u;
+  const bunches = trimmed ? BUNCHES.trimmed : BUNCHES.full;
+  for (let i = 0; i < bunches; i++) {
+    let paper = "";
+    for (let k = 0; k < PIECES; k++) {
+      const [x, y, w, h] = [between(12, 268), between(12, 268), between(10, 20), between(2.5, 8)];
+      paper += `<rect x="${(x - w / 2).toFixed(1)}" y="${(y - h / 2).toFixed(1)}" width="${w.toFixed(1)}" height="${h.toFixed(1)}" fill="${anyColor()}" transform="rotate(${between(0, 180).toFixed(0)} ${x.toFixed(1)} ${y.toFixed(1)})"></rect>`;
     }
-  };
-  // One tick is a 60th of a second whatever the screen's refresh rate.
-  const TICK = 1000 / 60;
-  const lastTick = ms / TICK;
-  let t = 0;
-  const tick = () => {
-    t++;
-    const falling = t < lastTick - 120;
-    if (falling && t > 150 && t % 28 === 0) burst(W * (0.15 + Math.random() * 0.7), H * (0.12 + Math.random() * 0.3));
-    const pieces = trimmed() ? CONFETTI.trimmed : CONFETTI.full;
-    if (falling && t > 30) for (let k = 0; k < pieces; k++) bits.push({ x: Math.random() * W, y: -20, vx: (Math.random() - 0.5) * 2 * u, vy: (2 + Math.random() * 3) * u, life: 600, c: pick(), paper: true, r: Math.random() * 6, w: (10 + Math.random() * 10) * u });
-    for (const p of bits) {
-      p.life--;
-      p.x += p.vx;
-      p.y += p.vy;
-      if (p.paper) p.r += 0.1;
-      else {
-        p.vy += 0.08 * u;
-        p.vx *= 0.98;
-      }
+    const el = make(sky, "confetti-bunch", `<svg viewBox="0 0 280 280" aria-hidden="true">${paper}</svg>`);
+    // Side by side across the screen, each with its own speed, so no two bunches stay together.
+    const x = ((i * 7) % bunches) * (W / bunches) - size / 2 + between(0, W / bunches);
+    const fall = (H + size * 1.4) / (between(170, 290) * u) * 1000;
+    // The last ones still reach the ground before the celebration ends.
+    const delay = 500 + (i / bunches) * Math.max(0, Math.min(fall, ms - 500 - fall));
+    const turn = between(25, 60) * (i % 2 ? 1 : -1);
+    const drift = between(-60, 60) * u;
+    void play(el, [{ transform: `translate(${x.toFixed(0)}px, ${(-size * 1.2).toFixed(0)}px) rotate(0deg)` }, { transform: `translate(${(x + drift).toFixed(0)}px, ${(H + size * 0.2).toFixed(0)}px) rotate(${turn.toFixed(0)}deg)` }], { duration: fall, delay, iterations: Math.max(1, Math.floor((ms - delay) / fall)) });
+  }
+  const rockets = trimmed ? FIREWORKS.trimmed : FIREWORKS.full;
+  const every = 1900 / rockets;
+  for (let i = 0; i < rockets; i++) {
+    const c = FIESTA[(i * 2 + 1) % FIESTA.length]!;
+    let sparks = "";
+    for (let k = 0; k < SPARKS; k++) {
+      const [a, r] = [Math.random() * Math.PI * 2, between(60, 285)];
+      sparks += `<circle cx="${(300 + Math.cos(a) * r).toFixed(1)}" cy="${(300 + Math.sin(a) * r).toFixed(1)}" r="${between(3, 5).toFixed(1)}"></circle>`;
     }
-    bits = bits.filter((p) => p.life > 0 && p.y <= H + 30);
-  };
-  let last = performance.now();
-  let owed = 0;
-  const frame = (now: number) => {
-    if (!canvas.isConnected) return;
-    owed = Math.min(owed + now - last, 100);
-    last = now;
-    for (; owed >= TICK; owed -= TICK) tick();
-    g.clearRect(0, 0, W, H);
-    const fade = Math.max(0, Math.min(1, (lastTick - t) / 60));
-    for (const p of bits) {
-      g.fillStyle = p.c;
-      if (p.paper) {
-        g.globalAlpha = fade;
-        g.save();
-        g.translate(p.x, p.y);
-        g.rotate(p.r);
-        g.fillRect(-p.w / 2, -4 * u, p.w, 8 * u * Math.abs(Math.cos(p.r)));
-        g.restore();
-      } else {
-        g.globalAlpha = Math.max(0, p.life / 90) * fade;
-        g.beginPath();
-        g.arc(p.x, p.y, 3.2 * u, 0, 7);
-        g.fill();
-      }
-    }
-    if (t < lastTick) requestAnimationFrame(frame);
-  };
-  requestAnimationFrame(frame);
+    const el = make(sky, "firework", `<svg viewBox="0 0 600 600" aria-hidden="true" fill="${c}">${sparks}</svg>`);
+    const hops: Hop[] = [];
+    for (let at = 2500 + i * every; at < ms - 2000; at += 1900) hops.push({ at, x: W * between(0.15, 0.85), y: H * between(0.12, 0.42) });
+    const drop = (n: number) => `translateY(${(n * u).toFixed(0)}px)`;
+    if (hops.length) hop(el, hops, BURST, ms, [[0, "scale(.05)", 1], [0.12, "scale(.45)", 1], [0.35, `${drop(6)} scale(.8)`, 0.9], [0.65, `${drop(26)} scale(.95)`, 0.5], [1, `${drop(70)} scale(1)`, 0]]);
+  }
 }

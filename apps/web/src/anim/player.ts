@@ -17,6 +17,12 @@ export const NORMAL_SPEED_MS = 4000;
 /** Never be further behind the game than this; beyond it the queue is skipped. */
 export const MAX_BEHIND_MS = 6000;
 
+/** How fast the first of these steps plays. Big moments keep their own pace; only ordinary motion speeds up to catch up. */
+export function rateFor(steps: readonly Step[]): number {
+  const remaining = behindMs(steps);
+  return !steps.length || isMoment(steps[0]!) || remaining <= NORMAL_SPEED_MS ? 1 : Math.min(4, Math.max(2, remaining / 2000));
+}
+
 export interface AnimatorOptions {
   level?: MotionLevel;
   /** Called for every step that actually plays, so sound follows motion and skipped steps stay silent. */
@@ -36,6 +42,7 @@ export class Animator {
   private projected: Shown | null = null;
   private running = false;
   private generation = 0;
+  private idle: (() => void)[] = [];
   level: MotionLevel;
   hidden = false;
 
@@ -49,6 +56,16 @@ export class Animator {
 
   get pending(): number {
     return this.queue.length;
+  }
+
+  /** Calls `fn` once no motion is playing: at once when there is none. */
+  whenIdle(fn: () => void): void {
+    if (this.running) this.idle.push(fn);
+    else fn();
+  }
+
+  private nowIdle(): void {
+    for (const fn of this.idle.splice(0)) fn();
   }
 
   get queuedMs(): number {
@@ -105,6 +122,7 @@ export class Animator {
     this.running = false;
     this.shown = fromPublic(pub, this.shown ?? undefined);
     this.emit(this.shown);
+    this.nowIdle();
   }
 
   private settle(): void {
@@ -119,9 +137,7 @@ export class Animator {
     const gen = this.generation;
     while (this.queue.length) {
       const step = this.queue.shift()!;
-      // Big moments keep their own pace; only ordinary motion speeds up to catch up.
-      const remaining = behindMs([step, ...this.queue]);
-      const rate = isMoment(step) || remaining <= NORMAL_SPEED_MS ? 1 : Math.min(4, Math.max(2, remaining / 2000));
+      const rate = rateFor([step, ...this.queue]);
       const before = this.shown!;
       const after = applySteps(before, [step]);
       const done = { squares: new Set<number>(), out: false };
@@ -146,5 +162,6 @@ export class Animator {
     }
     this.running = false;
     this.settle();
+    this.nowIdle();
   }
 }

@@ -1,3 +1,4 @@
+import { BUNCHES, FIREWORKS } from "../src/anim/moments";
 import type { GameEvent, PublicView } from "@mte/engine";
 import { render, renderHook, screen, act } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -64,7 +65,7 @@ function ended(f: Fixture, winners: string[], reason: "lastStanding" | "timeLimi
 }
 
 describe("winner celebration (finish-look-and-feel 4.2)", () => {
-  it("Full: the vehicles parade with the winner crowned, over a confetti canvas", async () => {
+  it("Full: the vehicles parade with the winner crowned, over falling confetti", async () => {
     stubAnimate();
     const f = started(3);
     const pub = ended(f, ["s2"]);
@@ -77,6 +78,32 @@ describe("winner celebration (finish-look-and-feel 4.2)", () => {
       crowns = root.querySelectorAll(".parade-car.winner .parade-crown").length;
     });
     expect([cars, crowns]).toEqual([3, 1]);
+    root.remove();
+  });
+
+  it("Full: nothing is added to the page while the parade drives, so a TV never works out the board again", async () => {
+    stubAnimate();
+    const pub = ended(started(8), ["s2"]);
+    const root = page(pub);
+    const added: Node[] = [];
+    vi.useFakeTimers();
+    const step: Step = { kind: "celebrate", winners: ["s2"], reason: "timeLimit", ms: DUR.celebrate };
+    const done = stageFor(root, pub, false).play(step, 1);
+    const seen = new MutationObserver((l) => l.forEach((m) => added.push(...m.addedNodes, ...m.removedNodes)));
+    await vi.advanceTimersByTimeAsync(100);
+    expect(root.querySelectorAll(".parade-puffs")).toHaveLength(8);
+    seen.observe(root, { childList: true, subtree: true });
+    await vi.advanceTimersByTimeAsync(step.ms + 1000);
+    await done;
+    expect(added).toHaveLength(0);
+  });
+
+  it("Full: the vehicles stay parked, and the sign names the winner", async () => {
+    stubAnimate();
+    const pub = ended(started(3), ["s2"]);
+    const root = page(pub);
+    const step: Step = { kind: "celebrate", winners: ["s2"], reason: "timeLimit", ms: DUR.celebrate };
+    await play(stageFor(root, pub, false), step);
     // They stay parked by the final standings.
     expect(root.querySelectorAll(".parade-car")).toHaveLength(3);
     const shown: Shown = { ...fromPublic(pub), moment: step };
@@ -89,38 +116,54 @@ describe("winner celebration (finish-look-and-feel 4.2)", () => {
     stubAnimate();
     const pub = ended(started(3), ["s2"]);
     const step: Step = { kind: "celebrate", winners: ["s2"], reason: "timeLimit", ms: DUR.celebrate };
-    /** Pieces of confetti and sparks on screen at once, at most, and the puffs behind the parade. */
     const count = async (trimmed: boolean) => {
-      vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "performance", "requestAnimationFrame", "cancelAnimationFrame"] });
+      vi.useFakeTimers();
       const root = page(pub);
-      const canvas = document.createElement("canvas");
-      canvas.setAttribute("data-confetti", "");
-      root.appendChild(canvas);
-      const now = { paper: 0, sparks: 0 };
-      const most = { paper: 0, sparks: 0, puffs: 0, cars: 0 };
-      const g = { clearRect: () => Object.assign(now, { paper: 0, sparks: 0 }), fillRect: () => (most.paper = Math.max(most.paper, ++now.paper)), arc: () => (most.sparks = Math.max(most.sparks, ++now.sparks)), save() {}, restore() {}, translate() {}, rotate() {}, beginPath() {}, fill() {} };
-      canvas.getContext = (() => g) as unknown as typeof canvas.getContext;
+      const sky = document.createElement("div");
+      sky.setAttribute("data-confetti", "");
+      root.appendChild(sky);
       const stage = new DomStage(() => root, { simple: () => false, onSlow: () => {}, view: () => pub, trimmed: () => trimmed });
       const done = stage.play(step, 1);
-      for (let t = 0; t < 9000; t += 250) {
-        await vi.advanceTimersByTimeAsync(250);
-        most.puffs += root.querySelectorAll(".parade-puff").length;
-        most.cars = root.querySelectorAll(".parade-car").length;
-      }
+      await vi.advanceTimersByTimeAsync(1000);
+      const n = (sel: string) => root.querySelectorAll(sel).length;
+      const seen = { cars: n(".parade-car"), puffs: n(".parade-puffs"), bunches: n(".confetti-bunch"), fireworks: n(".firework") };
       await vi.advanceTimersByTimeAsync(step.ms);
       await done;
       vi.useRealTimers();
       root.remove();
-      return most;
+      return seen;
     };
-    const full = await count(false);
-    const less = await count(true);
-    expect(less.cars).toBe(3);
-    expect(less.puffs).toBe(0);
-    expect(less.paper).toBeGreaterThan(0);
-    expect(less.paper / full.paper).toBeCloseTo(1 / 3, 1);
-    expect(less.sparks).toBeGreaterThan(0);
-    expect(less.sparks).toBeLessThan(full.sparks * 0.75);
+    expect(await count(false)).toEqual({ cars: 3, puffs: 3, bunches: BUNCHES.full, fireworks: FIREWORKS.full });
+    expect(await count(true)).toEqual({ cars: 3, puffs: 0, bunches: BUNCHES.trimmed, fireworks: FIREWORKS.trimmed });
+  });
+
+  it("Full: every movement is handed to the browser at the start and lasts no longer than the celebration", async () => {
+    const asked: { frames: Keyframe[]; end: number }[] = [];
+    const real = Element.prototype.animate;
+    Element.prototype.animate = function (frames: Keyframe[], o: KeyframeAnimationOptions) {
+      asked.push({ frames, end: (o.delay ?? 0) + Number(o.duration) * (o.iterations ?? 1) });
+      return { finished: Promise.resolve(), cancel() {} };
+    } as unknown as typeof real;
+    vi.useFakeTimers();
+    const pub = ended(started(8), ["s2"]);
+    const root = page(pub);
+    root.appendChild(Object.assign(document.createElement("div"), { innerHTML: "<div data-confetti></div>" }));
+    const step: Step = { kind: "celebrate", winners: ["s2"], reason: "timeLimit", ms: DUR.celebrate };
+    const done = stageFor(root, pub, false).play(step, 1);
+    await vi.advanceTimersByTimeAsync(100);
+    const atStart = asked.length;
+    await vi.advanceTimersByTimeAsync(step.ms + 1000);
+    await done;
+    Element.prototype.animate = real;
+    vi.useRealTimers();
+    root.remove();
+    expect(atStart).toBeGreaterThan(BUNCHES.full + FIREWORKS.full);
+    expect(asked).toHaveLength(atStart);
+    for (const a of asked) {
+      expect(a.end).toBeLessThanOrEqual(step.ms + 1);
+      const at = a.frames.map((f) => f.offset).filter((o): o is number => typeof o === "number");
+      expect([...at].sort((x, y) => x - y)).toEqual(at);
+    }
   });
 
   it("Simple: no parade and no confetti, but the plate, reason and standings", async () => {
@@ -399,7 +442,7 @@ describe("idle nudge (4.6)", () => {
     const f = started(3);
     f.rollTo("s1", "Kuryente Co-op");
     render(<PlayerList pub={f.pub()} />);
-    expect(screen.getByText("Ana is deciding whether to buy Kuryente Co-op")).toBeTruthy();
+    expect(screen.getByText("Buy Kuryente Co-op?")).toBeTruthy();
   });
 });
 

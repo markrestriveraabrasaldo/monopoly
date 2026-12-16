@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { NORMAL_LEVEL } from "@mte/engine";
 import type { CreatedRoom, InvitedPlayer, MotionLevel, MusicCommand, NowPlaying, PointAt, SeatId, ServerError, ServerMessage, TutorialState } from "@mte/engine";
 import type { Invite, Refused } from "../phone/Rematch";
 import { RoomConnection, type ConnectionStatus, type Hello, type RoomSnapshot, type SocketFactory } from "./net";
@@ -27,8 +28,10 @@ export interface RoomHandle {
   rejoinRequests: RejoinRequest[];
   /** Whether the board plays sound effects (the room's setting), once the server has said. */
   sound: boolean | null;
+  /** How loud the board plays them, 1 to 10. */
+  soundLevel: number;
   /** The room's music: on or off, and the host's YouTube playlist id (null for the game's own music). */
-  music: { on: boolean; playlist: string | null } | null;
+  music: { on: boolean; playlist: string | null; song?: string; level?: number } | null;
   /** How much the board animates, as the room sets it (null: the board's own choice). */
   motion: MotionLevel | null;
   /** Counts the times someone chose a level while this screen was connected, even the level it already had. */
@@ -45,8 +48,8 @@ export interface RoomHandle {
   rematchInvite: (Invite & { roomId: string }) | null;
   /** On the host's phone, or one that said yes: its seat in the rematch. */
   rematchSeat: { roomId: string; seatSecret: string } | null;
-  /** On the host's phone: how often the board asked for a game with the same players. */
-  rematchAsk: number;
+  /** The board's question to the host, whether to play again with the same players. `n` goes up with every message about it. */
+  rematchAsk: { waiting: boolean; n: number };
   /** Why a yes could not be used, numbered so the same reason twice is seen twice. */
   rematchRefused: Refused | null;
   /** On the board: the rematch's room. */
@@ -69,7 +72,8 @@ export function useRoom(roomId: string, hello: Hello | null, factory?: SocketFac
   const [rejoinPending, setRejoinPending] = useState<RoomHandle["rejoinPending"]>(null);
   const [rejoinRequests, setRejoinRequests] = useState<RejoinRequest[]>([]);
   const [sound, setSound] = useState<boolean | null>(null);
-  const [music, setMusic] = useState<{ on: boolean; playlist: string | null } | null>(null);
+  const [soundLevel, setSoundLevel] = useState(NORMAL_LEVEL);
+  const [music, setMusic] = useState<{ on: boolean; playlist: string | null; song?: string; level?: number } | null>(null);
   const [motion, setMotion] = useState<MotionLevel | null>(null);
   const [motionChosen, setMotionChosen] = useState(0);
   // The first motion message after each welcome is the saved level. It is only news if it changed while we were away.
@@ -80,7 +84,7 @@ export function useRoom(roomId: string, hello: Hello | null, factory?: SocketFac
   const [pointed, setPointed] = useState<RoomHandle["pointed"]>(null);
   const [rematchInvite, setRematchInvite] = useState<RoomHandle["rematchInvite"]>(null);
   const [rematchSeat, setRematchSeat] = useState<RoomHandle["rematchSeat"]>(null);
-  const [rematchAsk, setRematchAsk] = useState(0);
+  const [rematchAsk, setRematchAsk] = useState({ waiting: false, n: 0 });
   const [rematchRefused, setRematchRefused] = useState<Refused | null>(null);
   const [rematchBoard, setRematchBoard] = useState<CreatedRoom | null>(null);
   const [invited, setInvited] = useState<InvitedPlayer[] | null>(null);
@@ -125,9 +129,10 @@ export function useRoom(roomId: string, hello: Hello | null, factory?: SocketFac
             return;
           case "sound":
             setSound(m.on);
+            setSoundLevel(m.level ?? NORMAL_LEVEL);
             return;
           case "music":
-            setMusic({ on: m.on, playlist: m.playlist });
+            setMusic({ on: m.on, playlist: m.playlist, song: m.song, level: m.level });
             return;
           case "motion":
             {
@@ -144,19 +149,19 @@ export function useRoom(roomId: string, hello: Hello | null, factory?: SocketFac
             setMusicCommand((c) => ({ cmd: m.cmd, n: (c?.n ?? 0) + 1 }));
             return;
           case "nowPlaying":
-            setNowPlaying({ title: m.title, artist: m.artist, playing: m.playing, needsTap: m.needsTap });
+            setNowPlaying({ title: m.title, artist: m.artist, playing: m.playing, needsTap: m.needsTap, skipped: m.skipped });
             return;
           case "pointed":
             setPointed((p) => ({ seat: m.seat, at: m.at, n: (p?.n ?? 0) + 1 }));
             return;
           case "rematchInvite":
-            setRematchInvite({ roomId: m.roomId, from: m.from, answer: m.answer, started: m.started });
+            setRematchInvite({ roomId: m.roomId, from: m.from, answer: m.answer, started: m.started, cancelled: m.cancelled });
             return;
           case "rematchSeat":
             setRematchSeat({ roomId: m.roomId, seatSecret: m.seatSecret });
             return;
-          case "rematchAsk":
-            setRematchAsk((n) => n + 1);
+          case "rematchAsked":
+            setRematchAsk((a) => ({ waiting: m.waiting, n: a.n + 1 }));
             return;
           case "rematchRefused":
             setRematchRefused((r) => ({ reason: m.reason, taken: m.taken, n: (r?.n ?? 0) + 1 }));
@@ -182,5 +187,5 @@ export function useRoom(roomId: string, hello: Hello | null, factory?: SocketFac
     };
   }, [roomId, factory]);
 
-  return { conn, snap, status, role, seat, fatal, lastError, messages, rejoinOptions, rejoinPending, rejoinRequests, sound, music, motion, motionChosen, tutorial, musicCommand, nowPlaying, pointed, rematchInvite, rematchSeat, rematchAsk, rematchRefused, rematchBoard, invited };
+  return { conn, snap, status, role, seat, fatal, lastError, messages, rejoinOptions, rejoinPending, rejoinRequests, sound, soundLevel, music, motion, motionChosen, tutorial, musicCommand, nowPlaying, pointed, rematchInvite, rematchSeat, rematchAsk, rematchRefused, rematchBoard, invited };
 }

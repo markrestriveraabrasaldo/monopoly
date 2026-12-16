@@ -2,7 +2,7 @@
  * Bump when the messages or views change shape. A screen still running an older page (opened before a
  * deploy) is told to reload, so it never shows a game it doesn't understand.
  */
-export const PROTOCOL_VERSION = 15;
+export const PROTOCOL_VERSION = 16;
 
 import type { Action, GameEvent, Reason, SeatId } from "./types";
 import type { PrivateView, PublicView } from "./views";
@@ -22,23 +22,27 @@ export type ClientMessage =
   /** Host only: answer a rejoin request. */
   | { t: "rejoinAnswer"; requestId: string; allow: boolean }
   /** Board or host only: turn the room's sound effects on or off. */
-  /** Board or host: turn the room's music on or off. Host only: set or clear the YouTube playlist id. */
-  | { t: "music"; on?: boolean; playlist?: string | null }
+  /** Board or host: turn the room's music on or off. Host only: set or clear the YouTube playlist id, and the song it starts with. */
+  | { t: "music"; on?: boolean; playlist?: string | null; song?: string; level?: number }
   /** Host only: play, pause, skip or go back on the board's playlist. */
   | { t: "musicControl"; cmd: MusicCommand }
   /** Board only: what the playlist is playing now, for the host's phone. */
   | ({ t: "nowPlaying" } & NowPlaying)
-  | { t: "sound"; on: boolean }
+  | { t: "sound"; on: boolean; level?: number }
   /** Board or host: how much the board animates. */
   | { t: "motion"; level: MotionLevel }
   /** The current player's phone: point at their own token or a property on the board. Answered with an ack. */
   | { t: "point"; id: string; at: PointAt }
   /** From the board: close this game because the screen is starting a new one. */
   | { t: "closeForNewGame" }
+  /** From the board, before the game starts: cancel it and delete the room. */
+  | { t: "cancelLobby" }
   /** Host only: open a new room with the same players, after a game or (confirmed) in the middle of one. Answered with an ack. */
   | { t: "rematch"; id: string; confirmed?: boolean }
   /** From the board: ask the host, on their phone, whether to play again with the same players. Starts nothing by itself. */
   | { t: "askRematch" }
+  /** Host only: no to the board's question; this game goes on. A yes is `rematch`. */
+  | { t: "keepPlaying" }
   /** From an invited player's phone, over the finished game's connection. A name or token is only sent to replace a taken one. */
   | { t: "rematchAnswer"; yes: boolean; nickname?: string; token?: string }
   /** Host only: control the voice tutorial. Start only in the lobby. */
@@ -63,6 +67,7 @@ export type ServerError =
   | "not_property"
   | "too_fast"
   | "room_not_found"
+  | "game_cancelled"
   | "game_in_progress"
   | "too_many_attempts"
   | "bad_message"
@@ -91,13 +96,13 @@ export type ServerMessage =
   /** To the host's phone: the request was answered, withdrawn or lapsed. */
   | { t: "rejoinClosed"; requestId: string }
   /** To the board and every seat: whether the board plays sound effects. */
-  /** The room's music: on or off, and the host's YouTube playlist id (null for the game's own music). */
-  | { t: "music"; on: boolean; playlist: string | null }
+  /** The room's music: on or off, the host's YouTube playlist id (null for the game's own music) and the song it starts with. */
+  | { t: "music"; on: boolean; playlist: string | null; song?: string; level?: number }
   /** To the board: the host pressed play, pause or next song. */
   | { t: "musicControl"; cmd: MusicCommand }
   /** To the host's phone: what the board's playlist is playing. */
   | ({ t: "nowPlaying" } & NowPlaying)
-  | { t: "sound"; on: boolean }
+  | { t: "sound"; on: boolean; level?: number }
   /** To the board and every seat: how much the board animates (null: the board's own choice). */
   | { t: "motion"; level: MotionLevel | null }
   /** To the board only: a player points at their token or a property. Never saved or replayed. */
@@ -105,9 +110,12 @@ export type ServerMessage =
   /** To the board and every seat: where the voice tutorial is, its language and whether tips are on. */
   | { t: "tutorial"; state: TutorialState }
   /** To an invited phone: who asks for a rematch, this player's answer so far, and whether the new game has begun. */
-  | { t: "rematchInvite"; roomId: string; from: string; answer: RematchAnswer; started: boolean }
-  /** To the host's phone: someone pressed "New game with same players" on the board. */
-  | { t: "rematchAsk" }
+  | { t: "rematchInvite"; roomId: string; from: string; answer: RematchAnswer; started: boolean; cancelled?: boolean }
+  /**
+   * To the board and every seat: someone pressed "New game with same players" on the board and the host has not
+   * answered. Sent again after every reconnect until then. Every seat gets it, because the host can change.
+   */
+  | { t: "rematchAsked"; waiting: boolean }
   /** To the host's phone, or one that said yes: its seat in the rematch. */
   | { t: "rematchSeat"; roomId: string; seatSecret: string }
   /** To the board only: the rematch's room, which it opens. */
@@ -163,6 +171,8 @@ export interface NowPlaying {
   artist: string;
   playing: boolean;
   needsTap: boolean;
+  /** The song the host picked may not play outside YouTube, so another one plays. */
+  skipped?: boolean;
 }
 
 export interface CreatedRoom {
@@ -178,5 +188,11 @@ export const REJOIN_TTL_MS = 2 * 60 * 1000;
 export const ROOM_TTL_MS = 24 * 60 * 60 * 1000;
 export const TICK_MS = 10_000;
 
+/** How loud the board plays its sounds and its music: 1 to this. Off is a switch of its own, so the level is kept. */
+export const MAX_LEVEL = 10;
+/** The level until somebody chooses one; messages leave it out. */
+export const NORMAL_LEVEL = 5;
 /** A YouTube playlist id: what the host's playlist link is reduced to before it is sent. */
 export const PLAYLIST_ID = /^[A-Za-z0-9_-]{10,64}$/;
+/** A YouTube video id. */
+export const SONG_ID = /^[A-Za-z0-9_-]{11}$/;

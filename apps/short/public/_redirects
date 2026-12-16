@@ -1,0 +1,2 @@
+# Any path typed after the short address is dropped. 302, so browsers do not remember it and it can point elsewhere later.
+/* https://manila-tycoon-exposed.play-alpha.workers.dev/#/ 302

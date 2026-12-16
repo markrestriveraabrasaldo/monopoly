@@ -83,6 +83,23 @@ export function bunting({ w = 1000, h = 110, n = 26, sag = 40, top = 8, half = 1
   };
 }
 
+/**
+ * Sun rays that fade towards the edge. Drawn with the fade in their colour, because a mask over them is
+ * slow on a TV. `n` rays, `alpha` strong in the middle, full up to `solid` of the way out and gone at `end`.
+ */
+export function rays(n: number, alpha: number, solid: number, end = 1, width = 0.5): Drawing {
+  const step = (Math.PI * 2) / n;
+  const pt = (a: number) => `${(500 + 500 * Math.sin(a)).toFixed(1)} ${(500 - 500 * Math.cos(a)).toFixed(1)}`;
+  let d = "";
+  for (let i = 0; i < n; i++) d += `M500 500 L${pt(i * step)} A500 500 0 0 1 ${pt((i + width) * step)} Z `;
+  const id = `rays-${n}-${Math.round(alpha * 100)}`;
+  return {
+    vb: "0 0 1000 1000",
+    label: "Sun rays",
+    art: `<radialGradient id="${id}" gradientUnits="userSpaceOnUse" cx="500" cy="500" r="500"><stop offset="${solid}" stop-color="${P.yellow}" stop-opacity="${alpha}"></stop><stop offset="${end}" stop-color="${P.yellow}" stop-opacity="0"></stop></radialGradient><path d="${d.trim()}" fill="url(#${id})"></path>`,
+  };
+}
+
 /** A television that has dozed off: a moon and a small star on its dark screen. */
 export const sleepyTv: Drawing = {
   vb: "0 0 72 60",

@@ -23,7 +23,7 @@ export function HomeTour({ lang, onClose }: { lang: TutorialLang; onClose: () =>
           <button type="button" disabled={t.chapter === 0} onClick={() => go(t.chapter - 1)}>
             Back
           </button>
-          <button type="button" onClick={() => setT((s) => ({ ...s, paused: !s.paused }))}>
+          <button type="button" data-first onClick={() => setT((s) => ({ ...s, paused: !s.paused }))}>
             {t.paused ? "Resume" : "Pause"}
           </button>
           <button type="button" onClick={() => go(t.chapter + 1)}>

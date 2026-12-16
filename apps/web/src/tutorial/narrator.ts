@@ -28,6 +28,12 @@ export function captionMs(text: string): number {
   return Math.max(2500, text.length * 60);
 }
 
+/**
+ * A breath between a spoken line and the next. A TV plays sound up to about half a second after the browser says
+ * the line has ended, so going on at once would cut off the last words.
+ */
+export const LINE_GAP_MS = 700;
+
 export const voiceUrl = (base: string, lang: Lang, id: string) => `${base}/${lang}/${id}.mp3`;
 
 interface Current {
@@ -42,6 +48,8 @@ interface Current {
   startedAt: number;
   paused: boolean;
   finished: boolean;
+  /** The voice has said the whole line; only the breath after it is left. */
+  spoken: boolean;
 }
 
 /**
@@ -72,7 +80,7 @@ export class Narrator {
   /** Starts a line; `done` is called once when it has been heard (or shown) in full. Replaces any line playing. */
   play(line: { lang: Lang; id: string; text: string }, sound: boolean, done: () => void): void {
     this.stop();
-    const cur: Current = { ...line, done, audio: null, timer: null, left: captionMs(line.text), startedAt: this.now(), paused: false, finished: false };
+    const cur: Current = { ...line, done, audio: null, timer: null, left: captionMs(line.text), startedAt: this.now(), paused: false, finished: false, spoken: false };
     this.cur = cur;
     if (!sound) return this.captions(cur, "captions");
     const a = this.makeAudio();
@@ -82,7 +90,7 @@ export class Narrator {
       setDucked(true);
       this.onStatus("voice");
     };
-    a.onended = () => this.finish(cur);
+    a.onended = () => this.breathe(cur);
     a.onerror = () => this.fallBack(cur, "failed");
     a.src = voiceUrl(this.base, line.lang, line.id);
     a.play().catch((err: unknown) => {
@@ -94,7 +102,7 @@ export class Narrator {
   /** After a tap unlocked sound: speak the current line again from the start, if it was held back. */
   unlock(): void {
     const c = this.cur;
-    if (!c || c.finished || c.audio) return;
+    if (!c || c.finished || c.audio || c.spoken) return;
     this.play({ lang: c.lang, id: c.id, text: c.text }, true, c.done);
   }
 
@@ -102,9 +110,9 @@ export class Narrator {
     const c = this.cur;
     if (!c || c.paused || c.finished) return;
     c.paused = true;
+    setDucked(false);
     if (c.audio) {
       c.audio.pause();
-      setDucked(false);
     } else if (c.timer !== null) {
       this.clearTimer(c.timer);
       c.timer = null;
@@ -151,6 +159,15 @@ export class Narrator {
 
   private captions(c: Current, why: VoiceStatus): void {
     this.onStatus(why);
+    c.startedAt = this.now();
+    if (!c.paused) c.timer = this.setTimer(() => this.finish(c), c.left);
+  }
+
+  private breathe(c: Current): void {
+    if (this.cur !== c || c.finished || c.spoken) return;
+    c.spoken = true;
+    c.audio = null;
+    c.left = LINE_GAP_MS;
     c.startedAt = this.now();
     if (!c.paused) c.timer = this.setTimer(() => this.finish(c), c.left);
   }

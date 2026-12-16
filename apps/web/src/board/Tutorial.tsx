@@ -3,6 +3,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode }
 import { CHAPTERS, type Line, type Target } from "../tutorial/script";
 import { sceneFor } from "../tutorial/demo";
 import { Narrator, type VoiceStatus } from "../tutorial/narrator";
+import { makeVoice } from "../sound/voice";
 import { Board } from "./Board";
 import { CenterPanel, SideHeader } from "./BoardApp";
 import { History } from "./History";
@@ -21,7 +22,7 @@ export function currentLine(t: TutorialState): Line | null {
 }
 
 let shared: Narrator | null = null;
-const sharedNarrator = () => (shared ??= new Narrator());
+const sharedNarrator = () => (shared ??= new Narrator({ makeAudio: makeVoice }));
 
 /**
  * Plays the room's current tutorial line and tells the room when it has finished. Restarts the line when the
@@ -227,7 +228,7 @@ export function TutorialBoard({
   const scene = useMemo(() => sceneFor(id), [id]);
   const { pub } = scene;
   const phone = line?.target.kind === "phone" ? line.target : null;
-  // Any tap on the board turns the sound on when the browser held it back.
+  // Any tap or remote button on the board turns the sound on when the browser held it back.
   useEffect(() => {
     if (status !== "blocked") return;
     const go = () => {
@@ -235,7 +236,11 @@ export function TutorialBoard({
       unlock();
     };
     window.addEventListener("pointerdown", go, { once: true });
-    return () => window.removeEventListener("pointerdown", go);
+    window.addEventListener("keydown", go, { once: true });
+    return () => {
+      window.removeEventListener("pointerdown", go);
+      window.removeEventListener("keydown", go);
+    };
   }, [status, unlock, onUnlockSound]);
   return (
     <main className="board-page tutorial-page has-flags" ref={setRoot}>

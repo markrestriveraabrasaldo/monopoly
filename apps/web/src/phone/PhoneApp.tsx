@@ -3,11 +3,12 @@ import type { ClientMessage, MusicCommand } from "@mte/engine";
 import { ConfirmProvider } from "../components/ConfirmDialog";
 import { formatClock, useCountdown } from "../components/Countdown";
 import { gameClockRunning, turnTimerRunning } from "../lib/clocks";
-import { describeEvent, nameOf, reasonText } from "../lib/format";
+import { nameOf, reasonText } from "../lib/format";
 import type { Hello } from "../lib/net";
 import { go, goInstead } from "../lib/routes";
 import { seatStore } from "../lib/storage";
 import { useReducedMotion } from "../lib/useReducedMotion";
+import { useInStep } from "../lib/inStep";
 import { useRoom } from "../lib/useRoom";
 import { Hand } from "./Hand";
 import { OpeningRoll } from "./OpeningRoll";
@@ -24,6 +25,8 @@ import { TutorialBox, TutorialCard } from "./TutorialCard";
 import { Trade } from "./Trade";
 import { PropertyCard } from "./PropertyCard";
 import type { Tab } from "./types";
+import { NewsPops } from "./News";
+import { useNews } from "../lib/news";
 import { OfferNotice, useOfferArrivals } from "./OfferNotice";
 import { TurnSign } from "./TurnSign";
 import { isApplePhone, pageByName } from "../lib/lanName";
@@ -91,14 +94,15 @@ export function PhoneApp({ roomId, joinSecret, moveCode }: { roomId: string; joi
   }
 
   // After a game, "New game with same players" on the TV opens the host's rematch screen, where they say yes.
-  const [tvAsked, setTvAsked] = useState(room.rematchAsk);
-  if (tvAsked !== room.rematchAsk) {
-    setTvAsked(room.rematchAsk);
-    setView("rematch");
+  const { waiting: tvWaits, n: tvAsk } = room.rematchAsk;
+  const [tvAsked, setTvAsked] = useState(tvAsk);
+  if (tvAsked !== tvAsk && room.snap) {
+    setTvAsked(tvAsk);
+    if (tvWaits && room.snap.public.phase === "ended") setView("rematch");
   }
 
   useEffect(() => {
-    if (room.fatal === "seat_invalid") seatStore.clear(roomId);
+    if (room.fatal === "seat_invalid" || room.fatal === "game_cancelled") seatStore.clear(roomId);
   }, [room.fatal, roomId]);
 
   useEffect(() => {
@@ -108,17 +112,21 @@ export function PhoneApp({ roomId, joinSecret, moveCode }: { roomId: string; joi
   const transferMsg = room.messages.filter((m) => m.t === "transferCode").at(-1);
   const transfer = transferMsg && transferMsg.t === "transferCode" ? { seat: transferMsg.seat, code: transferMsg.code, expiresAt: transferMsg.expiresAt } : null;
 
-  const pub = room.snap?.public ?? null;
-  const priv = room.snap?.private ?? null;
+  // After a roll the phone waits for the token on the board, so it does not say where it lands first. The clocks don't wait.
+  const { snap, moving } = useInStep(room.snap, room.motion ?? "full");
+  const now = room.snap?.public ?? null;
+  const pub = snap?.public ?? null;
+  const priv = snap?.private ?? null;
   const receivedAt = room.snap?.receivedAt ?? Date.now();
-  const turnMs = useCountdown(pub?.clocks.turnRemainingMs ?? null, receivedAt, pub ? turnTimerRunning(pub) : false);
-  const gameMs = useCountdown(pub?.clocks.gameRemainingMs ?? null, receivedAt, pub ? gameClockRunning(pub) : false);
+  const turnMs = useCountdown(now?.clocks.turnRemainingMs ?? null, receivedAt, now ? turnTimerRunning(now) : false);
+  const gameMs = useCountdown(now?.clocks.gameRemainingMs ?? null, receivedAt, now ? gameClockRunning(now) : false);
   const reduce = useReducedMotion();
-  const [moment, closeMoment] = usePhoneMoment(room.snap);
+  const [moment, closeMoment] = usePhoneMoment(snap);
+  const news = useNews(snap);
   // Confetti on the result screen only for a phone that saw the game end live, not one opened afterwards.
   const phase = pub?.phase;
   const [sawEnd, setSawEnd] = useState<"live" | "late" | null>(null);
-  if (phase === "ended" && sawEnd === null) setSawEnd(room.snap?.fresh ? "late" : "live");
+  if (phase === "ended" && sawEnd === null) setSawEnd(snap?.fresh ? "late" : "live");
   if (phase && phase !== "ended" && sawEnd !== null) setSawEnd(null);
 
   // When the last opening roll settles who goes first, this phone keeps the dice up until they land, then shows
@@ -162,7 +170,7 @@ export function PhoneApp({ roomId, joinSecret, moveCode }: { roomId: string; joi
   const act = room.conn.act.bind(room.conn);
   const hostMusic = {
     music: room.music,
-    send: (m: { on?: boolean; playlist?: string | null }) => room.conn!.send({ t: "music", ...m }),
+    send: (m: { on?: boolean; level?: number; playlist?: string | null; song?: string }) => room.conn!.send({ t: "music", ...m }),
     nowPlaying: room.nowPlaying,
     control: (cmd: MusicCommand) => room.conn!.send({ t: "musicControl", cmd }),
   };
@@ -197,7 +205,7 @@ export function PhoneApp({ roomId, joinSecret, moveCode }: { roomId: string; joi
   const isHost = pub.host === priv.seat;
   const fullScreen = (pub.phase === "ended" && (pub.endReason !== "newGame" || invitedHere)) || (pub.phase === "playing" && !!me && !me.inGame);
   const resultNext = rematchInvite
-    ? { title: `${rematchInvite.from} wants a rematch!`, text: "No need to scan again.", button: rematchInvite.started ? "See" : "Answer", onOpen: () => setView("rematch") }
+    ? { title: rematchInvite.cancelled ? "The rematch was cancelled" : `${rematchInvite.from} wants a rematch!`, text: rematchInvite.cancelled ? "Scan the QR code of the next game." : "No need to scan again.", button: rematchInvite.started || rematchInvite.cancelled ? "See" : "Answer", onOpen: () => setView("rematch") }
     : isHost
       ? { title: "One more round?", text: "Call everyone back. Nobody scans again.", button: "Play again", onOpen: () => setView("rematch") }
       : undefined;
@@ -215,17 +223,10 @@ export function PhoneApp({ roomId, joinSecret, moveCode }: { roomId: string; joi
             {gameMs !== null && pub.phase === "playing" && <span aria-label="Game clock">{formatClock(gameMs)} left</span>}
           </header>
         )}
-        {isHost && pub.phase === "playing" && <TvAsk asked={room.rematchAsk} pub={pub} seat={priv.seat} rematch={(confirmed) => room.conn!.rematch(confirmed)} />}
+        {isHost && pub.phase === "playing" && <TvAsk ask={room.rematchAsk} pub={pub} seat={priv.seat} rematch={(confirmed) => room.conn!.rematch(confirmed)} keepPlaying={() => room.conn!.send({ t: "keepPlaying" })} />}
         {pub.paused && <p className="banner">The host paused the game.</p>}
         {pub.finalTurn && pub.phase === "playing" && <p className="banner">Time's up: this is the final turn.</p>}
         {moment && pub.phase === "playing" && <PhoneMomentCard moment={moment} onClose={closeMoment} />}
-        {room.snap?.events
-          .filter((e) => e.type === "cardDrawn" && e.player === priv.seat)
-          .map((e, i) => (
-            <p className="banner" key={i}>
-              {describeEvent(e, name)}
-            </p>
-          ))}
         {pub.phase === "ended" && rematchInvite && (view === "rematch" || pub.endReason === "newGame") ? (
           <RematchInvite pub={pub} seat={priv.seat} invite={rematchInvite} refused={room.rematchRefused} answer={(a) => room.conn!.send({ t: "rematchAnswer", ...a })} onResults={() => setView("results")} />
         ) : pub.phase === "ended" && rematchSeat ? (
@@ -248,7 +249,7 @@ export function PhoneApp({ roomId, joinSecret, moveCode }: { roomId: string; joi
         ) : (
           <>
             {tab !== "trade" && !sign && <OfferNotice pub={pub} priv={priv} arrivals={arrivals} reduce={reduce} onOpen={() => setTab("trade")} />}
-            {tab === "hand" && <Hand {...props} />}
+            {tab === "hand" && <Hand {...props} moving={moving} news={news.list} />}
             {tab === "manage" && <Manage {...props} />}
             {tab === "trade" && <Trade {...props} />}
             {tab === "options" && (
@@ -258,7 +259,8 @@ export function PhoneApp({ roomId, joinSecret, moveCode }: { roomId: string; joi
                 transfer={transfer}
                 requestTransfer={(seat) => room.conn!.send({ t: "transfer", seat })}
                 sound={room.sound}
-                setSound={(on) => room.conn!.send({ t: "sound", on })}
+                soundLevel={room.soundLevel}
+                setSound={(s) => room.conn!.send({ t: "sound", ...s })}
                 motion={room.motion}
                 setMotion={(level) => room.conn!.send({ t: "motion", level })}
                 music={hostMusic}
@@ -279,6 +281,8 @@ export function PhoneApp({ roomId, joinSecret, moveCode }: { roomId: string; joi
                 </button>
               ))}
             </nav>
+            {/* Elsewhere a player is busy with something, so only what happened to them pops up. */}
+            <NewsPops items={tab === "hand" ? news.pops : news.pops.filter((i) => i.mine)} reduce={reduce} />
             {sign && me && <TurnSign token={me.token} reduce={reduce} />}
             {shield && tab !== "trade" && <div className="tap-shield" aria-hidden="true" />}
             {card !== null && <PropertyCard index={card} {...props} onClose={closeCard} />}

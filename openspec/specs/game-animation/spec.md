@@ -75,7 +75,7 @@ The board SHALL show a stamp of the owner's badge on a purchase, a building appe
 - **THEN** no stamp is shown and the sign stays unowned
 
 ### Requirement: Time budget
-The animation for one ordinary turn (roll, move, land, and one payment or purchase) SHALL finish within 4 seconds of the board receiving it. The server SHALL NOT wait for any animation: a player may act as soon as the rules allow.
+The animation for one ordinary turn (roll, move, land, and one payment or purchase) SHALL finish within 4 seconds of the board receiving it. The server SHALL NOT wait for any animation: it accepts an action as soon as the rules allow. The board's history and notices SHALL wait until the motion has finished, so they do not say the result first.
 
 #### Scenario: Ordinary turn
 - **WHEN** a player rolls, lands on an owned district and pays rent
@@ -84,6 +84,10 @@ The animation for one ordinary turn (roll, move, land, and one payment or purcha
 #### Scenario: Acting during an animation
 - **WHEN** the next player rolls while the previous turn's animation is still playing
 - **THEN** the roll is accepted at once and the board plays the new animation after the current one
+
+#### Scenario: The history during a move
+- **WHEN** a token is still moving
+- **THEN** the history does not yet say where it lands or what happens there
 
 ### Requirement: Catching up
 When events arrive faster than they can be shown, the board SHALL queue them in order, then shorten them, then skip them, so that it is never more than 6 seconds behind the game. After any queue is finished or skipped, the board SHALL show exactly the current public state.
