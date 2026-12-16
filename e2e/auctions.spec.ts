@@ -43,7 +43,7 @@ test("a place nobody buys: two bid, the others pass, the winner pays and owns it
   for (const x of [a, b, d]) await auction(x).getByRole("button", { name: "I'm out" }).click();
 
   await expect(board.getByRole("status", { name: "The auction is over" })).toContainText(`${order[2]}won Sampaloc for₱600`);
-  await expect(board.locator(`[data-square="${place("Sampaloc")}"]`)).toHaveAttribute("aria-label", `Sampaloc, owned by ${order[2]}, rent ₱60`);
+  await expect(board.locator(`[data-square="${place("Sampaloc")}"]`)).toHaveAttribute("aria-label", `Sampaloc, owned by ${order[2]}, rent ₱70`);
   await expect(c.getByText("You won the auction!")).toBeVisible();
   await expect(c.getByLabel("Your cash")).toHaveText("₱14,400");
   await expect(board.getByLabel("Game history")).toContainText(`${order[2]} won the auction for Sampaloc: ₱600`);

@@ -71,7 +71,7 @@ describe("the script (add-voice-tutorial 2.1)", () => {
   });
 
   it("Tagalog keeps the game's own words as they are on screen", () => {
-    const words = ["Presinto", "Suerte", "Tsismis", "Kilometer Zero", "Huli Ka!", "Roll dice", "End turn", "Buy", "Hand", "Properties", "Trade", "Options", "Luneta Rest Stop", "Sampaloc", "Pay rent", "Find my token", "Show on board", "Details"];
+    const words = ["Presinto", "Suerte", "Tsismis", "Kilometer Zero", "Huli Ka!", "Roll dice", "End turn", "Buy", "Hand", "Properties", "Trade", "Options", "Luneta Rest Stop", "Sampaloc", "Pay rent", "Find my token", "Show on board", "Details", "Phone sounds", "I'm out"];
     for (const l of allLines()) for (const w of words) if (l.en.includes(w)) expect(l.tl, `${l.id}: ${w}`).toContain(w);
   });
 
@@ -109,6 +109,29 @@ describe("the script (add-voice-tutorial 2.1)", () => {
     rerender(<TutorialBoard t={stepOf("money-4")} sound={false} onStep={() => {}} />);
     expect(phone().textContent).toContain("Left after paying₱700");
     expect(phone().textContent).toContain("Pay rent ₱650");
+  });
+
+  it("the auction lines show the auction on the TV, then the phone with the bid to beat", () => {
+    const { container, rerender } = render(<TutorialBoard t={stepOf("property-5")} sound={false} onStep={() => {}} />);
+    expect(screen.getByRole("region", { name: "Auction: Pandacan" }).textContent).toContain("Lito didn't buy it, so anyone can bid.");
+    rerender(<TutorialBoard t={stepOf("property-6")} sound={false} onStep={() => {}} />);
+    const phone = container.querySelector("[data-tutorial-phone]")!;
+    expect(phone.textContent).toContain("Nena has the highest bid. Bid more to win it!");
+    expect(phone.querySelector("[data-press]")?.textContent).toBe("+₱100Bid ₱700");
+    expect(phone.textContent).toContain("I'm out");
+  });
+
+  it("the settings line shows the lobby's settings, and the help line the help button in the language of the tour", () => {
+    const { container, rerender } = render(<TutorialBoard t={stepOf("end-4")} sound={false} onStep={() => {}} />);
+    const phone = () => container.querySelector("[data-tutorial-phone]")!;
+    for (const s of ["Turn timer", "Game time limit", "Auctions"]) expect(phone().textContent).toContain(s);
+    expect(phone().querySelector("[data-press]")?.textContent).toContain("When a player doesn't buy a place, everyone can bid for it.");
+    for (const lang of ["en", "tl"] as const) {
+      rerender(<TutorialBoard t={{ ...stepOf("phone-6"), lang }} sound={false} onStep={() => {}} />);
+      const words = lang === "en" ? "How does this work" : "Paano 'to";
+      expect(phone().querySelector("[data-press]")?.textContent).toContain(words);
+      expect(allLines().find((l) => l.id === "phone-6")![lang]).toContain(words);
+    }
   });
 
   it("works out the next step, across chapters and past the end", () => {

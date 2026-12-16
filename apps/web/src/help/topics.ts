@@ -370,7 +370,7 @@ export const TOPICS: Topic[] = [
       lead: { en: "Nobody bids?", tl: "Walang nag-bid?" },
       text: { en: "The place stays with the bank.", tl: "Sa bangko pa rin ang lugar." },
     },
-    voice: ["help-auction"],
+    voice: ["property-5", "property-6"],
     off: {
       en: "The host turned auctions off for this game, so a place nobody buys stays unowned.",
       tl: "Naka-off ang auction sa game na 'to, kaya walang may-ari ang lugar na hindi binili.",

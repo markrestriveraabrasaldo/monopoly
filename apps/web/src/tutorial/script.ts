@@ -21,8 +21,8 @@ export type Target =
   | { kind: "board" }
   /** The example player's ping: their square and the sign that points at it. */
   | { kind: "ping" }
-  /** The example phone. `press` is the start of the label of the button the line is about, which gets its own ring. */
-  | { kind: "phone"; tab: PhoneTab | null; press?: string };
+  /** The example phone. `press` is the start of the label of the button or setting the line is about, which gets its own ring. `lobby` shows the page before the game starts. */
+  | { kind: "phone"; tab: PhoneTab | null; press?: string; lobby?: true };
 
 /** How a line should sound, in both languages. Lines without one are spoken in a calm, friendly voice. */
 export type Mood = "happy" | "excited" | "sad";
@@ -116,8 +116,16 @@ export const CHAPTERS: Chapter[] = [
       {
         id: "phone-5",
         target: phone("options", "Pause game"),
-        en: "In Options, the host can pause the game and change the board's sound and motion. You can also leave the game here.",
-        tl: "Sa Options, puwedeng i-pause ng host ang game at ayusin ang sound at galaw ng board. Dito ka rin pupunta kung kailangan mo nang umalis.",
+        en: "In Options, the host can pause the game, change the board's sound and motion, or pass the host to someone else. You can also leave the game here.",
+        tl: "Sa Options, puwedeng i-pause ng host ang game, ayusin ang sound at galaw ng board, o ipasa sa iba ang pagiging host. Dito ka rin pupunta kung kailangan mo nang umalis.",
+      },
+      {
+        id: "phone-6",
+        // The mark in front of the words, which are in the language of the tour.
+        target: phone("options", "?"),
+        en: "Confused by a rule? No worries! Tap How does this work for a short answer. And if your phone is too noisy, turn off Phone sounds here.",
+        tl: "Nalilito sa rules? Okay lang 'yan! I-tap ang Paano 'to para sa maikling paliwanag. At kung maingay ang phone mo, i-off mo lang dito ang Phone sounds.",
+        mood: "happy",
       },
     ],
   },
@@ -193,6 +201,20 @@ export const CHAPTERS: Chapter[] = [
         target: sqs("LRT-1 Carriedo", "Kuryente Co-op"),
         en: "You can buy train stations and utilities too. The more of them you own, the bigger the rent.",
         tl: "Puwede mo ring bilhin ang mga train station at utility. Pag mas marami kang hawak, mas malaki ang renta.",
+      },
+      {
+        id: "property-5",
+        target: { kind: "center" },
+        en: "Nobody bought the place? Then it's an auction! Everyone can bid on their phone, and the highest bid wins. You pay only if you win, and sometimes it's less than the price!",
+        tl: "Walang bumili ng lugar? Auction na 'yan! Puwedeng mag-bid ang lahat sa phone, at ang pinakamataas ang panalo. Magbabayad ka lang pag nanalo ka, at minsan mas mura pa sa presyo!",
+        mood: "excited",
+      },
+      {
+        id: "property-6",
+        target: phone("hand", "+"),
+        en: "Tap how much you want to add to the highest bid. Be quick, because when the time runs out, it's sold! Don't want it anymore? Tap I'm out.",
+        tl: "I-tap kung magkano ang idadagdag mo sa pinakamataas na bid. Bilisan mo, kasi pag naubos ang oras, sold na! Ayaw mo na? I-tap ang I'm out.",
+        mood: "happy",
       },
     ],
   },
@@ -317,6 +339,12 @@ export const CHAPTERS: Chapter[] = [
         mood: "excited",
       },
       {
+        id: "end-4",
+        target: { kind: "phone", tab: null, lobby: true, press: "Auctions" },
+        en: "Host, check the game settings before you start. You choose how long the game and each turn can be, and if you want auctions or not.",
+        tl: "Host, silipin mo muna ang game settings bago magsimula. Ikaw ang pipili kung gaano katagal ang game at bawat turn, at kung gusto n'yo ng auction o hindi.",
+      },
+      {
         id: "end-3",
         target: { kind: "center" },
         en: "You're ready! Host, start the game!",
@@ -372,12 +400,6 @@ export const HELP_LINES: Line[] = [
     target: { kind: "center" },
     en: "The bank pays you when you pass Kilometer Zero, sell a house, or mortgage a place. You pay the bank when you buy, and for fees and fines. But it never lends money!",
     tl: "Sa bangko galing ang pera pag dumaan ka sa Kilometer Zero, nagbenta ng bahay, o nagsangla. Sa bangko ka rin magbabayad pag bumili ka, o pag may fee at multa. Pero hindi ito nagpapautang!",
-  },
-  {
-    id: "help-auction",
-    target: { kind: "center" },
-    en: "Nobody bought the place? Then it's an auction! Everyone can bid on their phone, and the highest bid wins. You pay only if you win, and sometimes it's less than the price!",
-    tl: "Walang bumili ng lugar? Auction na 'yan! Puwedeng mag-bid ang lahat sa phone, at ang pinakamataas ang panalo. Magbabayad ka lang pag nanalo ka, at minsan mas mura pa sa presyo!",
   },
 ];
 
