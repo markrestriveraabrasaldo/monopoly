@@ -44,7 +44,7 @@ export function RentDue({ pub, priv, act, goTo }: PhoneProps) {
             : `You still need ${money(-left)}. Sell buildings, mortgage or trade to raise it.`}
       </p>
       {enough ? (
-        <button type="button" className="primary big" disabled={busy || pub.paused} onClick={() => run({ type: "payDebt" })}>
+        <button type="button" className="primary big" disabled={busy || pub.paused || !!pub.auction} onClick={() => run({ type: "payDebt" })}>
           Pay rent {money(debt.amount)}
         </button>
       ) : (

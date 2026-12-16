@@ -34,8 +34,8 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe("the topics (add-help-topics 1.1)", () => {
-  it("are the nine agreed ones, in order", () => {
-    expect(TOPICS.map((t) => t.title.tl)).toEqual(["Doubles", "Presinto", "Kumpletong kulay at bahay", "Train at utility", "Kulang sa renta", "Sangla", "Ang bangko", "Trade", "Pag naubos ang oras"]);
+  it("are the ten agreed ones, in order", () => {
+    expect(TOPICS.map((t) => t.title.tl)).toEqual(["Doubles", "Presinto", "Kumpletong kulay at bahay", "Train at utility", "Kulang sa renta", "Sangla", "Ang bangko", "Auction", "Trade", "Pag naubos ang oras"]);
   });
   it("have both languages, no emoji, and recordings that are real lines", () => {
     const ids = new Set(allLines().map((l) => l.id));
@@ -210,12 +210,12 @@ describe("help in Options (2.1 to 2.5)", () => {
   it("opens the list, a topic, and goes back step by step, sending nothing", () => {
     const { send } = session("s2");
     fireEvent.click(btn(/Paano 'to/));
-    expect(screen.getAllByRole("listitem")).toHaveLength(9);
+    expect(screen.getAllByRole("listitem")).toHaveLength(10);
     fireEvent.click(btn(/^Presinto/));
     expect(screen.getByRole("heading", { name: "Presinto" })).toBeTruthy();
     expect(screen.getByText("Magbayad ng ₱500")).toBeTruthy();
     fireEvent.click(btn("Back"));
-    expect(screen.getAllByRole("listitem")).toHaveLength(9);
+    expect(screen.getAllByRole("listitem")).toHaveLength(10);
     fireEvent.click(btn("Back"));
     expect(btn("Leave game")).toBeTruthy();
     expect(send).not.toHaveBeenCalled();

@@ -66,7 +66,7 @@ export function Session({ pub, priv, act, roomId, transfer, requestTransfer, ori
 
   const { call: samePlayers, calling, error: callError } = useSamePlayers(pub, priv.seat, rematch);
 
-  if (help) return <HelpTopics myTurn={turn?.player === priv.seat} hostLang={hostLang} onClose={() => setHelp(false)} goToHand={() => goTo?.("hand")} />;
+  if (help) return <HelpTopics auctions={pub.settings.auctions} myTurn={turn?.player === priv.seat} hostLang={hostLang} onClose={() => setHelp(false)} goToHand={() => goTo?.("hand")} />;
 
   return (
     <section className="panel" aria-label="Game options">
@@ -103,7 +103,7 @@ export function Session({ pub, priv, act, roomId, transfer, requestTransfer, ori
                 </button>
               )}
             </SettingRow>
-            {current && !current.connected && (
+            {current && !current.connected && !pub.auction && (
               <SettingRow title={`${current.nickname} is offline`} hint="Skip so the game goes on.">
                 <button type="button" disabled={busy} onClick={() => run({ type: "skipTurn" })}>
                   Skip {current.nickname}'s turn
@@ -237,7 +237,7 @@ export function Session({ pub, priv, act, roomId, transfer, requestTransfer, ori
           <button
             type="button"
             className="danger"
-            disabled={busy}
+            disabled={busy || !!pub.auction}
             onClick={async () => {
               if (await confirm("Declare bankruptcy?", { body: "Everything you own goes to who you owe. You're out of the game.", confirmLabel: "Declare bankruptcy" }))
                 await run({ type: "declareBankruptcy", confirmed: true });

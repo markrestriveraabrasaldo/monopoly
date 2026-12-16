@@ -373,6 +373,12 @@ export const HELP_LINES: Line[] = [
     en: "The bank pays you when you pass Kilometer Zero, sell a house, or mortgage a place. You pay the bank when you buy, and for fees and fines. But it never lends money!",
     tl: "Sa bangko galing ang pera pag dumaan ka sa Kilometer Zero, nagbenta ng bahay, o nagsangla. Sa bangko ka rin magbabayad pag bumili ka, o pag may fee at multa. Pero hindi ito nagpapautang!",
   },
+  {
+    id: "help-auction",
+    target: { kind: "center" },
+    en: "Nobody bought the place? Then it's an auction! Everyone can bid on their phone, and the highest bid wins. You pay only if you win, and sometimes it's less than the price!",
+    tl: "Walang bumili ng lugar? Auction na 'yan! Puwedeng mag-bid ang lahat sa phone, at ang pinakamataas ang panalo. Magbabayad ka lang pag nanalo ka, at minsan mas mura pa sa presyo!",
+  },
 ];
 
 /** Every line, chapters first, then tips, then the help topics' own. */

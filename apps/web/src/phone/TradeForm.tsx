@@ -160,7 +160,7 @@ export function TradeForm({
   );
 
   const empty = isEmpty(draft.give) && isEmpty(draft.get);
-  const why = cash.give.error ?? cash.get.error ?? (empty ? "Choose something to give or get first." : pub.paused ? "The game is paused." : disabled ? "Wait a moment." : null);
+  const why = cash.give.error ?? cash.get.error ?? (empty ? "Choose something to give or get first." : pub.paused ? "The game is paused." : pub.auction ? "Wait for the auction to finish first." : disabled ? "Wait a moment." : null);
   const facts = tradeFacts(pub, me, draft.to, draft.give, draft.get);
 
   return (

@@ -82,7 +82,7 @@ export function Hand({ pub, priv, act, point, openCard, goTo, moving = null, new
   type Step = "roll" | "buy" | "raise" | "end" | "offer" | "none";
   const step: Step = shaking
     ? "roll"
-    : pub.phase !== "playing" || pub.paused || moving || rentDue
+    : pub.phase !== "playing" || pub.paused || pub.auction || moving || rentDue
       ? "none"
       : owes
         ? "raise"
@@ -113,7 +113,7 @@ export function Hand({ pub, priv, act, point, openCard, goTo, moving = null, new
   const opening = openingLine(pub, priv.seat);
   const current = turn ? pub.players.find((p) => p.id === turn.player) : undefined;
 
-  const stage = rentDue ? null : shaking ? (
+  const stage = rentDue || (pub.auction && !moving) ? null : shaking ? (
     <DiceStage rolling dice={null} ready={false} />
   ) : moving ? (
     <DiceStage rolling={!moving.dice && !reduce} dice={moving.dice} ready={false} />
@@ -132,11 +132,11 @@ export function Hand({ pub, priv, act, point, openCard, goTo, moving = null, new
   return (
     <section className={`panel hand${inCell ? " in-cell" : ""}`} aria-label="Your hand">
       <CashCounter value={priv.cash} />
-      <p className={`turn-line${myTurn ? " mine" : ""}`}>{myTurn ? "It's your turn." : turn ? `${name(turn.player)}'s turn` : ""}</p>
+      <p className={`turn-line${myTurn ? " mine" : ""}`}>{pub.auction && !moving ? "" : myTurn ? "It's your turn." : turn ? `${name(turn.player)}'s turn` : ""}</p>
       <RentDue pub={pub} priv={priv} act={act} goTo={goTo} />
       <HeldReleaseCard count={priv.releaseCards.length} />
       {stage}
-      {!rentDue && (
+      {!rentDue && !(pub.auction && !moving) && (
         <div className="actions">
           {step === "roll" && (
             <GameButton {...button} className={`primary big roll-btn${shaking ? " shaking" : ""}`} unavailable={shaking || wait !== null} reason={shaking ? "Rolling…" : (wait ?? "")} onPress={roll}>

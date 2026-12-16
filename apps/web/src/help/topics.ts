@@ -1,4 +1,4 @@
-import { liftCost, manilaContent as C, squareIndex, transferFee, type DistrictSquare } from "@mte/engine";
+import { AUCTION_STEP, liftCost, manilaContent as C, squareIndex, transferFee, type DistrictSquare } from "@mte/engine";
 import { money } from "../lib/format";
 import type { Lang } from "../tutorial/script";
 
@@ -43,6 +43,8 @@ export interface Topic {
   note?: { lead: Words; text: Words };
   /** The recordings Listen plays, in order. */
   voice: string[];
+  /** Shown first when the host turned this off. */
+  off?: Words;
 }
 
 const same = (s: string): Words => ({ en: s, tl: s });
@@ -309,6 +311,68 @@ export const TOPICS: Topic[] = [
       text: { en: "If you are short, sell houses, mortgage or trade.", tl: "Pag kulang ang pera mo, magbenta ng bahay, magsangla, o makipag-trade." },
     },
     voice: ["help-bank"],
+  },
+  {
+    id: "auction",
+    title: same("Auction"),
+    about: { en: "When nobody buys a place", tl: "Pag walang bumili ng lugar" },
+    intro: {
+      en: "When a player doesn't buy the place they landed on, everyone can bid for it. The highest bid wins.",
+      tl: "Pag hindi binili ng player ang napuntahan niyang lugar, puwede itong i-bid ng lahat. Ang pinakamataas na bid ang panalo.",
+    },
+    blocks: [
+      {
+        kind: "steps",
+        title: { en: "How to bid", tl: "Paano mag-bid" },
+        steps: [
+          {
+            title: { en: "Tap how much to add", tl: "I-tap kung magkano ang idadagdag" },
+            text: {
+              en: `Bidding starts at ${money(AUCTION_STEP)}. Each bid is at least ${money(AUCTION_STEP)} higher than the last.`,
+              tl: `Sa ${money(AUCTION_STEP)} nagsisimula ang bid. Bawat bagong bid, mas mataas ng ${money(AUCTION_STEP)} o higit pa.`,
+            },
+          },
+          {
+            title: { en: "Watch the time", tl: "Bantayan ang oras" },
+            text: {
+              en: "You have 15 seconds. A late bid leaves at least 8 seconds for the others.",
+              tl: "May 15 segundo kayo. Pag may nag-bid sa dulo, may 8 segundo pa ang iba.",
+            },
+          },
+          {
+            title: { en: "Pay only if you win", tl: "Magbabayad ka lang pag nanalo" },
+            text: { en: "You pay the bank what you bid, even if it is less than the price.", tl: "Babayaran mo sa bangko ang bid mo, kahit mas mababa pa sa presyo." },
+          },
+        ],
+      },
+      {
+        kind: "steps",
+        title: { en: "Good to know", tl: "Dapat tandaan" },
+        steps: [
+          {
+            title: { en: "Everyone can join", tl: "Puwedeng sumali ang lahat" },
+            text: { en: "Also the player who did not buy it. Not if you owe money.", tl: "Pati ang player na hindi bumili. Hindi puwede kung may utang ka." },
+          },
+          {
+            title: { en: "You can't bid more than your cash", tl: "Hanggang sa cash mo lang" },
+            text: { en: "Building, mortgages and trades wait until the auction is over.", tl: "Hintayin munang matapos ang auction bago magtayo, magsangla o makipag-trade." },
+          },
+          {
+            title: { en: "Bankrupt to the bank", tl: "Pag may na-bankrupt sa bangko" },
+            text: { en: "That player's places are auctioned too, one after another.", tl: "Isa-isa ring ia-auction ang mga lugar ng player na 'yon." },
+          },
+        ],
+      },
+    ],
+    note: {
+      lead: { en: "Nobody bids?", tl: "Walang nag-bid?" },
+      text: { en: "The place stays with the bank.", tl: "Sa bangko pa rin ang lugar." },
+    },
+    voice: ["help-auction"],
+    off: {
+      en: "The host turned auctions off for this game, so a place nobody buys stays unowned.",
+      tl: "Naka-off ang auction sa game na 'to, kaya walang may-ari ang lugar na hindi binili.",
+    },
   },
   {
     id: "trade",

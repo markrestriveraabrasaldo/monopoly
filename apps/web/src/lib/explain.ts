@@ -28,6 +28,8 @@ export function nextStep(pub: PublicView, seat: SeatId, releaseCards = 0): strin
   if (!me) return null;
   if (!me.inGame) return "You're out of this game. You can keep watching the board.";
   if (pub.paused) return "The host paused the game. Wait for them to resume it.";
+  // The auction says itself what can be done in it.
+  if (pub.auction) return pub.turn?.player === seat ? "The auction comes first. Your turn goes on after it." : "The auction comes first. The game goes on after it.";
   const name = nameOf(pub);
   // On their own turn the usual next step stays; the offer notice says the rest.
   const incoming = pub.turn?.player === seat ? undefined : pub.openOffers.find((o) => o.to === seat);
@@ -50,7 +52,9 @@ export function nextStep(pub: PublicView, seat: SeatId, releaseCards = 0): strin
     return `You're in ${PRESINTO}. To leave now, ${pay}, then roll. Or roll for doubles (try ${tryNo} of ${MAX_DETENTION_ATTEMPTS}): doubles get you out.${last}`;
   }
   if (t.pendingBuy !== null)
-    return `Buy ${squareName(t.pendingBuy)} for ${money(priceOf(t.pendingBuy))}, or don't buy and it stays unowned.`;
+    return pub.settings.auctions
+      ? `Buy ${squareName(t.pendingBuy)} for ${money(priceOf(t.pendingBuy))}. If you don't, everyone can bid for it, you too.`
+      : `Buy ${squareName(t.pendingBuy)} for ${money(priceOf(t.pendingBuy))}, or don't buy and it stays unowned.`;
   if (rollsAgain(pub))
     return t.doubles >= 2 ? `Doubles! Roll again. One more double sends you to ${PRESINTO}.` : "Doubles! Roll again.";
   if (t.rollOwed) return "Roll the dice to move.";
@@ -60,7 +64,7 @@ export function nextStep(pub: PublicView, seat: SeatId, releaseCards = 0): strin
 /** A short line under the board's turn banner saying what the current player is doing, or null. */
 export function boardHint(pub: PublicView): string | null {
   const t = pub.turn;
-  if (pub.phase !== "playing" || !t || pub.paused) return null;
+  if (pub.phase !== "playing" || !t || pub.paused || pub.auction) return null;
   const name = nameOf(pub)(t.player);
   if (t.debt) return `Raising ${money(t.debt.amount)} to pay ${nameOf(pub)(t.debt.creditor)}`;
   const tryNo = detentionTry(pub, t.player);

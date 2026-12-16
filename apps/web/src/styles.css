@@ -1519,3 +1519,62 @@ button.settling[aria-disabled="true"] { opacity: 1; cursor: pointer; box-shadow:
 .game-settings { margin-bottom: 0.8rem; }
 @media (max-width: 359px) { .riders li { grid-template-columns: 3rem minmax(0, 1fr); } .riders .token-art { width: 3rem; } .riders .row.small { grid-column: 2; } }
 @media (prefers-reduced-motion: reduce) { .drives-in .token-art, .drives-in .pl-name { animation: none; } }
+
+/* Auctions. The board's middle, in widths of the board's centre. */
+.auction { flex: 1 1 auto; min-height: 0; width: 100%; display: flex; flex-direction: column; align-items: center; gap: 1.4cqw; }
+.auction-row { display: flex; align-items: center; justify-content: center; gap: 3cqw; width: 100%; flex: 1 1 auto; min-height: 0; }
+.auction-side { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 1.3cqw; }
+.auction-side h2 { margin: 0; font-family: var(--display); font-weight: 400; font-size: 5.8cqw; line-height: 1; color: var(--yellow); text-shadow: 0.5cqw 0.5cqw 0 var(--red); display: flex; align-items: center; gap: 1.4cqw; text-transform: uppercase; }
+.auction-side h2 small { white-space: nowrap; font-family: var(--sign); font-size: 2.6cqw; letter-spacing: 0.04em; background: var(--cream); color: var(--ink); text-shadow: none; border: 0.35cqw solid var(--ink); border-radius: 0.8cqw; padding: 0.4cqw 1cqw; }
+.auction-side .auction-why { margin: 0; font-weight: 800; font-size: clamp(14px, 2.3cqw, 46px); line-height: 1.2; text-wrap: balance; }
+.auction-high { width: 100%; box-sizing: border-box; background: var(--cream); color: var(--ink); border: 0.45cqw solid var(--ink); border-radius: 1cqw; box-shadow: 0 0.8cqw 0 rgba(0, 0, 0, 0.3); padding: 1.2cqw 1.6cqw; display: flex; flex-direction: column; align-items: center; gap: 0.5cqw; }
+.auction-high strong { font-family: var(--display); font-weight: 400; font-size: 7.4cqw; line-height: 1; color: var(--blue); white-space: nowrap; }
+.auction-high.none strong { font-size: 4.2cqw; }
+.auction-who { display: flex; align-items: center; justify-content: center; gap: 1cqw; min-width: 0; max-width: 100%; }
+.auction-who svg { width: 6.4cqw; height: auto; flex: none; }
+.auction-who b { font-family: var(--display); font-weight: 400; font-size: min(3.6cqw, 34cqw / var(--len)); line-height: 1.1; text-transform: uppercase; color: #fff; background: var(--who); border: 0.35cqw solid var(--ink); border-radius: 0.7cqw; padding: 0.4cqw 1.2cqw; text-shadow: 0.2cqw 0.2cqw 0 var(--ink); }
+.auction-clock { width: 100%; display: flex; align-items: center; gap: 1.4cqw; }
+.auction-clock b { font-family: var(--display); font-weight: 400; font-size: 5.4cqw; line-height: 1; min-width: 7.4cqw; text-align: right; color: var(--cream); font-variant-numeric: tabular-nums; }
+.auction-bar { display: block; flex: 1; height: 1.6cqw; background: rgba(0, 0, 0, 0.35); border: 0.35cqw solid var(--ink); border-radius: 1cqw; overflow: hidden; }
+.auction-bar i { display: block; height: 100%; background: var(--yellow); transform-origin: left; transition: transform 500ms linear; }
+.auction-clock.soon b { color: #ff9d8f; }
+.auction-clock.soon .auction-bar i { background: #f0533f; }
+.auction-how { margin: 0; width: 100%; box-sizing: border-box; background: var(--yellow); color: var(--ink); border: 0.45cqw solid var(--ink); border-radius: 0.7cqw; box-shadow: 0 0.7cqw 0 rgba(0, 0, 0, 0.3); padding: 1cqw 2cqw; font-family: var(--display); font-size: 2.75cqw; line-height: 1.1; }
+.auction-stamp { position: absolute; left: 50%; top: 52%; translate: -50% -50%; rotate: -14deg; white-space: nowrap; font-family: var(--display); font-size: 5.6cqw; line-height: 1; color: var(--red); background: var(--cream); border: 0.7cqw solid var(--red); border-radius: 1cqw; padding: 0.7cqw 1.4cqw; text-transform: uppercase; }
+.auction-stamp.long { font-size: 3.9cqw; }
+.auction-result { margin: 0; font-family: var(--display); font-size: 4cqw; line-height: 1.15; text-wrap: balance; }
+.auction.over .auction-who svg { width: 12cqw; }
+.auction.over .auction-who b { font-size: min(5cqw, 34cqw / var(--len)); }
+
+/* On the phone, on top of every tab. */
+.auction-card { background: #fff3cf; border-width: 4px; padding: 0.7rem 0.8rem 0.8rem; }
+.auction-card header { display: flex; align-items: center; justify-content: space-between; gap: 0.6rem; }
+.auction-card h2 { margin: 0; font-size: 1.5rem; color: var(--red); display: flex; align-items: center; gap: 0.6rem; }
+.auction-card h2 small { font-family: var(--sign); font-weight: 400; font-size: 1rem; background: var(--cream); color: var(--ink); border: 2px solid var(--ink); border-radius: 8px; padding: 0.05rem 0.5rem; }
+.auction-left { font-family: var(--display); font-size: 1.9rem; line-height: 1; color: var(--ink); font-variant-numeric: tabular-nums; }
+.auction-left.soon { color: var(--red); }
+.auction-card .auction-bar { height: 0.6rem; border: 2px solid var(--ink); border-radius: 99px; margin: 0.4rem 0 0.6rem; background: #e7d8b4; }
+.auction-card .auction-bar i { background: var(--green, #2e9e5b); }
+.auction-left.soon ~ .auction-bar i, header:has(.soon) + .auction-bar i { background: var(--red); }
+.auction-facts { display: grid; grid-template-columns: 5.6rem minmax(0, 1fr); gap: 0.8rem; align-items: center; }
+.auction-facts .sign-card { min-height: 0; font: inherit; width: 100%; }
+.auction-facts .card-band { display: block; }
+.auction-facts > div { display: flex; flex-direction: column; gap: 0.15rem; min-width: 0; }
+.auction-place { font-family: var(--display); font-weight: 400; font-size: 1.25rem; line-height: 1.1; overflow-wrap: anywhere; }
+.auction-price { color: var(--muted); font-weight: 700; }
+.auction-now { font-weight: 700; overflow-wrap: anywhere; }
+.auction-now b { display: inline-block; font-family: var(--display); font-weight: 400; font-size: 1.35rem; color: var(--blue); animation: bid-pop 300ms ease-out; }
+@keyframes bid-pop { 50% { transform: scale(1.25); } }
+.auction-card .auction-why { margin: 0.5rem 0 0; color: var(--muted); font-size: 0.95rem; }
+.auction-says { margin: 0.3rem 0 0.6rem; font-weight: 800; font-size: 1.1rem; line-height: 1.25; }
+.auction-card.winning { background: #d9f2dc; }
+.auction-bids { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.5rem; }
+.auction-bids button { display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 0.55rem 0.2rem; min-height: 4rem; }
+.auction-bids .raise { white-space: nowrap; font-family: var(--display); font-weight: 400; font-size: 1.2rem; line-height: 1.1; }
+.auction-bids .total { font-size: 0.85rem; font-weight: 700; }
+.auction-foot { display: flex; align-items: center; justify-content: space-between; gap: 0.6rem; margin-top: 0.8rem; min-height: 44px; }
+.auction-foot b { font-family: var(--display); font-weight: 400; color: var(--blue); }
+.auction-skip { width: 100%; margin-top: 0.7rem; }
+@media (max-width: 359px) { .auction-bids .raise { font-size: 0.98rem; } .auction-bids .total { font-size: 0.78rem; } }
+@media (prefers-reduced-motion: reduce) { .auction-now b { animation: none; } .auction-bar i { transition: none; } }
+.motion-off .auction-bar i { transition: none; }

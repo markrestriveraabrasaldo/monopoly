@@ -21,6 +21,9 @@ export type Effect =
   | "turn"
   | "land"
   | "out"
+  | "auction"
+  | "bid"
+  | "unsold"
   | "join"
   | "start"
   | "win"
@@ -57,6 +60,12 @@ export function effectFor(step: Step): Effect | null {
       return "out";
     case "trade":
       return "stamp";
+    case "auction":
+      return "auction";
+    case "bid":
+      return "bid";
+    case "sold":
+      return step.player ? "stamp" : "unsold";
     default:
       return null;
   }
@@ -266,6 +275,25 @@ const EFFECTS: Record<Exclude<Effect, "hop">, (a: AudioLike, t: number) => void>
   },
   // A comic slide-whistle down: out, but with a smile.
   out: (a, t) => tone(a, t, 1200, 0.6, { type: "sine", gain: 0.1, to: 300 }),
+  // Three knocks on the table and a chime: bidding is open.
+  auction: (a, t) => {
+    for (const at of [0, 0.16, 0.32]) {
+      noise(a, t + at, 0.05, { filter: "lowpass", freq: 900, gain: 0.4 });
+      tone(a, t + at, 220, 0.08, { type: "sine", gain: 0.2, to: 140 });
+    }
+    bell(a, t + 0.5, G5, 0.3, 0.08);
+    bell(a, t + 0.6, E6, 0.45, 0.08);
+  },
+  // A raised hand: one quick step up.
+  bid: (a, t) => {
+    bell(a, t, C6, 0.16, 0.08);
+    bell(a, t + 0.08, G6, 0.28, 0.08);
+  },
+  // Nobody wanted it: two soft steps down.
+  unsold: (a, t) => {
+    tone(a, t, E5, 0.18, { type: "triangle", gain: 0.08 });
+    tone(a, t + 0.16, C5, 0.3, { type: "triangle", gain: 0.08 });
+  },
   // Someone joined: a quick rising "hello".
   join: (a, t) => {
     bell(a, t, G5, 0.25, 0.09);

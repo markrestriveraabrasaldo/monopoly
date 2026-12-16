@@ -76,7 +76,21 @@ export function describeEvent(e: GameEvent, name: (id: SeatId | "bank" | null) =
     case "bought":
       return `${name(e.player)} bought ${squareName(e.square)} for ${money(e.price)}`;
     case "declined":
-      return `${name(e.player)} passed on ${squareName(e.square)}`;
+      return `${name(e.player)} didn't buy ${squareName(e.square)}`;
+    case "auctionStarted":
+      return `${squareName(e.square)} is up for auction${e.of > 1 ? ` (${e.number} of ${e.of})` : ""}`;
+    case "auctionWon":
+      return `${name(e.player)} won the auction for ${squareName(e.square)}: ${money(e.amount)}`;
+    case "auctionUnsold":
+      return `Nobody wanted ${squareName(e.square)}, so it stays with the bank`;
+    case "auctionRestarted":
+      return `${name(e.player)} had the highest bid and left, so bidding for ${squareName(e.square)} starts again`;
+    case "auctionsSkipped":
+      return `The host skipped ${e.left === 1 ? "the last auction" : `the last ${e.left} auctions`}`;
+    case "bid":
+    case "auctionPassed":
+      // The auction itself shows these while it is on.
+      return null;
     case "rentPaid":
       return `${name(e.from)} paid ${money(e.amount)} rent to ${name(e.to)} for ${squareName(e.square)}`;
     case "taxPaid":
@@ -159,6 +173,13 @@ export function describeEvent(e: GameEvent, name: (id: SeatId | "bank" | null) =
   }
 }
 
+/** Why a place is up for auction, for the board and every phone. */
+export function auctionWhy(a: NonNullable<PublicView["auction"]>, name: (id: SeatId) => string, seat?: SeatId): string {
+  if (a.lost) return `${name(a.lost)} had the highest bid and left, so bidding starts again.`;
+  if (a.why === "bankrupt") return `${name(a.from)} went bankrupt, so ${a.of > 1 ? `${a.of} places are` : "this place is"} up for auction.`;
+  return a.from === seat ? "You didn't buy it, so anyone can bid. You too!" : `${name(a.from)} didn't buy it, so anyone can bid.`;
+}
+
 // ---------------------------------------------------------------- big moments
 // One function per message, so the board, the phones and the history always say the same thing.
 
@@ -208,6 +229,8 @@ export function outStrip(
   properties: number,
   name: Name,
   couldRaise?: boolean,
+  /** Their places are auctioned next. */
+  auctioned = false,
 ): OutStrip {
   const to = creditor && creditor !== "bank" ? name(creditor) : null;
   const head = reason === "bankrupt" ? `${who.toUpperCase()} IS OUT` : reason === "left" ? `${who.toUpperCase()} LEFT` : `${who.toUpperCase()} WAS REMOVED`;
@@ -224,7 +247,7 @@ export function outStrip(
       ? `${who} had no properties`
       : to
         ? `${who}'s ${count(properties, "property", "properties")} go${properties === 1 ? "es" : ""} to ${to}`
-        : `${who}'s ${count(properties, "property", "properties")} go${properties === 1 ? "es" : ""} back to the bank`;
+        : `${who}'s ${count(properties, "property", "properties")} go${properties === 1 ? "es" : ""} back to the bank${auctioned ? ` and ${properties === 1 ? "is" : "are"} auctioned next` : ""}`;
   return { head, why, where };
 }
 
@@ -317,7 +340,7 @@ export function historyRows(e: GameEvent, name: (id: SeatId | "bank" | null) => 
 /** What the current player has to do now, as words to finish "... on your phone". Null when nothing is due. */
 export function pendingAction(pub: PublicView): string | null {
   const t = pub.turn;
-  if (pub.phase !== "playing" || !t) return null;
+  if (pub.phase !== "playing" || !t || pub.auction) return null;
   const me = pub.players.find((p) => p.id === t.player);
   if (t.debt) return `pay or raise the ${money(t.debt.amount)} owed to ${nameOf(pub)(t.debt.creditor)}`;
   if (me?.detained && !t.rolled) return `try for doubles or pay to leave ${PRESINTO}`;
@@ -329,7 +352,7 @@ export function pendingAction(pub: PublicView): string | null {
 /** The line on the current player's placard: what they are deciding. */
 export function decidingLine(pub: PublicView): string | null {
   const t = pub.turn;
-  if (pub.phase !== "playing" || !t) return null;
+  if (pub.phase !== "playing" || !t || pub.auction) return null;
   const who = nameOf(pub)(t.player);
   const me = pub.players.find((p) => p.id === t.player);
   if (t.debt) return `${who} is raising ${money(t.debt.amount)} to pay ${nameOf(pub)(t.debt.creditor)}`;
@@ -344,7 +367,7 @@ export function decidingLine(pub: PublicView): string | null {
 /** The same for a small placard, which shows the name already: a few words, so they can be large. */
 export function doingShort(pub: PublicView): string | null {
   const t = pub.turn;
-  if (pub.phase !== "playing" || !t) return null;
+  if (pub.phase !== "playing" || !t || pub.auction) return null;
   if (t.debt) return `Raising ${money(t.debt.amount)} for ${nameOf(pub)(t.debt.creditor)}`;
   if (pub.players.find((p) => p.id === t.player)?.detained && !t.rolled) return `Leaving ${PRESINTO}: how?`;
   if (t.pendingBuy !== null) return `Buy ${squareName(t.pendingBuy)}?`;
@@ -470,7 +493,7 @@ export function goingOutText(pub: PublicView, seat: SeatId): { title: string; li
       ? `${n === 1 ? "Your one property now belongs" : `All ${n} of your properties now belong`} to ${to}, with any cash you had left.`
       : `You had none. Any cash you had left went to ${to}.`
     : n
-      ? `${n === 1 ? "Your one property" : `All ${n} of your properties`} went back to the bank, for anyone to buy.`
+      ? `${n === 1 ? "Your one property" : `All ${n} of your properties`} went back to the bank${me.outReason === "bankrupt" && pub.settings.auctions ? " to be auctioned" : ", for anyone to buy"}.`
       : "You had no properties.";
   return {
     title: "You're out of the game",
@@ -504,6 +527,14 @@ export const REASON_TEXT: Record<string, string> = {
   can_pay: "You have enough to pay the rent, so you can't declare bankruptcy.",
   not_property: "Only properties can be shown on the board.",
   too_fast: "Wait a moment before you ping again.",
+  auction_running: "Wait for the auction to finish first.",
+  auction_over: "The auction is over.",
+  bid_invalid: "That bid isn't valid.",
+  bid_too_low: "That bid is too low now. Bid more.",
+  bid_taken: "Someone already bid that much.",
+  highest_bidder: "You already have the highest bid.",
+  already_passed: "You're out of this auction.",
+  nothing_to_skip: "There are no more auctions to skip.",
   roll_owed: "You still have a roll to make.",
   pending_purchase: "Decide whether to buy first.",
   incomplete_set: "You need the whole colour set first.",

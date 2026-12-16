@@ -213,7 +213,7 @@ export function sceneFor(id: string | null): Scene {
   }
   const pub = publicView(s);
   const history = eventsFor(id).map((e) => describeEvent(e, nameOf(pub))).filter((x): x is string => x !== null).reverse();
-  return { pub, history, shown: { pub, landed: null, card: null, payment: null, moment: null, ...show }, priv: privateView(s, seat)!, gameMs };
+  return { pub, history, shown: { pub, landed: null, card: null, sold: null, payment: null, moment: null, ...show }, priv: privateView(s, seat)!, gameMs };
 }
 
 /** The place Lito has open on Properties. */

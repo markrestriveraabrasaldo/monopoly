@@ -23,6 +23,7 @@ import { joinLink } from "../lib/routes";
 import { useRoom } from "../lib/useRoom";
 import { Celebration, LobbyFlags, MomentLayer, Nudge, TopFlags } from "./Moments";
 import { Board } from "./Board";
+import { AuctionStage, SoldStage } from "./AuctionStage";
 import { PingLayer } from "./PingLayer";
 import { History, useHistory } from "./History";
 import { ScreenCheck } from "./ScreenCheck";
@@ -85,6 +86,7 @@ export function BoardApp({ roomId, boardSecret, joinSecret, origin = location.or
   const receivedAt = room.snap?.receivedAt ?? Date.now();
   const turnMs = useCountdown(latestPub?.clocks.turnRemainingMs ?? null, receivedAt, latestPub ? turnTimerRunning(latestPub) : false);
   const gameMs = useCountdown(latestPub?.clocks.gameRemainingMs ?? null, receivedAt, latestPub ? gameClockRunning(latestPub) : false);
+  const auctionMs = useCountdown(latestPub?.auction?.endsInMs ?? null, receivedAt, !!latestPub?.auction && !latestPub.paused);
   // The host closed this game from their phone: this screen opens the new game and shows its QR code.
   const hostClosed = latestPub?.endReason === "newGame" && latestPub.closedBy !== "board";
   // The host called everyone to a rematch: this screen opens its lobby.
@@ -217,7 +219,7 @@ export function BoardApp({ roomId, boardSecret, joinSecret, origin = location.or
             </>
           }
         >
-          <CenterPanel pub={{ ...(told?.public ?? latestPub), paused: latestPub.paused }} shown={shown} latest={lines[0]?.text ?? null} />
+          <CenterPanel pub={{ ...(told?.public ?? latestPub), paused: latestPub.paused }} shown={shown} latest={lines[0]?.text ?? null} auctionMs={latestPub.auction?.square === shown.pub.auction?.square ? auctionMs : 0} />
         </Board>
         <aside className="sidebar">
           <SideHeader turnMs={turnMs} gameMs={gameMs} />
@@ -458,7 +460,7 @@ export function LobbyBoard({ pub, link, invited = null, online = true, onCancel,
           </h2>
           <p>
             Turn timer: {pub.settings.turnSeconds ? `${pub.settings.turnSeconds} s` : "off"} · Time limit:{" "}
-            {pub.settings.timeLimitMinutes ? `${pub.settings.timeLimitMinutes} min` : "none"}
+            {pub.settings.timeLimitMinutes ? `${pub.settings.timeLimitMinutes} min` : "none"} · Auctions: {pub.settings.auctions ? "on" : "off"}
           </p>
         </header>
         <SeatList pub={pub} invited={invited} />
@@ -569,7 +571,7 @@ export function SideHeader({ turnMs, gameMs }: { turnMs: number | null; gameMs: 
  * The middle of the board: whose turn it is, the dice, the square just landed on, a drawn card and
  * the latest public payment. Built from the public view only.
  */
-export function CenterPanel({ pub, shown, latest = null }: { pub: PublicView; shown?: Shown; latest?: string | null }) {
+export function CenterPanel({ pub, shown, latest = null, auctionMs = null }: { pub: PublicView; shown?: Shown; latest?: string | null; /** What is left of the auction's time. */ auctionMs?: number | null }) {
   const view = shown ?? fromPublic(pub);
   const stagePub = view.pub;
   const name = nameOf(pub);
@@ -579,6 +581,16 @@ export function CenterPanel({ pub, shown, latest = null }: { pub: PublicView; sh
     return (
       <div className="center-panel">
         <TitleSign />
+      </div>
+    );
+  // An auction takes the whole middle: it is the only thing anyone can do.
+  if (stagePub.auction || view.sold)
+    return (
+      <div className="center-panel">
+        <TitleSign />
+        {pub.paused && <p className="banner">Paused by the host</p>}
+        {pub.finalTurn && <p className="banner">Final turn</p>}
+        {stagePub.auction ? <AuctionStage pub={stagePub} ms={auctionMs ?? stagePub.auction.endsInMs} /> : <SoldStage pub={stagePub} sold={view.sold!} />}
       </div>
     );
   const dice = stagePub.turn?.lastDice ?? null;
@@ -668,12 +680,12 @@ function PaymentRibbon({ payment, pub }: { payment: NonNullable<Shown["payment"]
 }
 
 /** Big enough to read from the couch, small enough that the longest word fits on the sign. */
-function nameSize(name: string): number {
+export function nameSize(name: string): number {
   const longest = Math.max(...name.split(/\s+/).map((w) => w.length));
   return Math.min(4.4, 20.8 / (longest * 0.8));
 }
 
-const KIND_BAND: Record<string, string> = { transit: "#14378a", utility: "#16a085", tax: "#c81e1e", card: "#e8518d", start: "#f2c230", detention: "#cfd6da", rest: "#7fc08a", goToDetention: "#c81e1e" };
+export const KIND_BAND: Record<string, string> = { transit: "#14378a", utility: "#16a085", tax: "#c81e1e", card: "#e8518d", start: "#f2c230", detention: "#cfd6da", rest: "#7fc08a", goToDetention: "#c81e1e" };
 
 function LandedSign({ index, pub, payment }: { index: number; pub: PublicView; payment: Shown["payment"] }) {
   const sq = C.squares[index];

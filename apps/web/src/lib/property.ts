@@ -52,6 +52,7 @@ export function whyNot(action: PropertyAction, i: number, pub: PublicView, priv:
   const no = (code: Reason, text: string): WhyNot => ({ code, text });
   if (pub.phase !== "playing") return no("wrong_phase", "Not now.");
   if (pub.paused) return no("paused", "The game is paused.");
+  if (pub.auction) return no("auction_running", "Wait for the auction to finish first.");
   const prop = pub.properties[i];
   const debt = pub.players.find((p) => p.id === priv.seat)?.debt ?? null;
   const onTurn = pub.turn?.player === priv.seat;

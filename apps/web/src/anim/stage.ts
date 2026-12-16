@@ -164,6 +164,14 @@ export class DomStage implements Stage {
         return bankruptEffect(root, step, ms, this.ctx(reveal));
       case "trade":
         return tradeEffect(root, step, ms, this.ctx(reveal));
+      case "auction":
+        return this.animate(qs(root, "[data-auction]"), KEYFRAMES.signPop, ms);
+      case "bid":
+        return this.animate(qs(root, "[data-bid]"), KEYFRAMES.amountPop, ms);
+      case "sold":
+        // The result stays up for the rest of the step.
+        void this.animate(qs(root, "[data-sold]"), KEYFRAMES.stamp, Math.min(ms, 450), "ease-out");
+        return new Promise((r) => setTimeout(r, ms));
       case "celebrate":
         return celebrateEffect(root, step, ms, this.ctx(reveal));
       default:

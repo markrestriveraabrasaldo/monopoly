@@ -99,6 +99,20 @@ export function newsFor(events: readonly GameEvent[], pub: PublicView, seat: Sea
       case "unmortgaged":
         add({ quiet: e.player === seat, text: `${said}.`, square: e.square });
         break;
+      case "auctionStarted":
+        // The auction itself is on every tab.
+        add({ quiet: true, text: `${said}.`, square: e.square });
+        break;
+      case "auctionWon":
+        add(e.player === seat ? { mine: true, title: "You won the auction!", text: `${squareName(e.square)} is yours.`, amount: -e.amount, square: e.square } : { text: `${said}.`, square: e.square });
+        break;
+      case "auctionUnsold":
+      case "auctionRestarted":
+        add({ text: `${said}.`, square: e.square });
+        break;
+      case "auctionsSkipped":
+        add({ text: `${said}.` });
+        break;
       case "traded":
         // A trade has its own card or note.
         add({ quiet: true, text: `${describeEvent(e, name)}.` });
@@ -134,7 +148,7 @@ function landing(events: readonly GameEvent[], pub: PublicView, seat: SeatId): D
   const at = events.findLastIndex((e) => e.type === "moved");
   const e = events[at];
   if (e?.type !== "moved") return null;
-  if (events.slice(at).some((x) => ["rentPaid", "taxPaid", "cardDrawn", "detained", "inDebt", "bought"].includes(x.type))) return null;
+  if (events.slice(at).some((x) => ["rentPaid", "taxPaid", "cardDrawn", "detained", "inDebt", "bought", "auctionStarted"].includes(x.type))) return null;
   const mine = e.player === seat;
   const who = mine ? "You" : nameOf(pub)(e.player);
   const place = squareName(e.to);

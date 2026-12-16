@@ -20,6 +20,7 @@ import { RejoinScreen } from "./RejoinScreen";
 import { GoingOut, PhoneMomentCard, ResultScreen, usePhoneMoment } from "./Moments";
 import { heldTokens, RematchAsk, RematchInvite, TvAsk } from "./Rematch";
 import { Session } from "./Session";
+import { AuctionCard } from "./AuctionCard";
 import { PHONE_TABS } from "./tabs";
 import { TutorialBox, TutorialCard } from "./TutorialCard";
 import { Trade } from "./Trade";
@@ -126,6 +127,7 @@ export function PhoneApp({ roomId, joinSecret, moveCode }: { roomId: string; joi
   const receivedAt = room.snap?.receivedAt ?? Date.now();
   const turnMs = useCountdown(now?.clocks.turnRemainingMs ?? null, receivedAt, now ? turnTimerRunning(now) : false);
   const gameMs = useCountdown(now?.clocks.gameRemainingMs ?? null, receivedAt, now ? gameClockRunning(now) : false);
+  const auctionMs = useCountdown(now?.auction?.endsInMs ?? null, receivedAt, !!now?.auction && !now.paused);
   const reduce = useReducedMotion();
   const [moment, closeMoment] = usePhoneMoment(snap);
   const news = useNews(snap);
@@ -257,6 +259,7 @@ export function PhoneApp({ roomId, joinSecret, moveCode }: { roomId: string; joi
           <OpeningRoll {...props} onDone={() => setShowOrder(false)} />
         ) : (
           <>
+            {pub.auction && <AuctionCard key={`${pub.auction.square}-${pub.auction.number}`} pub={pub} priv={priv} act={act} openCard={setCard} ms={now?.auction?.square === pub.auction.square ? (auctionMs ?? 0) : 0} />}
             {tab !== "trade" && !sign && <OfferNotice pub={pub} priv={priv} arrivals={arrivals} reduce={reduce} onOpen={() => setTab("trade")} />}
             {tab === "hand" && <Hand {...props} moving={moving} news={news.list} card={drawn} onCloseCard={closeDrawn} />}
             {tab === "manage" && <Manage {...props} />}

@@ -34,7 +34,7 @@ export function Trade({ pub, priv, act, start, draft: kept, setDraft: keep }: Ph
   const draft = keep ? (kept ?? null) : own;
   const setDraft: SetDraft = keep ?? setOwn;
   const others = pub.players.filter((p) => p.inGame && p.id !== priv.seat);
-  const disabled = busy || pub.paused || pub.phase !== "playing";
+  const disabled = busy || pub.paused || !!pub.auction || pub.phase !== "playing";
 
   const [sent, setSent] = useState(0);
   useEffect(() => {
@@ -64,6 +64,7 @@ export function Trade({ pub, priv, act, start, draft: kept, setDraft: keep }: Ph
   return (
     <section className="panel trades" aria-label="Trades">
       <h2>Trades</h2>
+      {pub.auction && <p className="notice">The auction comes first. You can trade again when it is over.</p>}
       {sent > 0 && !reduce && (
         <div key={sent} className="offer-flies" aria-hidden="true">
           <Envelope />

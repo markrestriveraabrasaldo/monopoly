@@ -50,8 +50,14 @@ export async function playOrder(board: Page): Promise<string[]> {
   return board.getByLabel("Players").locator(".pname").allTextContents();
 }
 
-/** The host starts the game, then every phone rolls for the first turn until who goes first is settled (ties roll again). */
+/** Starts a game where a place nobody buys stays unowned, so declining goes straight on. auctions.spec.ts tests the rest. */
 export async function startGame(host: Page, ...others: Page[]): Promise<void> {
+  await host.getByLabel("Auctions", { exact: true }).selectOption("off");
+  await startGameAsSet(host, ...others);
+}
+
+/** The host starts the game, then every phone rolls for the first turn until who goes first is settled (ties roll again). */
+export async function startGameAsSet(host: Page, ...others: Page[]): Promise<void> {
   await host.getByRole("button", { name: /Start game/ }).click();
   const all = [host, ...others];
   for (const p of all) await expect(p.getByLabel("Roll for the first turn")).toBeVisible();

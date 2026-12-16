@@ -1,4 +1,4 @@
-import { manilaContent as C, type DeckId, type GameEvent, type OwedNote, type PublicView, type SeatId } from "@mte/engine";
+import { AUCTION_START_MS, manilaContent as C, type DeckId, type GameEvent, type OwedNote, type PublicView, type SeatId } from "@mte/engine";
 
 /**
  * Turns public game events into timed animation steps. Pure: no timers, no DOM.
@@ -31,6 +31,12 @@ export const DUR = {
   bankruptSimple: 2200,
   /** A bankruptcy that ends the game shows at least its strip before the celebration. */
   bankruptBeforeEnd: 1500,
+  /** One that is followed by an auction: long enough to read who went out and why. */
+  bankruptBeforeAuction: 4000,
+  auction: 500,
+  bid: 350,
+  /** Who won an auction and for how much, or that nobody wanted the place. */
+  sold: 2800,
   trade: 4800,
   tradeSimple: 1800,
 } as const;
@@ -66,6 +72,8 @@ export interface Shown {
   card: { deck: DeckId; text: string } | null;
   /** The last public payment: who paid whom and how much. Never a balance. */
   payment: { from: Party; to: Party; amount: number; square?: number } | null;
+  /** How an auction has just ended, while its result plays. */
+  sold: { square: number; player: SeatId | null; amount: number } | null;
   /** The big moment playing right now (a bankruptcy, a trade or the winner); gone once the queue settles. */
   moment: MomentStep | null;
 }
@@ -92,9 +100,14 @@ export type Step =
       couldRaise?: boolean;
       /** True when this bankruptcy ends the game: only the strip shows, then the celebration. */
       short: boolean;
+      /** Their places are auctioned next. */
+      auctioned?: boolean;
       ms: number;
     }
   | { kind: "trade"; a: SeatId; b: SeatId; aGave: Gave; bGave: Gave; fees: { player: SeatId; amount: number }[]; ms: number }
+  | { kind: "auction"; auction: NonNullable<PublicView["auction"]>; ms: number }
+  | { kind: "bid"; player: SeatId; amount: number; ms: number }
+  | { kind: "sold"; square: number; player: SeatId | null; amount: number; ms: number }
   | { kind: "celebrate"; winners: SeatId[]; reason: "lastStanding" | "timeLimit"; ms: number };
 
 /** The steps that are big moments rather than ordinary motion. */
@@ -129,7 +142,7 @@ export interface Plan {
 export type MotionLevel = "full" | "simple" | "off";
 
 export function fromPublic(pub: PublicView, prev?: Shown): Shown {
-  return { pub, landed: prev?.landed ?? null, card: prev?.card ?? null, payment: prev?.payment ?? null, moment: null };
+  return { pub, landed: prev?.landed ?? null, card: prev?.card ?? null, payment: prev?.payment ?? null, sold: null, moment: null };
 }
 
 const isSquare = (n: unknown): n is number => typeof n === "number" && Number.isInteger(n) && n >= 0 && n < BOARD_SIZE;
@@ -149,7 +162,7 @@ export function applyStep(s: Shown, step: Step): Shown {
   };
   switch (step.kind) {
     case "dice":
-      return { ...s, card: null, payment: null, moment: null, pub: { ...pub, turn: pub.turn ? { ...pub.turn, lastDice: step.dice } : pub.turn } };
+      return { ...s, card: null, payment: null, sold: null, moment: null, pub: { ...pub, turn: pub.turn ? { ...pub.turn, lastDice: step.dice } : pub.turn } };
     case "hop":
     case "jump":
       return withPlayer(step.player, (p) => ({ ...p, position: step.to }));
@@ -168,7 +181,7 @@ export function applyStep(s: Shown, step: Step): Shown {
     case "caught":
       return withPlayer(step.player, (p) => ({ ...p, detained: true }));
     case "turn":
-      return { ...s, landed: null, card: null, payment: null, moment: null, pub: { ...pub, turn: pub.turn ? { ...pub.turn, player: step.player, lastDice: null } : pub.turn } };
+      return { ...s, landed: null, card: null, payment: null, sold: null, moment: null, pub: { ...pub, turn: pub.turn ? { ...pub.turn, player: step.player, lastDice: null } : pub.turn } };
     case "out":
       return withPlayer(step.player, (p) => ({ ...p, inGame: false }));
     case "bankrupt": {
@@ -188,6 +201,15 @@ export function applyStep(s: Shown, step: Step): Shown {
       ] as const)
         for (const i of list) if (props[i]) props[i] = { ...props[i]!, owner: to };
       return { ...s, moment: step, pub: { ...pub, properties: props } };
+    }
+    case "auction":
+      return { ...s, sold: null, moment: null, pub: { ...pub, auction: step.auction } };
+    case "bid":
+      return pub.auction ? { ...s, pub: { ...pub, auction: { ...pub.auction, high: { seat: step.player, amount: step.amount }, lost: null } } } : s;
+    case "sold": {
+      const next = { ...s, sold: { square: step.square, player: step.player, amount: step.amount }, pub: { ...pub, auction: null } };
+      const prop = pub.properties[step.square];
+      return prop && step.player ? { ...next, pub: { ...next.pub, properties: { ...pub.properties, [step.square]: { ...prop, owner: step.player } } } } : next;
     }
     case "celebrate":
       return { ...s, moment: step };
@@ -365,6 +387,26 @@ export function planTimeline(events: readonly GameEvent[], shown: Shown, level: 
         push({ kind: "bankrupt", player: e.player, creditor, properties, owed: e.owed ?? null, couldRaise: e.couldRaise, short: false, ms: level === "simple" ? DUR.bankruptSimple : bankruptMs(properties.length) });
         break;
       }
+      case "auctionStarted": {
+        if (!isSquare(e.square) || !state.pub.properties[e.square] || !known(e.from)) return resync();
+        // Its clock is already running, so a bankruptcy just before it keeps only its words.
+        const out = steps.at(-1);
+        if (out?.kind === "bankrupt") steps[steps.length - 1] = { ...out, short: true, auctioned: true, ms: Math.min(out.ms, DUR.bankruptBeforeAuction) };
+        push({ kind: "auction", auction: { square: e.square, why: e.why, from: e.from, number: e.number, of: e.of, queue: [], high: null, passed: [], lost: null, endsInMs: AUCTION_START_MS }, ms: DUR.auction });
+        break;
+      }
+      case "bid":
+        if (!known(e.player)) return resync();
+        push({ kind: "bid", player: e.player, amount: e.amount, ms: DUR.bid });
+        break;
+      case "auctionWon":
+        if (!isSquare(e.square) || !known(e.player)) return resync();
+        push({ kind: "sold", square: e.square, player: e.player, amount: e.amount, ms: DUR.sold });
+        break;
+      case "auctionUnsold":
+        if (!isSquare(e.square)) return resync();
+        push({ kind: "sold", square: e.square, player: null, amount: 0, ms: DUR.sold });
+        break;
       case "ended":
         if (e.reason === "newGame") break;
         for (const w of e.winners) if (!known(w)) return resync();
@@ -393,6 +435,9 @@ export function planTimeline(events: readonly GameEvent[], shown: Shown, level: 
       case "connected":
       case "disconnected":
       case "finalTurn":
+      case "auctionPassed":
+      case "auctionRestarted":
+      case "auctionsSkipped":
         break;
       default: {
         // A new event type fails the type check here until it is given a step or listed above.

@@ -60,7 +60,7 @@ export function PlayerList({ pub, latest = pub, moving = false }: { pub: PublicV
         const ownsText = owned.length === 0 ? "No signs" : `${owned.length} ${owned.length === 1 ? "sign" : "signs"}`;
         const style = { "--who": t?.color ?? "#888", "--tilt": `${i % 2 ? 0.5 : -0.5}deg` } as CSSProperties;
         return (
-          <li key={p.id} className={`placard${pub.turn?.player === p.id ? " current" : ""}${p.inGame ? "" : " out"}`} data-placard={p.id} style={style}>
+          <li key={p.id} className={`placard${pub.turn?.player === p.id && p.inGame ? " current" : ""}${p.inGame ? "" : " out"}`} data-placard={p.id} style={style}>
             <span className="placard-stripe" aria-hidden="true" />
             <TokenArt id={p.token} color={t?.color ?? "#888"} className="placard-token" />
             <div className="placard-text">

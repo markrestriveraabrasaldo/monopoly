@@ -24,7 +24,7 @@ export function MomentLayer({ shown, level }: { shown: Shown; level: MotionLevel
 
 function OutStrip({ m, pub }: { m: Extract<MomentStep, { kind: "bankrupt" }>; pub: PublicView }) {
   const name = nameOf(pub);
-  const s = outStrip(name(m.player), "bankrupt", m.creditor, m.owed, m.properties.length, name, m.couldRaise);
+  const s = outStrip(name(m.player), "bankrupt", m.creditor, m.owed, m.properties.length, name, m.couldRaise, m.auctioned);
   return (
     <div className={`out-strip${m.short ? " short" : ""}`} role="status" data-moment="bankrupt">
       <div className="strip-head">{s.head}</div>

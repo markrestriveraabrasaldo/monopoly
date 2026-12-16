@@ -42,6 +42,8 @@ export function HelpButton({ onClick }: { onClick: () => void }) {
 }
 
 export interface HelpProps {
+  /** Whether places nobody buys are auctioned in this game. */
+  auctions?: boolean;
   /** Whether it is this player's turn now: if it starts while they read, the page tells them. */
   myTurn: boolean;
   /** The language the host picked for the tutorial, or null if nobody picked one. A choice made on this phone wins. */
@@ -53,7 +55,7 @@ export interface HelpProps {
 }
 
 /** The help topics, on this phone only: the list, then one topic at a time. Nothing here is sent to the room. */
-export function HelpTopics({ myTurn, hostLang = null, onClose, goToHand, makeNarrator, manifest }: HelpProps) {
+export function HelpTopics({ auctions = true, myTurn, hostLang = null, onClose, goToHand, makeNarrator, manifest }: HelpProps) {
   const [own, setOwn] = useState<Lang | null>(() => helpLangStore.get());
   const lang = own ?? hostLang ?? "tl";
   const [openId, setOpenId] = useState<string | null>(null);
@@ -86,7 +88,7 @@ export function HelpTopics({ myTurn, hostLang = null, onClose, goToHand, makeNar
         </p>
       )}
       {topic ? (
-        <TopicPage key={`${topic.id}-${lang}`} topic={topic} lang={lang} onBack={() => setOpenId(null)} makeNarrator={makeNarrator} manifest={manifest} />
+        <TopicPage key={`${topic.id}-${lang}`} topic={topic} off={!auctions} lang={lang} onBack={() => setOpenId(null)} makeNarrator={makeNarrator} manifest={manifest} />
       ) : (
         <section className="panel help" aria-label={UI.title}>
           <div className="help-bar">
@@ -126,7 +128,7 @@ export function HelpTopics({ myTurn, hostLang = null, onClose, goToHand, makeNar
   );
 }
 
-function TopicPage({ topic, lang, onBack, makeNarrator, manifest }: { topic: Topic; lang: Lang; onBack: () => void } & Pick<HelpProps, "makeNarrator" | "manifest">) {
+function TopicPage({ topic, off, lang, onBack, makeNarrator, manifest }: { topic: Topic; off: boolean; lang: Lang; onBack: () => void } & Pick<HelpProps, "makeNarrator" | "manifest">) {
   const voice = useTopicVoice(topic, lang, makeNarrator);
   return (
     <section className="panel help" aria-label={topic.title[lang]}>
@@ -146,6 +148,7 @@ function TopicPage({ topic, lang, onBack, makeNarrator, manifest }: { topic: Top
         </p>
       )}
       <h2>{topic.title[lang]}</h2>
+      {off && topic.off && <p className="notice">{topic.off[lang]}</p>}
       <p>{topic.intro[lang]}</p>
       {topic.blocks.map((b, i) => (
         <BlockView key={i} block={b} lang={lang} />
