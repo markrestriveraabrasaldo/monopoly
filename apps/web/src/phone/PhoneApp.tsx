@@ -91,10 +91,11 @@ export function PhoneApp({ roomId, joinSecret, moveCode }: { roomId: string; joi
   }
 
   // After a game, "New game with same players" on the TV opens the host's rematch screen, where they say yes.
-  const [tvAsked, setTvAsked] = useState(room.rematchAsk);
-  if (tvAsked !== room.rematchAsk) {
-    setTvAsked(room.rematchAsk);
-    setView("rematch");
+  const { waiting: tvWaits, n: tvAsk } = room.rematchAsk;
+  const [tvAsked, setTvAsked] = useState(tvAsk);
+  if (tvAsked !== tvAsk && room.snap) {
+    setTvAsked(tvAsk);
+    if (tvWaits && room.snap.public.phase === "ended") setView("rematch");
   }
 
   useEffect(() => {
@@ -215,7 +216,7 @@ export function PhoneApp({ roomId, joinSecret, moveCode }: { roomId: string; joi
             {gameMs !== null && pub.phase === "playing" && <span aria-label="Game clock">{formatClock(gameMs)} left</span>}
           </header>
         )}
-        {isHost && pub.phase === "playing" && <TvAsk asked={room.rematchAsk} pub={pub} seat={priv.seat} rematch={(confirmed) => room.conn!.rematch(confirmed)} />}
+        {isHost && pub.phase === "playing" && <TvAsk ask={room.rematchAsk} pub={pub} seat={priv.seat} rematch={(confirmed) => room.conn!.rematch(confirmed)} keepPlaying={() => room.conn!.send({ t: "keepPlaying" })} />}
         {pub.paused && <p className="banner">The host paused the game.</p>}
         {pub.finalTurn && pub.phase === "playing" && <p className="banner">Time's up: this is the final turn.</p>}
         {moment && pub.phase === "playing" && <PhoneMomentCard moment={moment} onClose={closeMoment} />}

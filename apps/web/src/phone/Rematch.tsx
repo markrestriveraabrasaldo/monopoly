@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import { useConfirm } from "../components/ConfirmDialog";
+import { ConfirmBox, useConfirm } from "../components/ConfirmDialog";
+import { vibrate } from "../lib/vibrate";
 import { manilaContent as C, type InvitedPlayer, type PublicView, type RematchAnswer, type SeatId, type ServerError } from "@mte/engine";
 import { Drawn, TokenArt } from "../art";
 import { bunting } from "../art/moments";
@@ -59,6 +60,21 @@ function ResultLine({ pub, seat, onResults }: { pub: PublicView; seat: SeatId; o
   );
 }
 
+/** The question before a running game ends for a new one with the same players. */
+function samePlayersQuestion(pub: PublicView, seat: SeatId, fromTv = false) {
+  const everyone = comrades(pub);
+  const called = everyone.filter((p) => p.id !== seat).map((p) => p.nickname);
+  return {
+    title: "New game with the same players?",
+    art: <VehicleRoad players={everyone} />,
+    body: `${fromTv ? "Someone asked for this on the TV. " : ""}This game ends now and nobody wins. ${listNames(called)} ${called.length > 1 ? "choose on their phones if they join" : "chooses on their phone whether to join"} the next one.`,
+    cancelLabel: "Keep playing",
+    confirmLabel: "End and play again",
+  };
+}
+
+const CARRIES_ON = "This game carries on.";
+
 /** Asks the host, then ends the running game and calls the same players to a new one. */
 export function useSamePlayers(pub: PublicView, seat: SeatId, rematch?: (confirmed: boolean) => Promise<Ack>) {
   const confirm = useConfirm();
@@ -66,44 +82,76 @@ export function useSamePlayers(pub: PublicView, seat: SeatId, rematch?: (confirm
   const [error, setError] = useState<string | null>(null);
   const latest = useRef({ pub, rematch });
   latest.current = { pub, rematch };
-  const call = useCallback(
-    async (fromTv = false) => {
-      const everyone = comrades(latest.current.pub);
-      const called = everyone.filter((p) => p.id !== seat).map((p) => p.nickname);
-      const ok = await confirm("New game with the same players?", {
-        art: <VehicleRoad players={everyone} />,
-        body: `${fromTv ? "Someone asked for this on the TV. " : ""}This game ends now and nobody wins. ${listNames(called)} ${called.length > 1 ? "choose on their phones if they join" : "chooses on their phone whether to join"} the next one.`,
-        cancelLabel: "Keep playing",
-        confirmLabel: "End and play again",
-      });
-      if (!ok || !latest.current.rematch) return;
-      setCalling(true);
-      setError(null);
-      const r = await latest.current.rematch(true);
-      // On success the phone moves to the new lobby, so it stays busy until then.
-      if (r.ok) return;
-      setCalling(false);
-      setError(`${reasonText(r.reason)} This game carries on.`);
-    },
-    [confirm, seat],
-  );
+  const call = useCallback(async () => {
+    const { title, ...question } = samePlayersQuestion(latest.current.pub, seat);
+    if (!(await confirm(title, question)) || !latest.current.rematch) return;
+    setCalling(true);
+    setError(null);
+    const r = await latest.current.rematch(true);
+    // On success the phone moves to the new lobby, so it stays busy until then.
+    if (r.ok) return;
+    setCalling(false);
+    setError(`${reasonText(r.reason)} ${CARRIES_ON}`);
+  }, [confirm, seat]);
   return { call, calling, error };
 }
 
-/** On the host's phone during a game: answers "New game with same players" pressed on the TV, whatever tab is open. */
-export function TvAsk({ asked, pub, seat, rematch }: { asked: number; pub: PublicView; seat: SeatId; rematch: (confirmed: boolean) => Promise<Ack> }) {
-  const { call, error } = useSamePlayers(pub, seat, rematch);
-  const seen = useRef(asked);
+const ASK_VIBRATION = [160, 90, 160];
+/** What the browser's list of tabs says while the host has a question to answer. */
+const ASK_TITLE = "Answer the TV: new game?";
+
+/**
+ * On the host's phone during a game: "New game with same players" was pressed on the TV. The room keeps the
+ * question until it is answered, so it stays over every tab, and is back after a reload or a phone that slept.
+ */
+export function TvAsk({ ask, pub, seat, rematch, keepPlaying }: { ask: { waiting: boolean; n: number }; pub: PublicView; seat: SeatId; rematch: (confirmed: boolean) => Promise<Ack>; keepPlaying: () => void }) {
+  // The message this phone has answered; a newer one means the room still waits, for example after a lost connection.
+  const [answered, setAnswered] = useState<number | null>(null);
+  const [calling, setCalling] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const open = ask.waiting && (calling || answered !== ask.n);
   useEffect(() => {
-    if (asked === seen.current) return;
-    seen.current = asked;
-    void call(true);
-  }, [asked, call]);
-  return error ? (
-    <p className="banner warn" role="alert">
-      {error}
-    </p>
-  ) : null;
+    if (!open) return;
+    vibrate(ASK_VIBRATION);
+    const before = document.title;
+    document.title = ASK_TITLE;
+    return () => {
+      document.title = before;
+      setError(null);
+    };
+  }, [open]);
+  if (!open) return null;
+  const { title, art, body, cancelLabel, confirmLabel } = samePlayersQuestion(pub, seat, true);
+  return (
+    <ConfirmBox title={title} art={art} body={body} error={error}>
+      <button
+        type="button"
+        disabled={calling}
+        onClick={() => {
+          setAnswered(ask.n);
+          keepPlaying();
+        }}
+      >
+        {cancelLabel}
+      </button>
+      <button
+        type="button"
+        className="primary"
+        disabled={calling}
+        onClick={async () => {
+          setCalling(true);
+          setError(null);
+          const r = await rematch(true);
+          // On success the phone moves to the new lobby, so it stays busy until then.
+          if (r.ok) return;
+          setCalling(false);
+          setError(`${reasonText(r.reason)} ${CARRIES_ON}`);
+        }}
+      >
+        {calling ? "Calling everyone…" : confirmLabel}
+      </button>
+    </ConfirmBox>
+  );
 }
 
 /** The host's phone after a game: call everyone back with one tap. */

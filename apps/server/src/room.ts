@@ -334,8 +334,11 @@ export class RoomObject extends DurableObject<Env> {
       if (att.role !== "board") return this.send(ws, { t: "error", reason: "not_allowed" });
       const s = this.snap!.state;
       if (s.phase === "lobby" || s.endReason === "newGame" || !s.host) return;
-      for (const phone of this.socketsFor(s.host)) this.send(phone, { t: "rematchAsk" });
-      return;
+      return this.setRematchAsked(true);
+    }
+    if (msg.t === "keepPlaying") {
+      if (att.role !== "seat" || this.snap!.state.host !== att.seat) return this.send(ws, { t: "error", reason: "not_host" });
+      return this.setRematchAsked(false);
     }
     if (msg.t === "rematchAnswer") return this.answerRematch(ws, att, msg);
     if (msg.t === "join") return this.join(ws, att, msg.nickname, msg.token);
@@ -949,6 +952,7 @@ export class RoomObject extends DurableObject<Env> {
         this.ctx.storage.transactionSync(() => {
           this.writeRows(snap);
           this.saveRematch(record);
+          this.ctx.storage.sql.exec("DELETE FROM meta WHERE key = 'rematch_asked'");
         });
       } catch (err) {
         logError({ room: this.roomId ?? undefined, event: "save_failed" }, err);
@@ -1011,10 +1015,21 @@ export class RoomObject extends DurableObject<Env> {
     for (const ws of this.ctx.getWebSockets()) this.sendRematch(ws);
   }
 
+  /** The board's question to the host is kept until it is answered: the host's phone may be asleep or closed. */
+  private setRematchAsked(waiting: boolean): void {
+    if (waiting) this.ctx.storage.sql.exec("INSERT OR REPLACE INTO meta (key, value) VALUES ('rematch_asked', '1')");
+    else this.ctx.storage.sql.exec("DELETE FROM meta WHERE key = 'rematch_asked'");
+    for (const ws of this.ctx.getWebSockets()) {
+      const { role } = ws.deserializeAttachment() as Attachment;
+      if (role === "board" || role === "seat") this.send(ws, { t: "rematchAsked", waiting });
+    }
+  }
+
   /** Tells one screen what it needs: where the rematch is (finished game), or who is invited (the rematch's lobby). */
   private sendRematch(ws: WebSocket): void {
     const att = ws.deserializeAttachment() as Attachment;
     if (att.role === "pending") return;
+    if (att.role !== "joiner" && this.meta("rematch_asked")) this.send(ws, { t: "rematchAsked", waiting: true });
     const rec = this.rematch();
     if (rec && !rec.cancelled && att.role === "board") this.send(ws, { t: "rematchBoard", ...rec.room });
     if (rec && att.role === "seat") {

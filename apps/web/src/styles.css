@@ -514,13 +514,14 @@ aside:not(:has(.now-playing)) .history { max-height: 30vh; }
 .rejoin-qr .scan { font-family: var(--sign); text-transform: uppercase; color: var(--red); font-size: clamp(13px, 1.3vw, 34px); line-height: 1.1; display: block; margin-top: 0.3vw; }
 .board-controls { position: relative; display: flex; gap: 0.6rem; align-items: center; justify-content: flex-end; color: var(--cream); }
 .settings-btn { display: inline-flex; gap: 0.4em; align-items: center; }
-.settings-pop { position: absolute; right: 0; bottom: calc(100% + 0.6rem); z-index: 30; background: var(--cream); color: var(--ink); border: 3px solid var(--ink); border-radius: 12px; box-shadow: 0 6px 0 rgba(0, 0, 0, 0.3); padding: 0.9rem 1rem; display: flex; flex-direction: column; gap: 0.8rem; min-width: min(26rem, 80vw); }
+.settings-pop { position: absolute; right: 0; bottom: calc(100% + 0.6rem); z-index: 30; background: var(--cream); color: var(--ink); border: 3px solid var(--ink); border-radius: 12px; box-shadow: 0 6px 0 rgba(0, 0, 0, 0.3); padding: 0.9rem 1rem; display: flex; flex-direction: column; gap: 0.8rem; min-width: min(33rem, 80vw); }
 .settings-grid { display: grid; grid-template-columns: auto 1fr; gap: 0.55rem 1rem; align-items: center; }
 .settings-grid button, .settings-grid .segmented { justify-self: stretch; }
 .settings-grid .segmented button { flex: 1; font-size: inherit; }
 .settings-label { font-family: var(--sign); text-transform: uppercase; letter-spacing: 0.04em; font-size: clamp(13px, 0.9vw, 24px); }
-.settings-new { border-top: 2px dashed rgba(0, 0, 0, 0.25); padding-top: 0.7rem; display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; }
-.settings-new .new-game-note { color: var(--ink); }
+.settings-new { border-top: 2px dashed rgba(0, 0, 0, 0.25); padding-top: 0.7rem; display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; }
+/* What a press answers goes under both buttons and wraps there, so nothing moves sideways and the panel stays as wide as it was. */
+.settings-new .new-game-note, .settings-new .error { grid-column: 1 / -1; order: 1; width: 0; min-width: 100%; margin: 0; color: var(--ink); }
 .board-grid .center { position: relative; }
 /* Five to eight players: two columns of smaller placards, the name on one line and the sign count under it. */
 .placards.dense { gap: 0.7vw; }

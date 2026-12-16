@@ -187,6 +187,7 @@ export function BoardApp({ roomId, boardSecret, joinSecret, origin = location.or
       onUnlock={anim.unlockSound}
       host={latestPub.players.find((p) => p.id === latestPub.host) ?? null}
       onSamePlayers={() => room.conn?.send({ t: "askRematch" })}
+      samePlayersAsked={room.rematchAsk.waiting}
       onNewGame={() => room.conn?.send({ t: "closeForNewGame" })}
       music={shownLevel(music)}
       onMusic={(n) => room.conn?.send({ t: "music", ...fromLevel(n) })}
@@ -256,6 +257,8 @@ export function BoardControls(props: {
   onNewGame?: () => void;
   host?: { nickname: string; connected: boolean } | null;
   onSamePlayers?: () => void;
+  /** The host has not answered the question about the same players yet. */
+  samePlayersAsked?: boolean;
   music?: number;
   onMusic?: (level: number) => void;
   onScreenCheck?: () => void;
@@ -323,7 +326,7 @@ export function BoardControls(props: {
             )}
           </div>
           <div className="settings-new">
-            {props.host && props.onSamePlayers && <SamePlayersButton host={props.host} onAsk={props.onSamePlayers} />}
+            {props.host && props.onSamePlayers && <SamePlayersButton host={props.host} waiting={!!props.samePlayersAsked} onAsk={props.onSamePlayers} />}
             <NewGameButton confirmFirst label="New game with a new QR code" onLeave={props.onNewGame} />
           </div>
         </div>
@@ -332,30 +335,27 @@ export function BoardControls(props: {
   );
 }
 
-/** The host decides about a rematch, so the board only asks them on their phone. */
-function SamePlayersButton({ host, onAsk }: { host: { nickname: string; connected: boolean }; onAsk: () => void }) {
+/** The host decides about a rematch, so the board only asks them on their phone. The question waits there for them. */
+function SamePlayersButton({ host, waiting, onAsk }: { host: { nickname: string; connected: boolean }; waiting: boolean; onAsk: () => void }) {
   const [asked, setAsked] = useState(false);
+  const note = waiting
+    ? host.connected
+      ? `${host.nickname}, answer on your phone. This game goes on until you say yes.`
+      : `${host.nickname}'s phone is away. The question is waiting there for when they open the game again.`
+    : // Answered with no while these settings were open.
+      asked && `${host.nickname} wants to keep playing.`;
+  useEffect(() => {
+    if (waiting) setAsked(true);
+  }, [waiting]);
   return (
     <>
-      <button
-        type="button"
-        className="primary"
-        disabled={!host.connected}
-        onClick={() => {
-          setAsked(true);
-          onAsk();
-        }}
-      >
+      <button type="button" className="primary" onClick={onAsk}>
         New game with same players
       </button>
-      {!host.connected ? (
-        <span className="new-game-note">{host.nickname} is the host and their phone is offline. Open the game on that phone first.</span>
-      ) : (
-        asked && (
-          <span className="new-game-note" role="status">
-            {host.nickname}, answer on your phone. This game goes on until you say yes.
-          </span>
-        )
+      {note && (
+        <span className="new-game-note" role="status">
+          {note}
+        </span>
       )}
     </>
   );

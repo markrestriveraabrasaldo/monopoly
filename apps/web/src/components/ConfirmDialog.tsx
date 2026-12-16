@@ -15,6 +15,25 @@ type Ask = (title: string, opts?: { body?: string; confirmLabel?: string; cancel
 
 const Ctx = createContext<Ask>(async () => false);
 
+/** The box every question is shown in. */
+export function ConfirmBox({ title, art, body, error, tv = false, children }: { title: string; art?: ReactNode; body?: string; error?: string | null; tv?: boolean; children: ReactNode }) {
+  return (
+    <div className={tv ? "modal-backdrop modal-tv" : "modal-backdrop"} role="presentation">
+      <div className={art ? "modal with-art" : "modal"} role="dialog" aria-modal="true" aria-labelledby="confirm-title">
+        <h2 id="confirm-title">{title}</h2>
+        {art}
+        {body && <p>{body}</p>}
+        {error && (
+          <p className="error" role="alert">
+            {error}
+          </p>
+        )}
+        <div className="row">{children}</div>
+      </div>
+    </div>
+  );
+}
+
 /** One shared confirm step for every action that cannot be taken back. */
 /** `tv` makes the questions large enough to read from across a room. */
 export function ConfirmProvider({ tv = false, children }: { tv?: boolean; children: ReactNode }) {
@@ -53,16 +72,9 @@ export function ConfirmProvider({ tv = false, children }: { tv?: boolean; childr
     <Ctx.Provider value={ask}>
       {children}
       {pending && (
-        <div className={tv ? "modal-backdrop modal-tv" : "modal-backdrop"} role="presentation">
-          <div className={pending.art ? "modal with-art" : "modal"} role="dialog" aria-modal="true" aria-labelledby="confirm-title">
-            <h2 id="confirm-title">{pending.title}</h2>
-            {pending.art}
-            {pending.body && <p>{pending.body}</p>}
-            <div className="row">
-              {pending.keep ? [yes, no] : [no, yes]}
-            </div>
-          </div>
-        </div>
+        <ConfirmBox title={pending.title} art={pending.art} body={pending.body} tv={tv}>
+          {pending.keep ? [yes, no] : [no, yes]}
+        </ConfirmBox>
       )}
     </Ctx.Provider>
   );

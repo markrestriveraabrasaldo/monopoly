@@ -56,6 +56,7 @@ const message = z.discriminatedUnion("t", [
   z.object({ t: z.literal("closeForNewGame") }),
   z.object({ t: z.literal("rematch"), id: z.string().min(1).max(64), confirmed }),
   z.object({ t: z.literal("askRematch") }),
+  z.object({ t: z.literal("keepPlaying") }),
   z.object({ t: z.literal("rematchAnswer"), yes: z.boolean(), nickname: z.string().max(64).optional(), token: z.string().max(32).optional() }),
   z.object({ t: z.literal("music"), on: z.boolean().optional(), playlist: z.string().regex(PLAYLIST_ID).nullable().optional(), song: z.string().regex(SONG_ID).optional(), level: z.number().int().min(1).max(MAX_LEVEL).optional() }),
   z.object({ t: z.literal("musicControl"), cmd: z.enum(["play", "pause", "next", "previous"]) }),
