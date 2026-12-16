@@ -1,18 +1,22 @@
 import { expect, test } from "@playwright/test";
 import { join, openBoard } from "./helpers";
 
-test("a TV keeps its silent video going behind the page, out of sight", async ({ browser }) => {
+test("a TV keeps its silent video going behind the panels, also after an error", async ({ browser }) => {
   const tv = await browser.newContext({ userAgent: "Mozilla/5.0 (Linux; NetCast; U) AppleWebKit/537.36 Chrome/120.0.0.0 Safari/537.36 SmartTV/10.0 Colt/2.0" });
   const page = await tv.newPage();
   await page.goto("/");
   await page.getByRole("button", { name: /Start a new/ }).click();
   const clip = page.locator("video.keep-awake");
   await expect.poll(() => clip.evaluate((v: HTMLVideoElement) => !v.paused && v.currentTime > 0)).toBe(true);
-  // Nothing of it can be seen: the page's own background is in front, here in the empty strip at the left.
-  const strip = { clip: { x: 0, y: 150, width: 15, height: 400 } };
-  const before = await page.screenshot(strip);
+  // It shows beside the panels, which an LG TV is known to count, but in the background's colour, so nobody notices.
+  const beside = { clip: { x: 1246, y: 520, width: 10, height: 100 } };
+  await page.setViewportSize({ width: 1280, height: 720 });
+  const normal = await page.screenshot(beside);
   await clip.evaluate((v) => (v.style.filter = "invert(1)"));
-  expect((await page.screenshot(strip)).equals(before)).toBe(true);
+  expect((await page.screenshot(beside)).equals(normal)).toBe(false);
+  // A TV that stops it with an error gets it going again.
+  await clip.evaluate((v) => v.dispatchEvent(new Event("error")));
+  await expect.poll(() => clip.evaluate((v: HTMLVideoElement) => !v.paused && v.currentTime > 0)).toBe(true);
   await tv.close();
 });
 

@@ -74,7 +74,7 @@ On every board screen the arrow buttons SHALL be able to reach every button that
 - **THEN** the next arrow press chooses the button now standing there, or the main button if there is none
 
 ### Requirement: Keeping the TV awake
-While a room is open, the board SHALL try to keep the screen on. It SHALL ask the browser for its screen lock where there is one. On a television it SHALL also play a small silent video behind the page, unless the host's YouTube video is playing. It SHALL stop after 20 minutes in which nobody did anything. The video SHALL NOT change how the board looks. Where it cannot keep the screen on, the game SHALL go on, and the QR page SHALL still say what to do about the screen saver.
+While a room is open, the board SHALL try to keep the screen on, with the browser's screen lock where there is one. On a television it SHALL also play a small silent video behind the page's panels, in the colour of the background and partly in plain view, unless the host's YouTube video is playing. It SHALL stop after 20 minutes in which nobody did anything. Where this fails, the game SHALL go on, and the QR page SHALL still say what to do about the screen saver.
 
 #### Scenario: A laptop
 - **WHEN** a room is open in a browser that can keep the screen on
@@ -83,6 +83,10 @@ While a room is open, the board SHALL try to keep the screen on. It SHALL ask th
 #### Scenario: A TV
 - **WHEN** a room is open on a television and no YouTube video plays
 - **THEN** the silent video plays and starts over when it ends, with the room's music on or off
+
+#### Scenario: The TV stops the silent video with an error
+- **WHEN** a television stops the silent video with an error after it has played, such as each time it starts over
+- **THEN** the video is loaded and played again at once
 
 #### Scenario: The browser refuses or never answers
 - **WHEN** the request for the screen lock fails or gets no answer

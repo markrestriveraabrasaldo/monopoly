@@ -47,6 +47,27 @@ describe("keeping the screen on (easier-tv-use)", () => {
     }
   });
 
+  it("starts the video again each time the TV stops it with an error, but not one that never played", () => {
+    onTv();
+    const load = vi.spyOn(HTMLMediaElement.prototype, "load").mockImplementation(() => {});
+    const { rerender, unmount } = start();
+    play.mockClear();
+    fireEvent.error(clip()!);
+    expect(play).not.toHaveBeenCalled();
+    for (let n = 1; n <= 3; n++) {
+      fireEvent.playing(clip()!);
+      fireEvent.error(clip()!);
+      expect(load).toHaveBeenCalledTimes(n);
+      expect(play).toHaveBeenCalledTimes(n);
+    }
+    // While YouTube plays it stays quiet.
+    fireEvent.playing(clip()!);
+    rerender({ open: true, youtube: "playing", activity: 0 });
+    fireEvent.error(clip()!);
+    expect(play).toHaveBeenCalledTimes(3);
+    unmount();
+  });
+
   it("makes way for YouTube's video, and comes back a while after it goes quiet", () => {
     onTv();
     const { rerender } = start();

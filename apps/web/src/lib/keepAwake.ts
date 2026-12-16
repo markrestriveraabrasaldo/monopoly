@@ -9,7 +9,8 @@ export const AFTER_YOUTUBE_MS = 20_000;
 
 /**
  * Keeps the screen on while a room is open. Browsers with a screen lock get that. A TV also plays a small silent
- * video behind the page, which is what holds the screen saver back on the owner's LG TV.
+ * video between the background and the page, which is what holds the screen saver back on the owner's LG TV. That
+ * TV stops it with an error each time it starts over (seen on 2026-12-16), so it is started again.
  * `activity` is any value that changes when somebody does something.
  */
 export function useKeepAwake(open: boolean, youtube: "none" | "waiting" | "playing", activity: unknown): void {
@@ -33,6 +34,15 @@ export function useKeepAwake(open: boolean, youtube: "none" | "waiting" | "playi
       video.playsInline = true;
       video.setAttribute("aria-hidden", "true");
       video.src = "/still.mp4";
+      let played = false;
+      video.addEventListener("playing", () => void (played = true));
+      video.addEventListener("error", () => {
+        // One that never played will not play now either.
+        if (!live || !played) return;
+        played = false;
+        video.load();
+        if (!resting && tube.current !== "playing") void video.play().catch(() => {});
+      });
       document.body.append(video);
     }
     const playVideo = () => {

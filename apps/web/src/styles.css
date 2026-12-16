@@ -78,8 +78,11 @@ tr.winner { font-weight: 800; color: var(--green); }
 .banner { background: var(--ink); color: var(--cream); padding: 0.5rem 0.75rem; border-radius: 10px; text-align: center; margin: 0.5rem 0; }
 .banner.warn { background: var(--red); }
 /* On the board a notice lies over the flags: in the flow it would push Settings off the bottom of the screen. */
-/* A silent video behind the page, which keeps a TV's screen saver away. */
-.keep-awake { position: fixed; inset: 0; width: 100vw; height: 100vh; object-fit: cover; z-index: -1; pointer-events: none; }
+/* A silent video between the background and the page, which keeps a TV's screen saver away. On an LG
+   TV it is known to count in plain view, so it is a small square of the background's own colour that shows beside
+   the page's panels. */
+body:has(> .keep-awake) { isolation: isolate; }
+.keep-awake { position: fixed; right: 20px; bottom: 20px; width: 200px; height: 200px; object-fit: cover; z-index: -1; pointer-events: none; }
 .remote-lost { position: fixed; z-index: 60; bottom: 0.2rem; left: 50%; transform: translateX(-50%); width: max-content; max-width: 92vw; margin: 0; padding: 0.35rem 1rem; background: var(--yellow); color: var(--ink); border: 3px solid var(--ink); font-size: clamp(15px, 1.3vw, 30px); font-weight: 800; }
 /* Beside the board and left of Settings, so it hides no place. */
 .remote-lost.on-board { left: 54.2%; transform: none; font-size: clamp(13px, 1.1vw, 26px); }
