@@ -145,7 +145,7 @@ The tour's chapter, step, pause state and language SHALL be kept in the room, so
 - **THEN** it highlights the tab for the current step
 
 ### Requirement: First-time tips during a game
-During a game, the first time each of these happens the board SHALL play a voiced tip of 5 to 10 seconds with a caption, in the room's tutorial language: first doubles, first visit to Presinto, first chance to build, first debt, first trade offer. Each tip SHALL play at most once per game and SHALL NOT pause the game or delay any action. The host SHALL be able to turn tips off; they SHALL be on by default.
+During a game, the first time each of these happens the board SHALL play a voiced tip of 5 to 10 seconds with a caption, in the room's tutorial language: first doubles, first visit to Presinto, first chance to build, first debt, first trade offer. A tip SHALL start only after the token and any other motion for its moment has finished. Each tip SHALL play at most once per game and SHALL NOT pause the game or delay any action. The host SHALL be able to turn tips off; they SHALL be on by default.
 
 #### Scenario: First doubles
 - **WHEN** a player rolls doubles for the first time in the game
@@ -166,6 +166,10 @@ During a game, the first time each of these happens the board SHALL play a voice
 #### Scenario: Player who is not the host turns tips off
 - **WHEN** a player who is not the host sends a request to turn tips on or off
 - **THEN** it is refused and the setting is unchanged
+
+#### Scenario: Sent to Presinto
+- **WHEN** a card or Huli Ka! sends a player to Presinto for the first time
+- **THEN** the voice and its caption start after the token is in Presinto
 
 ### Requirement: Guided tour from the start page
 The start page SHALL offer "Watch how to play", ask for Taglish or English, and play the same guided tour on that screen without a room. The screen itself SHALL have buttons to go back, pause, go to the next part and close.
