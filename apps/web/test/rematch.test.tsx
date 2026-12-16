@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import type { InvitedPlayer } from "@mte/engine";
 import type { Ack } from "../src/lib/net";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { BoardControls, LobbyBoard } from "../src/board/BoardApp";
+import { ASK_WAIT_MS, BoardControls, LobbyBoard } from "../src/board/BoardApp";
 import { ConfirmProvider } from "../src/components/ConfirmDialog";
 import { Lobby } from "../src/phone/Lobby";
 import { ResultScreen } from "../src/phone/Moments";
@@ -251,11 +251,31 @@ describe("New game with same players in the TV's settings", () => {
     expect(screen.queryByRole("status")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "New game with same players" }));
     expect(ask).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole("status").textContent).toBe("Asking Ana…");
     rerender(settings(true, true));
     expect(screen.getByRole("status").textContent).toBe("Ana, answer on your phone. This game goes on until you say yes.");
     expect(screen.getByRole("button", { name: "New game with a new QR code" })).toBeTruthy();
     rerender(settings(true));
     expect(screen.getByRole("status").textContent).toBe("Ana wants to keep playing.");
+  });
+
+  it("says when the room does not answer, and asks again", () => {
+    vi.useFakeTimers();
+    try {
+      const { rerender } = open(true);
+      const button = screen.getByRole("button", { name: "New game with same players" });
+      fireEvent.click(button);
+      act(() => void vi.advanceTimersByTime(ASK_WAIT_MS));
+      expect(screen.getByRole("status").textContent).toBe("The question didn't reach Ana. Wait a moment and press again.");
+      fireEvent.click(button);
+      expect(ask).toHaveBeenCalledTimes(2);
+      expect(screen.getByRole("status").textContent).toBe("Asking Ana…");
+      rerender(settings(true, true));
+      act(() => void vi.advanceTimersByTime(ASK_WAIT_MS));
+      expect(screen.getByRole("status").textContent).toContain("answer on your phone");
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("can ask while the host's phone is away, and still says it waits when Settings is opened again", () => {

@@ -21,6 +21,10 @@ The host, and only the host, SHALL be able to start a rematch from their phone, 
 - **WHEN** someone presses the button while the host's phone is closed, asleep or offline
 - **THEN** the board says that the question is waiting on that phone, and the phone asks as soon as the host opens the game again
 
+#### Scenario: The question gets lost
+- **WHEN** someone presses the button and the room does not answer within 4 seconds
+- **THEN** the board, which said at once that it is asking, says that the question did not reach the host and to press again
+
 #### Scenario: Not answered yet
 - **WHEN** the host opens another tab of the game, reloads the page or leaves the browser before answering
 - **THEN** the question is still there when they look at the game again, and only their answer takes it away

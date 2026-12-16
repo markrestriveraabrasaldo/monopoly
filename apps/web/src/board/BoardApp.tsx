@@ -335,21 +335,41 @@ export function BoardControls(props: {
   );
 }
 
+/** How long the room may take to take the question over before the board says that it got lost. */
+export const ASK_WAIT_MS = 4000;
+
 /** The host decides about a rematch, so the board only asks them on their phone. The question waits there for them. */
 function SamePlayersButton({ host, waiting, onAsk }: { host: { nickname: string; connected: boolean }; waiting: boolean; onAsk: () => void }) {
-  const [asked, setAsked] = useState(false);
-  const note = waiting
-    ? host.connected
-      ? `${host.nickname}, answer on your phone. This game goes on until you say yes.`
-      : `${host.nickname}'s phone is away. The question is waiting there for when they open the game again.`
-    : // Answered with no while these settings were open.
-      asked && `${host.nickname} wants to keep playing.`;
+  // What became of a press here: on its way, with the room, or lost. Every press says something at once.
+  const [press, setPress] = useState<{ is: "sending" | "sent" | "lost"; n: number } | null>(null);
+  const sending = press?.is === "sending" ? press.n : 0;
   useEffect(() => {
-    if (waiting) setAsked(true);
+    if (waiting) setPress((p) => ({ is: "sent", n: p?.n ?? 0 }));
   }, [waiting]);
+  useEffect(() => {
+    if (!sending) return;
+    const t = setTimeout(() => setPress((p) => (p?.is === "sending" ? { ...p, is: "lost" } : p)), ASK_WAIT_MS);
+    return () => clearTimeout(t);
+  }, [sending]);
+  let note: string | null = null;
+  if (waiting)
+    note = host.connected
+      ? `${host.nickname}, answer on your phone. This game goes on until you say yes.`
+      : `${host.nickname}'s phone is away. The question is waiting there for when they open the game again.`;
+  else if (press?.is === "sending") note = `Asking ${host.nickname}…`;
+  else if (press?.is === "lost") note = `The question didn't reach ${host.nickname}. Wait a moment and press again.`;
+  // Answered with no while these settings were open.
+  else if (press) note = `${host.nickname} wants to keep playing.`;
   return (
     <>
-      <button type="button" className="primary" onClick={onAsk}>
+      <button
+        type="button"
+        className="primary"
+        onClick={() => {
+          if (!waiting) setPress((p) => ({ is: "sending", n: (p?.n ?? 0) + 1 }));
+          onAsk();
+        }}
+      >
         New game with same players
       </button>
       {note && (
