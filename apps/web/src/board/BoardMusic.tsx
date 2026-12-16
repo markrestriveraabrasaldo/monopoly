@@ -30,6 +30,7 @@ interface YtApi {
       events: {
         onReady?: (e: { target: YtPlayer }) => void;
         onError?: (e: { data: number }) => void;
+        onAutoplayBlocked?: () => void;
         onStateChange?: (e: { data: number; target: YtPlayer }) => void;
       };
     },
@@ -97,8 +98,14 @@ export function onLocalNetwork(loc: Pick<Location, "protocol" | "hostname">): bo
   return loc.protocol === "http:" && loc.hostname !== "localhost" && loc.hostname !== "127.0.0.1";
 }
 
-/** How long the board waits for the playlist to start with sound before it plays muted and asks for a tap. */
-export const AUTOPLAY_WAIT_MS = 2500;
+/**
+ * YouTube says when the browser blocks sound. If it says nothing and no song started after this long, the board
+ * plays muted too. A TV can need several seconds for a song, and that is no reason to mute it.
+ */
+export const AUTOPLAY_WAIT_MS = 10_000;
+
+/** After turning the sound on without a tap: a browser that forbids it has stopped the song by now. */
+export const SOUND_CHECK_MS = 1000;
 
 export interface BoardMusicProps {
   on: boolean;
@@ -166,8 +173,30 @@ function YouTubeCard({
   // Whether someone wants music now, and when the player last went quiet without anyone asking.
   const wanted = useRef(true);
   const quietSince = useRef<number | null>(null);
+  // Plays muted, and turns the sound on if the browser lets it, which it does once someone has used this page.
+  const muted = useRef(false);
+  const tried = useRef(false);
+  const check = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const playMuted = (p: YtPlayer) => {
+    muted.current = true;
+    p.mute();
+    p.playVideo();
+    setNeedsTap(true);
+  };
+  const trySound = (p: YtPlayer) => {
+    muted.current = false;
+    p.unMute();
+    p.playVideo();
+    clearTimeout(check.current);
+    check.current = setTimeout(() => {
+      if (playerRef.current !== p) return;
+      if (p.getPlayerState?.() === 1 || !wanted.current) setNeedsTap(false);
+      else playMuted(p);
+    }, SOUND_CHECK_MS);
+  };
   const ask = (play: boolean) => {
     wanted.current = play;
+    if (play && muted.current && playerRef.current) return trySound(playerRef.current);
     if (play) playerRef.current?.playVideo();
     else playerRef.current?.pauseVideo();
   };
@@ -178,6 +207,8 @@ function YouTubeCard({
     let misses = 0;
     let started = false;
     wanted.current = true;
+    muted.current = tried.current = false;
+    setNeedsTap(false);
     setSkipped(false);
     setSong(null);
     let wait: ReturnType<typeof setTimeout> | undefined;
@@ -202,13 +233,13 @@ function YouTubeCard({
               e.target.setVolume(isDucked() ? PLAYLIST_VOLUME * DUCK_SHARE : PLAYLIST_VOLUME);
               e.target.setLoop(true);
               e.target.playVideo();
-              // Browsers block sound until someone has touched the page. Muted playback is always allowed.
               wait = setTimeout(() => {
-                if (!live || e.target.getPlayerState?.() === 1) return;
-                e.target.mute();
-                e.target.playVideo();
-                setNeedsTap(true);
+                if (live && !started && !muted.current && wanted.current) playMuted(e.target);
               }, AUTOPLAY_WAIT_MS);
+            },
+            // Browsers block sound until someone has used the page. Muted playback is always allowed.
+            onAutoplayBlocked: () => {
+              if (live && playerRef.current && !muted.current) playMuted(playerRef.current);
             },
             // 1 playing, 2 paused: keep the song name and the buttons in step.
             onStateChange: (e) => {
@@ -221,6 +252,10 @@ function YouTubeCard({
                 wanted.current = true;
                 quietSince.current = null;
                 readSong(e.target);
+                if (muted.current && !tried.current && navigator.userActivation?.hasBeenActive) {
+                  tried.current = true;
+                  trySound(e.target);
+                }
               }
             },
             // 2 bad id, 5 can't play here, 100 not found or private, 101/150 the owner blocks playing outside
@@ -240,6 +275,7 @@ function YouTubeCard({
     return () => {
       live = false;
       clearTimeout(wait);
+      clearTimeout(check.current);
       playerRef.current = null;
       leaveVideo();
       player?.destroy();
@@ -270,6 +306,8 @@ function YouTubeCard({
   useEffect(() => {
     if (!needsTap) return;
     const unlock = () => {
+      clearTimeout(check.current);
+      muted.current = false;
       playerRef.current?.unMute();
       playerRef.current?.playVideo();
       setNeedsTap(false);

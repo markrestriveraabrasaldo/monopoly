@@ -94,7 +94,7 @@ While a room is open, the board SHALL try to keep the screen on, with the browse
 
 #### Scenario: The host's YouTube plays
 - **WHEN** the host's YouTube video plays
-- **THEN** the silent video stops, and starts again 20 seconds after YouTube goes quiet
+- **THEN** the silent video stops, already while YouTube gets ready, and starts again 20 seconds after YouTube goes quiet
 
 #### Scenario: Everyone left
 - **WHEN** nobody does anything for 20 minutes

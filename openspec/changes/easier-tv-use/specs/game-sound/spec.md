@@ -39,3 +39,14 @@ When a television stops the YouTube video because the tutorial or a tip speaks, 
 #### Scenario: The host paused it
 - **WHEN** the host paused the song before the tip
 - **THEN** it stays paused after the tip
+
+### Requirement: Sound without a click
+A song that only needs time to load SHALL NOT be muted. The board SHALL mute a YouTube song only when the browser blocks its sound or no song starts for 10 seconds. After someone has used the page, the board SHALL then turn the sound on by itself, and ask for a tap only where the browser refuses that.
+
+#### Scenario: A slow TV
+- **WHEN** the host sets or changes the YouTube link and the song needs several seconds to start
+- **THEN** it starts with sound, and nobody has to press anything on the TV
+
+#### Scenario: The browser refuses sound
+- **WHEN** the browser stops the song as soon as its sound is turned on
+- **THEN** it plays muted, and the board and the host's phone say that a tap on the board turns the sound on

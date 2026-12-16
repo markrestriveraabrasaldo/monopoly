@@ -68,6 +68,19 @@ describe("keeping the screen on (easier-tv-use)", () => {
     unmount();
   });
 
+  it("leaves the TV's player to YouTube as soon as the host sets a link, also when the video starts over", () => {
+    onTv();
+    vi.spyOn(HTMLMediaElement.prototype, "load").mockImplementation(() => {});
+    const { rerender } = start();
+    fireEvent.playing(clip()!);
+    play.mockClear();
+    pause.mockClear();
+    rerender({ open: true, youtube: "waiting", activity: 0 });
+    expect(pause).toHaveBeenCalled();
+    fireEvent.error(clip()!);
+    expect(play).not.toHaveBeenCalled();
+  });
+
   it("makes way for YouTube's video, and comes back a while after it goes quiet", () => {
     onTv();
     const { rerender } = start();

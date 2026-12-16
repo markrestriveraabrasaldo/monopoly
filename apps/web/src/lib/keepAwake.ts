@@ -26,6 +26,8 @@ export function useKeepAwake(open: boolean, youtube: "none" | "waiting" | "playi
     let rest: ReturnType<typeof setTimeout> | undefined;
     let later: ReturnType<typeof setTimeout> | undefined;
 
+    // Whether the silent video should be playing now.
+    let running = false;
     const video = isTv(navigator.userAgent) ? document.createElement("video") : null;
     if (video) {
       video.className = "keep-awake";
@@ -41,17 +43,27 @@ export function useKeepAwake(open: boolean, youtube: "none" | "waiting" | "playi
         if (!live || !played) return;
         played = false;
         video.load();
-        if (!resting && tube.current !== "playing") void video.play().catch(() => {});
+        if (running) void video.play().catch(() => {});
       });
       document.body.append(video);
     }
     const playVideo = () => {
       clearTimeout(later);
       if (!video) return;
-      if (resting || tube.current === "playing") return video.pause();
-      const start = () => void video.play().catch(() => {});
-      if (tube.current === "waiting") later = setTimeout(start, AFTER_YOUTUBE_MS);
-      else start();
+      const stop = () => {
+        running = false;
+        video.pause();
+      };
+      const start = () => {
+        running = true;
+        void video.play().catch(() => {});
+      };
+      if (resting || tube.current === "playing") return stop();
+      // YouTube is getting ready: leave it the TV's only player.
+      if (tube.current === "waiting") {
+        stop();
+        later = setTimeout(start, AFTER_YOUTUBE_MS);
+      } else start();
     };
     const takeLock = () => {
       const wl = (navigator as { wakeLock?: { request(t: "screen"): Promise<{ release(): Promise<void> }> } }).wakeLock;

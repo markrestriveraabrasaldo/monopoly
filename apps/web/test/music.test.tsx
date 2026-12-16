@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
-import { AUTOPLAY_WAIT_MS, BoardMusic, onLocalNetwork, referrerFor, MAX_SKIPS, PLAYLIST_TITLE, SKIPPED, PLAYLIST_VOLUME } from "../src/board/BoardMusic";
+import { AUTOPLAY_WAIT_MS, SOUND_CHECK_MS, BoardMusic, onLocalNetwork, referrerFor, MAX_SKIPS, PLAYLIST_TITLE, SKIPPED, PLAYLIST_VOLUME } from "../src/board/BoardMusic";
 import { setDucked } from "../src/sound/duck";
 import { playlistId, youtubeLink } from "../src/lib/playlist";
 import { HostMusic } from "../src/phone/HostMusic";
@@ -138,6 +138,7 @@ describe("board music (add-cheerful-music)", () => {
       onReady?: (e: { target: typeof player }) => void;
       onError?: (e: { data: number }) => void;
       onStateChange?: (e: { data: number; target: typeof player }) => void;
+      onAutoplayBlocked?: () => void;
     } = {};
     const opts: unknown[] = [];
     const YT = {
@@ -154,6 +155,7 @@ describe("board music (add-cheerful-music)", () => {
       ready: () => events.onReady?.({ target: player }),
       state: (n: number) => events.onStateChange?.({ data: n, target: player }),
       error: (n: number) => events.onError?.({ data: n }),
+      blocked: () => events.onAutoplayBlocked?.(),
     };
   };
 
@@ -306,10 +308,56 @@ describe("board music (add-cheerful-music)", () => {
       render(<BoardMusic on playlist={PL} music={fakeMusic()} load={yt.load} />);
       await act(async () => {});
       act(() => yt.ready());
-      yt.player.getPlayerState.mockReturnValue(1);
+      act(() => yt.state(1));
       act(() => void vi.advanceTimersByTime(AUTOPLAY_WAIT_MS));
       expect(yt.player.mute).not.toHaveBeenCalled();
     } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("does not mute a song that a slow TV needs several seconds for", async () => {
+    vi.useFakeTimers();
+    try {
+      const yt = fakeYouTube();
+      render(<BoardMusic on playlist={PL} music={fakeMusic()} load={yt.load} />);
+      await act(async () => {});
+      act(() => yt.ready());
+      act(() => yt.state(3));
+      act(() => void vi.advanceTimersByTime(8000));
+      act(() => yt.state(1));
+      act(() => void vi.advanceTimersByTime(AUTOPLAY_WAIT_MS));
+      expect(yt.player.mute).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("when YouTube says sound is blocked, turns it on by itself once someone has used the page, else asks for a tap", async () => {
+    vi.useFakeTimers();
+    Object.defineProperty(navigator, "userActivation", { configurable: true, value: { hasBeenActive: true } });
+    try {
+      for (const allowed of [true, false]) {
+        const yt = fakeYouTube();
+        const { unmount } = render(<BoardMusic on playlist={PL} music={fakeMusic()} load={yt.load} />);
+        await act(async () => {});
+        act(() => yt.ready());
+        act(() => yt.blocked());
+        expect(yt.player.mute).toHaveBeenCalledTimes(1);
+        expect(screen.getByText(/Tap the board/)).toBeTruthy();
+        act(() => yt.state(1));
+        expect(yt.player.unMute).toHaveBeenCalledTimes(1);
+        yt.player.getPlayerState.mockReturnValue(allowed ? 1 : 2);
+        act(() => void vi.advanceTimersByTime(SOUND_CHECK_MS));
+        expect(!!screen.queryByText(/Tap the board/)).toBe(!allowed);
+        // Refused: it plays muted again, and does not keep trying.
+        expect(yt.player.mute).toHaveBeenCalledTimes(allowed ? 1 : 2);
+        act(() => yt.state(1));
+        expect(yt.player.unMute).toHaveBeenCalledTimes(1);
+        unmount();
+      }
+    } finally {
+      Reflect.deleteProperty(navigator, "userActivation");
       vi.useRealTimers();
     }
   });
