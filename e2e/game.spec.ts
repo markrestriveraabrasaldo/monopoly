@@ -12,7 +12,7 @@ test("one board and three phones play a game to a time-limit result", async ({ b
   // Host settings, then start.
   await ana.getByLabel("Turn timer").selectOption("0");
   await ana.getByLabel("Game time limit").selectOption("30");
-  await expect(ben.getByLabel("Game time limit")).toHaveValue("30");
+  await expect(ben.getByText("The richest player wins when 30 minutes are over.")).toBeVisible();
   await startGame(ana, ben, carla);
   const order = await playOrder(board);
   const pages = { Ana: ana, Ben: ben, Carla: carla } as Record<string, typeof ana>;

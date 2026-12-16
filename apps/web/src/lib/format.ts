@@ -495,7 +495,7 @@ export const REASON_TEXT: Record<string, string> = {
   room_full: "This room is full.",
   nickname_invalid: "Use a name of 1 to 16 characters.",
   nickname_taken: "That name is already taken.",
-  token_taken: "Someone just picked that token. Choose another.",
+  token_taken: "Someone just picked that ride. Choose another.",
   token_invalid: "Pick a token.",
   not_enough_players: "You need at least 2 players to start.",
   not_enough_cash: "You don't have enough cash.",

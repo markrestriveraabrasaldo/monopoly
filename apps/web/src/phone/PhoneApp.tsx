@@ -188,7 +188,7 @@ export function PhoneApp({ roomId, joinSecret, moveCode }: { roomId: string; joi
   if (room.role === "joiner" || !priv) {
     return (
       <main className="phone">
-        <JoinScreen pub={pub} taken={heldTokens(pub, room.invited)} serverError={joinError} onJoin={(nickname, token) => room.conn!.send({ t: "join", nickname, token })} />
+        <JoinScreen pub={pub} taken={heldTokens(pub, room.invited)} serverError={joinError} next="The host starts the game when everyone is in." onJoin={(nickname, token) => room.conn!.send({ t: "join", nickname, token })} />
       </main>
     );
   }

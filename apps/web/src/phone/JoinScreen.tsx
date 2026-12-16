@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { manilaContent as C, NICKNAME_MAX, type PublicView } from "@mte/engine";
+import { TokenArt } from "../art";
 import { reasonText } from "../lib/format";
 
 export function validateNickname(raw: string): string | null {
@@ -19,6 +20,7 @@ export function JoinScreen({
   title = C.title,
   submitLabel = "Join game",
   onCancel,
+  next,
 }: {
   pub: PublicView | null;
   serverError: string | null;
@@ -30,16 +32,21 @@ export function JoinScreen({
   title?: string;
   submitLabel?: string;
   onCancel?: () => void;
+  /** What happens after the button, in one line. */
+  next?: string;
 }) {
   const [nickname, setNickname] = useState(initialName);
   const [token, setToken] = useState<string | null>(initialToken);
   const [error, setError] = useState<string | null>(null);
-  const taken = new Set([...(pub?.players.map((p) => p.token) ?? []), ...alsoTaken]);
+  const holder = new Map(pub?.players.map((p) => [p.token, p.nickname]));
+  const taken = new Set([...holder.keys(), ...alsoTaken]);
+  // Someone else can take it while this player is still typing.
+  const lost = token !== null && token !== initialToken && taken.has(token);
   const full = (pub?.players.length ?? 0) >= 8;
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
-    const problem = validateNickname(nickname) ?? (token ? null : "Pick a token.");
+    const problem = validateNickname(nickname) ?? (lost ? reasonText("token_taken") : token ? null : "Pick your ride.");
     setError(problem);
     if (!problem && token) onJoin(nickname.trim(), token);
   };
@@ -58,26 +65,34 @@ export function JoinScreen({
           <fieldset>
             <legend>Pick your ride</legend>
             <div className="tokens">
-              {C.tokens.map((t) => (
+              {C.tokens.map((t) => {
+                const picked = token === t.id && !lost;
+                return (
                 <button
                   key={t.id}
                   type="button"
-                  className={`token-pick${token === t.id ? " selected" : ""}`}
+                  className={`token-pick${picked ? " selected" : ""}`}
                   disabled={taken.has(t.id)}
-                  aria-pressed={token === t.id}
-                  onClick={() => setToken(t.id)}
+                  aria-pressed={picked}
+                  onClick={() => {
+                    setToken(t.id);
+                    setError(null);
+                  }}
                   style={{ borderColor: t.color }}
                 >
-                  <span className="dot" style={{ background: t.color }} />
-                  {t.name}
+                  <TokenArt id={t.id} color={t.color} />
+                  <span className="token-name">{t.name}</span>
+                  {taken.has(t.id) && <small className="token-by">{holder.has(t.id) ? `${holder.get(t.id)} has it` : "Taken"}</small>}
                 </button>
-              ))}
+                );
+              })}
             </div>
           </fieldset>
-          {(error || serverError) && <p className="error" role="alert">{error ?? reasonText(serverError ?? undefined)}</p>}
+          {(error || serverError || lost) && <p className="error" role="alert">{lost ? reasonText("token_taken") : (error ?? reasonText(serverError ?? undefined))}</p>}
           <button className="primary big" type="submit">
             {submitLabel}
           </button>
+          {next && <p className="join-next">{next}</p>}
           {onCancel && (
             <button className="big" type="button" onClick={onCancel}>
               Cancel
