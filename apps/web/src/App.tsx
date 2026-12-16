@@ -1,11 +1,13 @@
-import { useEffect, useState } from "react";
-import { BoardApp } from "./board/BoardApp";
+import { lazy, Suspense, useEffect, useState } from "react";
 import { ConfirmProvider } from "./components/ConfirmDialog";
 import { Home } from "./Home";
 import { parseRoute } from "./lib/routes";
 import { boardStore } from "./lib/storage";
 import { useKeysLost, useRemote } from "./lib/remote";
-import { PhoneApp } from "./phone/PhoneApp";
+
+// Each screen fetches only its own part of the game.
+const BoardApp = lazy(() => import("./board/BoardApp").then((m) => ({ default: m.BoardApp })));
+const PhoneApp = lazy(() => import("./phone/PhoneApp").then((m) => ({ default: m.PhoneApp })));
 
 /** The shared screens can be used with a TV remote; phones are touched. */
 function Remote({ board = false }: { board?: boolean }) {
@@ -20,6 +22,14 @@ function Remote({ board = false }: { board?: boolean }) {
 }
 
 export function App() {
+  return (
+    <Suspense fallback={null}>
+      <Screen />
+    </Suspense>
+  );
+}
+
+function Screen() {
   const [hash, setHash] = useState(() => location.hash);
   useEffect(() => {
     const on = () => setHash(location.hash);

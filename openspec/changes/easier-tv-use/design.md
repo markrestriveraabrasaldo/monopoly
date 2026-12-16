@@ -39,3 +39,5 @@ A part that breaks a limit is changed or left out.
 - A bookmark's place in the menu differs by TV year, so the card describes it without exact steps.
 - **Phone news** comes from the same events and waits as the rest of the phone (`useInStep`), so it adds nothing to the protocol and shows only what the board's history shows.
 - **Placards** size their text by their own height (container units); browsers without them keep the old sizes.
+- **Start page:** the build writes the start page's markup into `index.html`; each screen is its own file; files under `/assets` are kept for a year, as their names change with their content. If a screen is given a wrong file during an update, it fetches that file afresh and reloads once.
+- **Celebration:** measured with eight players at a sixth of the processor's speed, adding a puff to the page cost more than the confetti, because the page's `:has()` and container rules made the browser work out the whole board again. All parts now exist before the parade starts and the browser moves them by itself. The canvas is drawn at half size and at most 30 times a second.

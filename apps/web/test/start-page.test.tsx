@@ -81,11 +81,11 @@ describe("last champion", () => {
 });
 
 describe("watch how to play", () => {
-  it("asks for the language, plays the tour in it and comes back", () => {
+  it("asks for the language, plays the tour in it and comes back", async () => {
     render(<Home />);
     fireEvent.click(screen.getByRole("button", { name: "Watch how to play" }));
     fireEvent.click(screen.getByRole("button", { name: "Taglish" }));
-    expect(screen.getByText(/^Part 1 \/ 8/)).toBeTruthy();
+    expect(await screen.findByText(/^Part 1 \/ 8/)).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Pause" }));
     expect(screen.getByText("Naka-pause muna ang tutorial.")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Close" }));

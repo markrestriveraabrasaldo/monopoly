@@ -473,48 +473,79 @@ export async function celebrateEffect(root: HTMLElement, step: Extract<Step, { k
   const cars = ids.map((id, i) => {
     const win = step.winners.includes(id);
     const el = make(layer, `parade-car${win ? " winner" : ""}`, `${win ? `<div class="parade-crown">${svg(crown)}</div>` : ""}<div class="parade-beep">${HONKS[i % HONKS.length]}</div><div class="parade-body">${vehicle(ctx.view, id)}</div>`);
-    return { el, win, body: qs(el, ".parade-body")!, beep: qs(el, ".parade-beep")!, face: -1, last: 0, start: -i * GAP, end: endWin - i * GAP };
+    return { el, win, body: qs(el, ".parade-body")!, beep: qs(el, ".parade-beep")!, face: -1, start: -i * GAP, end: endWin - i * GAP };
   });
   const honk = (c: (typeof cars)[number] | undefined, at: number) => {
     if (!c) return;
     setTimeout(() => c.beep.classList.add("on"), at);
     setTimeout(() => c.beep.classList.remove("on"), at + 900);
   };
-  const lit = new Set<number>();
+  /** Where a car is, `t` of the way through the drive. */
+  const spot = (c: (typeof cars)[number], t: number) => {
+    const d = c.start + (c.end - c.start) * ease(t);
+    return { d, ...at(d < 0 ? d + lapLen : d) };
+  };
+  // The whole drive is worked out once and handed to the browser, which moves the cars by itself: they stay smooth on a busy TV.
+  const samples = Math.round(DRIVE / 50);
+  cars.forEach((c, i) => {
+    const keep = (c.win ? 106 : 81) * u;
+    let last = c.start;
+    const frames = Array.from({ length: samples + 1 }, (_, k) => {
+      const p = spot(c, k / samples);
+      const bob = k < samples ? Math.sin((k * 50) / 70 + i) * Math.min(3 * u, Math.abs(p.d - last) * 0.13) : 0;
+      last = p.d;
+      return { transform: `translate(${Math.min(s.width - keep, Math.max(keep, p.x)).toFixed(1)}px, ${(p.y + bob).toFixed(1)}px)` };
+    });
+    c.el.style.transform = frames[0]!.transform;
+    void play(c.el, frames, { duration: DRIVE, delay: SET_OFF });
+  });
+  // Everything the parade needs is on the page before it starts. Adding one puff to the page makes the browser
+  // work out the whole board again, which is what a TV could not keep up with.
+  const light = `0 0 0 ${6 * u}px #f2c230, 0 0 ${28 * u}px ${8 * u}px rgba(242,194,48,.9), inset 0 0 0 ${200 * u}px rgba(255,255,255,.25)`;
+  const glows = pts.map((_, k) => {
+    const r = s.box(s.square(k)) ?? { left: 0, top: 0, width: 0, height: 0 };
+    const el = make(layer, "parade-glow");
+    Object.assign(el.style, { left: `${r.left}px`, top: `${r.top}px`, width: `${r.width}px`, height: `${r.height}px`, boxShadow: light });
+    return el;
+  });
+  // The winner reaches a square at a time known beforehand, so every glow is handed over now as well.
+  for (let k = 0, seen = -1; k <= samples; k++) {
+    const p = spot(cars[0]!, k / samples);
+    if (p.d > lapLen) break;
+    if (p.sq <= seen) continue;
+    seen = p.sq;
+    void play(glows[p.sq]!, [{ opacity: 0 }, { opacity: 1, offset: 0.25 }, { opacity: 0 }], { duration: 900, delay: SET_OFF + (k / samples) * DRIVE });
+  }
+  const puffs = ctx.trimmed() ? [] : cars.map(() => [0, 1, 2].map(() => make(layer, "parade-puff")));
   const t0 = performance.now() + SET_OFF;
-  const frame = (now: number) => {
-    if (!layer.isConnected) return;
-    const t = Math.min(1, Math.max(0, (now - t0) / DRIVE));
-    const e = ease(t);
+  let beat = 0;
+  // Only what changes on the way, a few times a second: which way a car faces, the square the winner lights up, and puffs.
+  const step10 = () => {
+    if (!layer.isConnected) return clearInterval(timer);
+    const t = Math.min(1, Math.max(0, (performance.now() - t0) / DRIVE));
+    beat++;
     cars.forEach((c, i) => {
-      const d = c.start + (c.end - c.start) * e;
-      const p = at(d < 0 ? d + lapLen : d);
-      if (Math.abs(p.dx) > Math.abs(p.dy) * 1.5) c.face = p.dx < 0 ? -1 : 1;
-      const speed = Math.abs(d - c.last);
-      c.last = d;
-      const bob = t < 1 ? Math.sin(now / 70 + i) * Math.min(3 * u, speed * 0.4) : 0;
-      const keep = (c.win ? 106 : 81) * u;
-      c.el.style.transform = `translate(${Math.min(s.width - keep, Math.max(keep, p.x))}px, ${p.y + bob}px)`;
-      c.body.style.transform = `scaleX(${c.face === -1 ? 1 : -1})`; // the drawings face left
-      if (speed > 6 * u && !ctx.trimmed() && Math.random() < 0.35) {
-        const puff = make(layer, "parade-puff");
-        place(puff, p.x - c.face * (c.win ? 120 : 85) * u, p.y + 22 * u);
-        void play(puff, [{ opacity: 0.55, transform: "scale(.4)" }, { opacity: 0, transform: `translate(${-c.face * 30 * u}px,${-18 * u}px) scale(1.6)` }], { duration: 700, easing: "ease-out" }).done.then(() => puff.remove());
+      const p = spot(c, t);
+      const face = Math.abs(p.dx) > Math.abs(p.dy) * 1.5 ? (p.dx < 0 ? -1 : 1) : c.face;
+      if (face !== c.face) {
+        c.face = face;
+        c.body.style.transform = `scaleX(${face === -1 ? 1 : -1})`; // the drawings face left
       }
-      if (i === 0 && d >= 0 && d <= lapLen && !lit.has(p.sq)) {
-        lit.add(p.sq);
-        const off = "0 0 0 0 rgba(242,194,48,0)";
-        void play(s.square(p.sq), [{ boxShadow: off, filter: "brightness(1)" }, { boxShadow: `0 0 0 ${6 * u}px #f2c230, 0 0 ${28 * u}px ${8 * u}px rgba(242,194,48,.9)`, filter: "brightness(1.25)", offset: 0.25 }, { boxShadow: off, filter: "brightness(1)" }], { duration: 900, fill: "none" });
+      if (t > 0.03 && t < 0.9 && (beat + i) % 4 === 0 && puffs[i] && !ctx.trimmed()) {
+        const puff = puffs[i]![Math.floor((beat + i) / 4) % 3]!;
+        const x = p.x - c.face * (c.win ? 120 : 85) * u;
+        const y = p.y + 22 * u;
+        void play(puff, [{ opacity: 0.55, transform: `translate(${x}px,${y}px) scale(.4)` }, { opacity: 0, transform: `translate(${x - c.face * 30 * u}px,${y - 18 * u}px) scale(1.6)` }], { duration: 900, easing: "ease-out", fill: "none" });
       }
     });
-    if (t < 1) requestAnimationFrame(frame);
-    else
-      cars.forEach((c, i) => {
-        c.beep.classList.toggle("high", i % 2 === 1);
-        honk(c, 250 + i * 330);
-      });
+    if (t < 1) return;
+    clearInterval(timer);
+    cars.forEach((c, i) => {
+      c.beep.classList.toggle("high", i % 2 === 1);
+      honk(c, 250 + i * 330);
+    });
   };
-  requestAnimationFrame(frame);
+  const timer = setInterval(step10, 80);
   // A honk now and then on the way round.
   [1300, 2600, 3900, 5200].forEach((at, k) => honk(cars[(k + 1) % cars.length], at));
   fireworks(qs(root, "[data-confetti]") as HTMLCanvasElement | null, ms, u, ctx.trimmed);
@@ -524,13 +555,18 @@ export async function celebrateEffect(root: HTMLElement, step: Extract<Step, { k
 /** Fireworks (about two bursts a second, never more than 3) and falling confetti, on one canvas that exists only during the celebration. */
 /** Sparks in one firework, and pieces of confetti let go per tick: all of them, or fewer on a slow screen. */
 export const SPARKS = { full: 70, trimmed: 35 } as const;
-export const CONFETTI = { full: 6, trimmed: 2 } as const;
+export const CONFETTI = { full: 3, trimmed: 1 } as const;
+/** The canvas is drawn smaller than the screen and at half the screen's pace: from the sofa it looks the same, for a TV it is an eighth of the work. */
+const CANVAS_SCALE = 0.5;
+const DRAW_EVERY_MS = 20;
 
 function fireworks(canvas: HTMLCanvasElement | null, ms: number, u: number, trimmed: () => boolean): void {
   const g = canvas?.getContext?.("2d");
   if (!canvas || !g) return;
-  const W = (canvas.width = canvas.clientWidth || 1920);
-  const H = (canvas.height = canvas.clientHeight || 1080);
+  const W = canvas.clientWidth || 1920;
+  const H = canvas.clientHeight || 1080;
+  canvas.width = Math.round(W * CANVAS_SCALE);
+  canvas.height = Math.round(H * CANVAS_SCALE);
   type Bit = { x: number; y: number; vx: number; vy: number; life: number; c: string; paper: boolean; r: number; w: number };
   let bits: Bit[] = [];
   const pick = () => FIESTA[Math.floor(Math.random() * FIESTA.length)]!;
@@ -572,25 +608,26 @@ function fireworks(canvas: HTMLCanvasElement | null, ms: number, u: number, trim
     owed = Math.min(owed + now - last, 100);
     last = now;
     for (; owed >= TICK; owed -= TICK) tick();
+    g.setTransform(CANVAS_SCALE, 0, 0, CANVAS_SCALE, 0, 0);
     g.clearRect(0, 0, W, H);
     const fade = Math.max(0, Math.min(1, (lastTick - t) / 60));
     for (const p of bits) {
       g.fillStyle = p.c;
       if (p.paper) {
         g.globalAlpha = fade;
-        g.save();
-        g.translate(p.x, p.y);
-        g.rotate(p.r);
+        const c = Math.cos(p.r) * CANVAS_SCALE;
+        const n = Math.sin(p.r) * CANVAS_SCALE;
+        g.setTransform(c, n, -n, c, p.x * CANVAS_SCALE, p.y * CANVAS_SCALE);
         g.fillRect(-p.w / 2, -4 * u, p.w, 8 * u * Math.abs(Math.cos(p.r)));
-        g.restore();
       } else {
+        g.setTransform(CANVAS_SCALE, 0, 0, CANVAS_SCALE, 0, 0);
         g.globalAlpha = Math.max(0, p.life / 90) * fade;
         g.beginPath();
         g.arc(p.x, p.y, 3.2 * u, 0, 7);
         g.fill();
       }
     }
-    if (t < lastTick) requestAnimationFrame(frame);
+    if (t < lastTick) setTimeout(() => requestAnimationFrame(frame), DRAW_EVERY_MS);
   };
   requestAnimationFrame(frame);
 }

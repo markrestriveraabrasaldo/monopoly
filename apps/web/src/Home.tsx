@@ -1,23 +1,22 @@
-import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useState } from "react";
 import { manilaContent as C, NORMAL_LEVEL, type TutorialLang } from "@mte/engine";
 import { DISTRICT_LANDMARKS, Drawn, Landmark, TokenArt } from "./art";
 import { boardTv, crown, scanPhone } from "./art/moments";
-import { Board } from "./board/Board";
-import { CenterPanel, TitleSign } from "./board/BoardApp";
-import { HomeTour } from "./board/HomeTour";
+import { TitleSign } from "./board/TitleSign";
 import { LobbyFlags } from "./board/Moments";
 import { FullscreenButton } from "./components/FullscreenButton";
-import { TutorialPhone } from "./board/TutorialPhone";
 import { listNames, money } from "./lib/format";
 import { lastChampion, lastGame } from "./lib/lastGame";
-import { onResize } from "./lib/onResize";
 import { boardHash, go } from "./lib/routes";
 import { isTv } from "./lib/screenInfo";
 import { boardStore } from "./lib/storage";
-import { sceneFor } from "./tutorial/demo";
 import { startNewGame } from "./lib/newGame";
 import { sharedAudio } from "./sound/audio";
 import { sharedMusic } from "./sound/music";
+
+// The game itself is fetched once the menu is on the screen, so a slow TV shows the start page at once.
+const Preview = lazy(() => import("./HomePreview"));
+const HomeTour = lazy(() => import("./board/HomeTour").then((m) => ({ default: m.HomeTour })));
 
 const MUSIC_KEY = "mte:home-music";
 
@@ -54,35 +53,6 @@ function Street() {
   );
 }
 
-const BOARD_PX = 1000;
-
-/** The real board and a real phone screen, showing the tutorial's made-up game. A picture only. */
-const Preview = memo(function Preview() {
-  const board = sceneFor("turn-4");
-  const frame = useRef<HTMLDivElement | null>(null);
-  const full = useRef<HTMLDivElement | null>(null);
-  // Laid out at its TV size, then shrunk, so small screens show the same picture.
-  useLayoutEffect(() => {
-    const box = frame.current;
-    const board = full.current;
-    if (!box || !board) return;
-    return onResize(box, () => void (board.style.transform = `scale(${box.clientWidth / BOARD_PX || 1})`));
-  }, []);
-  return (
-    <div className="home-preview" aria-hidden="true" inert>
-      <div className="home-rays" />
-      <div className="home-board" ref={frame}>
-        <div className="home-board-full" ref={full}>
-          <Board pub={board.pub}>
-            <CenterPanel pub={board.pub} shown={board.shown} />
-          </Board>
-        </div>
-      </div>
-      <TutorialPhone scene={board} tab="hand" label="Example phone" />
-    </div>
-  );
-});
-
 /** Opened on the shared screen: creates a room and turns this browser into its board. */
 export function Home() {
   const [busy, setBusy] = useState(false);
@@ -117,6 +87,12 @@ export function Home() {
       document.removeEventListener("keydown", unlock);
     };
   }, []);
+  // The menu is drawn first; the picture beside it follows.
+  const [painted, setPainted] = useState(false);
+  useEffect(() => {
+    const id = setTimeout(() => setPainted(true), 50);
+    return () => clearTimeout(id);
+  }, []);
   const choosing = tour === "choose";
   useEffect(() => {
     if (!choosing) return;
@@ -139,7 +115,11 @@ export function Home() {
     const keys = last && boardStore.get(last.roomId);
     if (keys) go(boardHash(last.roomId, keys.boardSecret, keys.joinSecret));
   };
-  if (tour === "en" || tour === "tl") return <HomeTour lang={tour} onClose={closeTour} />;
+  if (tour === "en" || tour === "tl") return (
+    <Suspense fallback={null}>
+      <HomeTour lang={tour} onClose={closeTour} />
+    </Suspense>
+  );
   return (
     <main className="home">
       <LobbyFlags />
@@ -205,7 +185,7 @@ export function Home() {
           ))}
         </ol>
       </section>
-      <Preview />
+      <Suspense fallback={null}>{painted && <Preview />}</Suspense>
       <Street />
     </main>
   );

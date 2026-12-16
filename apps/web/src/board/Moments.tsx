@@ -1,7 +1,7 @@
 import type { PublicView, SeatId } from "@mte/engine";
 import type { CSSProperties, ReactNode } from "react";
 import { Drawn, TokenArt } from "../art";
-import { bunting, medal } from "../art/moments";
+import { bunting, medal, rays } from "../art/moments";
 import type { MomentStep, MotionLevel, Shown } from "../anim/plan";
 import { boardTradeFee, endReasonText, gaveText, money, nameOf, outStrip, place, standings, nameLength, tokenOf, winnerLine, type Standing } from "../lib/format";
 
@@ -72,6 +72,8 @@ function Vehicle({ pub, id }: { pub: PublicView; id: SeatId }) {
   return p ? <TokenArt id={p.token} color={tokenOf(p.token)?.color ?? "#888"} /> : null;
 }
 
+const RAYS = rays(24, 0.38, 0.283, 0.96, 0.467);
+
 /** Fits a line on the sign: long names get smaller letters. */
 const fit = (text: string, size: number, room: number): CSSProperties => ({ fontSize: `calc(${Math.min(size, Math.round(room / Math.max(1, text.length)))} * var(--u))` });
 
@@ -128,7 +130,9 @@ export function Celebration({ shown, pub, level, children }: { shown: Shown; pub
   return (
     <section className={`celebration${play}`} aria-label={live ? "Winner" : "Results"} data-moment={live ? "celebrate" : undefined}>
       <div className="fiesta-dim" aria-hidden="true" />
-      <div className="fiesta-rays" aria-hidden="true" />
+      <div className="fiesta-rays" aria-hidden="true">
+        <Drawn d={RAYS} />
+      </div>
       {live && level === "full" && <canvas className="confetti" data-confetti aria-hidden="true" />}
       <div className="fiesta-flags first" aria-hidden="true">
         <Drawn d={bunting({ n: 26, sag: 40 })} stretch />

@@ -127,6 +127,32 @@ A short address SHALL open the game's start page and nothing else. On a televisi
 - **WHEN** someone adds a path or code to the short address
 - **THEN** only the start page opens
 
+### Requirement: The start page opens quickly
+The start page SHALL show its title, flags and street before the game's code has run. The menu SHALL follow, and the picture of the board after it, without moving what is already there. A screen that was here before SHALL NOT ask again for files that cannot have changed.
+
+#### Scenario: Opened on a slow TV
+- **WHEN** the start page is opened and the game's code has not arrived yet
+- **THEN** the title, flags and street are already on the screen
+
+#### Scenario: A phone joins
+- **WHEN** a phone opens a join link
+- **THEN** it never shows the start page
+
+#### Scenario: A new version came out meanwhile
+- **WHEN** an open page asks for a part of the game that is no longer there
+- **THEN** it loads itself again once, and never over and over
+
+### Requirement: A light winner celebration
+The winner celebration SHALL keep its sign, parade, crown, puffs, fireworks, confetti, sun rays and standings, and SHALL be light enough for a TV's browser. Once the parade drives, nothing SHALL be added to or taken off the page for it, and the game behind it SHALL hold still.
+
+#### Scenario: Eight vehicles
+- **WHEN** a game with eight players ends
+- **THEN** the parade, puffs and glowing squares play without the board being worked out again
+
+#### Scenario: Still too slow
+- **WHEN** the screen cannot keep up even so
+- **THEN** the small extras go first, as in the rest of the game
+
 ### Requirement: Light additions
 Remote control and keep-awake SHALL NOT make the board noticeably heavier to draw.
 

@@ -763,13 +763,14 @@ p.setting-hint { margin: 0.2rem 0 0.5rem; }
 /* The winner, over the whole screen. The plain rules are the last picture; .play-full plays up to it. */
 .celebration { position: absolute; inset: 0; z-index: 30; pointer-events: none; overflow: hidden; font-family: var(--body); }
 .fiesta-dim { position: absolute; inset: 0; background: radial-gradient(ellipse at center, rgba(0, 0, 0, 0.15), rgba(0, 0, 0, 0.6)); }
-.fiesta-rays { position: absolute; left: 50%; top: 46%; width: calc(1500 * var(--u)); height: calc(1500 * var(--u)); margin: calc(-750 * var(--u)) 0 0 calc(-750 * var(--u)); background: repeating-conic-gradient(from 0deg, rgba(242, 194, 48, 0.38) 0 7deg, transparent 7deg 15deg); border-radius: 50%; -webkit-mask: radial-gradient(circle, #000 20%, transparent 68%); mask: radial-gradient(circle, #000 20%, transparent 68%); }
+.fiesta-rays { position: absolute; left: 50%; top: 46%; width: calc(1500 * var(--u)); height: calc(1500 * var(--u)); margin: calc(-750 * var(--u)) 0 0 calc(-750 * var(--u)); }
+.fiesta-rays svg { display: block; width: 100%; height: 100%; }
 .celebration .confetti { position: absolute; inset: 0; width: 100%; height: 100%; }
 .fiesta-flags { position: absolute; left: -2%; width: 104%; height: calc(110 * var(--u)); }
 .fiesta-flags.first { top: 0; }
 .fiesta-flags.second { top: calc(36 * var(--u)); }
 .fiesta-flags svg { width: 100%; height: 100%; transform-origin: 50% 0; }
-.celebration .parade { position: absolute; inset: 0; }
+.celebration .parade { position: absolute; inset: 0; isolation: isolate; }
 .parade > * { position: absolute; }
 .winner-sign { position: absolute; left: 50%; top: 44%; z-index: 10; transform: translate(-50%, -50%) rotate(-2deg); text-align: center; width: max-content; }
 .winner-plate { position: relative; background: linear-gradient(#d72a2a, #a81616); border: calc(10 * var(--u)) solid #e8e8e8; outline: calc(5 * var(--u)) solid var(--ink); border-radius: calc(26 * var(--u)); padding: calc(18 * var(--u)) calc(70 * var(--u)) calc(26 * var(--u)); box-shadow: 0 calc(14 * var(--u)) 0 var(--ink), 0 0 0 calc(14 * var(--u)) #b9b9b9 inset, 0 calc(30 * var(--u)) calc(80 * var(--u)) rgba(0, 0, 0, 0.5); }
@@ -807,13 +808,16 @@ p.setting-hint { margin: 0.2rem 0 0.5rem; }
 .parade-body svg { display: block; width: 100%; height: auto; filter: drop-shadow(0 calc(5 * var(--u)) 0 rgba(0, 0, 0, 0.35)); }
 .parade-crown { position: absolute; left: calc(-10 * var(--u)); top: calc(-98 * var(--u)); width: calc(56 * var(--u)); z-index: 2; animation: crown-bob 1.2s ease-in-out infinite alternate; }
 @keyframes crown-bob { to { transform: translateY(-6px) rotate(6deg); } }
-.parade-puff { width: calc(26 * var(--u)); height: calc(26 * var(--u)); margin: calc(-13 * var(--u)); border-radius: 50%; background: #e9e1cc; border: calc(2 * var(--u)) solid rgba(27, 27, 27, 0.25); }
+.parade-glow { z-index: -1; opacity: 0; will-change: opacity; border-radius: 6px; }
+.parade-puff { left: 0; top: 0; opacity: 0; will-change: transform, opacity; width: calc(26 * var(--u)); height: calc(26 * var(--u)); margin: calc(-13 * var(--u)); border-radius: 50%; background: #e9e1cc; border: calc(2 * var(--u)) solid rgba(27, 27, 27, 0.25); }
 .parade-beep { position: absolute; left: calc(10 * var(--u)); top: calc(-120 * var(--u)); background: #fff; color: var(--ink); border: calc(4 * var(--u)) solid var(--ink); border-radius: calc(18 * var(--u)); padding: calc(2 * var(--u)) calc(14 * var(--u)); font-family: var(--sign); font-size: calc(28 * var(--u)); white-space: nowrap; opacity: 0; transform: scale(0.4); transform-origin: 0 100%; transition: opacity 0.12s, transform 0.18s cubic-bezier(.2, 1.8, .4, 1); z-index: 3; }
 .parade-beep.high { top: calc(-165 * var(--u)); }
 .parade-beep.on { opacity: 1; transform: scale(1); }
 .parade-beep::after { content: ""; position: absolute; left: calc(14 * var(--u)); bottom: calc(-16 * var(--u)); border: calc(8 * var(--u)) solid transparent; border-top-color: var(--ink); }
 .motion-full .board.parading .token-layer { visibility: hidden; }
 .board-page:not(.motion-full) .celebration .parade { display: none; }
+/* The game behind it holds still, so the screen only has the celebration to draw. */
+.board-page.celebrating :is(.top-flags svg, .placard::before, .token, .turn-ring, .idle-puff) { animation: none !important; }
 .play-full .fiesta-dim { animation: words-in 800ms 2200ms both; }
 .play-full .fiesta-rays { animation: words-in 600ms 2400ms both, rays-spin 30s linear infinite; }
 @keyframes rays-spin { to { rotate: 360deg; } }
@@ -1206,11 +1210,15 @@ label.release-check { display: grid; grid-template-columns: auto 2.4rem 1fr; gap
 .home-steps b { display: block; font-family: var(--display); font-weight: 400; font-size: calc(1.25 * var(--l)); line-height: 1.15; }
 .home-steps span { display: block; margin-top: 0.3em; font-weight: 700; font-size: calc(1.1 * var(--l)); line-height: 1.25; }
 .home-preview { grid-area: preview; position: relative; align-self: end; justify-self: center; margin-bottom: calc(1.6 * var(--l)); width: calc(33 * var(--l)); margin-right: calc(1 * var(--l)); --u: calc(0.034 * var(--l)); }
-.home-rays { position: absolute; inset: calc(-12 * var(--l)); background: repeating-conic-gradient(rgba(242, 194, 48, 0.16) 0 7.5deg, transparent 7.5deg 15deg); -webkit-mask: radial-gradient(closest-side, #000 55%, transparent); mask: radial-gradient(closest-side, #000 55%, transparent); }
+.home-rays { position: absolute; left: calc(-12 * var(--l)); top: calc(-12 * var(--l)); width: calc(100% + 24 * var(--l)); height: calc(100% + 24 * var(--l)); }
 .home-board { width: 100%; aspect-ratio: 1; color: var(--ink); transform: rotate(3deg); filter: drop-shadow(0 calc(0.7 * var(--l)) 0 rgba(0, 0, 0, 0.35)); }
 .home-board-full { position: absolute; left: 0; top: 0; width: 1000px; height: 1000px; transform-origin: 0 0; }
 .home-preview .drawn-phone { color: var(--ink); position: absolute; left: calc(-5 * var(--l)); bottom: calc(-1 * var(--l)); height: calc(21 * var(--l)); max-height: none; transform: rotate(-7deg); border-radius: calc(1.6 * var(--l)); padding: calc(0.5 * var(--l)); }
 .home-preview *, .home-preview *::before { animation: none !important; }
+/* Drawn from index.html before the app runs: only what is the same on every screen. */
+.first-picture .home-traffic { animation: none; }
+.first-picture :is(.home-corner, .home-hello, .home-menu, .home-steps) { visibility: hidden; }
+.home-preview { animation: words-in 350ms ease-out; }
 .home-street { grid-area: street; position: relative; width: 100%; overflow: hidden; }
 .home-skyline { position: relative; display: flex; justify-content: space-evenly; align-items: flex-end; }
 .home-skyline svg { position: relative; width: 9%; max-width: calc(9.4 * var(--l)); height: auto; margin-bottom: calc(-0.7 * var(--l)); }

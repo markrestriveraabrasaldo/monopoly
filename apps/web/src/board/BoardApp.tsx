@@ -6,6 +6,7 @@ import { fromLevel, shownLevel, Volume } from "../components/Volume";
 import { setEffectsLevel, setOverYouTube } from "../sound/volume";
 import { NewGameButton } from "../components/NewGameButton";
 import { BoardMusic, forgetPlace } from "./BoardMusic";
+import { TitleSign } from "./TitleSign";
 import { startNewGame } from "../lib/newGame";
 import { beforeFirstRoll, boardHint, openingOrder, ordinal } from "../lib/explain";
 import { manilaContent as C, NORMAL_LEVEL, type InvitedPlayer, type PublicView } from "@mte/engine";
@@ -199,7 +200,7 @@ export function BoardApp({ roomId, boardSecret, joinSecret, origin = location.or
   );
 
   return (
-    <main className={`board-page motion-${anim.level}${gameFlags ? " has-flags" : ""}${anim.trimmed ? " trimmed" : ""}${latestPub.paused ? " paused" : ""}`} ref={(el) => void (anim.rootRef.current = el)}>
+    <main className={`board-page motion-${anim.level}${gameFlags ? " has-flags" : ""}${anim.trimmed ? " trimmed" : ""}${latestPub.paused ? " paused" : ""}${anim.shown?.moment?.kind === "celebrate" || anim.shown?.pub.phase === "ended" ? " celebrating" : ""}`} ref={(el) => void (anim.rootRef.current = el)}>
       {room.status !== "open" && <p className="banner warn">Reconnecting…</p>}
       {anim.slowNotice && <p className="banner">This screen was struggling, so the board switched to simple motion. You can choose Full again in Settings.</p>}
       {gameFlags && <TopFlags />}
@@ -561,22 +562,6 @@ export function SideHeader({ turnMs, gameMs }: { turnMs: number | null; gameMs: 
         )}
       </span>
     </div>
-  );
-}
-
-/** The game title painted like a jeepney's name board. */
-export function TitleSign() {
-  const words = C.title.split(" ");
-  const last = words.pop()!;
-  return (
-    <h1 className="title-sign" aria-label={C.title}>
-      <span className="title-main" aria-hidden="true">
-        {words.join(" ")}
-      </span>
-      <span className="title-script" aria-hidden="true">
-        {last}!
-      </span>
-    </h1>
   );
 }
 

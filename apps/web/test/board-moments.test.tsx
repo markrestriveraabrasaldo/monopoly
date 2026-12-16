@@ -77,6 +77,32 @@ describe("winner celebration (finish-look-and-feel 4.2)", () => {
       crowns = root.querySelectorAll(".parade-car.winner .parade-crown").length;
     });
     expect([cars, crowns]).toEqual([3, 1]);
+    root.remove();
+  });
+
+  it("Full: nothing is added to the page while the parade drives, so a TV never works out the board again", async () => {
+    stubAnimate();
+    const pub = ended(started(8), ["s2"]);
+    const root = page(pub);
+    const added: Node[] = [];
+    vi.useFakeTimers();
+    const step: Step = { kind: "celebrate", winners: ["s2"], reason: "timeLimit", ms: DUR.celebrate };
+    const done = stageFor(root, pub, false).play(step, 1);
+    const seen = new MutationObserver((l) => l.forEach((m) => added.push(...m.addedNodes, ...m.removedNodes)));
+    await vi.advanceTimersByTimeAsync(100);
+    expect(root.querySelectorAll(".parade-puff").length).toBeGreaterThan(0);
+    seen.observe(root, { childList: true, subtree: true });
+    await vi.advanceTimersByTimeAsync(step.ms + 1000);
+    await done;
+    expect(added).toHaveLength(0);
+  });
+
+  it("Full: the vehicles stay parked, and the sign names the winner", async () => {
+    stubAnimate();
+    const pub = ended(started(3), ["s2"]);
+    const root = page(pub);
+    const step: Step = { kind: "celebrate", winners: ["s2"], reason: "timeLimit", ms: DUR.celebrate };
+    await play(stageFor(root, pub, false), step);
     // They stay parked by the final standings.
     expect(root.querySelectorAll(".parade-car")).toHaveLength(3);
     const shown: Shown = { ...fromPublic(pub), moment: step };
@@ -91,14 +117,14 @@ describe("winner celebration (finish-look-and-feel 4.2)", () => {
     const step: Step = { kind: "celebrate", winners: ["s2"], reason: "timeLimit", ms: DUR.celebrate };
     /** Pieces of confetti and sparks on screen at once, at most, and the puffs behind the parade. */
     const count = async (trimmed: boolean) => {
-      vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "performance", "requestAnimationFrame", "cancelAnimationFrame"] });
+      vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "setInterval", "clearInterval", "performance", "requestAnimationFrame", "cancelAnimationFrame"] });
       const root = page(pub);
       const canvas = document.createElement("canvas");
       canvas.setAttribute("data-confetti", "");
       root.appendChild(canvas);
       const now = { paper: 0, sparks: 0 };
       const most = { paper: 0, sparks: 0, puffs: 0, cars: 0 };
-      const g = { clearRect: () => Object.assign(now, { paper: 0, sparks: 0 }), fillRect: () => (most.paper = Math.max(most.paper, ++now.paper)), arc: () => (most.sparks = Math.max(most.sparks, ++now.sparks)), save() {}, restore() {}, translate() {}, rotate() {}, beginPath() {}, fill() {} };
+      const g = { clearRect: () => Object.assign(now, { paper: 0, sparks: 0 }), fillRect: () => (most.paper = Math.max(most.paper, ++now.paper)), arc: () => (most.sparks = Math.max(most.sparks, ++now.sparks)), setTransform() {}, beginPath() {}, fill() {} };
       canvas.getContext = (() => g) as unknown as typeof canvas.getContext;
       const stage = new DomStage(() => root, { simple: () => false, onSlow: () => {}, view: () => pub, trimmed: () => trimmed });
       const done = stage.play(step, 1);

@@ -13,6 +13,7 @@ The owner played on a 2024 LG TV and could not leave the QR page, could not use 
 - **Phones in step with the TV:** after a roll, phones, the TV's history and its voice tips wait until the token has arrived. On tablets the "It's your turn!" sign no longer sits on the Roll dice button.
 - **What happened, on every phone:** small pop-ups and a short list for rent, cards, taxes and everything else, for players who are not looking at the TV. Player cards on the TV no longer spill over when the table is full and a song plays.
 - **Less typing:** a short address opens the game's start page. On TVs the first of the three start page cards says to save the page, so it is typed once. A web page about the game, for people who search for it, is left for later.
+- **Lighter on a TV:** the start page shows its title and street at once and fetches the game in parts, and the winner celebration looks the same with about half the work.
 - **Notices stay out of the way:** a message at the top of the board, such as the one about simple motion, pushed Settings off the bottom of the screen. It now lies over the flags.
 
 The overlapping start page buttons and the cut tutorial voice are plain bugs, fixed in their own pull request.
