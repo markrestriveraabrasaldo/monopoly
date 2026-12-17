@@ -1,0 +1,68 @@
+/* The test page. Plain on purpose, so the game on it stands out. */
+.sb { --edge: #cfc6ac; display: grid; grid-template-columns: 19rem minmax(0, 1fr); height: 100vh; height: 100dvh; background: #e9e2cc; color: var(--ink); font: 600 0.9rem/1.35 var(--body); }
+.sb button { min-height: 34px; min-width: 0; padding: 0.3rem 0.7rem; border: 2px solid var(--ink); border-radius: 8px; box-shadow: none; font-size: 0.88rem; }
+.sb button:active:not(:disabled) { transform: none; box-shadow: none; }
+.sb button::after { display: none; }
+.sb button[aria-pressed="true"], .sb button[aria-expanded="true"], .sb .sb-go { background: var(--yellow); }
+.sb select, .sb input:not([type="checkbox"]) { font: inherit; min-height: 34px; padding: 0.2rem 0.4rem; border: 2px solid var(--ink); border-radius: 8px; background-color: #fff; color: var(--ink); max-width: 100%; }
+.sb :is(button, select, input):focus-visible { outline: 3px solid var(--blue); outline-offset: 2px; }
+.sb select { padding-right: 1.9rem; background-position: right 0.6rem center; }
+.sb h1 { font-size: 1.25rem; margin: 0; }
+.sb h2, .sb h3 { font-family: var(--body); font-weight: 900; font-size: 1rem; margin: 0; letter-spacing: 0; }
+.sb p { margin: 0; }
+.sb-side { display: flex; flex-direction: column; gap: 0.6rem; min-height: 0; padding: 0.9rem 0.8rem 0; background: var(--cream); border-right: 2px solid var(--ink); }
+.sb-tabs { display: flex; gap: 0.35rem; }
+.sb-tabs button { flex: 1 1 auto; padding-inline: 0.4rem; }
+.sb-list { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 0.6rem; padding-bottom: 1rem; scrollbar-width: thin; }
+.sb-list section { display: flex; flex-direction: column; }
+.sb-list section h2 { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; padding: 0.3rem 0; background: var(--cream); }
+.sb-list section h2 button { flex: none; font-size: 0.75rem; min-height: 28px; padding: 0.1rem 0.5rem; }
+.sb .sb-moment { border-color: transparent; border-radius: 6px; background: none; text-align: left; font-weight: 600; padding: 0.35rem 0.5rem; }
+.sb .sb-moment:hover { background: var(--paper); }
+.sb .sb-moment[aria-current="true"] { background: var(--yellow); border-color: var(--ink); }
+.sb .sb-problem { display: grid; gap: 0.1rem; text-align: left; font-weight: 600; background: #fff; overflow-wrap: anywhere; }
+.sb-problem span { color: var(--muted); font-size: 0.8rem; }
+.sb-note { color: var(--muted); }
+.sb-failed { color: var(--red); font-weight: 800; }
+.sb-tools fieldset { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: end; margin: 0; padding: 0.5rem 0.6rem 0.7rem; border: 2px solid var(--edge); border-radius: 8px; min-width: 0; }
+.sb-tools legend { font-weight: 900; padding: 0 0.3rem; }
+.sb label { margin: 0; }
+.sb :is(select, input) { margin: 0; }
+.sb-pick { display: grid; gap: 0.1rem; font-size: 0.78rem; min-width: 0; }
+.sb-pick select, .sb-pick input { font-size: 0.88rem; }
+.sb-tools .sb-pick input { width: 7rem; }
+.sb-main { display: flex; flex-direction: column; gap: 0.7rem; min-width: 0; min-height: 0; padding: 0.8rem 1rem 1rem; overflow: auto; }
+.sb-bar { display: flex; flex-wrap: wrap; gap: 0.5rem 0.8rem; align-items: end; }
+.sb-tick { display: flex; align-items: center; gap: 0.4rem; min-height: 34px; white-space: nowrap; }
+.sb-tick input { width: 18px; height: 18px; min-height: 0; margin: 0; accent-color: var(--blue); }
+.sb-now { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.6rem 1.2rem; }
+.sb-now > div:first-child { flex: 1 1 22rem; min-width: 0; display: grid; gap: 0.15rem; align-content: start; }
+/* Room for two lines each, so the screens below don't jump from one moment to the next. */
+.sb-now p { max-width: 75ch; }
+.sb-do { display: flex; flex-wrap: wrap; gap: 0.4rem; align-items: start; align-content: start; }
+.sb-stage { flex: 1; min-height: 20rem; display: grid; grid-template-columns: minmax(0, 1.9fr) minmax(0, 1fr); gap: 1rem; }
+.sb-stage.sb-tv, .sb-stage.sb-phones-only { grid-template-columns: minmax(0, 1fr); }
+.sb-screen { margin: 0; display: flex; flex-direction: column; gap: 0.3rem; min-width: 0; min-height: 0; flex: 1 1 0; }
+.sb-screen figcaption { font-size: 0.82rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sb-screen figcaption span { color: var(--muted); }
+.sb-fit { flex: 1; min-height: 0; display: flex; justify-content: center; overflow: hidden; }
+.sb-scaled { flex: none; overflow: hidden; background: var(--teal); outline: 2px solid var(--ink); outline-offset: -1px; }
+.sb-scaled iframe { display: block; border: 0; }
+.sb-phones { display: flex; flex-direction: column; gap: 0.5rem; min-height: 0; min-width: 0; }
+.sb-who { display: flex; flex-wrap: wrap; gap: 0.3rem; }
+.sb-who button { min-height: 28px; padding: 0.1rem 0.55rem; font-size: 0.8rem; }
+.sb-phone-row { flex: 1; min-height: 0; display: flex; gap: 0.8rem; }
+.sb-links { display: flex; flex-wrap: wrap; gap: 1rem 2rem; align-items: start; padding: 0.8rem; border: 2px solid var(--ink); border-radius: 8px; background: var(--cream); }
+.sb-links > p { flex-basis: 100%; }
+.sb-links > div { display: grid; gap: 0.4rem; justify-items: start; }
+.sb-links .qr { width: 190px; background: #fff; }
+.sb-links .qr svg { display: block; width: 100%; height: auto; }
+.sb-links a { color: var(--blue); }
+/* A narrow window: the list goes on top. */
+@media (max-width: 900px) {
+  .sb { grid-template-columns: minmax(0, 1fr); height: auto; min-height: 100dvh; }
+  .sb-side { max-height: 45vh; border-right: 0; border-bottom: 2px solid var(--ink); }
+  .sb-stage { grid-template-columns: minmax(0, 1fr); }
+  .sb-stage > .sb-screen { min-height: 56vw; }
+  .sb-phones { min-height: 32rem; }
+}

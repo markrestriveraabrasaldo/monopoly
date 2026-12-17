@@ -5,6 +5,7 @@
   "scripts": {
     "dev": "pnpm --filter @mte/web build && pnpm --filter @mte/server dev",
     "dev:test": "pnpm --filter @mte/web build && pnpm --filter @mte/server exec wrangler dev --ip 0.0.0.0 --port 8790 --var TEST_HOOKS:1 --var LAN_NAME:$(node scripts/lan-name.mjs) --persist-to .wrangler/test-state",
+    "sandbox": "pnpm --filter @mte/web build:sandbox && pnpm --filter @mte/server exec wrangler dev --ip 0.0.0.0 --port 8791 --assets ../web/dist-sandbox --var TEST_HOOKS:1 --var LAN_NAME:$(node scripts/lan-name.mjs) --persist-to .wrangler/sandbox-state",
     "check": "pnpm test && pnpm lint && pnpm typecheck",
     "build": "pnpm --filter @mte/web build",
     "test": "pnpm -r --workspace-concurrency=1 test",

@@ -25,5 +25,10 @@ describe("test hooks", () => {
       body: JSON.stringify({ cash: { Ana: 1 } }),
     });
     expect(setup.status).toBe(404);
+    for (const name of ["state", "act"]) {
+      const res = await exports.default.fetch(`https://example.com/api/test/rooms/abcdefghijklmnopqrstuvwx/${name}`, { method: "POST", body: "{}" });
+      expect(res.status, name).toBe(404);
+    }
+    expect((await exports.default.fetch("https://example.com/api/test/rooms/abcdefghijklmnopqrstuvwx/state")).status).toBe(404);
   });
 });

@@ -10,6 +10,7 @@ Shared rules for every AI coding agent (Claude Code, Codex, Cursor, Copilot and 
   - `install`: `pnpm install`
   - `dev`: `pnpm dev` (builds the web app, then serves everything on port 8787 to this machine and the local Wi-Fi; open the board at http://<laptop's Wi-Fi IP>:8787 so the QR points phones there)
   - `dev with test shortcuts`: `pnpm dev:test` (port 8790, also on the local Wi-Fi, with the test-only dice and clock hooks on; it keeps its rooms apart from `pnpm dev`, so both can run at once; never deploy with them)
+  - `test sandbox`: `pnpm sandbox` (port 8791, on this machine and the local Wi-Fi: a page that plays any moment of the game at once, on any screen size; its rooms are its own, and it is never part of a deployed build). A new card, event or kind of place needs a moment in `apps/web/src/sandbox/scenarios.ts`; a test fails without one
   - `all checks`: `pnpm check` (test, lint and typecheck)
   - `test`: `pnpm test`
   - `lint`: `pnpm lint`

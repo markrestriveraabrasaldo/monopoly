@@ -83,5 +83,6 @@ test("a phone whose connection dies at its roll connects again by itself, and th
   expect(line.opened).toBe(before + 1);
   expect(new Set(line.acts).size).toBe(1);
   await expect(board.getByLabel("Landed on Sampaloc")).toHaveCount(1);
-  await expect(board.getByLabel("Game history").getByRole("listitem").filter({ hasText: "rolled 1 and 1" })).toHaveCount(0);
+  // Not the roll for who goes first, which can be 1 and 1 by chance.
+  await expect(board.getByLabel("Game history").getByRole("listitem").filter({ hasText: /rolled 1 and 1(?! for the first turn)/ })).toHaveCount(0);
 });
