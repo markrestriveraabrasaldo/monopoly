@@ -130,3 +130,10 @@ The Trade topic SHALL say, in both languages, that a player can trade with anyon
 #### Scenario: Example matches the rules
 - **WHEN** the topic's example is checked against the engine
 - **THEN** every trade it shows is one the engine allows
+
+### Requirement: Help explains planning while waiting
+The topics about colours and mortgages SHALL say, in both languages, that building and mortgaging happen at once on the player's turn and can be planned while waiting, for when the turn ends.
+
+#### Scenario: Reading the topics
+- **WHEN** a player opens either topic
+- **THEN** it says so, and nothing says it can only be done on the player's turn
