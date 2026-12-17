@@ -35,7 +35,8 @@ export function condense(steps: readonly Step[]): Step[] {
   const out: Step[] = [];
   for (const st of steps) {
     const last = out.at(-1);
-    if (st.kind !== "hop") out.push(st);
+    if (st.kind === "jump" && st.steps) out.push({ kind: "jump", player: st.player, from: st.from, to: st.to, ms: DUR.jump });
+    else if (st.kind !== "hop") out.push(st);
     else if (last?.kind === "jump" && last.player === st.player && last.to === st.from) out[out.length - 1] = { ...last, to: st.to };
     else out.push({ kind: "jump", player: st.player, from: st.from, to: st.to, ms: DUR.jump });
   }

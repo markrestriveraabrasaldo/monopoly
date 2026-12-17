@@ -46,6 +46,37 @@ test("rent shows coins and the glowing square, and is over within 2.5 seconds", 
   expect(ms).toBeLessThanOrEqual(2_500);
 });
 
+test("at Simple the vehicle drives to its place and five coins fly", async ({ browser }) => {
+  const g = await game(browser, 2);
+  const [p1] = g.inOrder as [Page];
+  await g.board.getByRole("button", { name: /Settings/ }).click();
+  await g.board.getByRole("radio", { name: "Simple" }).click();
+  await expect(g.board.locator(".board-page.motion-simple")).toHaveCount(1);
+  await g.board.keyboard.press("Escape");
+  await setupRoom(g.board, g.roomId, { owners: { [place("Sampaloc")]: g.order[1]! }, levels: { [place("Sampaloc")]: 2 } });
+  // Counts what appears, however short, and how many squares the moving vehicle has as points on its way.
+  await g.board.evaluate(() => {
+    const w = window as unknown as { coins: number; points: number };
+    w.coins = 0;
+    w.points = 0;
+    new MutationObserver((ms) => ms.forEach((m) => m.addedNodes.forEach((n) => void ((n as Element).classList?.contains("coin") && w.coins++)))).observe(document.body, { childList: true, subtree: true });
+    const look = () => {
+      for (const a of document.getAnimations()) {
+        const e = a.effect as KeyframeEffect;
+        if ((e?.target as Element | null)?.matches?.("[data-token]")) w.points = Math.max(w.points, e.getKeyframes().length);
+      }
+      requestAnimationFrame(look);
+    };
+    look();
+  });
+  await setDice(p1, g.roomId, 5, 6);
+  await p1.getByRole("button", { name: "Roll dice" }).click();
+  await expect(g.board.locator(`[data-token][data-at='${place("Sampaloc")}']`)).toHaveCount(1, { timeout: 4_000 });
+  await expect(g.board.getByText(/^RENT ₱/)).toBeVisible();
+  await expect.poll(() => g.board.evaluate(() => (window as unknown as { coins: number }).coins)).toBe(5);
+  expect(await g.board.evaluate(() => (window as unknown as { points: number }).points)).toBe(12);
+});
+
 test("a trade shows the KASUNDUAN plate without the cash amount and is over within 5 seconds", async ({ browser }) => {
   const g = await game(browser, 3);
   const [a, b] = g.inOrder as [Page, Page];

@@ -2,7 +2,7 @@ import { tokenSpot, TRACK } from "../board/geometry";
 import { FrameMonitor, SETTLE_MS, type Smoothness } from "./motion";
 import type { PublicView } from "@mte/engine";
 import { bankruptEffect, celebrateEffect, coinsEffect, tradeEffect, tradeListEffect, type MomentCtx } from "./moments";
-import type { Step } from "./plan";
+import { BOARD_SIZE, type Step } from "./plan";
 import type { Reveal, Stage } from "./player";
 
 /**
@@ -57,6 +57,9 @@ export const KEYFRAMES = {
 /** Looping effects and their period in milliseconds (the current player's glow). */
 export const LOOPS = { turnGlow: 1600 } as const;
 
+/** Pulls away and brakes gently. */
+const DRIVE_EASE = "cubic-bezier(.4,0,.3,1)";
+
 const qs = (root: ParentNode, sel: string) => root.querySelector<HTMLElement>(sel);
 
 /** Drives the real page. Each step animates the element that the board has already redrawn. */
@@ -69,7 +72,10 @@ export class DomStage implements Stage {
   constructor(
     private root: () => HTMLElement | null,
     private opts: {
+      /** The light version of the big scenes, and no repeating motion. */
       simple: () => boolean;
+      /** Plain fades only: motion is off, or the device asks for less of it. */
+      calm?: () => boolean;
       onSlow: (seen: Smoothness) => void;
       view?: () => PublicView | null;
       /** Still Full, but with the small extras left out. */
@@ -121,14 +127,18 @@ export class DomStage implements Stage {
     }
   }
 
+  private calm(): boolean {
+    return this.opts.calm?.() ?? false;
+  }
+
   private ctx(reveal: Reveal): MomentCtx {
-    return { simple: this.opts.simple(), trimmed: () => this.opts.trimmed?.() ?? false, view: this.opts.view?.() ?? null, reveal };
+    return { simple: this.opts.simple(), calm: this.calm(), trimmed: () => this.opts.trimmed?.() ?? false, view: this.opts.view?.() ?? null, reveal };
   }
 
   private animate(el: Element | null, frames: Keyframe[], ms: number, easing = "cubic-bezier(.2,.8,.3,1)"): Promise<void> {
     if (!el || typeof (el as HTMLElement).animate !== "function") return Promise.resolve();
-    const simple = this.opts.simple();
-    const a = (el as HTMLElement).animate(simple ? KEYFRAMES.fadeIn : frames, { duration: simple ? Math.min(ms, 250) : ms, easing });
+    const calm = this.calm();
+    const a = (el as HTMLElement).animate(calm ? KEYFRAMES.fadeIn : frames, { duration: calm ? Math.min(ms, 250) : ms, easing });
     return a.finished.then(
       () => undefined,
       () => undefined,
@@ -141,6 +151,7 @@ export class DomStage implements Stage {
         return Promise.all([...root.querySelectorAll("[data-dice] .die")].map((d, i) => this.animate(d, KEYFRAMES.diceTumble, ms - i * 60))).then(() => undefined);
       case "hop":
       case "jump":
+        if (step.kind === "jump" && step.steps) return this.drive(root, step.player, step.to, step.steps, ms);
         return this.travel(root, step.player, step.from, step.to, ms, step.kind === "hop" ? 0.35 : 1.2);
       case "land":
         return this.animate(qs(root, "[data-landed]"), KEYFRAMES.signPop, ms);
@@ -180,7 +191,7 @@ export class DomStage implements Stage {
       case "stayed": {
         // The bars slide apart, or rattle and stay shut.
         const bars = [...root.querySelectorAll("[data-cell-bars] > *")];
-        if (!this.opts.simple())
+        if (!this.calm())
           for (const [i, b] of bars.entries())
             void this.animate(b, step.kind === "freed" ? [{ transform: "translateX(0)" }, { transform: `translateX(${i ? 88 : -88}%)` }] : KEYFRAMES.caughtShake, Math.min(ms, 600), "ease-out");
         return new Promise((r) => setTimeout(r, ms));
@@ -211,7 +222,7 @@ export class DomStage implements Stage {
     const up = (w / TRACK) * lift;
     // The turn ring slides along under the vehicle.
     const ring = qs(root, ".turn-ring");
-    if (ring && el.classList.contains("current") && !this.opts.simple())
+    if (ring && el.classList.contains("current") && !this.calm())
       void ring.animate?.([{ translate: `${dx}px ${dy}px` }, { translate: "0px 0px" }], { duration: Math.min(160, ms), easing: "ease" });
     return this.animate(
       el,
@@ -225,10 +236,32 @@ export class DomStage implements Stage {
     );
   }
 
+  /** The whole walk as one motion past every square on the way. The token is already drawn on its new square. */
+  private drive(root: HTMLElement, player: string, to: number, steps: number, ms: number): Promise<void> {
+    const el = qs(root, `[data-token="${player}"]`);
+    const board = qs(root, "[data-board]");
+    if (!el || !board) return Promise.resolve();
+    const w = board.clientWidth;
+    const end = tokenSpot(to, 0, 1);
+    const n = Math.abs(steps);
+    const way = Array.from({ length: n + 1 }, (_, k) => {
+      const at = tokenSpot((((to - Math.sign(steps) * (n - k)) % BOARD_SIZE) + BOARD_SIZE) % BOARD_SIZE, 0, 1);
+      return { x: ((at.x - end.x) / 100) * w, y: ((at.y - end.y) / 100) * w };
+    });
+    // Corners are bigger squares, so the time goes by distance: the speed stays even.
+    const gone = [0];
+    for (let k = 1; k <= n; k++) gone.push(gone[k - 1]! + Math.hypot(way[k]!.x - way[k - 1]!.x, way[k]!.y - way[k - 1]!.y));
+    const offset = (k: number) => (gone[n] ? gone[k]! / gone[n]! : k / n);
+    const ring = qs(root, ".turn-ring");
+    if (ring && el.classList.contains("current") && !this.calm())
+      void ring.animate?.(way.map((p, k) => ({ translate: `${p.x}px ${p.y}px`, offset: offset(k) })), { duration: ms, easing: DRIVE_EASE });
+    return this.animate(el, way.map((p, k) => ({ transform: `translate(${p.x}px, ${p.y}px)`, offset: offset(k) })), ms, DRIVE_EASE);
+  }
+
   /** The signs of the colour light up one after the other, then the words are there to read. */
   private async fullColour(root: HTMLElement, step: Extract<Step, { kind: "fullColour" }>, ms: number): Promise<void> {
     void this.animate(qs(root, "[data-note]"), KEYFRAMES.signPop, Math.min(ms, 400));
-    if (!this.opts.simple())
+    if (!this.calm())
       step.squares.forEach((i, n) =>
         setTimeout(
           () => void this.animate(qs(root, `[data-square="${i}"] .sign-face`), [{ transform: "scale(1)" }, { transform: "scale(1.16)", offset: 0.3 }, { transform: "scale(1)" }], Math.min(700, ms / 2)),

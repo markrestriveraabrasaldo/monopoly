@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
-import type { Shown, Step } from "../src/anim/plan";
-import { Animator, AWAY_MS, FAR_BEHIND_MS, MAX_RATE, type Stage } from "../src/anim/player";
+import { DUR, type Shown, type Step } from "../src/anim/plan";
+import { Animator, AWAY_MS, condense, FAR_BEHIND_MS, MAX_RATE, type Stage } from "../src/anim/player";
 import { dice, started, place } from "./fixtures";
 
 /** A stage that records steps and finishes each one when told to (or at once). */
@@ -142,6 +142,11 @@ describe("catching up (6.2)", () => {
     expect(kinds.indexOf("card")).toBeGreaterThan(kinds.findIndex((k) => k === "hop" || k === "jump"));
     expect(seen.some((s) => pos(s, "s1") === suerte)).toBe(true);
     expect(pos(seen.at(-1)!, "s1")).toBe(place("Bonifacio Global City"));
+  });
+
+  it("a drive still waiting at Simple becomes one short move when the board is far behind", () => {
+    const drive: Step = { kind: "jump", player: "s1", from: 0, to: 12, steps: 12, ms: DUR.driveMax };
+    expect(condense([drive])).toEqual([{ kind: "jump", player: "s1", from: 0, to: 12, ms: DUR.jump }]);
   });
 
   it("plays at more than normal speed when over 4 seconds are queued", async () => {
