@@ -271,6 +271,54 @@ export class RoomObject extends DurableObject<Env> {
     this.broadcast([]);
   }
 
+  /** The test sandbox only: the whole game, secrets and all. */
+  stateForTest(): GameState | null {
+    return this.snap ? structuredClone(this.snap.state) : null;
+  }
+
+  /**
+   * The test sandbox only: puts another game in this room, with the seats it was given, as if the room had just
+   * opened with it. Phones of seats that are not in the new game stay connected until something is sent to them.
+   */
+  async loadForTest(state: GameState, seats: { id: SeatId; secret: string }[]): Promise<boolean> {
+    if (!this.snap) return false;
+    this.clockOffset = 0;
+    const now = this.now();
+    const rows = await Promise.all(seats.map(async (s) => [s.id, await sha256(s.secret)] as const));
+    const next: Snapshot = { state: upgradeState({ ...state, clocks: { ...state.clocks, lastSeenAt: now } }), lastActivity: now, recent: { seq: this.snap.recent.seq + 1, batches: [] } };
+    this.ctx.storage.transactionSync(() => {
+      const sql = this.ctx.storage.sql;
+      for (const table of ["seats", "journal", "transfers", "rejoins", "invites"]) sql.exec(`DELETE FROM ${table}`);
+      sql.exec("DELETE FROM meta WHERE key IN ('board_left', 'tutorial') OR key LIKE 'rematch%'");
+      for (const [seat, hash] of rows) sql.exec("INSERT INTO seats (seat, secret_hash) VALUES (?, ?)", seat, hash);
+      this.writeRows(next);
+    });
+    this.snap = next;
+    for (const ws of this.ctx.getWebSockets()) {
+      const role = (ws.deserializeAttachment() as Attachment).role;
+      if (role === "board" || role === "seat") this.send(ws, this.tutorialMessage());
+    }
+    this.broadcast([]);
+    await this.scheduleAlarm();
+    return true;
+  }
+
+  /** The test sandbox only: one action of a player, or of the server itself, by the game's own rules and with these dice. */
+  async actForTest(actor: SeatId | null, action: Action, faces: number[]): Promise<{ ok: true; events: GameEvent[]; state: GameState } | { ok: false; reason: string }> {
+    if (!this.snap) return { ok: false, reason: "room_not_found" };
+    const queue = [...faces];
+    const now = this.now();
+    const r = apply(this.snap.state, action, { actor, now, random: () => (queue.length ? (queue.shift()! - 1) / 6 + 0.01 : 0.9999) });
+    if (!r.ok) return { ok: false, reason: r.reason };
+    const next: Snapshot = { state: r.state, lastActivity: now, recent: this.remember(r.events) };
+    this.persist(next);
+    this.snap = next;
+    this.broadcast(r.events);
+    await this.closeRemovedSeats();
+    await this.scheduleAlarm();
+    return { ok: true, events: r.events, state: r.state };
+  }
+
   /** Upgrades a request to a room WebSocket. */
   override async fetch(request: Request): Promise<Response> {
     if (request.headers.get("Upgrade") !== "websocket") return new Response("Expected WebSocket", { status: 426 });

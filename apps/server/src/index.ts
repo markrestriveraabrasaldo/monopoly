@@ -1,4 +1,4 @@
-import { ROOM_ID_PATTERN, type CreatedRoom } from "@mte/engine";
+import { ROOM_ID_PATTERN, type Action, type CreatedRoom, type GameState } from "@mte/engine";
 import { randomId, randomSecret, sha256 } from "./crypto";
 import { logError } from "./log";
 
@@ -20,6 +20,9 @@ async function clientKey(request: Request): Promise<string> {
   const ip = request.headers.get("CF-Connecting-IP") ?? "local";
   return (await sha256(`limit:${ip}`)).slice(0, 32);
 }
+
+/** Dice for the test hooks. */
+const isFaces = (faces: unknown): faces is number[] => Array.isArray(faces) && faces.length <= 20 && faces.every((f) => Number.isInteger(f) && f >= 1 && f <= 6);
 
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
@@ -47,12 +50,21 @@ export default {
     }
 
     // Local end-to-end tests only. Never enabled in a deployed environment.
-    const hook = path.match(/^\/api\/test\/rooms\/([a-z0-9]{24})\/(advance|dice|setup)$/);
-    if (hook && request.method === "POST") {
+    const hook = path.match(/^\/api\/test\/rooms\/([a-z0-9]{24})\/(advance|dice|setup|state|act)$/);
+    if (hook && (request.method === "POST" || (request.method === "GET" && hook[2] === "state"))) {
       if ((env as Env & { TEST_HOOKS?: string }).TEST_HOOKS !== "1") return json({ error: "not_found" }, 404);
       const room = env.ROOMS.getByName(hook[1]!);
+      if (request.method === "GET") return json({ state: await room.stateForTest() });
       const body = await request.json<{ ms?: unknown; faces?: unknown }>();
-      if (hook[2] === "setup") {
+      if (hook[2] === "state") {
+        const { state, seats } = body as { state?: GameState; seats?: { id: string; secret: string }[] };
+        if (state?.version !== 1 || !Array.isArray(state.players) || !Array.isArray(seats)) return json({ error: "bad_request" }, 400);
+        if (!(await room.loadForTest(state, seats))) return json({ error: "not_found" }, 404);
+      } else if (hook[2] === "act") {
+        const { actor, action, faces } = body as { actor?: unknown; action?: Action; faces?: unknown };
+        if (!(actor === null || typeof actor === "string") || typeof action?.type !== "string" || !isFaces(faces)) return json({ error: "bad_request" }, 400);
+        return json(await room.actForTest(actor, action, faces));
+      } else if (hook[2] === "setup") {
         await room.setupForTest(body as Parameters<typeof room.setupForTest>[0]);
       } else if (hook[2] === "advance") {
         const ms = body.ms;
@@ -60,8 +72,8 @@ export default {
         await room.advanceForTest(ms);
       } else {
         const faces = body.faces;
-        if (!Array.isArray(faces) || faces.length > 20 || !faces.every((f) => Number.isInteger(f) && f >= 1 && f <= 6)) return json({ error: "bad_request" }, 400);
-        await room.setDiceForTest(faces as number[]);
+        if (!isFaces(faces)) return json({ error: "bad_request" }, 400);
+        await room.setDiceForTest(faces);
       }
       return json({ ok: true });
     }

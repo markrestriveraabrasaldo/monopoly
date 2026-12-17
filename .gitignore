@@ -9,6 +9,7 @@
 # Node / build
 node_modules/
 dist/
+dist-sandbox/
 .wrangler/
 coverage/
 test-results/
