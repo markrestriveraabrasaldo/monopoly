@@ -27,5 +27,5 @@
 
 ## 5. Wrap-up
 
-- [ ] 5.1 Browser test with four phones: two waiting players trade during a third one's turn, and the TV shows it after the turn
-- [ ] 5.2 Compare with the samples side by side, then `pnpm check` and `pnpm e2e` locally
+- [x] 5.1 Browser test with four phones: two waiting players trade during a third one's turn, and the TV shows it after the turn
+- [x] 5.2 Compare with the samples side by side, then `pnpm check` and `pnpm e2e` locally

@@ -103,7 +103,7 @@ test("four phones: two waiting players agree on a trade, and it happens on the T
   const station = board.locator(`[data-square="${place("LRT-1 Carriedo")}"]`);
   await expect(station).toHaveAttribute("aria-label", new RegExp(`owned by ${D}`));
   await expect(board.locator("[data-moment]")).toHaveCount(0);
-  await setDice(a, roomId, 2, 3);
+  await setDice(a, roomId, 2, 4);
   await a.getByRole("button", { name: "Roll dice" }).click();
   await expect(board.getByLabel("Game history")).toContainText(`${D} got it for LRT-1 Carriedo`);
   // A reload keeps the agreed trade.

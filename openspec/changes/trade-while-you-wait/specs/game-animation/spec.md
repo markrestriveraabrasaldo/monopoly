@@ -3,7 +3,7 @@
 ## ADDED Requirements
 
 ### Requirement: Trades between turns
-The board SHALL show trades agreed by waiting players after the current turn ends and before the next turn's sign, each with the trade scene and the words "Between turns". With more than three, the first two SHALL have their own scene and the rest SHALL share one list of at most five lines, which says how many more there are. The next player SHALL NOT be able to roll before the scenes are over, and their turn clock SHALL start after them. During the turn the board SHALL NOT announce that a trade was agreed.
+The board SHALL show trades agreed by waiting players after the current turn ends and before the next turn's sign, each with the trade scene and the words "Between turns". With more than three, the first two SHALL have their own scene and the rest SHALL share one list. The next player SHALL NOT be able to roll before the scenes are over, and their turn clock SHALL start after them. During the turn the board SHALL NOT announce that a trade was agreed.
 
 #### Scenario: One trade agreed
 - **WHEN** Ben and Dan agreed a trade during Ana's turn and Ana ends the turn
@@ -12,6 +12,10 @@ The board SHALL show trades agreed by waiting players after the current turn end
 #### Scenario: Five trades agreed
 - **WHEN** five trades happen after one turn
 - **THEN** two scenes play and one list shows the other three
+
+#### Scenario: Nine trades agreed
+- **WHEN** nine trades happen after one turn
+- **THEN** two scenes play, the list shows five more, and its last line says there are 2 more in the history
 
 #### Scenario: Trade that could not go through
 - **WHEN** an agreed trade fails as the turn ends
