@@ -4,7 +4,7 @@ import { SquareArt } from "../art";
 import { textOn } from "../art/palette";
 import { Buildings, HouseIcon } from "../components/Buildings";
 import { useConfirm } from "../components/ConfirmDialog";
-import { money, nameOf, rentWords, squareName } from "../lib/format";
+import { money, nameOf, owedTo, rentWords, squareName } from "../lib/format";
 import { buildingCost, groupsOf, housesText, mortgageValue, whyNot, type PropertyAction } from "../lib/property";
 import { useReducedMotion } from "../lib/useReducedMotion";
 import { HelpLink } from "../help/HelpDesk";
@@ -40,7 +40,7 @@ export function Manage({ pub, priv, act, openCard, start = null }: PhoneProps & 
       </div>
       {debt && !owesRent(pub, priv.seat) && (
         <p className="notice">
-          You owe {nameOf(pub)(debt.creditor)} {money(debt.amount)}. Sell houses or mortgage a place to raise it.
+          You owe {owedTo(debt, nameOf(pub))} {money(debt.amount)}. Sell houses or mortgage a place to raise it.
         </p>
       )}
       {groups.length === 0 ? (

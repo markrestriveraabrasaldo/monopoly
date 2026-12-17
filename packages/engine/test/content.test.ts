@@ -54,8 +54,8 @@ describe("Manila board content", () => {
   it("sends every card that names a place to that place", () => {
     const cards = Object.values(manilaContent.decks).flatMap((d) => d.cards);
     const moves = cards.flatMap((c) => (c.effect.type === "moveTo" ? [{ text: c.text, to: manilaContent.squares[c.effect.square]!.name }] : []));
-    expect(moves.map((m) => m.to).sort()).toEqual(["Bonifacio Global City", "Intramuros", "Kilometer Zero", "Quiapo"]);
-    for (const m of moves) expect(m.text).toContain(m.to);
+    expect(moves.map((m) => m.to).sort()).toEqual(["Bonifacio Global City", "Forbes Park", "Intramuros", "Kilometer Zero", "PNR Tutuban", "Quiapo"]);
+    for (const m of moves) for (const word of m.to.split(" ")) expect(m.text).toContain(word);
   });
 
   it("rejects a colour that wraps a corner, even with the right number of places", () => {

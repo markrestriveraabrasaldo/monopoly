@@ -50,7 +50,11 @@ function check(s: GameState): void {
     if (!Number.isInteger(p.cash) || p.cash < 0) throw new Error(`${p.id} has ${p.cash}`);
     if (!C.squares[p.position]) throw new Error(`${p.id} stands on ${p.position}`);
     if (!p.inGame && (p.cash || p.debt || p.releaseCards.length)) throw new Error(`${p.id} is out but still has something`);
-    if (p.debt && p.debt.amount <= 0) throw new Error(`${p.id} owes ${p.debt.amount}`);
+    if (p.alsoOwes && (!p.debt || !p.alsoOwes.length)) throw new Error(`${p.id} has debts in line behind nothing`);
+    for (const d of [...(p.debt ? [p.debt] : []), ...(p.alsoOwes ?? [])]) {
+      if (d.amount <= 0) throw new Error(`${p.id} owes ${d.amount}`);
+      if (s.phase === "playing" && [...(d.creditor === "bank" ? [] : [d.creditor]), ...(d.shares ?? [])].some((id) => id === p.id || !s.players.find((x) => x.id === id)?.inGame)) throw new Error(`${p.id} owes someone who is out`);
+    }
   }
   const alive = s.players.filter((p) => p.inGame);
   for (const [k, v] of Object.entries(s.properties)) {

@@ -1,6 +1,6 @@
 import type { ColorSetId, GameContent } from "./types";
 
-const EFFECT_TYPES = new Set(["gain", "pay", "moveTo", "moveBy", "nearestTransit", "goToDetention", "releaseCard", "repairs"]);
+const EFFECT_TYPES = new Set(["gain", "pay", "moveTo", "moveBy", "nearestTransit", "nearestUtility", "fromEach", "toEach", "goToDetention", "releaseCard", "repairs"]);
 
 const SQUARES = 40;
 /** Squares on one side, counting the corner it starts with. */

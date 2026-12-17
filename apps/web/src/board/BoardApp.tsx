@@ -18,7 +18,7 @@ import { fromPublic, type MotionLevel, type Note, type Shown } from "../anim/pla
 import { formatClock, useCountdown } from "../components/Countdown";
 import { Qr } from "../components/Qr";
 import { gameClockRunning, turnTimerRunning } from "../lib/clocks";
-import { money, nameOf, PRESINTO, reasonText, setColor, tokenOf, tradingLine, nameLength } from "../lib/format";
+import { money, nameOf, owedTo, PRESINTO, reasonText, setColor, tokenOf, tradingLine, nameLength } from "../lib/format";
 import { joinLink } from "../lib/routes";
 import { useRoom } from "../lib/useRoom";
 import { Celebration, LobbyFlags, MomentLayer, Nudge, TopFlags } from "./Moments";
@@ -678,7 +678,7 @@ export function CenterPanel({ pub, shown, latest = null, auctionMs = null, soon 
       {view.card && view.landed !== null && <CardFace card={view.card} />}
       {view.payment && <PaymentRibbon payment={view.payment} pub={stagePub} />}
       {latest && !view.payment && <p className="latest-event">{latest}</p>}
-      {pub.turn?.debt && <p className="notice">{name(pub.turn.player)} must raise {money(pub.turn.debt.amount)} for {name(pub.turn.debt.creditor)}</p>}
+      {pub.turn?.debt && <p className="notice">{name(pub.turn.player)} must raise {money(pub.turn.debt.amount)} for {owedTo(pub.turn.debt, name)}</p>}
       {trading && <p className="trading-line">{trading}</p>}
     </div>
   );
@@ -701,14 +701,18 @@ function PaymentRibbon({ payment, pub }: { payment: NonNullable<Shown["payment"]
       ? `${name(payment.to)} collects ${money(payment.amount)}`
       : payment.to === "bank"
         ? `${name(payment.from)} pays ${money(payment.amount)}`
-        : `${name(payment.from)} pays ${name(payment.to)} ${money(payment.amount)}`;
+        : payment.each?.side === "from"
+          ? `${name(payment.to)} gets ${money(payment.amount)} ${payment.each.all ? "from each player" : `each from ${payment.each.ids.length} ${payment.each.ids.length === 1 ? "player" : "players"}`}`
+          : payment.each
+            ? `${name(payment.from)} pays ${money(payment.amount)} to each player`
+            : `${name(payment.from)} pays ${name(payment.to)} ${money(payment.amount)}`;
   return (
     <div className="payment-ribbon">
       <span className="payment" data-payment>
         {text}
       </span>
       <span className="ribbon-script" aria-hidden="true">
-        {payment.from === "bank" ? "Ayos!" : "Bayad po!"}
+        {payment.from === "bank" || payment.each?.side === "from" ? "Ayos!" : "Bayad po!"}
       </span>
     </div>
   );
@@ -783,7 +787,7 @@ function LandedSign({ index, pub, payment, unsold = null }: { index: number; pub
       )}
       {rent !== null && (
         <div className="landed-amount">
-          <span className="amount-label">Rent</span> <span className="amount">{money(rent)}</span>
+          <span className="amount-label">{payment?.why ?? "Rent"}</span> <span className="amount">{money(rent)}</span>
         </div>
       )}
       {unsold && price !== null && (

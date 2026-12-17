@@ -1,6 +1,6 @@
-import { manilaContent as C, type Creditor, type GameEvent, type PublicView, type SeatId } from "@mte/engine";
+import { manilaContent as C, type Creditor, type DeckId, type GameEvent, type PublicView, type SeatId } from "@mte/engine";
 import { useEffect, useRef, useState } from "react";
-import { describeEvent, money, nameOf, squareName } from "./format";
+import { describeEvent, money, nameOf, owedTo, squareName } from "./format";
 import type { RoomSnapshot } from "./net";
 
 /** One thing that happened in the game, as this phone tells it. */
@@ -29,6 +29,7 @@ export const LISTED = 4;
 
 type Draft = Omit<NewsItem, "id" | "mine"> & { mine?: boolean };
 
+const deckAt = (deck: DeckId) => C.squares.findIndex((s) => s.kind === "card" && s.deck === deck);
 const presinto = C.squares.findIndex((s) => s.kind === "detention");
 
 /** What one batch of events means for this player, in their words. Amounts are only ones the board's history shows too. */
@@ -37,22 +38,35 @@ export function newsFor(events: readonly GameEvent[], pub: PublicView, seat: Sea
   const toWhom = (id: Creditor) => (id === seat ? "you" : id === "bank" ? "the bank" : name(id));
   const out: Draft[] = [];
   const add = (d: Draft) => void out.push(d);
+  let drew = false;
   for (const [i, e] of events.entries()) {
+    if (e.type === "cardDrawn" && e.player === seat) drew = true;
     const said = describeEvent(e, (id) => (id === seat ? "You" : name(id)));
     switch (e.type) {
       case "rentPaid":
-        if (e.from === seat) add({ mine: true, title: "You paid rent", text: `To ${name(e.to)}, for landing on ${squareName(e.square)}.`, amount: -e.amount, square: e.square });
+        // The drawn card on Hand says it too, unless the turn is already over.
+        if (e.from === seat) add({ mine: true, onHand: drew && !events.some((x) => x.type === "turnStarted"), title: "You paid rent", text: `To ${name(e.to)}, for landing on ${squareName(e.square)}.`, amount: -e.amount, square: e.square });
         else if (e.to === seat) add({ mine: true, title: "Rent for you!", text: `${name(e.from)} paid rent for ${squareName(e.square)}.`, amount: e.amount, square: e.square });
         else add({ text: `${said}.`, square: e.square });
         break;
+      case "fromEach":
+      case "toEach": {
+        const got = e.type === "toEach";
+        // Who drew the card reads it on the card itself.
+        if (e.player === seat) add({ mine: true, quiet: true, text: `${got ? "You gave" : "You got"} ${money(e.amount)} ${got ? "to" : "from"} each player.` });
+        else if (!e.others.includes(seat)) add({ text: `${said}.` });
+        else if (got) add({ mine: true, title: "Libre for you!", text: `${name(e.player)} lost a bet and treats everyone.`, amount: e.amount, square: deckAt("suerte") });
+        else add({ mine: true, title: `It's ${name(e.player)}'s birthday!`, text: "Everyone chips in for the pancit.", amount: -e.amount, square: deckAt("tsismis") });
+        break;
+      }
       case "taxPaid":
         add(e.player === seat ? { mine: true, title: squareName(e.square), text: "You paid this to the bank.", amount: -e.amount, square: e.square } : { text: `${said}.`, square: e.square });
         break;
       case "cardDrawn": {
-        const at = C.squares.findIndex((s) => s.kind === "card" && s.deck === e.deck);
+        const at = deckAt(e.deck);
         // The money the card itself moved comes right after it.
         const then = events[i + 1];
-        const amount = then?.type === "gotFromBank" ? then.amount : then?.type === "paidBank" && then.reason === "card" ? -then.amount : undefined;
+        const amount = then?.type === "gotFromBank" ? then.amount : then?.type === "paidBank" && then.reason === "card" ? -then.amount : then?.type === "fromEach" ? then.amount * then.others.length : then?.type === "toEach" ? -then.amount * then.others.length : undefined;
         const deck = C.decks[e.deck].name;
         add(e.player === seat ? { mine: true, onHand: true, title: deck, text: e.text, amount, square: at } : { text: `${name(e.player)} got ${deck}: “${e.text}”`, square: at });
         break;
@@ -83,8 +97,12 @@ export function newsFor(events: readonly GameEvent[], pub: PublicView, seat: Sea
         break;
       case "inDebt":
         // Rent this player owes has its own panel.
-        if (e.player === seat) add({ mine: true, quiet: e.for === "rent", title: "You owe money", text: `You owe ${money(e.amount)} to ${toWhom(e.creditor)}. Sell, mortgage or trade to pay it.`, square: e.square });
-        else add({ mine: e.creditor === seat, text: `${name(e.player)} owes ${toWhom(e.creditor)} ${money(e.amount)} and is raising the money.`, square: e.square });
+        if (e.player === seat) add({ mine: true, quiet: e.for === "rent", title: "You owe money", text: `You owe ${money(e.amount)} to ${owedTo(e, (id) => toWhom(id ?? "bank"))}. Sell, mortgage or trade to pay it.`, square: e.square });
+        else add({ mine: e.creditor === seat, text: `${name(e.player)} owes ${owedTo(e, (id) => toWhom(id ?? "bank"))} ${money(e.amount)} and is raising the money.`, square: e.square });
+        break;
+      case "debtDropped":
+        if (e.player === seat) add({ mine: true, title: "Nothing to pay", text: `${name(e.creditor)} is out of the game, so you no longer owe them ${money(e.amount)}.` });
+        else add({ text: `${said}.` });
         break;
       case "debtPaid":
         if (e.player === seat) add({ mine: true, title: "Paid", text: `You paid what you owed to ${toWhom(e.creditor)}.`, amount: -e.amount });

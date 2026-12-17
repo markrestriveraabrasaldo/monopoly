@@ -84,7 +84,7 @@ export interface Shown {
   /** The last card drawn, while it is the newest thing that happened. */
   card: { deck: DeckId; text: string } | null;
   /** The last public payment: who paid whom and how much. Never a balance. */
-  payment: { from: Party; to: Party; amount: number; square?: number } | null;
+  payment: { from: Party; to: Party; amount: number; square?: number; each?: Each; why?: string } | null;
   /** How an auction has just ended, while its result plays. */
   sold: { square: number; player: SeatId | null; amount: number } | null;
   /** Something worth a sign of its own: a full colour, Presinto, a place nobody bought, or the final turn. */
@@ -100,6 +100,13 @@ export type Note =
   | { kind: "notSold"; player: SeatId; square: number; ms: number }
   | { kind: "finalTurn"; ms: number };
 
+/** A payment between one player and several: `side` says which end they are on, and `all` that it is everyone else. */
+export interface Each {
+  side: "from" | "to";
+  ids: SeatId[];
+  all: boolean;
+}
+
 export type Step =
   | Note
   | { kind: "dice"; player: SeatId; dice: [number, number]; ms: number }
@@ -107,7 +114,7 @@ export type Step =
   /** Straight to a square, or past `steps` squares on the way to it (negative is backwards). */
   | { kind: "jump"; player: SeatId; from: number; to: number; steps?: number; ms: number }
   | { kind: "land"; player: SeatId; square: number; ms: number }
-  | { kind: "coins"; from: Party; to: Party; amount: number; ms: number; square?: number }
+  | { kind: "coins"; from: Party; to: Party; amount: number; ms: number; square?: number; each?: Each; /** What the amount is, when it is not plain rent. */ why?: string }
   | { kind: "stamp"; square: number; owner: SeatId | null; ms: number }
   | { kind: "build"; square: number; level: number; ms: number }
   | { kind: "mortgage"; square: number; mortgaged: boolean; ms: number }
@@ -224,7 +231,7 @@ export function applyStep(s: Shown, step: Step): Shown {
     case "land":
       return { ...s, landed: step.square, note: null };
     case "coins":
-      return { ...s, payment: { from: step.from, to: step.to, amount: step.amount, ...(step.square !== undefined ? { square: step.square } : {}) } };
+      return { ...s, payment: { from: step.from, to: step.to, amount: step.amount, ...(step.square !== undefined ? { square: step.square } : {}), ...(step.each ? { each: step.each } : {}), ...(step.why ? { why: step.why } : {}) } };
     case "stamp":
       return withProperty(step.square, (p) => ({ ...p, owner: step.owner }));
     case "build":
@@ -399,8 +406,17 @@ export function planTimeline(events: readonly GameEvent[], shown: Shown, level: 
       }
       case "rentPaid":
         if (!isSquare(e.square) || !known(e.from) || !known(e.to)) return resync();
-        push({ kind: "coins", from: e.from, to: e.to, amount: e.amount, ms: DUR.coins, square: e.square });
+        push({ kind: "coins", from: e.from, to: e.to, amount: e.amount, ms: DUR.coins, square: e.square, ...(e.double ? { why: "Double rent" } : e.times ? { why: `${e.times} × dice` } : {}) });
         break;
+      case "fromEach":
+      case "toEach": {
+        const one = e.others[0];
+        if (!known(e.player) || !one || !e.others.every(known)) return resync();
+        const side = e.type === "fromEach" ? "from" : "to";
+        const all = state.pub.players.every((p) => !p.inGame || p.id === e.player || e.others.includes(p.id));
+        push({ kind: "coins", from: side === "from" ? one : e.player, to: side === "from" ? e.player : one, amount: e.amount, ms: DUR.coins, each: { side, ids: e.others, all } });
+        break;
+      }
       case "taxPaid":
         if (!isSquare(e.square) || !known(e.player)) return resync();
         push({ kind: "coins", from: e.player, to: "bank", amount: e.amount, ms: DUR.coins });
@@ -531,6 +547,7 @@ export function planTimeline(events: readonly GameEvent[], shown: Shown, level: 
       case "openingRolled":
       case "openingTied":
       case "inDebt":
+      case "debtDropped":
       case "offerOpened":
       case "offerClosed":
       case "autoPlayed":

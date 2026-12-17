@@ -238,7 +238,7 @@ describe("how an auction ends", () => {
 
   it("with two players and one owing money, the other wins with the first bid", () => {
     const g = deciding(2);
-    g.p("p2").debt = { creditor: "bank", amount: 50, for: "inheritFee" };
+    Object.assign(g.p("p2"), { cash: 0, debt: { creditor: "bank", amount: 50, for: "inheritFee" } });
     g.do("p1", { type: "decline" });
     expect(types(g.do("p1", bid(100)))).toEqual(["bid", "auctionWon"]);
   });

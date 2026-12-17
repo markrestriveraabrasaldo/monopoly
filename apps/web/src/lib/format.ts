@@ -21,6 +21,11 @@ export const setName = (id: string): string => C.sets.find((s) => s.id === id)?.
 
 export const tokenOf = (id: string) => C.tokens.find((t) => t.id === id);
 
+/** Who a debt is owed to, in words. */
+export function owedTo(d: { creditor: SeatId | "bank"; shares?: SeatId[] }, name: (id: SeatId | "bank" | null) => string): string {
+  return !d.shares ? name(d.creditor) : d.shares.length === 1 ? name(d.shares[0]!) : "the other players";
+}
+
 export function nameOf(pub: PublicView): (id: SeatId | "bank" | null) => string {
   return (id) => {
     if (id === "bank") return "the bank";
@@ -96,7 +101,13 @@ export function describeEvent(e: GameEvent, name: (id: SeatId | "bank" | null) =
       // The auction itself shows these while it is on.
       return null;
     case "rentPaid":
-      return `${name(e.from)} paid ${money(e.amount)} rent to ${name(e.to)} for ${squareName(e.square)}`;
+      return `${name(e.from)} paid ${money(e.amount)} ${e.double ? "double rent" : "rent"} to ${name(e.to)} for ${squareName(e.square)}`;
+    case "fromEach":
+      return `${name(e.player)} got ${money(e.amount)} from each player`;
+    case "toEach":
+      return `${name(e.player)} gave ${money(e.amount)} to each player`;
+    case "debtDropped":
+      return `${name(e.player)} no longer owes ${name(e.creditor)} ${money(e.amount)}`;
     case "taxPaid":
       return `${name(e.player)} paid ${money(e.amount)} for ${squareName(e.square)}`;
     case "paidBank":
@@ -126,7 +137,7 @@ export function describeEvent(e: GameEvent, name: (id: SeatId | "bank" | null) =
         ? `${name(e.player)} missed doubles (try ${e.tries} of ${MAX_DETENTION_ATTEMPTS}) and stays in ${PRESINTO}`
         : `${name(e.player)} stays in ${PRESINTO}`;
     case "inDebt":
-      return `${name(e.player)} owes ${money(e.amount)} to ${name(e.creditor)} and must raise the money`;
+      return `${name(e.player)} owes ${money(e.amount)} to ${owedTo(e, (id) => name(id ?? "bank"))} and must raise the money`;
     case "debtPaid":
       return `${name(e.player)} paid ${money(e.amount)} to ${name(e.creditor)}`;
     case "built":
@@ -231,7 +242,7 @@ export function outStrip(
   who: string,
   reason: "bankrupt" | "left" | "removed",
   creditor: SeatId | "bank" | null,
-  debt: { amount: number; for: DebtFor; square?: number } | null,
+  debt: { amount: number; for: DebtFor; square?: number; shares?: SeatId[] } | null,
   properties: number,
   name: Name,
   couldRaise?: boolean,
@@ -243,7 +254,7 @@ export function outStrip(
   const why =
     reason === "bankrupt"
       ? debt
-        ? `Couldn't pay ${debtWhat(debt)} to ${to ?? "the bank"}${couldRaise === undefined ? "" : couldRaise ? " and chose to go bankrupt" : ", even after selling everything"}.`
+        ? `Couldn't pay ${debtWhat(debt)} to ${to ?? owedTo({ creditor: "bank", shares: debt.shares }, () => "the bank")}${couldRaise === undefined ? "" : couldRaise ? " and chose to go bankrupt" : ", even after selling everything"}.`
         : `Couldn't pay what they owed ${to ?? "the bank"}.`
       : reason === "left"
         ? "They left the game."
@@ -349,7 +360,7 @@ export function pendingAction(pub: PublicView): string | null {
   const t = pub.turn;
   if (pub.phase !== "playing" || !t || pub.auction) return null;
   const me = pub.players.find((p) => p.id === t.player);
-  if (t.debt) return `pay or raise the ${money(t.debt.amount)} owed to ${nameOf(pub)(t.debt.creditor)}`;
+  if (t.debt) return `pay or raise the ${money(t.debt.amount)} owed to ${owedTo(t.debt, nameOf(pub))}`;
   if (me?.detained && !t.rolled) return `try for doubles or pay to leave ${PRESINTO}`;
   if (t.pendingBuy !== null) return `buy or skip ${squareName(t.pendingBuy)}`;
   if (t.rollOwed) return "roll the dice";
@@ -362,7 +373,7 @@ export function decidingLine(pub: PublicView): string | null {
   if (pub.phase !== "playing" || !t || pub.auction) return null;
   const who = nameOf(pub)(t.player);
   const me = pub.players.find((p) => p.id === t.player);
-  if (t.debt) return `${who} is raising ${money(t.debt.amount)} to pay ${nameOf(pub)(t.debt.creditor)}`;
+  if (t.debt) return `${who} is raising ${money(t.debt.amount)} to pay ${owedTo(t.debt, nameOf(pub))}`;
   if (me?.detained && !t.rolled) return `${who} is deciding how to leave ${PRESINTO}`;
   if (t.pendingBuy !== null) {
     return `${who} is deciding whether to buy ${squareName(t.pendingBuy)}`;
@@ -375,7 +386,7 @@ export function decidingLine(pub: PublicView): string | null {
 export function doingShort(pub: PublicView): string | null {
   const t = pub.turn;
   if (pub.phase !== "playing" || !t || pub.auction) return null;
-  if (t.debt) return `Raising ${money(t.debt.amount)} for ${nameOf(pub)(t.debt.creditor)}`;
+  if (t.debt) return `Raising ${money(t.debt.amount)} for ${owedTo(t.debt, nameOf(pub))}`;
   if (pub.players.find((p) => p.id === t.player)?.detained && !t.rolled) return `Leaving ${PRESINTO}: how?`;
   if (t.pendingBuy !== null) return `Buy ${squareName(t.pendingBuy)}?`;
   return t.rollOwed ? "About to roll" : "Build, trade or end turn";
@@ -490,7 +501,7 @@ export function goingOutText(pub: PublicView, seat: SeatId): { title: string; li
   const why =
     me.outReason === "bankrupt"
       ? d?.owed
-        ? `You owed ${to ?? "the bank"} ${debtWhat(d.owed)} and couldn't pay it${d.couldRaise === undefined ? "" : d.couldRaise ? ", so you chose to go bankrupt" : ", even after selling everything you could"}.`
+        ? `You owed ${to ?? owedTo({ creditor: "bank", shares: d.owed.shares }, () => "the bank")} ${debtWhat(d.owed)} and couldn't pay it${d.couldRaise === undefined ? "" : d.couldRaise ? ", so you chose to go bankrupt" : ", even after selling everything you could"}.`
         : `You couldn't pay what you owed ${to ?? "the bank"}.`
       : me.outReason === "left"
         ? "You left the game."

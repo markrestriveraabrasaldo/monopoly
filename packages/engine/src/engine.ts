@@ -2,6 +2,7 @@ import { clone } from "./clone";
 import { manilaContent as C } from "./content/manila";
 import type { Card, CardEffect, DeckId, OwnableSquare, Square } from "./content/types";
 import {
+  type Debt,
   AUCTION_BID_MS,
   AUCTION_GAP_MS,
   AUCTION_MAX_MS,
@@ -516,7 +517,8 @@ function sendToDetention(s: GameState, p: Player, events: GameEvent[], reason: "
   }
 }
 
-function resolveSquare(s: GameState, p: Player, events: GameEvent[], random: () => number): void {
+/** `special`: what a card makes an owner get instead of the normal rent. */
+function resolveSquare(s: GameState, p: Player, events: GameEvent[], random: () => number, special: { double?: true; times?: number } = {}): void {
   const t = s.turn!;
   const sq = square(p.position);
   if (isOwnable(sq)) {
@@ -529,8 +531,8 @@ function resolveSquare(s: GameState, p: Player, events: GameEvent[], random: () 
     const owner = findPlayer(s, prop.owner);
     if (!owner?.inGame) return;
     const dice = t.lastDice ? t.lastDice[0] + t.lastDice[1] : 0;
-    const amount = rentFor(s, sq.index, dice);
-    charge(s, p, owner.id, amount, { type: "rentPaid", from: p.id, to: owner.id, square: sq.index, amount }, events);
+    const amount = special.times ? dice * special.times : rentFor(s, sq.index, dice) * (special.double ? 2 : 1);
+    charge(s, p, owner.id, amount, { type: "rentPaid", from: p.id, to: owner.id, square: sq.index, amount, ...special }, events);
     return;
   }
   switch (sq.kind) {
@@ -579,7 +581,42 @@ export function applyCardEffect(s: GameState, p: Player, effect: CardEffect, eve
     case "nearestTransit": {
       const target = [...C.squares.slice(p.position + 1), ...C.squares].find((q) => q.kind === "transit")!;
       moveForwardTo(s, p, target.index, events);
-      resolveSquare(s, p, events, random);
+      resolveSquare(s, p, events, random, effect.double ? { double: true } : {});
+      return;
+    }
+    case "nearestUtility": {
+      const target = [...C.squares.slice(p.position + 1), ...C.squares].find((q) => q.kind === "utility")!;
+      moveForwardTo(s, p, target.index, events);
+      resolveSquare(s, p, events, random, { times: effect.times });
+      return;
+    }
+    case "fromEach": {
+      const paid: SeatId[] = [];
+      const short: Player[] = [];
+      for (const o of othersInGame(s, p)) {
+        // Someone who is raising money for another debt keeps it for that one.
+        if (o.debt || o.cash < effect.amount) {
+          short.push(o);
+          continue;
+        }
+        o.cash -= effect.amount;
+        p.cash += effect.amount;
+        paid.push(o.id);
+      }
+      if (paid.length) events.push({ type: "fromEach", player: p.id, others: paid, amount: effect.amount });
+      for (const o of short) owe(o, { creditor: p.id, amount: effect.amount, for: "card" }, events);
+      return;
+    }
+    case "toEach": {
+      const others = othersInGame(s, p).map((o) => o.id);
+      const amount = effect.amount * others.length;
+      if (p.debt || p.cash < amount) {
+        owe(p, { creditor: "bank", amount, for: "card", shares: others }, events);
+        return;
+      }
+      p.cash -= amount;
+      for (const id of others) player(s, id).cash += effect.amount;
+      events.push({ type: "toEach", player: p.id, others, amount: effect.amount });
       return;
     }
     case "goToDetention":
@@ -603,7 +640,50 @@ export function applyCardEffect(s: GameState, p: Player, effect: CardEffect, eve
   }
 }
 
-/** Pays now if possible; otherwise puts the current player into debt settlement. */
+const othersInGame = (s: GameState, p: Player): Player[] => inGamePlayers(s).filter((o) => o.id !== p.id);
+
+/** Puts a debt on a player. One they already have comes first, and this one waits in line. */
+function owe(p: Player, debt: Debt, events: GameEvent[]): void {
+  if (p.debt) (p.alsoOwes ??= []).push(debt);
+  else p.debt = debt;
+  const { thenMoveBy: _then, ...shown } = debt;
+  events.push({ type: "inDebt", player: p.id, ...shown });
+}
+
+/** The next debt in line, if any, becomes the one to settle. */
+function nextDebt(p: Player): void {
+  p.debt = p.alsoOwes?.shift() ?? null;
+  if (!p.alsoOwes?.length) delete p.alsoOwes;
+}
+
+/** When a player goes out, what others owed them goes to whoever got their things, or is called off. */
+function passOnDebts(s: GameState, gone: SeatId, heir: Creditor, events: GameEvent[]): void {
+  for (const p of inGamePlayers(s)) {
+    const debts = [...(p.debt ? [p.debt] : []), ...(p.alsoOwes ?? [])];
+    if (!debts.some((d) => d.creditor === gone || d.shares?.includes(gone))) continue;
+    const kept = debts.flatMap((d): Debt[] => {
+      if (d.creditor === gone) {
+        if (heir === "bank" || heir === p.id) {
+          events.push({ type: "debtDropped", player: p.id, creditor: gone, amount: d.amount });
+          return [];
+        }
+        const moved = { ...d, creditor: heir };
+        events.push({ type: "inDebt", player: p.id, creditor: heir, amount: d.amount, for: d.for, ...(d.square !== undefined ? { square: d.square } : {}) });
+        return [moved];
+      }
+      if (!d.shares?.includes(gone)) return [d];
+      const each = d.amount / d.shares.length;
+      events.push({ type: "debtDropped", player: p.id, creditor: gone, amount: each });
+      const shares = d.shares.filter((x) => x !== gone);
+      return shares.length ? [{ ...d, shares, amount: d.amount - each }] : [];
+    });
+    delete p.alsoOwes;
+    p.debt = kept.shift() ?? null;
+    if (kept.length) p.alsoOwes = kept;
+  }
+}
+
+/** Pays now if possible; otherwise puts the player into debt settlement. */
 function charge(
   s: GameState,
   p: Player,
@@ -614,7 +694,7 @@ function charge(
   thenMoveBy?: number,
 ): boolean {
   if (amount <= 0) return true;
-  if (p.cash >= amount) {
+  if (!p.debt && p.cash >= amount) {
     p.cash -= amount;
     if (creditor !== "bank") player(s, creditor).cash += amount;
     events.push(paidEvent);
@@ -622,8 +702,7 @@ function charge(
   }
   const why: { for: DebtFor; square?: number } =
     paidEvent.type === "rentPaid" ? { for: "rent", square: paidEvent.square } : paidEvent.type === "taxPaid" ? { for: "tax", square: paidEvent.square } : { for: paidEvent.type === "paidBank" ? paidEvent.reason : "card" };
-  p.debt = { creditor, amount, ...why, ...(thenMoveBy !== undefined ? { thenMoveBy } : {}) };
-  events.push({ type: "inDebt", player: p.id, creditor, amount, ...why });
+  owe(p, { creditor, amount, ...why, ...(thenMoveBy !== undefined ? { thenMoveBy } : {}) }, events);
   return false;
 }
 
@@ -644,12 +723,18 @@ function payDebtNow(s: GameState, p: Player, events: GameEvent[], random: () => 
   const debt = p.debt;
   if (!debt || p.cash < debt.amount) return;
   p.cash -= debt.amount;
-  if (debt.creditor !== "bank") player(s, debt.creditor).cash += debt.amount;
-  p.debt = null;
-  events.push({ type: "debtPaid", player: p.id, creditor: debt.creditor, amount: debt.amount });
+  if (debt.shares) {
+    const each = debt.amount / debt.shares.length;
+    for (const id of debt.shares) player(s, id).cash += each;
+    events.push({ type: "toEach", player: p.id, others: debt.shares, amount: each });
+  } else {
+    if (debt.creditor !== "bank") player(s, debt.creditor).cash += debt.amount;
+    events.push({ type: "debtPaid", player: p.id, creditor: debt.creditor, amount: debt.amount });
+  }
+  nextDebt(p);
   const onTurn = s.turn?.player === p.id;
   if (debt.thenMoveBy !== undefined && onTurn) releaseForcedAndMove(s, p, debt.thenMoveBy, events, random);
-  else if (onTurn && p.detention !== null && !s.turn!.rollOwed) finishTurn(s, events);
+  else if (onTurn && !p.debt && p.detention !== null && !s.turn!.rollOwed) finishTurn(s, events);
 }
 
 /** Fixed-order liquidation used when the timer runs out during debt settlement. */
@@ -726,7 +811,7 @@ function goOut(s: GameState, p: Player, reason: "bankrupt" | "removed" | "left",
   const wasCurrent = s.turn?.player === p.id;
   const inherited: number[] = [];
   const owned = Object.entries(s.properties).filter(([, prop]) => prop.owner === p.id).map(([k]) => Number(k));
-  const owed = reason === "bankrupt" && p.debt ? { amount: p.debt.amount, for: p.debt.for, ...(p.debt.square !== undefined ? { square: p.debt.square } : {}) } : null;
+  const owed = reason === "bankrupt" && p.debt ? { amount: p.debt.amount, for: p.debt.for, ...(p.debt.square !== undefined ? { square: p.debt.square } : {}), ...(p.debt.shares ? { shares: p.debt.shares } : {}) } : null;
   const couldRaise = reason === "bankrupt" ? { couldRaise: canRaise(s, p.id) } : {};
   for (const [k, prop] of Object.entries(s.properties)) {
     if (prop.owner !== p.id) continue;
@@ -756,8 +841,10 @@ function goOut(s: GameState, p: Player, reason: "bankrupt" | "removed" | "left",
   p.outOrder = s.players.filter((x) => x.outOrder !== null && x.outOrder !== undefined).length + 1;
   p.detention = null;
   p.debt = null;
+  delete p.alsoOwes;
   p.outDetail = { creditor: reason === "bankrupt" ? creditor : null, properties: owned, owed, ...couldRaise };
   events.push({ type: "out", player: p.id, reason, creditor: reason === "bankrupt" ? creditor : null, properties: owned, owed, ...couldRaise });
+  passOnDebts(s, p.id, creditor, events);
   if (creditor !== "bank") chargeInheritFee(s, player(s, creditor), inherited, events);
   for (const o of [...s.offers, ...(s.agreed ?? [])].filter((x) => x.from === p.id || x.to === p.id)) closeOffer(s, o, "cancelled", "left", events);
   handOffHost(s, p.id, events);
@@ -788,15 +875,11 @@ function chargeInheritFee(s: GameState, c: Player, inherited: number[], events: 
   const fee = inherited.reduce((t, i) => t + transferFee(i), 0);
   // When this bankruptcy ends the game there is nothing left to settle.
   if (fee <= 0 || !c.inGame || inGamePlayers(s).length <= 1) return;
-  // Off-turn debts are only ever owed to the bank, and a player is only bankrupt to another
-  // player on their own turn, so the creditor here can only already owe the bank.
-  if (c.debt) {
-    // Already settling a debt: add the fee only when it is owed to the bank too, so nothing is lost.
-    if (c.debt.creditor === "bank") {
-      c.debt.amount += fee;
-      events.push({ type: "inDebt", player: c.id, creditor: "bank", amount: c.debt.amount, for: c.debt.for });
-      return;
-    }
+  // Already owing the bank: one bigger debt. Any other debt comes first, and the fee waits in line.
+  if (c.debt?.creditor === "bank" && !c.debt.shares) {
+    c.debt.amount += fee;
+    events.push({ type: "inDebt", player: c.id, creditor: "bank", amount: c.debt.amount, for: c.debt.for });
+    return;
   }
   charge(s, c, "bank", fee, { type: "paidBank", player: c.id, amount: fee, reason: "inheritFee" }, events);
 }
@@ -1124,6 +1207,8 @@ export function apply(state: GameState, action: Action, ctx: Context): Result {
     // Someone leaving or being removed can finish the opening roll.
     if (s.opening) settleOpening(s, events);
     settleAuction(s, events, ctx.random);
+    // Money can also come from someone else's move, or the next debt in line may already be covered.
+    for (const p of s.players) while (s.phase === "playing" && !s.auction && p.inGame && p.debt && p.debt.for !== "rent" && p.cash >= p.debt.amount) payDebtNow(s, p, events, ctx.random);
     if (s.phase === "playing") closeImpossibleOffers(s, events);
     return { ok: true, state: s, events };
   } catch (e) {
