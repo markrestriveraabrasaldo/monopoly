@@ -108,3 +108,16 @@ export function WaitStage({ token, color, doing }: { token: string; color: strin
     </div>
   );
 }
+
+/** While the board shows the trades that were agreed during the turn that just ended. */
+export function TradesStage() {
+  return (
+    <div className="stage stage-trades">
+      <div className="deal-hd">
+        <div className="deal-hd-small">Between turns</div>
+        <div className="deal-hd-big">KASUNDUAN!</div>
+      </div>
+      <p>Players traded while they waited.</p>
+    </div>
+  );
+}

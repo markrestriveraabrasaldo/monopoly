@@ -198,4 +198,27 @@ describe("motion off", () => {
     expect(seen.at(-1)!.landed).toBe(place("Sampaloc"));
     expect(seen.at(-1)!.pub.turn!.lastDice).toEqual([3, 4]);
   });
+
+  it("still gives each trade between turns its time, and nothing else", async () => {
+    const { stage, a, seen, onStep } = setup(false);
+    a.setLevel("off");
+    const f = started(4);
+    f.state.properties[place("Tondo")] = { owner: "s3", level: 0, mortgaged: false };
+    f.do("s2", { type: "offer", to: "s3", give: { properties: [], cash: 500, releaseCards: [] }, get: { properties: [place("Tondo")], cash: 0, releaseCards: [] } });
+    f.do("s3", { type: "acceptOffer", offer: 1, confirmed: true });
+    Object.assign(f.state.turn!, { rolled: true, rollOwed: false });
+    a.receive(f.pub(), [], true);
+    f.do("s1", { type: "endTurn" });
+    a.receive(f.pub(), f.events);
+    expect(stage.played.map((p) => [p.step.kind, p.step.ms])).toEqual([["trade", 4800]]);
+    expect(seen.at(-1)!.moment).toMatchObject({ kind: "trade", between: true });
+    stage.finishOne();
+    await flush();
+    expect(stage.played.map((p) => [p.step.kind, p.step.ms])).toEqual([["trade", 4800], ["turn", 0]]);
+    stage.finishOne();
+    await flush();
+    expect(seen.at(-1)!.pub.turn!.player).toBe("s2");
+    expect(seen.at(-1)!.pub.properties[place("Tondo")]!.owner).toBe("s2");
+    expect(onStep).toHaveBeenCalledTimes(1);
+  });
 });

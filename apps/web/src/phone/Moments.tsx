@@ -14,7 +14,7 @@ import type { RoomSnapshot } from "../lib/net";
 
 export type PhoneMoment =
   | { kind: "traded"; gave: Bundle; got: Bundle; mortgaged: number[]; fee: { amount: number; squares: number[] } | null; other: string }
-  | { kind: "tradeNote"; a: string; b: string; aGave: string; bGave: string; fees: string[] }
+  | { kind: "tradeNote"; a: string; b: string; aGave: string; bGave: string; fees: string[]; /** Others that happened at the same time, after the turn. */ more?: string[] }
   | { kind: "received"; text: string; releaseCards: number }
   /** This player just drew a release card. */
   | { kind: "release" };
@@ -22,38 +22,47 @@ export type PhoneMoment =
 const RELEASE_IDS = new Set(Object.values(C.decks).flatMap((d) => d.cards.filter((c) => c.effect.type === "releaseCard").map((c) => c.id)));
 
 /**
- * Works out which card to show from one batch of events. `offers` are the open offers this phone
- * last saw (only their two parties ever have them); the one between these two traders holds the cash amounts.
+ * Works out which cards to show from one batch of events, in order. `offers` are the open offers and agreed
+ * trades this phone last saw (only their two parties ever have them); the one between these two traders holds
+ * the cash amounts. Trades between other players share one note.
  */
-export function momentFor(events: readonly GameEvent[], pub: PublicView, seat: SeatId, offers: readonly TradeOffer[], before: PublicView | null): PhoneMoment | null {
+export function momentsFor(events: readonly GameEvent[], pub: PublicView, seat: SeatId, offers: readonly TradeOffer[], before: PublicView | null): PhoneMoment[] {
   const name = nameOf(pub);
-  for (const e of events) {
-    if (e.type === "cardDrawn" && e.player === seat && RELEASE_IDS.has(e.card)) return { kind: "release" };
+  const out: PhoneMoment[] = [];
+  const used = new Set<TradeOffer>();
+  let note: Extract<PhoneMoment, { kind: "tradeNote" }> | null = null;
+  for (const [at, e] of events.entries()) {
+    if (e.type === "cardDrawn" && e.player === seat && RELEASE_IDS.has(e.card)) out.push({ kind: "release" });
     if (e.type === "traded") {
-      const mine = e.a === seat || e.b === seat;
-      if (!mine) {
-        const fees = events.flatMap((x) => {
-          if (x.type !== "paidBank" || x.reason !== "tradeFee") return [];
-          const got = x.player === e.a ? e.bGave.properties : e.aGave.properties;
-          return [boardTradeFee(name(x.player), x.amount, got.filter((i) => before?.properties[i]?.mortgaged))];
-        });
-        return { kind: "tradeNote", a: name(e.a), b: name(e.b), aGave: gaveText(e.aGave), bGave: gaveText(e.bGave), fees };
+      // Several trades can happen as a turn ends. Each one's bank fees come right after it.
+      const next = events.findIndex((x, i) => i > at && x.type === "traded");
+      const fees = events.slice(at, next < 0 ? undefined : next).flatMap((x) => (x.type === "paidBank" && x.reason === "tradeFee" ? [x] : []));
+      if (e.a !== seat && e.b !== seat) {
+        const lines = fees.map((x) => boardTradeFee(name(x.player), x.amount, (x.player === e.a ? e.bGave : e.aGave).properties.filter((i) => before?.properties[i]?.mortgaged)));
+        if (!note) out.push((note = { kind: "tradeNote", a: name(e.a), b: name(e.b), aGave: gaveText(e.aGave), bGave: gaveText(e.bGave), fees: lines }));
+        else {
+          note.more = [...(note.more ?? []), `${name(e.a)} gave ${gaveText(e.aGave)}. ${name(e.b)} gave ${gaveText(e.bGave)}.`];
+          note.fees.push(...lines);
+        }
+        continue;
       }
-      // A pair has at most one open offer, and the event names its sender first.
-      const deal = offers.find((o) => o.from === e.a && o.to === e.b);
+      // The event names the offer's sender first.
+      const deal = offers.find((o) => !used.has(o) && o.from === e.a && o.to === e.b && o.give.properties.join() === e.aGave.properties.join() && o.get.properties.join() === e.bGave.properties.join());
+      if (deal) used.add(deal);
       const iAmFrom = e.a === seat;
-      const gaveB: Bundle = deal ? (iAmFrom ? deal.give : deal.get) : { properties: e.a === seat ? e.aGave.properties : e.bGave.properties, cash: 0, releaseCards: [] };
-      const gotB: Bundle = deal ? (iAmFrom ? deal.get : deal.give) : { properties: e.a === seat ? e.bGave.properties : e.aGave.properties, cash: 0, releaseCards: [] };
-      const feeEvent = events.find((x) => x.type === "paidBank" && x.player === seat && x.reason === "tradeFee");
-      const mortgagedGot = gotB.properties.filter((i) => before?.properties[i]?.mortgaged);
-      return {
+      const [gave, got] = iAmFrom ? [e.aGave, e.bGave] : [e.bGave, e.aGave];
+      const gaveB: Bundle = deal ? (iAmFrom ? deal.give : deal.get) : { properties: gave.properties, cash: 0, releaseCards: [] };
+      const gotB: Bundle = deal ? (iAmFrom ? deal.get : deal.give) : { properties: got.properties, cash: 0, releaseCards: [] };
+      const fee = fees.find((x) => x.player === seat);
+      const mortgaged = (list: number[]) => list.filter((i) => before?.properties[i]?.mortgaged);
+      out.push({
         kind: "traded",
         gave: gaveB,
         got: gotB,
-        mortgaged: [...gaveB.properties, ...gotB.properties].filter((i) => before?.properties[i]?.mortgaged),
-        fee: feeEvent && feeEvent.type === "paidBank" ? { amount: feeEvent.amount, squares: mortgagedGot } : null,
-        other: name(e.a === seat ? e.b : e.a),
-      };
+        mortgaged: mortgaged([...gaveB.properties, ...gotB.properties]),
+        fee: fee ? { amount: fee.amount, squares: mortgaged(gotB.properties) } : null,
+        other: name(iAmFrom ? e.b : e.a),
+      });
     }
     if (e.type === "out" && e.reason === "bankrupt" && e.creditor === seat) {
       const fee = events.find((x) => x.type === "paidBank" && x.player === seat && x.reason === "inheritFee");
@@ -62,35 +71,45 @@ export function momentFor(events: readonly GameEvent[], pub: PublicView, seat: S
       let text = receivedText(name(e.player), e.properties, feeAmount);
       if (owedFee && owedFee.type === "inDebt")
         text += ` You owe the bank ${money(owedFee.amount)} for the mortgaged properties you received: 10% of each one's mortgage value. Sell buildings or mortgage to raise it.`;
-      return { kind: "received", text, releaseCards: before?.players.find((p) => p.id === e.player)?.releaseCards.length ?? 0 };
+      out.push({ kind: "received", text, releaseCards: before?.players.find((p) => p.id === e.player)?.releaseCards.length ?? 0 });
     }
   }
-  return null;
+  return out;
 }
 
-/** Keeps the latest card for this phone, and the open offers it last saw, across states from the server. */
+/** The first of them, or null. */
+export const momentFor = (...args: Parameters<typeof momentsFor>): PhoneMoment | null => momentsFor(...args)[0] ?? null;
+
+/** Keeps the cards this phone still has to show, one at a time, and the offers it last saw, across states from the server. */
 export function usePhoneMoment(snap: RoomSnapshot | null): [PhoneMoment | null, () => void] {
   const offers = useRef<readonly TradeOffer[]>([]);
   const before = useRef<PublicView | null>(null);
-  const [moment, setMoment] = useState<PhoneMoment | null>(null);
+  const [queue, setQueue] = useState<PhoneMoment[]>([]);
+  const moment = queue[0] ?? null;
   useEffect(() => {
     if (!snap) return;
     const seat = snap.private?.seat;
     if (seat && !snap.fresh) {
-      const m = momentFor(snap.events, snap.public, seat, offers.current, before.current);
+      const all = momentsFor(snap.events, snap.public, seat, offers.current, before.current);
+      const cards = all.filter((m) => m.kind !== "tradeNote");
+      const note = all.find((m) => m.kind === "tradeNote");
       // A note about someone else's trade never takes away a card this player has not read yet.
-      if (m) setMoment((cur) => (m.kind === "tradeNote" && cur && cur.kind !== "tradeNote" ? cur : m));
+      if (all.length)
+        setQueue((cur) => {
+          const unread = cur.filter((m) => m.kind !== "tradeNote");
+          return cards.length ? [...unread, ...cards] : unread.length || !note ? unread : [note];
+        });
     }
-    offers.current = snap.private?.offers ?? [];
+    offers.current = [...(snap.private?.agreed ?? []), ...(snap.private?.offers ?? [])];
     before.current = snap.public;
   }, [snap]);
   // A note about someone else's trade goes away on its own.
   useEffect(() => {
     if (moment?.kind !== "tradeNote") return;
-    const t = setTimeout(() => setMoment(null), 8000);
+    const t = setTimeout(() => setQueue([]), 8000);
     return () => clearTimeout(t);
   }, [moment]);
-  return [moment, () => setMoment(null)];
+  return [moment, () => setQueue((q) => q.slice(1))];
 }
 
 /** One side of a deal: a small sign per property, then the cash (only the two traders ever see the amount). */
@@ -147,10 +166,13 @@ export function PhoneMomentCard({ moment, onClose }: { moment: PhoneMoment; onCl
   if (moment.kind === "tradeNote")
     return (
       <div className="trade-toast" role="status" aria-label="A trade just happened">
-        <div className="toast-title">Kasunduan! A trade just happened</div>
+        <div className="toast-title">Kasunduan! {moment.more ? `${moment.more.length + 1} trades` : "A trade"} just happened</div>
         <p>
           <strong>{moment.a}</strong> gave {moment.aGave}. <strong>{moment.b}</strong> gave {moment.bGave}.
         </p>
+        {moment.more?.map((m, i) => (
+          <p key={i}>{m}</p>
+        ))}
         {moment.fees.map((f) => (
           <p key={f} className="toast-fee">
             {f}

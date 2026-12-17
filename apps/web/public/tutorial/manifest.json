@@ -170,9 +170,9 @@
     "seconds": 5.8
   },
   "en/trade-1": {
-    "hash": "1813b4f1850748f7",
-    "bytes": 36693,
-    "seconds": 9.2
+    "hash": "60841bb9fbf221aa",
+    "bytes": 46515,
+    "seconds": 11.6
   },
   "en/trade-2": {
     "hash": "647030b4e84e32d1",
@@ -380,9 +380,9 @@
     "seconds": 5.6
   },
   "tl/trade-1": {
-    "hash": "2b1cc7404192a405",
-    "bytes": 38887,
-    "seconds": 9.7
+    "hash": "f17c524d55dbbec5",
+    "bytes": 56755,
+    "seconds": 14.2
   },
   "tl/trade-2": {
     "hash": "e9f9b65da6e4c650",

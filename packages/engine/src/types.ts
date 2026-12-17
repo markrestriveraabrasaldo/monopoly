@@ -21,6 +21,13 @@ export const AUCTION_START_MS = 15 * 1000;
 /** Every bid leaves at least this long to answer it. */
 export const AUCTION_BID_MS = 8 * 1000;
 export const AUCTION_MAX_MS = 90 * 1000;
+/** How long the board shows one trade between turns; the next turn's clock starts after it. */
+export const TRADE_SCENE_MS = 5 * 1000;
+/** More trades than this after one turn: the first ones get their own scene and the rest share the last. */
+export const TRADE_SCENES_MAX = 3;
+/** A trade that makes a colour whole shows its sign after the scene. */
+export const COLOUR_SIGN_MS = 2000;
+
 /** During an auction the server ticks every 10 s or sooner; a longer silence means it was not running. */
 export const AUCTION_GAP_MS = 15 * 1000;
 
@@ -140,10 +147,12 @@ export interface TradeOffer {
   get: Bundle;
   /** Which of its properties were mortgaged when it was sent: a change to one closes the offer. */
   mortgaged: number[];
+  /** How many more turns may end before it closes by itself. */
+  turnsLeft: number;
 }
 
 /** Why an offer closed without a trade. Only its two players ever get this. */
-export type OfferEnd = "declined" | "withdrawn" | "turnEnded" | "left" | "failed" | "gone" | "mortgaged" | "lifted" | "built";
+export type OfferEnd = "declined" | "withdrawn" | "turnEnded" | "roundOver" | "left" | "failed" | "gone" | "mortgaged" | "lifted" | "built" | "promised";
 
 export interface ClosedOffer {
   id: number;
@@ -152,7 +161,7 @@ export interface ClosedOffer {
   give: Bundle;
   get: Bundle;
   why: OfferEnd;
-  /** The property behind "gone", "mortgaged", "lifted" or "built"; null when a release card is gone. */
+  /** The property behind "gone", "mortgaged", "lifted", "built" or "promised"; null when a release card is gone. */
   square: number | null;
   /** Who had that property or card in the offer. */
   holder: SeatId | null;
@@ -163,6 +172,8 @@ export interface ClosedOffer {
 export interface Clocks {
   /** Remaining turn time in ms; null when the timer is off. */
   turnRemainingMs: number | null;
+  /** Time the board still needs to show the trades between two turns; the turn timer waits for it. Missing: none. */
+  holdMs?: number;
   /** Remaining game time in ms; null when there is no limit. */
   gameRemainingMs: number | null;
   lastSeenAt: number;
@@ -188,8 +199,10 @@ export interface GameState {
   auction?: AuctionState | null;
   paused: boolean;
   finalTurn: boolean;
-  /** Open offers, oldest first. One of the two players is always on turn, and each pair has at most one. */
+  /** Open offers, oldest first. Each pair has at most one. */
   offers: TradeOffer[];
+  /** Trades two waiting players agreed on, in that order. They happen when the turn ends. Missing in older saved games. */
+  agreed?: TradeOffer[];
   /** Offers that closed in this turn or the one before. */
   closedOffers: ClosedOffer[];
   nextOfferId: number;
@@ -303,7 +316,7 @@ export type GameEvent =
   | { type: "mortgaged"; player: SeatId; square: number }
   | { type: "unmortgaged"; player: SeatId; square: number }
   | { type: "offerOpened"; from: SeatId; to: SeatId }
-  | { type: "offerClosed"; from: SeatId; to: SeatId; outcome: "declined" | "withdrawn" | "cancelled" | "countered" | "failed" | "closed" }
+  | { type: "offerClosed"; from: SeatId; to: SeatId; outcome: "declined" | "withdrawn" | "cancelled" | "countered" | "failed" | "closed" | "agreed" }
   | { type: "traded"; a: SeatId; b: SeatId; aGave: { properties: number[]; releaseCards: number; cash: boolean }; bGave: { properties: number[]; releaseCards: number; cash: boolean } }
   | { type: "autoPlayed"; player: SeatId; by: "timer" | "host" }
   | { type: "waiting"; player: SeatId }
@@ -356,6 +369,7 @@ export type Reason =
   | "offer_invalid"
   | "offer_open"
   | "no_offer"
+  | "promised"
   | "not_party"
   | "player_connected"
   | "player_offline"

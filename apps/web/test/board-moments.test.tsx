@@ -358,6 +358,46 @@ describe("trade animation (4.4)", () => {
     await play(stageFor(root, pub, false), tradeStep(false), () => (notes = root.querySelectorAll(".trade-note").length));
     expect(notes).toBe(0);
   });
+
+  it("a place never shows two owner initials: the small badge hides while the big one turns, and comes back before the scene ends", async () => {
+    stubAnimate();
+    const pub = started(3).pub();
+    const root = page(pub);
+    const square = root.querySelector(`[data-square="${place("Pasay")}"]`)!;
+    const seen: string[] = [];
+    vi.useFakeTimers();
+    const one = { ...tradeStep(false), bGave: { properties: [], releaseCards: 0, cash: true } };
+    const done = stageFor(root, pub, false).play(one, 1);
+    for (let t = 0; t < DUR.trade - 100; t += 50) {
+      await vi.advanceTimersByTimeAsync(50);
+      const small = square.hasAttribute("data-flipping") ? "hidden" : "shown";
+      const big = [...root.querySelectorAll<HTMLElement>(".flip-badge")].some((b) => b.style.opacity !== "0") ? "turning" : "none";
+      if (seen.at(-1) !== `${small} ${big}`) seen.push(`${small} ${big}`);
+    }
+    expect(seen).toContain("hidden turning");
+    expect(seen).not.toContain("shown turning");
+    expect(seen.at(-1)).toBe("shown none");
+    await vi.advanceTimersByTimeAsync(2000);
+    await done;
+    expect(root.querySelectorAll("[data-flipping]")).toHaveLength(0);
+  });
+
+  it("the dark shade is a layer of its own, so it can lie under the vehicles on the board's edge", () => {
+    const pub = started(3).pub();
+    const { container } = render(<MomentLayer shown={{ ...fromPublic(pub), moment: tradeStep(false) }} level="full" />);
+    expect(container.querySelectorAll(".deal-shade")).toHaveLength(1);
+    expect(container.querySelector("[data-moments] .deal-shade")).toBeNull();
+  });
+
+  it("a trade agreed by waiting players says it is between turns, and more than three share a list without amounts", () => {
+    const pub = started(4).pub();
+    const { container, rerender } = render(<MomentLayer shown={{ ...fromPublic(pub), moment: { ...tradeStep(true), between: true } }} level="off" />);
+    expect(container.querySelector(".deal-route")!.textContent).toBe("Between turns");
+    const deal = tradeStep(true);
+    rerender(<MomentLayer shown={{ ...fromPublic(pub), moment: { kind: "tradeList", deals: [deal, { ...deal, a: "s3", b: "s4" }, deal], ms: DUR.trade, between: true } }} level="off" />);
+    expect(container.querySelector(".deal-plate")!.textContent).toBe("Between turns3 more trades");
+    expect([...container.querySelectorAll(".deal-list li")].map((x) => x.textContent)[1]).toBe("Carla gave Pasay + cash · Dodong gave LRT-1 Carriedo");
+  });
 });
 
 describe("payments (4.5)", () => {

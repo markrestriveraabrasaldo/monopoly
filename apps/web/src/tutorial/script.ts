@@ -301,8 +301,8 @@ export const CHAPTERS: Chapter[] = [
       {
         id: "trade-1",
         target: phone("trade", "Send offer"),
-        en: "Let's trade! Even when it's not your turn, you can make an offer to the player whose turn it is. Choose what you give and what you get, and send the offer!",
-        tl: "Trade tayo! Kahit hindi mo turn, puwede kang mag-offer sa player na naka-turn. Piliin ang ibibigay mo at ang gusto mong makuha, tapos i-send ang offer.",
+        en: "Let's trade! While you wait for your turn, you can trade with anyone! Choose what you give and what you get, and send the offer. If you two are both waiting, the trade happens when the turn ends.",
+        tl: "Trade tayo! Habang naghihintay ka, puwede kang makipag-trade kahit kanino. Piliin ang ibibigay mo at ang gusto mong makuha, tapos i-send ang offer. Pag pareho kayong naghihintay, matutuloy ang trade pag natapos ang turn.",
         mood: "happy",
       },
       {

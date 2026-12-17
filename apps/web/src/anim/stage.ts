@@ -1,7 +1,7 @@
 import { tokenSpot, TRACK } from "../board/geometry";
 import { FrameMonitor, SETTLE_MS, type Smoothness } from "./motion";
 import type { PublicView } from "@mte/engine";
-import { bankruptEffect, celebrateEffect, coinsEffect, tradeEffect, type MomentCtx } from "./moments";
+import { bankruptEffect, celebrateEffect, coinsEffect, tradeEffect, tradeListEffect, type MomentCtx } from "./moments";
 import type { Step } from "./plan";
 import type { Reveal, Stage } from "./player";
 
@@ -164,6 +164,8 @@ export class DomStage implements Stage {
         return bankruptEffect(root, step, ms, this.ctx(reveal));
       case "trade":
         return tradeEffect(root, step, ms, this.ctx(reveal));
+      case "tradeList":
+        return tradeListEffect(root, step, ms, this.ctx(reveal));
       case "auction":
         return this.animate(qs(root, "[data-auction]"), KEYFRAMES.signPop, ms);
       case "bid":

@@ -32,15 +32,16 @@ export function nextStep(pub: PublicView, seat: SeatId, releaseCards = 0): strin
   // The auction says itself what can be done in it.
   if (pub.auction) return pub.turn?.player === seat ? "The auction comes first. Your turn goes on after it." : "The auction comes first. The game goes on after it.";
   const name = nameOf(pub);
-  // On their own turn the usual next step stays; the offer notice says the rest.
-  const incoming = pub.turn?.player === seat ? undefined : pub.openOffers.find((o) => o.to === seat);
-  if (incoming) return `${name(incoming.from)} sent you a trade offer. Answer it in Trade.`;
+  // On their own turn the usual next step stays; the number on the Trade tab says the rest.
+  const incoming = pub.turn?.player === seat ? [] : pub.openOffers.filter((o) => o.to === seat);
+  if (incoming.length === 1) return `${name(incoming[0]!.from)} sent you a trade offer. Answer it in Trade.`;
+  if (incoming.length) return `${incoming.length} offers are waiting for your answer in Trade.`;
   const t = pub.turn;
   if (!t) return null;
   if (me.debt && t.player !== seat)
     return `You owe ${money(me.debt.amount)} to ${name(me.debt.creditor)}${me.debt.for === "inheritFee" ? " for the mortgaged properties you received" : ""}. Sell buildings or mortgage in Properties to raise it now; it is paid as soon as you have enough. You can't roll until it is paid.`;
   if (t.player !== seat)
-    return `While you wait, you can look at your properties or offer ${name(t.player)} a trade.`;
+    return "While you wait, you can look at your properties or trade with anyone.";
 
   if (t.debt)
     return `You owe ${money(t.debt.amount)} to ${name(t.debt.creditor)}. Sell buildings, mortgage or trade to raise it, or declare bankruptcy. ${
@@ -77,11 +78,11 @@ export function boardHint(pub: PublicView): string | null {
 }
 
 /**
- * Who needs only one more place for a full colour, at most two of them: first the one whose vehicle has the
- * fewest squares to go to it. Owners are public, and nothing here knows who can pay.
+ * Who needs only one more place for a full colour that nobody owns yet, at most two of them: first the one whose vehicle has the
+ * fewest squares to go to it. A place someone owns is left out, because naming it would hint at a trade.
+ * Owners are public, and nothing here knows who can pay.
  */
 export function oneAway(pub: PublicView): string[] {
-  const name = nameOf(pub);
   const close: { ahead: number; text: string }[] = [];
   for (const p of pub.players) {
     if (!p.inGame) continue;
@@ -91,9 +92,9 @@ export function oneAway(pub: PublicView): string[] {
       const missing = squares.filter((i) => pub.properties[i]?.owner !== p.id);
       if (missing.length !== 1) continue;
       const i = missing[0]!;
+      if (pub.properties[i]?.owner) continue;
       const ahead = (i - p.position + C.squares.length) % C.squares.length || C.squares.length;
-      const owner = pub.properties[i]?.owner;
-      if (!best || ahead < best.ahead) best = { ahead, text: `${p.nickname} needs ${squareName(i)}${owner ? ` from ${name(owner)}` : ""} to complete ${set.name}` };
+      if (!best || ahead < best.ahead) best = { ahead, text: `${p.nickname} needs ${squareName(i)} to complete ${set.name}` };
     }
     if (best) close.push(best);
   }

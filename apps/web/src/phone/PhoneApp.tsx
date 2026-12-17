@@ -128,7 +128,7 @@ export function PhoneApp({ roomId, joinSecret, moveCode }: { roomId: string; joi
   const pub = snap?.public ?? null;
   const priv = snap?.private ?? null;
   const receivedAt = room.snap?.receivedAt ?? Date.now();
-  const turnMs = useCountdown(now?.clocks.turnRemainingMs ?? null, receivedAt, now ? turnTimerRunning(now) : false);
+  const turnMs = useCountdown(now?.clocks.turnRemainingMs ?? null, receivedAt, now ? turnTimerRunning(now) : false, now?.clocks.holdMs);
   const gameMs = useCountdown(now?.clocks.gameRemainingMs ?? null, receivedAt, now ? gameClockRunning(now) : false);
   const auctionMs = useCountdown(now?.auction?.endsInMs ?? null, receivedAt, !!now?.auction && !now.paused);
   const reduce = useReducedMotion();
@@ -155,7 +155,7 @@ export function PhoneApp({ roomId, joinSecret, moveCode }: { roomId: string; joi
   // The first turn starts for its player once the turn order has been shown.
   const myTurn = pub && priv ? pub.phase === "playing" && pub.turn?.player === priv.seat && !inOpening && !showOrder : null;
   const { pulse, sign } = useTurnPulse(myTurn, reduce);
-  const { arrivals, shield } = useOfferArrivals(priv, sign);
+  const { arrivals, shield } = useOfferArrivals(priv, !!myTurn);
   const sounds = usePhoneSounds({ turn: sign, offers: arrivals, snap });
 
   if (!hello) return <Message text="Scan the QR code on the board to join." />;
@@ -263,7 +263,7 @@ export function PhoneApp({ roomId, joinSecret, moveCode }: { roomId: string; joi
         ) : (
           <>
             {pub.auction && <AuctionCard key={`${pub.auction.square}-${pub.auction.number}`} pub={pub} priv={priv} act={act} openCard={setCard} ms={now?.auction?.square === pub.auction.square ? (auctionMs ?? 0) : 0} />}
-            {tab !== "trade" && !sign && <OfferNotice pub={pub} priv={priv} arrivals={arrivals} reduce={reduce} onOpen={() => setTab("trade")} />}
+            {tab !== "trade" && !myTurn && <OfferNotice pub={pub} priv={priv} arrivals={arrivals} reduce={reduce} onOpen={() => setTab("trade")} />}
             <HelpDesk
               at={`${tab}-${pressed}`}
               auctions={pub.settings.auctions}

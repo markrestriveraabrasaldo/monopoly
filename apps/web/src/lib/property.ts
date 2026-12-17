@@ -92,8 +92,9 @@ export function whyNot(action: PropertyAction, i: number, pub: PublicView, priv:
 }
 
 /** Why this player's place can't be in a trade right now, or null when it can. */
-export function whyNoTrade(pub: PublicView, i: number, seat: SeatId): string | null {
+export function whyNoTrade(pub: PublicView, i: number, seat: SeatId, promised: readonly number[] = []): string | null {
   if (pub.properties[i]?.owner !== seat) return `${pub.players.find((p) => p.id === seat)?.nickname ?? "That player"} doesn't own it any more.`;
+  if (promised.includes(i)) return "Promised in an agreed trade.";
   return colourHasHouses(pub, i) ? "Houses in this colour must be sold first." : null;
 }
 
@@ -174,11 +175,25 @@ export function tradeFacts(pub: PublicView, me: SeatId, other: SeatId, give: Bun
   return facts;
 }
 
+/** Everything in this player's agreed trades, on either side: places, release cards, and the cash they give with the bank's fees. */
+export function promisedIn(pub: PublicView, priv: PrivateView): { places: number[]; cards: string[]; cash: number } {
+  const places: number[] = [];
+  const cards: string[] = [];
+  let cash = 0;
+  for (const o of priv.agreed) {
+    const [give, get] = o.from === priv.seat ? [o.give, o.get] : [o.get, o.give];
+    places.push(...give.properties, ...get.properties);
+    cards.push(...give.releaseCards, ...get.releaseCards);
+    cash += give.cash + get.properties.filter((i) => pub.properties[i]?.mortgaged).reduce((t, i) => t + transferFee(i), 0);
+  }
+  return { places, cards, cash };
+}
+
 /** What a player typed as cash: whole pesos, or why it can't be used. Nothing typed means no cash. */
-export function readCash(typed: string, have: number | null): { cash: number; error: string | null } {
+export function readCash(typed: string, have: number | null, promised = 0): { cash: number; error: string | null } {
   const t = typed.replace(/[₱,\s]/g, "");
   if (t === "") return { cash: 0, error: null };
   if (!/^\d{1,9}$/.test(t)) return { cash: 0, error: "Use whole pesos, like 500." };
   const cash = Number(t);
-  return have !== null && cash > have ? { cash, error: `You have ${money(have)}, so you can't give more than that.` } : { cash, error: null };
+  return have !== null && cash > have ? { cash, error: promised ? `${money(promised)} of your cash is promised, so you can give ${money(have)} at most.` : `You have ${money(have)}, so you can't give more than that.` } : { cash, error: null };
 }

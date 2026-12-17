@@ -64,6 +64,7 @@ export function effectFor(step: Step): Effect | null {
     case "bankrupt":
       return "out";
     case "trade":
+    case "tradeList":
       return "stamp";
     case "auction":
       return "auction";

@@ -84,7 +84,7 @@ export function BoardApp({ roomId, boardSecret, joinSecret, origin = location.or
   }, [room.music]);
   useKeepAwake(!!latestPub && !room.fatal, youtube ? (videoPlays ? "playing" : "waiting") : "none", room.snap?.events.length ? room.snap : room.tutorial);
   const receivedAt = room.snap?.receivedAt ?? Date.now();
-  const turnMs = useCountdown(latestPub?.clocks.turnRemainingMs ?? null, receivedAt, latestPub ? turnTimerRunning(latestPub) : false);
+  const turnMs = useCountdown(latestPub?.clocks.turnRemainingMs ?? null, receivedAt, latestPub ? turnTimerRunning(latestPub) : false, latestPub?.clocks.holdMs);
   const gameMs = useCountdown(latestPub?.clocks.gameRemainingMs ?? null, receivedAt, latestPub ? gameClockRunning(latestPub) : false);
   const auctionMs = useCountdown(latestPub?.auction?.endsInMs ?? null, receivedAt, !!latestPub?.auction && !latestPub.paused);
   const soon = !!latestPub && turnTimerRunning(latestPub) && turnMs !== null && turnMs > 0 && turnMs <= SOON_MS;

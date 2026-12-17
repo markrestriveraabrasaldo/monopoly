@@ -7,7 +7,8 @@ import { ConfirmProvider } from "../src/components/ConfirmDialog";
 import { holdMs, MAX_HOLD_MS, useInStep, useTold } from "../src/lib/inStep";
 import type { RoomSnapshot } from "../src/lib/net";
 import { Hand } from "../src/phone/Hand";
-import { fakeAct, started, type Fixture } from "./fixtures";
+import { useCountdown } from "../src/components/Countdown";
+import { fakeAct, place, started, type Fixture } from "./fixtures";
 
 const snap = (f: Fixture, seat = "s1", fresh = false): RoomSnapshot => ({ public: f.pub(), private: f.priv(seat), events: fresh ? [] : f.events, receivedAt: Date.now(), fresh });
 
@@ -102,6 +103,73 @@ describe("a phone in step with the board", () => {
     expect(screen.getByLabelText("Last roll").textContent).toBe("3 + 4 = 7");
     rerender(hand("s2", [3, 4]));
     expect(line()).toBe("Ana rolled 7. Watch the board!");
+  });
+
+  /** Ben and Carla agreed on a trade during Ana's turn, which is ready to end. */
+  const agreed = () => {
+    const f = started(4);
+    f.state.properties[place("Tondo")] = { owner: "s3", level: 0, mortgaged: false };
+    f.do("s2", { type: "offer", to: "s3", give: { properties: [], cash: 500, releaseCards: [] }, get: { properties: [place("Tondo")], cash: 0, releaseCards: [] } });
+    f.do("s3", { type: "acceptOffer", offer: 1, confirmed: true });
+    Object.assign(f.state.turn!, { rolled: true, rollOwed: false });
+    return f;
+  };
+
+  it("the next player gets their buttons once the trades between turns are over, also with motion off", () => {
+    for (const level of ["full", "simple", "off"] as const) {
+      const f = agreed();
+      const { result, rerender, unmount } = renderHook(({ s }) => useInStep(s, level), { initialProps: { s: snap(f, "s2", true) } });
+      f.do("s1", { type: "endTurn" });
+      rerender({ s: snap(f, "s2") });
+      act(() => void vi.advanceTimersByTime(300));
+      expect(result.current.moving).toEqual({ player: "s2", dice: null, trades: true });
+      expect(result.current.snap!.public.turn!.player).toBe("s1");
+      act(() => void vi.advanceTimersByTime(4600));
+      expect(result.current.moving?.trades).toBe(true);
+      act(() => void vi.advanceTimersByTime(400));
+      expect(result.current.moving).toBeNull();
+      expect(result.current.snap!.public.turn!.player).toBe("s2");
+      unmount();
+    }
+  });
+
+  it("a state that comes during the trades waits for them, and nothing is lost", () => {
+    const f = agreed();
+    const { result, rerender } = renderHook(({ s }) => useInStep(s, "full"), { initialProps: { s: snap(f, "s2", true) } });
+    f.do("s1", { type: "endTurn" });
+    rerender({ s: snap(f, "s2") });
+    f.do("s3", { type: "offer", to: "s4", give: { properties: [], cash: 5, releaseCards: [] }, get: { properties: [], cash: 0, releaseCards: [] } });
+    rerender({ s: snap(f, "s2") });
+    act(() => void vi.advanceTimersByTime(4500));
+    expect(result.current.snap!.public.turn!.player).toBe("s1");
+    act(() => void vi.advanceTimersByTime(1000));
+    expect(result.current.snap!.public.openOffers).toHaveLength(1);
+    expect(result.current.snap!.events.map((e) => e.type)).toEqual(expect.arrayContaining(["traded", "turnStarted", "offerOpened"]));
+  });
+
+  it("during the trades the phone says to watch the board, and offers no buttons", () => {
+    const f = agreed();
+    const hand = (seat: string) => (
+      <ConfirmProvider>
+        <Hand pub={f.pub()} priv={f.priv(seat)} act={fakeAct()} goTo={() => {}} moving={{ player: "s2", dice: null, trades: true }} />
+      </ConfirmProvider>
+    );
+    const line = () => screen.getByRole("status", { name: "What you can do now" }).textContent;
+    const { rerender } = render(hand("s1"));
+    expect(line()).toBe("Watch the board! Then it's Ben's turn.");
+    expect(screen.getByText("KASUNDUAN!")).toBeTruthy();
+    for (const b of ["Roll dice", "End turn", "Trade with a player"]) expect(screen.queryByRole("button", { name: b })).toBeNull();
+    rerender(hand("s2"));
+    expect(line()).toBe("Watch the board! Then it's your turn.");
+  });
+
+  it("the turn clock stands still until the trades are over", () => {
+    const at = Date.now();
+    const { result } = renderHook(() => useCountdown(90_000, at, true, 5000));
+    act(() => void vi.advanceTimersByTime(4500));
+    expect(result.current).toBe(90_000);
+    act(() => void vi.advanceTimersByTime(2500));
+    expect(result.current).toBe(88_000);
   });
 });
 

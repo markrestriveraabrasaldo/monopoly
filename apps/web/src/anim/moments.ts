@@ -111,30 +111,69 @@ function glowSquare(square: HTMLElement | null, shadow: string, fade: Keyframe[]
   return play(el, fade, o).done.then(() => el.remove());
 }
 
-/** The big owner badge on a square's corner turns from one player to the other, and the square glows. */
-function flipBadge(s: Space, fx: HTMLElement, sq: number, from: string, to: string, ctx: MomentCtx, at: number): Promise<void> {
+/** How long one badge takes to grow, turn over and shrink back. */
+const FLIP_MS = 800;
+
+/** Where the owner's badge is on a square, and how big it is next to the big one that turns. */
+function badgeSpot(s: Space, sq: number): { x: number; y: number; scale: number } | null {
   const r = s.box(s.square(sq));
-  if (!r) return wait(at).then(() => ctx.reveal({ squares: [sq] }));
+  if (!r) return null;
+  const b = s.box(qs(s.square(sq)!, ".owner"));
+  if (!b?.width) return { x: r.left + r.width / 2, y: r.top + r.height / 2, scale: 0.5 };
+  return { x: b.left + b.width / 2, y: b.top + b.height / 2, scale: b.width / (44 * s.u) };
+}
+
+/**
+ * The owner's badge on a square grows, turns from one player to the other, and shrinks back into its place, while
+ * the square glows. The small badge is hidden meanwhile, so there is only ever one initial on the square.
+ */
+function flipBadge(s: Space, fx: HTMLElement, sq: number, from: string, to: string, ctx: MomentCtx, at: number): Promise<void> {
+  if (!s.square(sq)) return wait(at).then(() => ctx.reveal({ squares: [sq] }));
   const { u } = s;
-  const x = r.left + r.width - 22 * u;
-  const y = r.top + 22 * u;
+  const square = s.square(sq)!;
+  const spot = badgeSpot(s, sq)!;
+  const small = `scale(${spot.scale})`;
   const name = ctx.view ? nameOf(ctx.view) : () => "";
+  const made: HTMLElement[] = [];
   const badge = (id: string) => {
     const c = colorOf(ctx.view, id);
     const b = makeText(fx, "flip-badge", name(id).slice(0, 1).toUpperCase());
     b.style.background = c;
     b.style.color = textOn(c);
-    place(b, x, y);
+    b.style.opacity = "0";
+    made.push(b);
+    place(b, spot.x, spot.y);
     return b;
   };
   const parts: Promise<void>[] = [];
-  parts.push(play(badge(from), [{ transform: "rotateY(0)" }, { transform: "rotateY(90deg)" }], { duration: 200, delay: at, easing: "ease-in" }).done);
+  const old = badge(from);
+  parts.push(
+    wait(at).then(() => {
+      square.setAttribute("data-flipping", "");
+      for (const b of made) b.style.opacity = "";
+    }),
+  );
+  parts.push(play(old, [{ transform: `${small} rotateY(0)` }, { transform: "scale(1) rotateY(90deg)" }], { duration: 200, delay: at, easing: "ease-in" }).done);
   if (to !== "bank") {
-    parts.push(play(badge(to), [{ transform: "rotateY(-90deg)" }, { transform: "rotateY(-90deg)", offset: 0.5 }, { transform: "rotateY(0)" }], { duration: 400, delay: at, easing: "ease-out" }).done);
+    const next = badge(to);
+    const turn = [
+      { transform: "scale(1) rotateY(-90deg)" },
+      { transform: "scale(1) rotateY(0)", offset: 0.3 },
+      { transform: "scale(1) rotateY(0)", offset: 0.65 },
+      { transform: `${small} rotateY(0)` },
+    ];
+    parts.push(play(next, turn, { duration: FLIP_MS - 200, delay: at + 200, easing: "ease-out" }).done);
     const c = colorOf(ctx.view, to);
     void glowSquare(s.square(sq), glow(c, u), [{ opacity: 0 }, { opacity: 1, offset: 0.3 }, { opacity: 0 }], { duration: 900, delay: at });
   }
   parts.push(wait(at + 200).then(() => ctx.reveal({ squares: [sq] })));
+  // Its place is the small badge's again: the big one goes at once, not at the end of the whole scene.
+  parts.push(
+    wait(at + FLIP_MS).then(() => {
+      square.removeAttribute("data-flipping");
+      for (const b of made) b.remove();
+    }),
+  );
   return Promise.all(parts).then(() => undefined);
 }
 
@@ -249,6 +288,12 @@ export async function bankruptEffect(root: HTMLElement, step: Extract<Step, { ki
   }
 }
 
+/** The list of trades has no flights: the badges of its places flip one by one. */
+export async function tradeListEffect(root: HTMLElement, step: Extract<Step, { kind: "tradeList" }>, ms: number, ctx: MomentCtx): Promise<void> {
+  const moved = step.deals.flatMap((d) => [...d.aGave.properties, ...d.bGave.properties]);
+  await Promise.all([wait(300).then(() => simpleFlips(root, moved, ctx)), wait(ms)]);
+}
+
 export async function tradeEffect(root: HTMLElement, step: Extract<Step, { kind: "trade" }>, ms: number, ctx: MomentCtx): Promise<void> {
   const moved = [...step.aGave.properties, ...step.bGave.properties];
   const s = space(root);
@@ -299,8 +344,8 @@ export async function tradeEffect(root: HTMLElement, step: Extract<Step, { kind:
         fly(card, side.x0 + dx, side.x1 + dx, side.y, side.start + i * Math.min(100, 200 / n), side.arc);
         // Then each card flies to its square, and the owner badge there flips to the new owner.
         const delay = 2600 + k++ * each;
-        const r = s.box(s.square(sq));
-        if (r) leave(card, side.x1 + dx, side.y, r.left + r.width - 22 * u, r.top + 22 * u, 0.15, { duration: 600, delay, easing: "ease-in" });
+        const spot = badgeSpot(s, sq);
+        if (spot) leave(card, side.x1 + dx, side.y, spot.x, spot.y, 0.15, { duration: 600, delay, easing: "ease-in" });
         parts.push(flipBadge(s, fx, sq, side.from, side.to, ctx, delay + 550));
       });
       const extras: HTMLElement[] = [];

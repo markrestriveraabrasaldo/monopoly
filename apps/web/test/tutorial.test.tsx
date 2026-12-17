@@ -529,7 +529,7 @@ describe("first-time tips (3.4)", () => {
       { type: "rolled", player: "s1", dice: [2, 2] },
       { type: "offerOpened", from: "s2", to: "s1" },
     ];
-    f.state.offers = [{ id: 1, from: "s2", to: "s1", give: { properties: [], cash: 100, releaseCards: [] }, get: { properties: [], cash: 0, releaseCards: [] }, mortgaged: [] }];
+    f.state.offers = [{ id: 1, from: "s2", to: "s1", give: { properties: [], cash: 100, releaseCards: [] }, get: { properties: [], cash: 0, releaseCards: [] }, turnsLeft: 2, mortgaged: [] }];
     rerender({ s: snap(f) });
     expect(result.current?.id).toBe("doubles");
     clock = 3000;

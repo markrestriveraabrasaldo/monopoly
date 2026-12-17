@@ -9,7 +9,7 @@ export const NUDGE_AFTER_MS = 20_000;
 function actionKey(pub: PublicView | null): string {
   if (!pub || pub.phase !== "playing" || !pub.turn) return "";
   const me = pub.players.find((p) => p.id === pub.turn!.player);
-  return JSON.stringify([pub.turn, pub.properties, pub.paused, me?.connected, me?.debt, pub.openOffers]);
+  return JSON.stringify([pub.turn, pub.properties, pub.paused, me?.connected, me?.debt, pub.openOffers.filter((o) => o.from === pub.turn!.player || o.to === pub.turn!.player)]);
 }
 
 /**

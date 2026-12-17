@@ -56,6 +56,20 @@ describe("the phone in an auction", () => {
     expect(screen.getByText("You didn't buy it, so anyone can bid. You too!")).toBeTruthy();
   });
 
+  it("cash promised in an agreed trade can't be bid, and only this phone says how much", () => {
+    const f = started(4, true);
+    f.player("s2").cash = 900;
+    f.do("s2", { type: "offer", to: "s3", give: { properties: [], cash: 500, releaseCards: [] }, get: { properties: [], cash: 0, releaseCards: [] } }).do("s3", { type: "acceptOffer", offer: 1, confirmed: true });
+    f.rollTo("s1", "Pasay").do("s1", { type: "decline" });
+    card(f, "s2");
+    expect(off(btn(/Bid ₱100/))).toBe(false);
+    expect(off(btn(/Bid ₱500/))).toBe(true);
+    expect(document.querySelector(".auction-foot")!.textContent).toContain("You have ₱900, and ₱500 is promised in a trade");
+    cleanup();
+    card(f, "s3");
+    expect(document.body.textContent).not.toContain("promised");
+  });
+
   it("outbid: says who leads and offers more", () => {
     card(bid(running(), "s3", 500), "s2");
     expect(says()).toBe("Carla has the highest bid. Bid more to win it!");
