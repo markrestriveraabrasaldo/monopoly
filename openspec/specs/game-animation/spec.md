@@ -90,29 +90,45 @@ The animation for one ordinary turn (roll, move, land, and one payment or purcha
 - **THEN** the history does not yet say where it lands or what happens there
 
 ### Requirement: Catching up
-When events arrive faster than they can be shown, the board SHALL queue them in order, then shorten them, then skip them, so that it is never more than 6 seconds behind the game. After any queue is finished or skipped, the board SHALL show exactly the current public state.
+When events arrive faster than they can be shown, the board SHALL queue them in order and play them faster, and SHALL NOT skip a move because the screen is slow. When it is far behind, a walk MAY become one move from its start to its end. After any queue is finished, the board SHALL show exactly the current public state.
+
+#### Scenario: Slow TV
+- **WHEN** a TV is still playing one roll when the next roll and its card arrive
+- **THEN** it plays the dice, the walk, the card and where the card leads, faster than usual, and skips none of them
 
 #### Scenario: Burst of events
 - **WHEN** 30 events arrive within 1 second
-- **THEN** within 6 seconds the board shows the same positions, owners and buildings as the current public state
+- **THEN** the board plays them in order at a higher speed and ends on the same positions, owners and buildings as the current public state
 
 #### Scenario: Events out of step with the board
 - **WHEN** an event refers to a square, player or position that does not match what the board is showing
 - **THEN** the board drops its queue, shows the current public state and continues from there
 
 ### Requirement: Recovery after refresh
-A board that is opened, refreshed or reconnected SHALL show the current public state immediately and SHALL NOT replay events from before it connected.
+A board that is opened or refreshed SHALL show the current public state immediately and SHALL NOT replay events from before. A board that loses its connection, or whose page is hidden, for up to 90 seconds SHALL play what it missed, and its history SHALL list it. After a longer gap it SHALL show the current public state at once.
 
 #### Scenario: Refresh mid-animation
 - **WHEN** the board is refreshed while a token is moving
 - **THEN** the reloaded board shows the token on its final square with no replay
 
+#### Scenario: Short connection drop
+- **WHEN** the board's connection drops just before a roll and is back a few seconds later
+- **THEN** the board plays the dice, the walk and what happened there, and the history lists them
+
+#### Scenario: Hidden page
+- **WHEN** the board's page is hidden during a roll and shown again within 90 seconds
+- **THEN** the board goes on from where it was and plays the roll
+
 #### Scenario: Reconnect after a long gap
-- **WHEN** the board reconnects after missing several turns
+- **WHEN** the board reconnects after more than 90 seconds
 - **THEN** it shows the current state at once and animates only events that arrive afterwards
 
+#### Scenario: Nothing private in a replay
+- **WHEN** a board or phone gets the events it missed
+- **THEN** they are the same public events every screen got, with no other player's cash or offers
+
 ### Requirement: Simple and off modes
-The board SHALL offer three motion levels. Full SHALL play every effect. Simple SHALL keep signs, strips, plates, badge flips, placard changes, the turn ring and the nudge, without travel, parades, smoke, confetti or fireworks. Off, or a reduce-motion device, SHALL show changes at once or with a plain fade, always stating results in words. A board that stays slow even with its extras trimmed SHALL switch to Simple and say so. Nothing SHALL flash over 3 times a second.
+The board SHALL offer three motion levels, and the settings SHALL say what each does. Full SHALL play every effect. Off SHALL show changes at once or with a plain fade. A device set to reduce motion SHALL show Simple with plain fades only. Results SHALL always be stated in words. A board that stays slow even with its extras trimmed SHALL switch to Simple and say so. Nothing SHALL flash over 3 times a second.
 
 #### Scenario: Animations off
 - **WHEN** motion is Off and a player rolls
@@ -128,7 +144,7 @@ The board SHALL offer three motion levels. Full SHALL play every effect. Simple 
 
 #### Scenario: Reduce-motion device
 - **WHEN** the board runs on a device set to reduce motion
-- **THEN** tokens do not travel square by square and nothing shakes, bounces or idles
+- **THEN** tokens do not travel, no coins or confetti move, and nothing shakes, bounces or idles, also after someone picks Simple
 
 #### Scenario: Slow screen
 - **WHEN** the board is still slow for three checks in a row after its extras were trimmed
@@ -169,8 +185,12 @@ When the game ends, the board SHALL celebrate the winner: bunting, fireworks and
 - **THEN** the plate says "It's a tie!", names both, and both vehicles wear crowns
 
 #### Scenario: Board opened after the game ended
-- **WHEN** the board is refreshed or reconnects after the game has ended
+- **WHEN** the board is refreshed, or reconnects more than 90 seconds after the end
 - **THEN** it shows the plate and the results at once with no parade and no confetti
+
+#### Scenario: Connection lost at the end
+- **WHEN** the board's connection is gone for a few seconds when the game ends
+- **THEN** the celebration plays once it is back
 
 #### Scenario: Two players
 - **WHEN** a two-player game ends
@@ -353,3 +373,45 @@ While a trade shows, the vehicles on the board SHALL stay fully visible in front
 #### Scenario: Bankruptcy
 - **WHEN** a bankrupt player's places go to another player
 - **THEN** each badge turns in its own spot in the same way
+
+### Requirement: Simple motion
+Simple SHALL play short motion that ends by itself: dice roll, the vehicle drives along the squares in one go within 1.2 seconds, signs, cards and badges pop up, five coins fly for a public payment, and the winner's sign and final places move in with one fall of confetti. It SHALL keep strips, plates, badge flips, placard changes and the nudge. It SHALL NOT play the parade, fireworks, tow truck, smoke, flying trade cards or flags.
+
+#### Scenario: A turn at Simple
+- **WHEN** motion is Simple and a player rolls 7 and lands on another player's place
+- **THEN** the dice roll, the vehicle drives past each of the squares in between and round the corner in one go, five coins fly from the payer to the owner, and the whole turn has finished within 4 seconds
+
+#### Scenario: Sent to Presinto at Simple
+- **WHEN** motion is Simple and a player is sent to Presinto
+- **THEN** the vehicle goes straight there and passes no squares
+
+#### Scenario: Phone at Simple
+- **WHEN** motion is Simple and a vehicle is still driving
+- **THEN** the player's phone does not yet show where it lands
+
+#### Scenario: Winner at Simple
+- **WHEN** motion is Simple and the game ends
+- **THEN** the plate, reason and results move in and confetti falls, with no parade and no fireworks, and it is over within 7 seconds
+
+### Requirement: Plans between turns
+When plans happen as a turn ends, the board SHALL show one sign with the words "Between turns" and "MAY GALAW!" and one line for each player saying what they built, sold, mortgaged or lifted, after any trades between turns and before the next turn's sign. The sign SHALL NOT show cash. The next player SHALL NOT be able to roll before it is over, and their turn clock SHALL start after it. Phones SHALL say that players built, sold or mortgaged while they waited.
+
+#### Scenario: Two players planned
+- **WHEN** Ben built three houses in Sky and mortgaged LRT-2 Recto, and Carla sold a house
+- **THEN** the sign has one line for Ben with both and one for Carla, and the houses and mortgage appear on the board
+
+#### Scenario: Seven players planned
+- **WHEN** seven players' plans happen at once
+- **THEN** all seven lines fit on the board, also on a 960x540 TV, and the sign stays a little longer
+
+#### Scenario: Trades too
+- **WHEN** agreed trades and plans happen after the same turn
+- **THEN** the trades show first, then the sign
+
+#### Scenario: Nothing happened
+- **WHEN** nobody planned, or every plan was skipped
+- **THEN** no sign shows and the next turn starts at once
+
+#### Scenario: Motion off
+- **WHEN** motion is Off
+- **THEN** the sign shows without movement for the same time

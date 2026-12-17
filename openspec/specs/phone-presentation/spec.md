@@ -330,7 +330,7 @@ After a roll every phone SHALL keep showing the game as it was before the roll u
 
 #### Scenario: Back after being away
 - **WHEN** a phone reconnects or is looked at again while a token is moving
-- **THEN** it shows the current game at once
+- **THEN** it shows the current game at once, without waiting for the token
 
 ### Requirement: What happened, on every phone
 Everything that happens in the game SHALL show on every phone as a small pop-up above the tabs: rent, taxes, cards with their words, passing Kilometer Zero, Presinto, buying, building, mortgaging, debts, players leaving or losing connection, and turns the game finished. It SHALL wait for the token like the rest of the phone, and SHALL show nothing the board's history does not show. What happened to this player SHALL stand out and show the money with a plus or a minus.
@@ -359,8 +359,12 @@ Pop-ups SHALL take no taps, SHALL leave the turn buttons free, and SHALL leave a
 - **THEN** only what happened to them pops up
 
 #### Scenario: Just connected
-- **WHEN** a phone reconnects
+- **WHEN** a phone opens or reloads the game, or was away for more than 90 seconds
 - **THEN** nothing old pops up
+
+#### Scenario: Back after a short drop
+- **WHEN** a phone loses its connection for a few seconds while something happens
+- **THEN** what it missed pops up once and is listed under "What happened"
 
 ### Requirement: Properties grouped by colour
 The Properties page SHALL show the player's own places as drawn cards grouped by colour, stations and utilities, and SHALL say how many places of each colour the player has and how many it takes. It SHALL say houses and tower, never a level.
@@ -390,7 +394,11 @@ On Properties and Trade, an action that can't be used now SHALL be greyed with a
 
 #### Scenario: Not your turn
 - **WHEN** Ben opens a card during Ana's turn
-- **THEN** Build and Mortgage are greyed and say they can be used on Ben's turn
+- **THEN** Build, Sell and Mortgage can be used to plan, and the card says it happens when Ana's turn ends
+
+#### Scenario: Already planned
+- **WHEN** Ben planned to mortgage a place and opens its card
+- **THEN** Mortgage is greyed and says it is already planned
 
 #### Scenario: Raising money outside the turn
 - **WHEN** a player owes the bank a fee during another player's turn
@@ -518,8 +526,12 @@ When a player receives rent, their own phone SHALL say who paid, how much and fo
 - **THEN** no other phone shows this notice
 
 #### Scenario: Reconnecting
-- **WHEN** Ben's phone reconnects after the payment
+- **WHEN** Ben's phone reconnects after it showed the notice, or reloads
 - **THEN** the notice does not show again
+
+#### Scenario: Paid while away
+- **WHEN** Ana pays while Ben's phone has no connection for a few seconds
+- **THEN** the notice shows once when it is back
 
 ### Requirement: The phone stays awake during a game
 Where the browser allows it, a phone SHALL stay awake while a game is running and its page is in view.
@@ -584,3 +596,52 @@ On the player's own turn the phone SHALL show only the number of waiting offers 
 #### Scenario: The player's turn ends with offers waiting
 - **WHEN** Ana's turn ends while two offers wait
 - **THEN** one notice says 2 offers are waiting and who they are from, and the phone vibrates once for both
+
+### Requirement: All words of a drawn card on small phones
+The drawn card on Hand SHALL grow with its words, so that none are cut on a phone as small as 320x568.
+
+#### Scenario: Very small phone
+- **WHEN** a player draws the birthday card on a 320x568 phone
+- **THEN** every word of the card and of what happened shows
+
+#### Scenario: Short card
+- **WHEN** the card has few words
+- **THEN** it keeps the size it had before
+
+### Requirement: Rent after a card is said once on Hand
+When a card led to rent, Hand SHALL say so on the card and SHALL NOT also show the "You paid rent" pop-up there.
+
+#### Scenario: On Hand
+- **WHEN** Ana's card sends her to Ben's station while she looks at Hand
+- **THEN** the card says what she paid, and no rent pop-up covers End turn
+
+#### Scenario: On another tab
+- **WHEN** the same happens while she looks at Properties
+- **THEN** the pop-up shows there
+
+#### Scenario: Rent without a card
+- **WHEN** Ana lands on Ben's place by rolling
+- **THEN** the "You paid rent" pop-up shows on Hand as before
+
+### Requirement: The phone shows the player's plans
+While a player waits, Properties SHALL list their plans with the place, the amount and a button to take each back, and SHALL say when they happen, how much cash the player will have and that only they can see it. Hand SHALL say how many things are planned. Before a house or a mortgage is planned the phone SHALL ask and say that it can be taken back.
+
+#### Scenario: Planning
+- **WHEN** Ben plans a house on Quiapo during Ana's turn
+- **THEN** Ben's phone asks "Plan a house on Quiapo for ₱750?", then lists it under "When Ana's turn ends" with ₱750 less cash
+
+#### Scenario: A plan that can't happen any more
+- **WHEN** Ben's cash drops below what the plans need while Ana plays
+- **THEN** the list says which plan can't happen now and why
+
+#### Scenario: It happened
+- **WHEN** the turn ends and the plans happened
+- **THEN** Ben's phone says what was done and how much cash it cost or brought
+
+#### Scenario: It was skipped
+- **WHEN** a plan was skipped
+- **THEN** Ben's phone says what was not done, why, and that nothing was paid, and Properties keeps saying it until the next turn ends
+
+#### Scenario: Small phone
+- **WHEN** the list is shown on a screen 320 pixels wide
+- **THEN** no text is cut off and every button is at least 44 pixels high
