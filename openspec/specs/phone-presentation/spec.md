@@ -29,19 +29,19 @@ Every button SHALL respond visibly within 100 milliseconds of a press. A press o
 - **THEN** the button visibly presses in at once and the action is sent once
 
 #### Scenario: Pressing a disabled button
-- **WHEN** a player presses Roll when it is not their turn
-- **THEN** the button wiggles and no roll is sent
+- **WHEN** a player presses Build while the colour has uneven houses
+- **THEN** the button wiggles and no build is sent
 
 #### Scenario: Rapid repeated taps
 - **WHEN** a player taps Buy 5 times quickly
 - **THEN** one purchase is made
 
 ### Requirement: Dice reveal
-When a player rolls, their phone SHALL show the Roll control shaking for about 1.2 seconds before showing the dice values. The phone's dice SHALL land with the board's. The phone SHALL NOT need anything from the board screen for this.
+When a player rolls, their phone SHALL show the Roll control shaking for about 1.2 seconds before two large drawn dice land on the rolled values, with their total. The phone's dice SHALL land with the board's. The phone SHALL NOT need anything from the board screen for this.
 
 #### Scenario: Roll reveal
 - **WHEN** a player presses Roll and the server accepts it
-- **THEN** the phone shakes the control and then shows the two dice values
+- **THEN** the phone shakes the control and then shows the two dice landing on the rolled values
 
 #### Scenario: No board connected
 - **WHEN** a player rolls while no board screen is open
@@ -63,7 +63,7 @@ When the player's own cash changes, their phone SHALL count the balance up or do
 - **THEN** this phone shows no balance and no count for that player
 
 ### Requirement: Turn signal
-When a player's turn starts, their phone SHALL show a large "It's your turn!" sign with their vehicle for about 2.5 seconds on any tab, SHALL light the screen edge, and SHALL vibrate briefly where the device allows it. The sign SHALL NOT block taps, and on a tablet it SHALL be below the turn buttons, where the screen is free. Phones SHALL be silent.
+When a player's turn starts, their phone SHALL show a large "It's your turn!" sign with their vehicle for about 2.5 seconds on any tab, SHALL light the screen edge, and SHALL vibrate briefly where the device allows it. The sign SHALL NOT block taps, and on a tablet it SHALL be below the turn buttons, where the screen is free. The phone SHALL play the turn sound unless sounds are off on that phone.
 
 #### Scenario: Turn starts
 - **WHEN** it becomes a player's turn
@@ -192,19 +192,19 @@ Every player's phone SHALL let them open a full card for each property they own,
 - **THEN** every line can be read by scrolling and the close button stays reachable
 
 ### Requirement: Offer notice
-While a player has trade offers to answer, their phone SHALL show a notice at the top of every tab except Trade, with the number of offers, who they are from, and a button that opens Trade. A new offer or counter-offer SHALL make the notice drop in and shake once, and SHALL vibrate the phone three short times where the device allows it. The notice SHALL NOT show what is in an offer.
+While a player who is not on turn has trade offers to answer, their phone SHALL show a notice at the top of every tab except Trade, with the number of offers, who they are from, and a button that opens Trade. A new offer or counter-offer SHALL make the notice drop in and shake once, and SHALL vibrate the phone three short times where the device allows it. The notice SHALL NOT show what is in an offer.
 
 #### Scenario: Offer arrives
-- **WHEN** Bob sends Ana an offer while Ana is on Properties
-- **THEN** the notice drops in saying Bob wants to trade with Ana, and Ana's phone vibrates
+- **WHEN** Ben sends Ana an offer while Ana is waiting and on Properties
+- **THEN** the notice drops in saying Ben wants to trade with Ana, and Ana's phone vibrates
 
 #### Scenario: Second offer arrives
-- **WHEN** Carla sends another while Bob's is open
+- **WHEN** Carla sends another while Ben's is open
 - **THEN** the number becomes 2, both are named, and the notice shakes and the phone vibrates again
 
 #### Scenario: All answered or closed
 - **WHEN** the last offer to Ana is answered, withdrawn or closed
-- **THEN** the notice goes away
+- **THEN** the notice and the number go away
 
 #### Scenario: Reconnecting with an old offer
 - **WHEN** Ana's phone reloads while an offer is waiting
@@ -361,3 +361,226 @@ Pop-ups SHALL take no taps, SHALL leave the turn buttons free, and SHALL leave a
 #### Scenario: Just connected
 - **WHEN** a phone reconnects
 - **THEN** nothing old pops up
+
+### Requirement: Properties grouped by colour
+The Properties page SHALL show the player's own places as drawn cards grouped by colour, stations and utilities, and SHALL say how many places of each colour the player has and how many it takes. It SHALL say houses and tower, never a level.
+
+#### Scenario: Part of a colour
+- **WHEN** Ana owns Malate and Cubao
+- **THEN** the Mango group shows both cards and says Ana has 2 of 3 and needs Pasay for double rent and houses
+
+#### Scenario: Whole colour
+- **WHEN** Ben owns all of Sky
+- **THEN** the group says the colour is complete, rent is doubled on places without houses, and Ben can build
+
+#### Scenario: Nothing owned
+- **WHEN** a player owns nothing
+- **THEN** one line says places they buy will show here, with no empty groups
+
+#### Scenario: Small phone
+- **WHEN** the page is opened on a screen 320 pixels wide
+- **THEN** no text is cut off and every button is at least 44 pixels high
+
+### Requirement: Buttons say why they can't be used
+On Properties and Trade, an action that can't be used now SHALL be greyed with a short reason beside it. The reason SHALL match what the server would refuse.
+
+#### Scenario: Houses in the colour
+- **WHEN** Ben looks at Quiapo while Sampaloc has a house
+- **THEN** Mortgage is greyed and says to sell the houses in this colour first
+
+#### Scenario: Not your turn
+- **WHEN** Ben opens a card during Ana's turn
+- **THEN** Build and Mortgage are greyed and say they can be used on Ben's turn
+
+#### Scenario: Raising money outside the turn
+- **WHEN** a player owes the bank a fee during another player's turn
+- **THEN** Sell and Mortgage can be used and Build says to pay first
+
+#### Scenario: Tapping it anyway
+- **WHEN** a player taps a greyed button
+- **THEN** it wiggles, or changes colour on reduce motion, and nothing is sent
+
+### Requirement: Small moments for property actions
+The phone SHALL show a short moment of at most one second when the player builds, sells a house, mortgages, lifts a mortgage or sends an offer. It SHALL NOT block taps.
+
+#### Scenario: Building
+- **WHEN** Ben builds on Santa Mesa
+- **THEN** a house drops onto the Santa Mesa card and Ben's cash counts down
+
+#### Scenario: Refused
+- **WHEN** the server refuses the action
+- **THEN** no moment plays and the phone says why
+
+#### Scenario: Reduce motion
+- **WHEN** the phone is set to reduce motion
+- **THEN** the card changes at once without moving
+
+### Requirement: Join page with drawn vehicles
+The join page SHALL show each vehicle's drawing and name, mark the ones already taken, and say in one line what happens after joining.
+
+#### Scenario: Choosing
+- **WHEN** a player opens the join link
+- **THEN** they see eight drawn vehicles and that the host starts the game when everyone is in
+
+#### Scenario: Already taken
+- **WHEN** another player holds the Jeepney
+- **THEN** it is greyed with that player's name and can't be picked
+
+#### Scenario: Taken at the last moment
+- **WHEN** someone else takes the vehicle first
+- **THEN** the phone says so, keeps the name filled in and asks for another vehicle
+
+### Requirement: Lobby shows everyone's vehicle
+The lobby on phones SHALL list every player with their vehicle. The host SHALL see, in this order: players, game settings, the tutorial box, Start game, music and tutorial settings.
+
+#### Scenario: Someone joins
+- **WHEN** Carla joins with the Bangka
+- **THEN** her vehicle drives into the list on every phone in the lobby
+
+#### Scenario: Start game within reach
+- **WHEN** four players are in on a 390 by 844 phone
+- **THEN** Start game comes before music, with the tutorial box right above it
+
+#### Scenario: Guest
+- **WHEN** a player who is not the host opens the lobby
+- **THEN** they see players and settings and no control they can't use
+
+#### Scenario: Reduce motion or reconnecting
+- **WHEN** the phone is set to reduce motion, or reloads
+- **THEN** every vehicle is simply there
+
+### Requirement: Only the actions that matter now
+Hand SHALL show only the actions the player can take at that moment, with the next step as the largest button in the same place. A button that has just changed SHALL ignore taps for half a second.
+
+#### Scenario: Landed on an unowned place
+- **WHEN** Ben lands on Sampaloc
+- **THEN** Hand shows its card and price with Buy and Don't buy, and no Roll dice or End turn
+
+#### Scenario: Waiting
+- **WHEN** it is Ana's turn
+- **THEN** Ben's Hand says it is Ana's turn, what Ana is doing and that Ben can offer Ana a trade, with no Roll dice or End turn
+
+#### Scenario: Tap during a change
+- **WHEN** Ben taps at the moment Roll dice turns into Buy
+- **THEN** nothing is bought
+
+#### Scenario: Paused
+- **WHEN** the host pauses the game
+- **THEN** Hand says the game is paused and shows no turn actions
+
+### Requirement: Drawn card on the phone
+When a player draws a card, their own phone SHALL show it as a drawn card with its deck, its text and what happened because of it, until they close it or the turn ends. Release cards keep their own pop-up.
+
+#### Scenario: Fee card
+- **WHEN** Ana draws a Tsismis card that costs ₱500
+- **THEN** Ana's phone shows the card and that she paid ₱500
+
+#### Scenario: Sent to Presinto
+- **WHEN** the card sends Ana to Presinto
+- **THEN** the card stays readable after the turn passes, until Ana closes it or 10 seconds go by
+
+#### Scenario: Other phones
+- **WHEN** Ana draws a card
+- **THEN** no other phone shows the card, and the board shows it as today
+
+#### Scenario: Reload
+- **WHEN** Ana reloads after drawing
+- **THEN** the card does not come back
+
+### Requirement: Presinto on the phone
+While a player is in Presinto, their Hand SHALL look different from a normal turn and SHALL show the tries used out of three and each way out they can use.
+
+#### Scenario: Second try
+- **WHEN** Ana's turn starts with one try used
+- **THEN** Hand shows Presinto, one of three tries used, Roll for doubles and Pay ₱500
+
+#### Scenario: Not enough cash
+- **WHEN** Ana has less than ₱500
+- **THEN** paying is greyed with the reason, and rolling is offered
+
+#### Scenario: Getting out
+- **WHEN** Ana rolls doubles
+- **THEN** the phone says Ana is out of Presinto and moves by that roll, without another roll
+
+#### Scenario: Waiting in Presinto
+- **WHEN** it is another player's turn
+- **THEN** Ana's phone says she is in Presinto and still collects rent
+
+### Requirement: Money received
+When a player receives rent, their own phone SHALL say who paid, how much and for which place.
+
+#### Scenario: Rent
+- **WHEN** Ana pays Ben ₱350 for Sampaloc
+- **THEN** Ben's phone says Ana paid ₱350 rent for Sampaloc, and it leaves by itself
+
+#### Scenario: Other phones
+- **WHEN** Ana pays Ben rent
+- **THEN** no other phone shows this notice
+
+#### Scenario: Reconnecting
+- **WHEN** Ben's phone reconnects after the payment
+- **THEN** the notice does not show again
+
+### Requirement: The phone stays awake during a game
+Where the browser allows it, a phone SHALL stay awake while a game is running and its page is in view.
+
+#### Scenario: Long wait
+- **WHEN** it is not a player's turn for five minutes on the live game
+- **THEN** their screen does not turn off
+
+#### Scenario: Not possible
+- **WHEN** the browser does not allow it or refuses
+- **THEN** the game works as before and no error shows
+
+#### Scenario: Game over
+- **WHEN** the game ends
+- **THEN** the phone may sleep again
+
+### Requirement: Order of Options
+Options SHALL show, from the top: help, pausing (host), the board's sound, music and motion (host), players (host), and last leaving the game and starting over (host). Starting over SHALL open its two choices only when tapped, and each SHALL ask before ending the game.
+
+#### Scenario: Host
+- **WHEN** the host opens Options
+- **THEN** help and Pause game come first, and Start over is a single row at the bottom
+
+#### Scenario: Guest
+- **WHEN** a player who is not the host opens Options
+- **THEN** they see help, who can change the board, their own settings and Leave game
+
+#### Scenario: Pressed by mistake
+- **WHEN** the host opens Start over and taps a choice
+- **THEN** the phone asks first, and Keep playing changes nothing
+
+#### Scenario: Not the host any more
+- **WHEN** the host role passes to someone else while Options is open
+- **THEN** the host controls disappear and a late tap is refused
+
+### Requirement: Bankruptcy from Rent to pay
+When a player owes rent and has nothing left to sell or mortgage, Rent to pay SHALL offer Declare bankruptcy, with the same question as in Options.
+
+#### Scenario: Nothing left
+- **WHEN** Carla owes ₱350, has ₱100 and nothing to sell or mortgage
+- **THEN** the panel says so and offers a trade or Declare bankruptcy
+
+#### Scenario: Something left
+- **WHEN** Carla can still mortgage a place
+- **THEN** the panel offers to sell or mortgage, and not bankruptcy
+
+#### Scenario: Changing their mind
+- **WHEN** Carla taps it and then Cancel
+- **THEN** nothing changes
+
+### Requirement: Quiet on the player's own turn
+On the player's own turn the phone SHALL show only the number of waiting offers on the Trade tab, without a notice, sound, vibration or movement. When that turn ends, offers still waiting SHALL show as one notice.
+
+#### Scenario: Offer arrives on the player's own turn
+- **WHEN** Ben sends Ana an offer during Ana's turn
+- **THEN** only the number on Ana's Trade tab changes, and nothing covers or moves the buttons Ana is using
+
+#### Scenario: The player's turn starts with offers waiting
+- **WHEN** Ana's turn starts while two offers wait
+- **THEN** the notice goes away and the Trade tab shows 2
+
+#### Scenario: The player's turn ends with offers waiting
+- **WHEN** Ana's turn ends while two offers wait
+- **THEN** one notice says 2 offers are waiting and who they are from, and the phone vibrates once for both

@@ -95,14 +95,14 @@ The system SHALL pay the current player the start-square amount each time their 
 - **THEN** their cash is unchanged
 
 ### Requirement: Buying unowned property
-The system SHALL offer the current player the choice to buy an unowned property they land on at its listed price, after a confirmation step. If they decline, the property SHALL stay unowned.
+The system SHALL offer the current player the choice to buy an unowned property they land on at its listed price, after a confirmation step. If they decline, the property SHALL be auctioned when auctions are on, and SHALL stay unowned when they are off. The phone SHALL say which of the two happens before they choose.
 
 #### Scenario: Player buys
 - **WHEN** the current player lands on an unowned property, chooses "Buy" and confirms, and has enough cash
 - **THEN** the price is deducted from their cash, the property becomes theirs, and the board shows the new owner
 
 #### Scenario: Player declines
-- **WHEN** the current player declines to buy
+- **WHEN** the current player declines to buy while auctions are off
 - **THEN** the property stays unowned and no cash changes hands
 
 #### Scenario: Not enough cash
@@ -187,7 +187,7 @@ The system SHALL send a player to the detention square when they land on the sen
 - **THEN** the action is refused
 
 ### Requirement: Turn timer
-The system SHALL run a visible countdown for the current player's turn when the turn timer is on, restarting it each time the player earns another roll. When it reaches zero the system SHALL finish the turn automatically and safely: roll if a roll is owed, decline any purchase, pay what is owed, cancel that player's open trade offer, and end the turn. The timer SHALL NOT run while the game is paused or the current player is disconnected.
+The system SHALL run a visible countdown for the current player's turn when the turn timer is on, restarting it each time the player earns another roll. When it reaches zero the system SHALL finish the turn automatically and safely: roll if a roll is owed, decline any purchase, pay what is owed, and end the turn. The timer SHALL NOT run in a pause, an auction, or while the current player is disconnected.
 
 #### Scenario: Timer expires before rolling
 - **WHEN** the turn timer reaches zero and the current player has not rolled
@@ -195,7 +195,7 @@ The system SHALL run a visible countdown for the current player's turn when the 
 
 #### Scenario: Timer expires on a purchase decision
 - **WHEN** the turn timer reaches zero while the current player is deciding whether to buy
-- **THEN** the purchase is declined and the turn ends
+- **THEN** the purchase is declined, the place is auctioned if auctions are on, and then the turn ends
 
 #### Scenario: Timer switched off
 - **WHEN** the host set the turn timer to off in the lobby
@@ -233,7 +233,7 @@ The system SHALL show, on the current player's phone, one plain line saying what
 
 #### Scenario: Waiting player told what they may do
 - **WHEN** it is another player's turn
-- **THEN** the phone says whose turn it is and that the player may manage properties or offer the current player a trade
+- **THEN** the phone says whose turn it is and that the player may look at their properties or trade with anyone, and does not say they can build or mortgage now
 
 #### Scenario: Why history lines
 - **WHEN** a player rolls doubles three times, misses a try in detention, or gets out of detention
@@ -245,7 +245,7 @@ The system SHALL show, on the current player's phone, one plain line saying what
 
 #### Scenario: Offers waiting on the player's turn
 - **WHEN** it is Ana's turn, Ana still has to roll, and two trade offers are waiting
-- **THEN** Ana's phone still says to roll the dice, and the offer notice says 2 offers are waiting and close when the turn ends
+- **THEN** Ana's phone still says to roll the dice, and the Trade tab shows 2, with no notice
 
 #### Scenario: Offer waiting for a player who is not on turn
 - **WHEN** Ana, on turn, sends Bob an offer
@@ -355,3 +355,18 @@ The host, and only the host, SHALL be able to start a rematch from their phone, 
 #### Scenario: The host's phone is gone after the game
 - **WHEN** the game has ended and the host has been disconnected for 2 minutes
 - **THEN** the next connected player becomes host and their phone offers "Play again with everyone"
+
+### Requirement: Waiting players are told they can trade
+While it is another player's turn, the phone SHALL say whose turn it is and that the player can trade with anyone, and SHALL offer a button to do so. If offers wait for an answer, it SHALL say that instead. No message SHALL suggest which trade to make.
+
+#### Scenario: Nothing pending
+- **WHEN** it is Ana's turn and Ben has no offers
+- **THEN** Ben's phone says he can look at his properties or trade with anyone while he waits
+
+#### Scenario: Offers pending
+- **WHEN** two offers wait for Ben during Ana's turn
+- **THEN** Ben's phone says 2 offers are waiting for an answer in Trade
+
+#### Scenario: Trading not possible
+- **WHEN** the game is paused or an auction runs
+- **THEN** the phone says that instead and offers no trade button

@@ -34,7 +34,7 @@ While a trade shows, the vehicles on the board SHALL stay fully visible in front
 
 #### Scenario: Vehicle beside the middle
 - **WHEN** a trade shows and Ben's vehicle stands on Sampaloc
-- **THEN** the whole vehicle is visible, not only the half on the square
+- **THEN** the whole vehicle is visible on its place
 
 #### Scenario: Owner changes
 - **WHEN** Malate goes from Dan to Ben

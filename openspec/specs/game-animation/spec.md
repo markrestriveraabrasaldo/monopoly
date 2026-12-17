@@ -258,3 +258,98 @@ Before a slow board switches to Simple it SHALL first stay on Full with small ex
 #### Scenario: Screen asleep or just loaded
 - **WHEN** frames are missed because the board was hidden, asleep, paused or still loading
 - **THEN** they are not counted as slowness
+
+### Requirement: Full colour celebration
+When a player comes to own every place of a colour, the board SHALL light up that colour's signs, name the player and the colour, and say that rent is doubled on places without houses and that houses can be built. It SHALL take at most 2 seconds.
+
+#### Scenario: Bought the last place
+- **WHEN** Ben buys Quiapo and now owns all of Sky
+- **THEN** the three Sky signs light up and the board says Ben completed Sky and what that means
+
+#### Scenario: Mortgaged place in the colour
+- **WHEN** one place of the completed colour is mortgaged
+- **THEN** the board says the colour is complete and that its mortgage must be lifted before building
+
+#### Scenario: Two colours in one trade
+- **WHEN** one trade completes a colour for each trader
+- **THEN** both are shown, one after the other
+
+#### Scenario: Refresh
+- **WHEN** the board is refreshed after the colour was completed
+- **THEN** nothing is replayed
+
+#### Scenario: Motion off
+- **WHEN** motion is Off
+- **THEN** the same words appear without movement
+
+### Requirement: Presinto moments
+The board SHALL show bars opening when a player gets out of Presinto, with how they got out, and bars staying shut with the number of tries used when they miss.
+
+#### Scenario: Out by doubles
+- **WHEN** Ana rolls doubles in Presinto
+- **THEN** the bars open, the board says doubles got Ana out, and Ana's vehicle moves
+
+#### Scenario: Missed
+- **WHEN** Ana misses on her first try
+- **THEN** the bars stay shut and the board says 1 of 3 tries used
+
+#### Scenario: Third miss
+- **WHEN** Ana misses on her third try
+- **THEN** the board says Ana pays ₱500 and moves by that roll
+
+#### Scenario: Motion off
+- **WHEN** motion is Off
+- **THEN** the same words appear without movement
+
+### Requirement: A place that is not bought
+When a player does not buy and no auction follows, the board SHALL show briefly that the place was not sold and can still be bought later.
+
+#### Scenario: Not bought
+- **WHEN** Ana doesn't buy Paco and auctions are off
+- **THEN** the board says Paco was not sold and the next player to land there can buy it, with no stamp
+
+#### Scenario: Auction follows
+- **WHEN** Ana doesn't buy Paco and auctions are on
+- **THEN** the not-sold sign is not shown
+
+### Requirement: Trades between turns
+The board SHALL show trades agreed by waiting players after the current turn ends and before the next turn's sign, each with the trade scene and the words "Between turns". With more than three, the first two SHALL have their own scene and the rest SHALL share one list. The next player SHALL NOT be able to roll before the scenes are over, and their turn clock SHALL start after them. During the turn the board SHALL NOT announce that a trade was agreed.
+
+#### Scenario: One trade agreed
+- **WHEN** Ben and Dan agreed a trade during Ana's turn and Ana ends the turn
+- **THEN** the board shows the trade scene with what each gave, and then Ben's turn sign
+
+#### Scenario: Five trades agreed
+- **WHEN** five trades happen after one turn
+- **THEN** two scenes play and one list shows the other three
+
+#### Scenario: Nine trades agreed
+- **WHEN** nine trades happen after one turn
+- **THEN** two scenes play, the list shows five more, and its last line says there are 2 more in the history
+
+#### Scenario: Trade that could not go through
+- **WHEN** an agreed trade fails as the turn ends
+- **THEN** the board shows no scene for it and nothing about why
+
+#### Scenario: Motion off
+- **WHEN** motion is off
+- **THEN** the sign with what each gave shows without movement, for as long as a scene
+
+#### Scenario: No board connected
+- **WHEN** no board is connected as the turn ends
+- **THEN** the trade happens, every phone says who traded what, and the game goes on
+
+### Requirement: The trade scene leaves the board readable
+While a trade shows, the vehicles on the board SHALL stay fully visible in front of the dark middle, and each place SHALL show one owner badge at a time.
+
+#### Scenario: Vehicle beside the middle
+- **WHEN** a trade shows and Ben's vehicle stands on Sampaloc
+- **THEN** the whole vehicle is visible on its place
+
+#### Scenario: Owner changes
+- **WHEN** Malate goes from Dan to Ben
+- **THEN** Dan's badge turns into Ben's in the same spot, and Malate never shows two badges
+
+#### Scenario: Bankruptcy
+- **WHEN** a bankrupt player's places go to another player
+- **THEN** each badge turns in its own spot in the same way

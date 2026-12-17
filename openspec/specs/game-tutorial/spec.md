@@ -185,3 +185,44 @@ The start page SHALL offer "Watch how to play", ask for Taglish or English, and 
 #### Scenario: The voice cannot play
 - **WHEN** the voice files cannot load
 - **THEN** the tour goes on with captions only and says so
+
+### Requirement: The trade offer tip ends with the offer
+The trade offer tip SHALL leave the board within one second once no trade offer is open.
+
+#### Scenario: Trade done while the tip plays
+- **WHEN** the only open offer is accepted while the tip is showing
+- **THEN** its caption and voice stop before the trade animation is over
+
+#### Scenario: Another offer is still open
+- **WHEN** one of two offers is declined while the tip is showing
+- **THEN** the tip carries on
+
+### Requirement: The tour covers auctions, help and the settings
+The tour SHALL explain auctions and how to bid, passing the host, the help button, the phone's own sounds, and the game settings in the lobby. Each line SHALL show the game's own screen with an example of what it says.
+
+#### Scenario: Auctions
+- **WHEN** the narrator explains auctions
+- **THEN** the board shows an example auction of a place nobody bought, and then the example phone shows the highest bid with a bid button ringed
+
+#### Scenario: Game settings
+- **WHEN** the narrator explains the game settings
+- **THEN** the example phone shows the lobby with the turn timer, the time limit and auctions, without the buttons of a running game
+
+#### Scenario: Help in the language of the tour
+- **WHEN** the tour is in Taglish and the narrator explains the help button
+- **THEN** the example phone shows the button in Taglish, with the words the narrator says
+
+#### Scenario: A recording is missing
+- **WHEN** the recording of one of these lines cannot load
+- **THEN** its caption is shown and the tour goes on
+
+### Requirement: Tour explains trading while waiting
+The tour's trading chapter SHALL say, in Taglish and English, that players can trade with anyone while they wait and that such a trade happens when the turn ends.
+
+#### Scenario: Trading chapter
+- **WHEN** the trading chapter plays
+- **THEN** the voice, the caption and the drawn phones show a waiting player making an offer, and the words say when a trade between two waiting players happens
+
+#### Scenario: Voice can't play
+- **WHEN** the recording can't be played
+- **THEN** the caption still says it

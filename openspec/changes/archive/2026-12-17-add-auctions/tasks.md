@@ -2,7 +2,7 @@
 
 ## 1. Samples
 
-- [ ] 1.1 Pictures of the TV and the phone for start, highest bidder, outbid, can't afford, won, and no bids, plus a short moving sample; the owner approves them
+- [x] 1.1 Pictures of the TV and the phone for start, highest bidder, outbid, can't afford, won, and no bids, plus a short moving sample; the owner approves them
 
 ## 2. Rules (engine)
 
@@ -30,4 +30,4 @@
 
 - [ ] 5.1 Teach the simulator to bid, compare on and off, and show the owner the numbers
 - [x] 5.2 Browser test with four phones: not bought, two bidders, one passes, the winner owns the place, and no cash on the TV
-- [ ] 5.3 Compare with the samples side by side, show the owner, then `pnpm check` and `pnpm e2e` locally
+- [x] 5.3 Compare with the samples side by side, show the owner, then `pnpm check` and `pnpm e2e` locally
