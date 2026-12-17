@@ -1,6 +1,6 @@
 import { manilaContent as C, isOwnable, MAX_DETENTION_ATTEMPTS, type PublicView, type SeatId } from "@mte/engine";
 import type { Note } from "../anim/plan";
-import { listNames, money, nameOf, PRESINTO, setName, squareName } from "./format";
+import { listNames, money, nameOf, owedTo, PRESINTO, setName, squareName } from "./format";
 
 /** True when the current player rolled doubles and owes another roll. */
 export function rollsAgain(pub: PublicView): boolean {
@@ -39,12 +39,12 @@ export function nextStep(pub: PublicView, seat: SeatId, releaseCards = 0): strin
   const t = pub.turn;
   if (!t) return null;
   if (me.debt && t.player !== seat)
-    return `You owe ${money(me.debt.amount)} to ${name(me.debt.creditor)}${me.debt.for === "inheritFee" ? " for the mortgaged properties you received" : ""}. Sell buildings or mortgage in Properties to raise it now; it is paid as soon as you have enough. You can't roll until it is paid.`;
+    return `You owe ${money(me.debt.amount)} to ${owedTo(me.debt, name)}${me.debt.for === "inheritFee" ? " for the mortgaged properties you received" : ""}. Sell buildings or mortgage in Properties to raise it now; it is paid as soon as you have enough. You can't roll until it is paid.`;
   if (t.player !== seat)
     return "While you wait, you can look at your properties or trade with anyone.";
 
   if (t.debt)
-    return `You owe ${money(t.debt.amount)} to ${name(t.debt.creditor)}. Sell buildings, mortgage or trade to raise it, or declare bankruptcy. ${
+    return `You owe ${money(t.debt.amount)} to ${owedTo(t.debt, name)}. Sell buildings, mortgage or trade to raise it, or declare bankruptcy. ${
       t.debt.for === "rent" ? "When you have enough, press Pay rent." : "It is paid by itself as soon as you have enough."
     }`;
   const tryNo = detentionTry(pub, seat);
@@ -68,7 +68,7 @@ export function boardHint(pub: PublicView): string | null {
   const t = pub.turn;
   if (pub.phase !== "playing" || !t || pub.paused || pub.auction) return null;
   const name = nameOf(pub)(t.player);
-  if (t.debt) return `Raising ${money(t.debt.amount)} to pay ${nameOf(pub)(t.debt.creditor)}`;
+  if (t.debt) return `Raising ${money(t.debt.amount)} to pay ${owedTo(t.debt, nameOf(pub))}`;
   const tryNo = detentionTry(pub, t.player);
   if (tryNo !== null && !t.rolled)
     return `In ${PRESINTO}: pays ${money(C.releaseFee)} or rolls for doubles (try ${tryNo} of ${MAX_DETENTION_ATTEMPTS})`;

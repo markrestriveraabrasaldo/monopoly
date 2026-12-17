@@ -13,7 +13,7 @@ describe("balance simulator", () => {
   });
 
   it("bids at auctions, and has none when they are off", () => {
-    const on = Array.from({ length: 10 }, (_, i) => playGame({ ...base, limit: 90, seed: 200 + i }));
+    const on = Array.from({ length: 60 }, (_, i) => playGame({ ...base, limit: 90, seed: 200 + i }));
     expect(summarise(on).auctionsPerGame).toBeGreaterThan(1);
     expect(summarise(on).soldFor).toBeGreaterThan(0);
     expect(playGame({ ...base, seed: 5, auctions: false }).auctions).toBe(0);

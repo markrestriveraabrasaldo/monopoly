@@ -1,6 +1,6 @@
 import { manilaContent as C, type Creditor, type DeckId, type GameEvent, type PublicView, type SeatId } from "@mte/engine";
 import { useEffect, useState } from "react";
-import { listNames, money, nameOf, PRESINTO, squareName } from "./format";
+import { listNames, money, nameOf, owedTo, PRESINTO, squareName } from "./format";
 import type { RoomSnapshot } from "./net";
 
 /** A card this player drew, as their own phone shows it. */
@@ -34,8 +34,11 @@ export function drawnCardIn(events: readonly GameEvent[], pub: PublicView, seat:
     else if (e.type === "taxPaid" && e.player === seat) did.push(`you paid the bank ${money(e.amount)}`);
     else if (e.type === "passedStart" && e.player === seat) did.push(`you got ${money(e.amount)} at ${squareName(0)}`);
     else if (e.type === "moved" && e.player === seat) did.push(`you moved to ${squareName(e.to)}`);
-    else if (e.type === "rentPaid" && e.from === seat) did.push(`you paid ${name(e.to)} ${money(e.amount)} rent`);
-    else if (e.type === "inDebt" && e.player === seat) did.push(`you owe ${whom(e.creditor)} ${money(e.amount)}`);
+    else if (e.type === "rentPaid" && e.from === seat) did.push(`you paid ${name(e.to)} ${money(e.amount)} ${e.double ? "double rent" : "rent"}`);
+    else if (e.type === "fromEach" && e.player === seat) did.push(`you got ${money(e.amount * e.others.length)} in all, ${money(e.amount)} from each player`);
+    else if (e.type === "toEach" && e.player === seat) did.push(`you paid ${money(e.amount * e.others.length)} in all, ${money(e.amount)} to each player`);
+    else if (e.type === "inDebt" && e.creditor === seat) did.push(`${name(e.player)} still owes you ${money(e.amount)}`);
+    else if (e.type === "inDebt" && e.player === seat) did.push(`you owe ${owedTo(e, (id) => whom(id ?? "bank"))} ${money(e.amount)}`);
     else if (e.type === "detained" && e.player === seat) {
       away = true;
       did.push(`you went to ${PRESINTO}`);

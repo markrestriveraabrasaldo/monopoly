@@ -8,7 +8,7 @@ let shared: PhoneSounds | null = null;
 /** True when these live events brought this player rent. */
 export const gotRent = (snap: RoomSnapshot | null): boolean => {
   const seat = snap?.private?.seat;
-  return !!snap && !!seat && !snap.fresh && snap.events.some((e) => (e.type === "rentPaid" && e.to === seat) || (e.type === "debtPaid" && e.creditor === seat));
+  return !!snap && !!seat && !snap.fresh && snap.events.some((e) => (e.type === "rentPaid" && e.to === seat) || (e.type === "toEach" && e.others.includes(seat)) || (e.type === "debtPaid" && e.creditor === seat));
 };
 
 /**

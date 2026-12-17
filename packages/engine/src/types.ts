@@ -54,6 +54,8 @@ export interface Player {
   outDetail: OutDetail | null;
   /** What this player owes and must raise before rolling or ending a turn. Can be set off-turn (inherited-mortgage fees). */
   debt: Debt | null;
+  /** Debts waiting behind that one, in the order they came. */
+  alsoOwes?: Debt[];
   /** Number of failed release attempts so far, or null when not detained. */
   detention: number | null;
   releaseCards: string[];
@@ -75,6 +77,8 @@ export interface OwedNote {
   amount: number;
   for: DebtFor;
   square?: number;
+  /** Owed to these players together. */
+  shares?: SeatId[];
 }
 
 /** How a player went out: public, so a phone that reconnects can still explain it. */
@@ -96,6 +100,8 @@ export interface Debt {
   for: DebtFor;
   /** The square the rent or tax was for, when there is one. */
   square?: number;
+  /** Players who each get an equal part of it. The creditor is then the bank, which takes over if they go bankrupt. */
+  shares?: SeatId[];
   /** Movement still owed after paying, e.g. the forced release fee. */
   thenMoveBy?: number;
 }
@@ -301,7 +307,10 @@ export type GameEvent =
   | { type: "auctionWon"; player: SeatId; square: number; amount: number }
   | { type: "auctionUnsold"; square: number }
   | { type: "auctionsSkipped"; left: number }
-  | { type: "rentPaid"; from: SeatId; to: SeatId; square: number; amount: number }
+  | { type: "rentPaid"; from: SeatId; to: SeatId; square: number; amount: number; /** A card made it more than normal. */ double?: true; times?: number }
+  /** A card: each of `others` paid this player `amount`, or got it from them. */
+  | { type: "fromEach"; player: SeatId; others: SeatId[]; amount: number }
+  | { type: "toEach"; player: SeatId; others: SeatId[]; amount: number }
   | { type: "taxPaid"; player: SeatId; square: number; amount: number }
   | { type: "paidBank"; player: SeatId; amount: number; reason: "card" | "releaseFee" | "tradeFee" | "liftMortgage" | "inheritFee" }
   | { type: "gotFromBank"; player: SeatId; amount: number }
@@ -309,8 +318,10 @@ export type GameEvent =
   | { type: "detained"; player: SeatId; reason?: "threeDoubles" | "square" | "card" }
   | { type: "released"; player: SeatId; how: "doubles" | "fee" | "card" | "forced" }
   | { type: "stayedDetained"; player: SeatId; tries?: number }
-  | { type: "inDebt"; player: SeatId; creditor: Creditor; amount: number; for: DebtFor; square?: number }
+  | { type: "inDebt"; player: SeatId; creditor: Creditor; amount: number; for: DebtFor; square?: number; /** Owed to these players together. */ shares?: SeatId[] }
   | { type: "debtPaid"; player: SeatId; creditor: Creditor; amount: number }
+  /** The one they owed is out, so it is called off. */
+  | { type: "debtDropped"; player: SeatId; creditor: SeatId; amount: number }
   | { type: "built"; player: SeatId; square: number; level: number }
   | { type: "soldBuilding"; player: SeatId; square: number; level: number }
   | { type: "mortgaged"; player: SeatId; square: number }

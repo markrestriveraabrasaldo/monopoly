@@ -273,6 +273,8 @@ export class DomStage implements Stage {
 
   private coins(root: HTMLElement, step: Extract<Step, { kind: "coins" }>, ms: number, reveal: Reveal): Promise<void> {
     const pop = this.animate(qs(root, "[data-payment]"), KEYFRAMES.amountPop, Math.min(ms, 400));
-    return coinsEffect(root, step, ms, this.ctx(reveal), pop);
+    const { each, ...one } = step;
+    if (!each) return coinsEffect(root, one, ms, this.ctx(reveal), pop);
+    return Promise.all(each.ids.map((id) => coinsEffect(root, { ...one, [each.side]: id }, ms, this.ctx(reveal), pop))).then(() => {});
   }
 }

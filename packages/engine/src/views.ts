@@ -162,6 +162,6 @@ function debtOfCurrent(s: GameState): ReturnType<typeof publicDebt> | null {
   return d ? publicDebt(d) : null;
 }
 
-function publicDebt(d: Debt): { creditor: Creditor; amount: number; for: DebtFor; square?: number } {
-  return { creditor: d.creditor, amount: d.amount, for: d.for, ...(d.square !== undefined ? { square: d.square } : {}) };
+function publicDebt(d: Debt): { creditor: Creditor; amount: number; for: DebtFor; square?: number; shares?: SeatId[] } {
+  return { creditor: d.creditor, amount: d.amount, for: d.for, ...(d.square !== undefined ? { square: d.square } : {}), ...(d.shares ? { shares: [...d.shares] } : {}) };
 }

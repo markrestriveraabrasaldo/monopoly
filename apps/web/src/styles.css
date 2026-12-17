@@ -1756,3 +1756,21 @@ button { overflow-wrap: break-word; }
   .placards.dense .placard.long-name .placard-text .name-row .pname { font-size: min(clamp(14px, 1.35vw, 36px), 46cqh, max(1.08vw, (100cqi - 8.4vw) / var(--name-len) * 1.35)); }
   .placards.dense .placard.long-name .placard-text:has(.deciding, .final) .name-row .pname { font-size: min(clamp(14px, 1.35vw, 36px), 32cqh, max(1.08vw, (100cqi - 8.4vw) / var(--name-len) * 1.35)); }
 }
+/* A card and the place it sent them to, together: the card is wider and the sign tighter, so every word and the amount fit. */
+.center-panel:has(> .card-face) { gap: 1cqw; }
+.center-panel > .card-face { max-width: 72cqw; padding: 0.8cqw 2cqw; gap: 0.2cqw; text-wrap: balance; }
+.center-panel:has(> .card-face) .landed:has(.landed-owner) .landed-name { font-size: min(clamp(12px, 3.1cqw, 60px), 3.6cqw) !important; margin-top: 0.9cqw; }
+.center-panel:has(> .card-face) .landed:has(.landed-owner) .landed-art { width: auto; height: 5.4cqw; margin-top: 0.5cqw; }
+.center-panel:has(> .card-face) .landed-owner { margin-top: 0.6cqw; font-size: clamp(11px, 2cqw, 40px); }
+.center-panel:has(> .card-face) .landed-owner .owner-chip { width: 2.8cqw; height: 2.8cqw; }
+.center-panel:has(> .card-face) .landed-amount { gap: 0.1cqw; }
+.center-panel:has(> .card-face) > .payment-ribbon { padding-block: 0.8cqw; }
+.center-panel:has(> .card-face) > .payment-ribbon .payment { font-size: clamp(14px, 2.9cqw, 56px); }
+/* A drawn card on the phone grows with its words. */
+.stage.stage-card { height: auto; min-height: 12rem; }
+.stage .drawn-text { overflow: visible; text-wrap: balance; }
+.stage .drawn-then { text-wrap: balance; }
+@media (max-height: 699px) {
+  .stage.stage-card { min-height: 10.6rem; }
+  .drawn-hd svg:first-child { width: 1.9rem; height: 1.6rem; }
+}

@@ -88,7 +88,10 @@ const tsismis: Card[] = [
   { id: "t10", deck: "tsismis", text: "You won the office raffle. Collect ₱1,500.", effect: { type: "gain", amount: 1500 } },
   { id: "t11", deck: "tsismis", text: "Grab a fishball merienda in Quiapo. Advance to Quiapo.", effect: { type: "moveTo", square: at("Quiapo") } },
   { id: "t12", deck: "tsismis", text: "Hospital bills for a sprained ankle. Pay ₱1,000.", effect: { type: "pay", amount: 1000 } },
+  { id: "t13", deck: "tsismis", text: "Birthday mo! Everyone chips in for the pancit. Collect ₱500 from each player.", effect: { type: "fromEach", amount: 500 } },
 ];
+
+const SIKSIKAN = "Siksikan! Squeeze into the nearest train. If owned, pay double rent.";
 
 const suerte: Card[] = [
   { id: "s1", deck: "suerte", text: "Rush hour: hop off at whichever train station is closest ahead of you.", effect: { type: "nearestTransit" } },
@@ -103,6 +106,13 @@ const suerte: Card[] = [
   { id: "s10", deck: "suerte", text: "Take a tricycle shortcut. Advance 2 squares.", effect: { type: "moveBy", steps: 2 } },
   { id: "s11", deck: "suerte", text: "Your startup got seed funding. Collect ₱1,500.", effect: { type: "gain", amount: 1500 } },
   { id: "s12", deck: "suerte", text: "Late-night karaoke fine from the HOA. Pay ₱800.", effect: { type: "pay", amount: 800 } },
+  { id: "s13", deck: "suerte", text: "You lost the karaoke bet. Treat each player to isaw for ₱500.", effect: { type: "toEach", amount: 500 } },
+  { id: "s14", deck: "suerte", text: "Brownout! Go to the nearest utility. If owned, pay 100 times your dice.", effect: { type: "nearestUtility", times: 100 } },
+  // Two copies, so it comes up twice as often.
+  { id: "s15", deck: "suerte", text: SIKSIKAN, effect: { type: "nearestTransit", double: true } },
+  { id: "s16", deck: "suerte", text: SIKSIKAN, effect: { type: "nearestTransit", double: true } },
+  { id: "s17", deck: "suerte", text: "Last trip! Ride the PNR to Tutuban.", effect: { type: "moveTo", square: at("PNR Tutuban") } },
+  { id: "s18", deck: "suerte", text: "House viewing in Forbes Park. Looking is free, so go and dream big.", effect: { type: "moveTo", square: at("Forbes Park") } },
 ];
 
 const tokens: Token[] = [
