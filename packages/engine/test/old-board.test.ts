@@ -74,8 +74,8 @@ describe("a game saved on the 36-square board (add-28-place-board)", () => {
       saved((g) => {
         g.properties[old("Quiapo")] = { owner: "p1", level: 0, mortgaged: true };
         g.offers = [
-          { id: 1, from: "p2", to: "p1", give: bundle([old("Ermita")]), get: bundle([old("Quiapo")]), mortgaged: [old("Quiapo")] },
-          { id: 2, from: "p3", to: "p1", give: bundle([old("Alabang"), old("Paco")]), get: bundle([]), mortgaged: [] },
+          { id: 1, from: "p2", to: "p1", give: bundle([old("Ermita")]), get: bundle([old("Quiapo")]), turnsLeft: 2, mortgaged: [old("Quiapo")] },
+          { id: 2, from: "p3", to: "p1", give: bundle([old("Alabang"), old("Paco")]), get: bundle([]), turnsLeft: 3, mortgaged: [] },
         ];
         g.closedOffers = [{ id: 3, from: "p3", to: "p1", give: bundle([]), get: bundle([old("Ortigas")]), why: "gone", square: old("Ortigas"), holder: "p1", old: false }];
       }),

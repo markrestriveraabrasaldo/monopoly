@@ -16,7 +16,7 @@ import type { NewsItem } from "../lib/news";
 import type { PhoneProps } from "./types";
 import { PingButton } from "./PingButton";
 import { owesRent, RentDue } from "./RentDue";
-import { BuyStage, CardStage, DiceStage, PresintoStage, WaitStage } from "./Stage";
+import { BuyStage, CardStage, DiceStage, PresintoStage, TradesStage, WaitStage } from "./Stage";
 import { useAction } from "./useAction";
 
 /** How long the phone shakes the dice before showing a roll it made itself. */
@@ -25,7 +25,8 @@ export const DICE_REVEAL_MS = 1200;
 export const SETTLE_MS = 500;
 
 /** What the phone says while a token moves on the board. */
-function movingLine({ player, dice }: Moving, seat: string, name: (id: string) => string): string {
+function movingLine({ player, dice, trades }: Moving, seat: string, name: (id: string) => string): string {
+  if (trades) return `Watch the board! Then it's ${player === seat ? "your" : `${name(player)}'s`} turn.`;
   const mine = player === seat;
   if (!dice) return mine ? "Rolling… Watch the board!" : `${name(player)} is rolling. Watch the board!`;
   return mine ? `You rolled ${dice[0] + dice[1]}. Watch your token on the board!` : `${name(player)} rolled ${dice[0] + dice[1]}. Watch the board!`;
@@ -60,7 +61,7 @@ export function Hand({ pub, priv, act, point, openCard, goTo, moving = null, new
   useEffect(() => {
     if (landed) setRolling(false);
   }, [landed]);
-  const shaking = rolling || (myTurn && !!moving && !landed && !reduce);
+  const shaking = rolling || (myTurn && !!moving && !moving.trades && !landed && !reduce);
   const dice = moving ? moving.dice : turn?.lastDice;
 
   const buy = async () => {
@@ -115,6 +116,8 @@ export function Hand({ pub, priv, act, point, openCard, goTo, moving = null, new
 
   const stage = rentDue || (pub.auction && !moving) ? null : shaking ? (
     <DiceStage rolling dice={null} ready={false} />
+  ) : moving?.trades ? (
+    <TradesStage />
   ) : moving ? (
     <DiceStage rolling={!moving.dice && !reduce} dice={moving.dice} ready={false} />
   ) : card ? (
@@ -132,7 +135,7 @@ export function Hand({ pub, priv, act, point, openCard, goTo, moving = null, new
   return (
     <section className={`panel hand${inCell ? " in-cell" : ""}`} aria-label="Your hand">
       <CashCounter value={priv.cash} />
-      <p className={`turn-line${myTurn ? " mine" : ""}`}>{pub.auction && !moving ? "" : myTurn ? "It's your turn." : turn ? `${name(turn.player)}'s turn` : ""}</p>
+      <p className={`turn-line${myTurn && !moving?.trades ? " mine" : ""}`}>{moving?.trades ? "Between turns" : pub.auction && !moving ? "" : myTurn ? "It's your turn." : turn ? `${name(turn.player)}'s turn` : ""}</p>
       <RentDue pub={pub} priv={priv} act={act} goTo={goTo} />
       <HeldReleaseCard count={priv.releaseCards.length} />
       {stage}
@@ -182,9 +185,9 @@ export function Hand({ pub, priv, act, point, openCard, goTo, moving = null, new
               Sell or mortgage
             </GameButton>
           )}
-          {step === "offer" && goTo && current && (
+          {step === "offer" && goTo && (
             <GameButton {...button} className="big" onPress={() => goTo("trade")}>
-              Offer {current.nickname} a trade
+              Trade with a player
             </GameButton>
           )}
         </div>

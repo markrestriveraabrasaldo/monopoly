@@ -1,6 +1,6 @@
-import type { GameEvent } from "@mte/engine";
+import { TRADE_SCENE_MS, TRADE_SCENES_MAX, type GameEvent } from "@mte/engine";
 import { describe, expect, it } from "vitest";
-import { DUR, ORDINARY_TURN_BUDGET_MS, applySteps, bankruptMs, coinCount, duringMoment, fromPublic, planTimeline, prioritize, totalMs, type Step } from "../src/anim/plan";
+import { DUR, ORDINARY_TURN_BUDGET_MS, applySteps, bankruptMs, behindMs, coinCount, duringMoment, fromPublic, isBetween, planTimeline, prioritize, totalMs, type Step } from "../src/anim/plan";
 import { dice, started, place } from "./fixtures";
 
 const kinds = (steps: Step[]) => steps.map((s) => s.kind);
@@ -298,5 +298,51 @@ describe("planner: big moments (finish-look-and-feel 4.1)", () => {
     expect(coinCount(130)).toBeLessThan(coinCount(1820));
     expect(coinCount(1)).toBe(6);
     expect(coinCount(10_000_000)).toBe(16);
+  });
+});
+
+describe("trades between turns (trade-while-you-wait)", () => {
+  const gave = (properties: number[] = [], cash = false) => ({ properties, releaseCards: 0, cash });
+  const traded = (a: string, b: string, properties: number[] = []): GameEvent => ({ type: "traded", a, b, aGave: gave(properties), bGave: gave([], true) }) as GameEvent;
+  const turn: GameEvent = { type: "turnStarted", player: "s2" };
+  const kinds = (steps: Step[]) => steps.map((st) => st.kind);
+
+  it("one trade: its scene, then the next turn's sign; a trade during a turn is not one of them", () => {
+    const shown = fromPublic(started(4).pub());
+    const { steps } = planTimeline([traded("s2", "s3"), turn], shown);
+    expect(kinds(steps)).toEqual(["trade", "turn"]);
+    expect(steps[0]).toMatchObject({ between: true, ms: DUR.trade });
+    expect(isBetween(planTimeline([traded("s1", "s3")], shown).steps[0]!)).toBe(false);
+    // Simple keeps the time: the next turn's clock waits for it either way.
+    expect(planTimeline([traded("s2", "s3"), turn], shown, "simple").steps[0]!.ms).toBe(DUR.trade);
+  });
+
+  it("three have their own scene; with five, two do and a list has the rest", () => {
+    const shown = fromPublic(started(4).pub());
+    const three = planTimeline([traded("s2", "s3"), traded("s3", "s4"), traded("s2", "s4"), turn], shown).steps;
+    expect(kinds(three)).toEqual(["trade", "trade", "trade", "turn"]);
+    const fee: GameEvent = { type: "paidBank", player: "s3", amount: 70, reason: "tradeFee" };
+    const five = planTimeline([traded("s2", "s3"), traded("s3", "s4"), traded("s2", "s4"), fee, traded("s4", "s2"), traded("s3", "s2"), turn], shown).steps;
+    expect(kinds(five)).toEqual(["trade", "trade", "tradeList", "turn"]);
+    expect(five[2]).toMatchObject({ deals: [{ a: "s2", b: "s4", fees: [{ player: "s3", amount: 70 }] }, { a: "s4" }, { a: "s3" }] });
+    // They never make the board skip ahead, and the game's clock waits as long as they take.
+    expect(behindMs(five)).toBe(DUR.turn);
+    expect(totalMs(five.filter(isBetween))).toBeLessThanOrEqual(TRADE_SCENES_MAX * TRADE_SCENE_MS);
+  });
+
+  it("a list moves every place in it", () => {
+    const f = started(4);
+    const places = ["Tondo", "Sampaloc", "Binondo", "Malate"].map(place);
+    for (const i of places) f.state.properties[i] = { owner: "s2", level: 0, mortgaged: false };
+    const shown = fromPublic(f.pub());
+    const { steps } = planTimeline([...places.map((i) => traded("s2", "s3", [i])), turn], shown);
+    const end = applySteps(shown, steps);
+    expect(places.map((i) => end.pub.properties[i]!.owner)).toEqual(["s3", "s3", "s3", "s3"]);
+  });
+
+  it("on the final turn they come before the celebration", () => {
+    const { steps } = planTimeline([traded("s2", "s3"), { type: "ended", reason: "timeLimit", winners: ["s2"] } as GameEvent], fromPublic(started(4).pub()));
+    expect(kinds(steps)).toEqual(["trade", "celebrate"]);
+    expect(steps[0]!.ms).toBe(DUR.trade);
   });
 });

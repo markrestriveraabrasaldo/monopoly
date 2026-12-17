@@ -119,6 +119,7 @@ export function newsFor(events: readonly GameEvent[], pub: PublicView, seat: Sea
         break;
       case "offerClosed":
         if (e.from === seat && e.outcome === "declined") add({ mine: true, title: "Your offer", text: `${name(e.to)} said no.` });
+        else if (e.from === seat && e.outcome === "agreed") add({ mine: true, title: "Your offer", text: `${name(e.to)} said yes! It happens when this turn ends.` });
         else if (e.to === seat && e.outcome === "withdrawn") add({ mine: true, title: "Trade offer", text: `${name(e.from)} took their offer back.` });
         break;
       case "autoPlayed":

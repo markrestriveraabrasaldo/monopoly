@@ -81,7 +81,7 @@ export function useAnimatedBoard(snap: RoomSnapshot | null, soundOn: boolean | n
     const stage =
       deps.stage ??
       new DomStage(() => rootRef.current, {
-        simple: () => levelRef.current === "simple",
+        simple: () => levelRef.current !== "full",
         trimmed: () => trimmedRef.current,
         ignoreFrames: () => ignoring.current,
         view: () => animatorRef.current?.shown?.pub ?? null,

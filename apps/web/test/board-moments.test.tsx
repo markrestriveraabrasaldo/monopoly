@@ -358,6 +358,16 @@ describe("trade animation (4.4)", () => {
     await play(stageFor(root, pub, false), tradeStep(false), () => (notes = root.querySelectorAll(".trade-note").length));
     expect(notes).toBe(0);
   });
+
+  it("a trade agreed by waiting players says it is between turns, and more than three share a list without amounts", () => {
+    const pub = started(4).pub();
+    const { container, rerender } = render(<MomentLayer shown={{ ...fromPublic(pub), moment: { ...tradeStep(true), between: true } }} level="off" />);
+    expect(container.querySelector(".deal-route")!.textContent).toBe("Between turns");
+    const deal = tradeStep(true);
+    rerender(<MomentLayer shown={{ ...fromPublic(pub), moment: { kind: "tradeList", deals: [deal, { ...deal, a: "s3", b: "s4" }, deal], ms: DUR.trade, between: true } }} level="off" />);
+    expect(container.querySelector(".deal-plate")!.textContent).toBe("Between turns3 more trades");
+    expect([...container.querySelectorAll(".deal-list li")].map((x) => x.textContent)[1]).toBe("Carla gave Pasay + cash · Dodong gave LRT-1 Carriedo");
+  });
 });
 
 describe("payments (4.5)", () => {

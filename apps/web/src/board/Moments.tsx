@@ -19,6 +19,7 @@ export function MomentLayer({ shown, level }: { shown: Shown; level: MotionLevel
     <div className={`moment-layer level-${level}`} data-moments>
       {m?.kind === "bankrupt" && <OutStrip m={m} pub={shown.pub} />}
       {m?.kind === "trade" && <Deal m={m} pub={shown.pub} />}
+      {m?.kind === "tradeList" && <DealList m={m} pub={shown.pub} />}
       {(shown.note?.kind === "fullColour" || shown.note?.kind === "finalTurn") && <NoteSign note={shown.note} pub={shown.pub} />}
     </div>
   );
@@ -61,7 +62,7 @@ function Deal({ m, pub }: { m: Extract<MomentStep, { kind: "trade" }>; pub: Publ
     <div className="deal" role="status" data-moment="trade">
       <div className="deal-shade" aria-hidden="true" />
       <div className="deal-plate">
-        <div className="deal-route">Trade done</div>
+        <div className="deal-route">{m.between ? "Between turns" : "Trade done"}</div>
         <div className="deal-title">KASUNDUAN!</div>
       </div>
       <DealSide pub={pub} id={m.a} side="a" />
@@ -75,6 +76,34 @@ function Deal({ m, pub }: { m: Extract<MomentStep, { kind: "trade" }>; pub: Publ
           return <p key={f.player}>{boardTradeFee(name(f.player), f.amount, got.filter((i) => pub.properties[i]?.mortgaged))}</p>;
         })}
       </div>
+    </div>
+  );
+}
+
+/** As many as fit on the board. */
+const LIST_MAX = 5;
+
+/** Three or more trades at once, one line each. */
+function DealList({ m, pub }: { m: Extract<MomentStep, { kind: "tradeList" }>; pub: PublicView }) {
+  const name = nameOf(pub);
+  return (
+    <div className="deal" role="status" data-moment="tradeList">
+      <div className="deal-shade" aria-hidden="true" />
+      <div className="deal-plate">
+        <div className="deal-route">Between turns</div>
+        <div className="deal-title">{m.deals.length} more trades</div>
+      </div>
+      <ul className={`deal-list${m.deals.length > 3 ? " many" : ""}`}>
+        {m.deals.slice(0, LIST_MAX).map((d, i) => (
+          <li key={i}>
+            <b>{name(d.a)}</b> gave {gaveText(d.aGave)} · <b>{name(d.b)}</b> gave {gaveText(d.bGave)}
+            {d.fees.map((f) => (
+              <small key={f.player}>{boardTradeFee(name(f.player), f.amount, (f.player === d.a ? d.bGave : d.aGave).properties.filter((sq) => pub.properties[sq]?.mortgaged))}</small>
+            ))}
+          </li>
+        ))}
+        {m.deals.length > LIST_MAX && <li>and {m.deals.length - LIST_MAX} more. The history has them all.</li>}
+      </ul>
     </div>
   );
 }

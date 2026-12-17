@@ -138,11 +138,11 @@ describe("only the actions that matter now (phone-presentation)", () => {
     }
   });
 
-  it("waiting offers a trade with the player whose turn it is", () => {
+  it("waiting offers a trade with any player", () => {
     const goTo = vi.fn();
     render(hand(started(3), "s2", { goTo }));
-    expect(buttons()).toEqual(["Offer Ana a trade"]);
-    fireEvent.click(btn("Offer Ana a trade"));
+    expect(buttons()).toEqual(["Trade with a player"]);
+    fireEvent.click(btn("Trade with a player"));
     expect(goTo).toHaveBeenCalledWith("trade");
   });
 

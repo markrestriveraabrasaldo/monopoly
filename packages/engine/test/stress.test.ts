@@ -73,10 +73,23 @@ function check(s: GameState): void {
     // A player on turn who leaves during an auction: it finishes first, then the turn moves on.
     if (!s.opening && !s.auction && !alive.some((p) => p.id === s.turn?.player)) throw new Error("nobody's turn");
     for (const o of s.offers) {
-      if (o.from !== s.turn!.player && o.to !== s.turn!.player) throw new Error("an offer without the player on turn");
+      if (!(o.turnsLeft >= 1 && o.turnsLeft <= s.players.length)) throw new Error(`an offer with ${o.turnsLeft} turns left`);
+      if (s.offers.some((x) => x !== o && [x.from, x.to].sort().join() === [o.from, o.to].sort().join())) throw new Error("two offers between the same players");
       if (o.give.properties.some((i) => s.properties[i]!.owner !== o.from) || o.get.properties.some((i) => s.properties[i]!.owner !== o.to)) throw new Error("an offer with a place they don't have");
     }
-  }
+    const promised = new Set<string>();
+    for (const o of s.agreed ?? []) {
+      if (o.from === s.turn!.player || o.to === s.turn!.player) throw new Error("an agreed trade with the player on turn should have happened");
+      for (const [seat, b] of [[o.from, o.give], [o.to, o.get]] as const) {
+        if (b.properties.some((i) => s.properties[i]!.owner !== seat || s.properties[i]!.level)) throw new Error("a promised place they can't give");
+        for (const x of [...b.properties.map(String), ...b.releaseCards]) {
+          if (promised.has(x)) throw new Error(`${x} is promised twice`);
+          promised.add(x);
+        }
+      }
+    }
+    for (const o of s.offers) for (const b of [o.give, o.get]) if ([...b.properties.map(String), ...b.releaseCards].some((x) => promised.has(x))) throw new Error("an open offer with something promised");
+  } else if (s.agreed?.length) throw new Error("agreed trades outside a game");
   const a = s.auction;
   if (a) {
     if (s.phase !== "playing") throw new Error("an auction in a game that is over");
@@ -89,6 +102,7 @@ function check(s: GameState): void {
   for (const p of s.players) {
     const mine = privateView(s, p.id)!;
     if (mine.offers.some((o) => o.from !== p.id && o.to !== p.id)) throw new Error("a phone sees someone else's offer");
+    if (mine.agreed.some((o) => o.from !== p.id && o.to !== p.id)) throw new Error("a phone sees someone else's agreed trade");
   }
 }
 
@@ -108,9 +122,20 @@ function play(seed: number): { ended: boolean; done: Set<string> } {
     if (!r.ok) return false;
     const flow = bankFlow(r.events);
     if (flow !== null && cashOf(r.state) - cashOf(s) !== flow && s.phase === "playing") throw new Error(`money appeared or vanished: ${cashOf(r.state) - cashOf(s)} instead of ${flow}, ${JSON.stringify(r.events)}`);
+    const agreed = s.agreed ?? [];
+    for (const e of r.events) done.add(e.type);
+    // A place only changes owner between two waiting players as the turn ends.
+    const moved = r.events.findIndex((e) => e.type === "traded");
+    if (moved >= 0 && action.type !== "acceptOffer") {
+      done.add("traded after the turn");
+      const next = r.events.findIndex((e) => e.type === "turnStarted" || e.type === "ended");
+      if (next >= 0 && next < moved) throw new Error("a trade after the next turn started");
+      if (!agreed.length) throw new Error("a trade nobody agreed on");
+    }
+    if (r.events.some((e) => e.type === "offerClosed" && e.outcome === "agreed")) done.add("agreed");
+    if (r.events.some((e) => e.type === "turnStarted") && r.state.agreed?.some((o) => agreed.some((x) => x.id === o.id))) throw new Error("an agreed trade outlived the turn");
     s = r.state;
     check(s);
-    for (const e of r.events) done.add(e.type);
     done.add(`action ${action.type}`);
     return true;
   };
@@ -171,6 +196,11 @@ function play(seed: number): { ended: boolean; done: Set<string> } {
     // Whatever state it stopped in, someone who does nothing can't hold it up for ever.
     if (s.phase === "playing" && s.settings.turnSeconds) {
       if (s.paused) act(s.host, { type: "resume" });
+      // The host was away for so long that someone else became host in that moment: now they resume.
+      if (s.paused) {
+        act(null, { type: "tick" });
+        act(s.host, { type: "resume" });
+      }
       for (const p of s.players) act(null, { type: "connect", seat: p.id });
       const was = JSON.stringify([s.turn?.player, s.opening, s.auction?.square, s.players.map((p) => p.autoPlayedTurns)]);
       for (let i = 0; i < 60; i++) {
@@ -202,6 +232,6 @@ describe("stress", () => {
     }
     expect(problems.join("\n\n")).toBe("");
     expect(ended).toBeGreaterThan(0);
-    for (const must of ["auctionWon", "auctionUnsold", "traded", "built", "mortgaged", "unmortgaged", "out", "detained", "released", "autoPlayed", "hostChanged", "debtPaid"]) expect(done, must).toContain(must);
+    for (const must of ["auctionWon", "auctionUnsold", "traded", "built", "mortgaged", "unmortgaged", "out", "detained", "released", "autoPlayed", "hostChanged", "debtPaid", "agreed", "traded after the turn"]) expect(done, must).toContain(must);
   });
 });

@@ -171,17 +171,26 @@ describe("what the topics say is what the game does (1.2)", () => {
     for (const q of C.squares) if (q.kind === "tax") says("bank", `−₱${q.amount.toLocaleString("en-PH")}`);
   });
 
-  it("trade: one of the two must be on turn", () => {
+  it("trade: any time with anyone, one offer per pair for a round, and waiting players swap as the turn ends", () => {
     const s = started(3).state;
     const give = { properties: [], cash: 10, releaseCards: [] };
     const get = { properties: [], cash: 0, releaseCards: [] };
-    expect(refused(s, { type: "offer", to: "s3", give, get }, "s2")).toBe("not_your_turn");
-    const open = play(s, { type: "offer", to: "s1", give, get }, [1, 2], "s2");
-    expect(refused(open, { type: "offer", to: "s2", give, get })).toBe("offer_open");
-    // Another player's offer can be open at the same time, and all of them go when the turn ends.
-    expect(play(open, { type: "offer", to: "s1", give, get }, [1, 2], "s3").offers).toHaveLength(2);
-    expect(words(topic("trade"), "en")).toContain("Different players can have offers open at the same time. The player on turn chooses. Unanswered offers are gone when the turn ends.");
-    expect(words(topic("trade"), "tl")).toContain("Isang offer bawat player");
+    const open = play(s, { type: "offer", to: "s3", give, get }, [1, 2], "s2");
+    expect(open.offers).toMatchObject([{ turnsLeft: s.players.length }]);
+    expect(refused(open, { type: "offer", to: "s2", give, get }, "s3")).toBe("offer_open");
+    expect(refused({ ...open, paused: true }, { type: "offer", to: "s1", give, get }, "s2")).toBe("paused");
+    const yes = play(open, { type: "acceptOffer", offer: open.offers[0]!.id, confirmed: true }, [1, 2], "s3");
+    expect([yes.offers.length, yes.agreed!.length]).toEqual([0, 1]);
+    expect(refused(yes, { type: "withdrawOffer", offer: open.offers[0]!.id }, "s2")).toBe("no_offer");
+    const now = play(s, { type: "offer", to: "s1", give, get }, [1, 2], "s2");
+    expect(play(now, { type: "acceptOffer", offer: now.offers[0]!.id, confirmed: true }).agreed).toEqual([]);
+    const en = words(topic("trade"), "en").join(" ");
+    expect(en).toContain("You can trade on your turn and while you wait.");
+    expect(en).toContain("Between two waiting players, it happens when the turn ends, and nobody can take it back.");
+    expect(en).toContain("It stays open for one round");
+    const tl = words(topic("trade"), "tl").join(" ");
+    expect(tl).toContain("matutuloy pag natapos ang turn");
+    expect(en + tl).not.toMatch(/only to the player whose turn|sa player na naka-turn lang/);
   });
 
   it("wealth: cash, full price, half when mortgaged, full cost of houses", () => {

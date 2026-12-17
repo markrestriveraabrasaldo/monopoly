@@ -1,4 +1,4 @@
-import { AUCTION_START_MS, manilaContent as C, type DeckId, type GameEvent, type OwedNote, type PublicView, type SeatId } from "@mte/engine";
+import { AUCTION_START_MS, TRADE_SCENES_MAX, manilaContent as C, type DeckId, type GameEvent, type OwedNote, type PublicView, type SeatId } from "@mte/engine";
 
 /**
  * Turns public game events into timed animation steps. Pure: no timers, no DOM.
@@ -65,6 +65,7 @@ export const bankruptMs = (properties: number): number => Math.round(5900 + prop
 export const MOMENT_WEIGHT_MS = 1500;
 
 type Gave = { properties: number[]; releaseCards: number; cash: boolean };
+export type Deal = { a: SeatId; b: SeatId; aGave: Gave; bGave: Gave; fees: { player: SeatId; amount: number }[] };
 
 /** The longest an ordinary turn (roll, move, land, one payment or purchase) may take. */
 export const ORDINARY_TURN_BUDGET_MS = 4000;
@@ -89,7 +90,7 @@ export interface Shown {
 }
 
 export type Note =
-  | { kind: "fullColour"; player: SeatId; set: string; squares: number[]; mortgaged: number[]; ms: number }
+  | { kind: "fullColour"; player: SeatId; set: string; squares: number[]; mortgaged: number[]; ms: number; between?: boolean }
   | { kind: "freed"; player: SeatId; how: "doubles" | "fee" | "card" | "forced"; ms: number }
   | { kind: "stayed"; player: SeatId; tries: number | null; ms: number }
   | { kind: "notSold"; player: SeatId; square: number; ms: number }
@@ -122,21 +123,31 @@ export type Step =
       auctioned?: boolean;
       ms: number;
     }
-  | { kind: "trade"; a: SeatId; b: SeatId; aGave: Gave; bGave: Gave; fees: { player: SeatId; amount: number }[]; ms: number }
+  /** `between`: agreed by two waiting players, and shown after the turn. The next turn's clock waits for it. */
+  | ({ kind: "trade"; ms: number; between?: boolean } & Deal)
+  /** The rest of them, when there are more than three. */
+  | { kind: "tradeList"; deals: Deal[]; ms: number; between: true }
   | { kind: "auction"; auction: NonNullable<PublicView["auction"]>; ms: number }
   | { kind: "bid"; player: SeatId; amount: number; ms: number }
   | { kind: "sold"; square: number; player: SeatId | null; amount: number; ms: number }
   | { kind: "celebrate"; winners: SeatId[]; reason: "lastStanding" | "timeLimit"; ms: number };
 
 /** The steps that are big moments rather than ordinary motion. */
-export const isMoment = (st: Step): boolean => st.kind === "celebrate" || st.kind === "bankrupt" || st.kind === "trade";
+export const isMoment = (st: Step): boolean => st.kind === "celebrate" || st.kind === "bankrupt" || st.kind === "trade" || st.kind === "tradeList";
 
-/** How long the queue counts as, for catching up: big moments count at most MOMENT_WEIGHT_MS each. */
-export const behindMs = (steps: readonly Step[]): number => steps.reduce((n, st) => n + (isMoment(st) ? Math.min(st.ms, MOMENT_WEIGHT_MS) : st.ms), 0);
+/** A step of the trades shown between two turns. */
+export const isBetween = (st: Step): boolean => "between" in st && st.between === true;
+
+/** With motion off only the trades between turns still take their time, so everyone can read them. */
+export const onlyScenes = (steps: readonly Step[]): Step[] => steps.map((st) => (isBetween(st) ? st : { ...st, ms: 0 }));
+
+/** How long the queue counts as, for catching up: big moments count at most MOMENT_WEIGHT_MS each, and the game itself waits for the trades between turns. */
+export const behindMs = (steps: readonly Step[]): number => steps.reduce((n, st) => n + (isBetween(st) ? 0 : isMoment(st) ? Math.min(st.ms, MOMENT_WEIGHT_MS) : st.ms), 0);
 
 /**
  * The winner celebration goes first: everything queued before it is cut to its end state, except a
- * bankruptcy, which keeps its strip on screen for a moment so everyone sees who went out.
+ * bankruptcy, which keeps its strip on screen for a moment so everyone sees who went out, and the trades
+ * between turns, which can decide who wins.
  */
 export function prioritize(steps: readonly Step[]): Step[] {
   const at = steps.findIndex((st) => st.kind === "celebrate");
@@ -144,13 +155,14 @@ export function prioritize(steps: readonly Step[]): Step[] {
   // A sign about playing on means nothing any more.
   return steps.filter((st) => st.kind !== "fullColour" && st.kind !== "notSold" && st.kind !== "finalTurn").map((st, i, left) => {
     if (i >= left.findIndex((x) => x.kind === "celebrate")) return st;
+    if (isBetween(st)) return st;
     if (st.kind === "bankrupt") return { ...st, short: true, ms: Math.min(st.ms, DUR.bankruptBeforeEnd) };
     return { ...st, ms: 0 };
   });
 }
 
 export type StepKind = Step["kind"];
-export type MomentStep = Extract<Step, { kind: "celebrate" | "bankrupt" | "trade" }>;
+export type MomentStep = Extract<Step, { kind: "celebrate" | "bankrupt" | "trade" | "tradeList" }>;
 
 export interface Plan {
   steps: Step[];
@@ -231,14 +243,16 @@ export function applyStep(s: Shown, step: Step): Shown {
       }
       return { ...s, moment: step, pub: { ...pub, properties: props, players: pub.players.map((p) => (p.id === step.player ? { ...p, inGame: false, debt: null, outReason: "bankrupt" as const } : p)) } };
     }
-    case "trade": {
+    case "trade":
+    case "tradeList": {
       const props = { ...pub.properties };
-      for (const [list, to] of [
-        [step.aGave.properties, step.b],
-        [step.bGave.properties, step.a],
-      ] as const)
-        for (const i of list) if (props[i]) props[i] = { ...props[i]!, owner: to };
-      return { ...s, moment: step, pub: { ...pub, properties: props } };
+      for (const d of step.kind === "trade" ? [step] : step.deals)
+        for (const [list, to] of [
+          [d.aGave.properties, d.b],
+          [d.bGave.properties, d.a],
+        ] as const)
+          for (const i of list) if (props[i]) props[i] = { ...props[i]!, owner: to };
+      return { ...s, note: null, moment: step, pub: { ...pub, properties: props } };
     }
     case "auction":
       return { ...s, sold: null, note: null, moment: null, pub: { ...pub, auction: step.auction } };
@@ -273,7 +287,7 @@ export function applyStep(s: Shown, step: Step): Shown {
  * as the motion has got (the squares whose badge has flipped, and whether the player's placard is out).
  */
 export function duringMoment(s: Shown, step: Step, done: { squares: ReadonlySet<number>; out: boolean }): Shown {
-  if ((step.kind !== "bankrupt" && step.kind !== "trade") || (step.kind === "bankrupt" && step.short)) return applyStep(s, step);
+  if ((step.kind !== "bankrupt" && step.kind !== "trade" && step.kind !== "tradeList") || (step.kind === "bankrupt" && step.short)) return applyStep(s, step);
   const after = applyStep(s, step);
   const properties = { ...s.pub.properties };
   for (const i of done.squares) if (after.pub.properties[i]) properties[i] = after.pub.properties[i]!;
@@ -285,6 +299,17 @@ export function applySteps(s: Shown, steps: readonly Step[]): Shown {
 }
 
 export const totalMs = (steps: readonly Step[]): number => steps.reduce((n, st) => n + st.ms, 0);
+
+/** More than three trades between turns: two get their own scene and the rest share a list, so nobody waits long. */
+function listed(steps: Step[]): Step[] {
+  const all = steps.filter((st) => st.kind === "trade" && isBetween(st)) as Extract<Step, { kind: "trade" }>[];
+  if (all.length <= TRADE_SCENES_MAX) return steps;
+  const rest = all.slice(TRADE_SCENES_MAX - 1);
+  const list: Step = { kind: "tradeList", deals: rest.map(({ a, b, aGave, bGave, fees }) => ({ a, b, aGave, bGave, fees })), ms: DUR.trade, between: true };
+  const own = steps.filter((st) => !(rest as Step[]).includes(st));
+  const at = steps.indexOf(rest[0]!);
+  return [...own.slice(0, at), list, ...own.slice(at)];
+}
 
 /**
  * Plans the animation for one batch of public events, starting from what the board shows.
@@ -300,7 +325,7 @@ export function planTimeline(events: readonly GameEvent[], shown: Shown, level: 
     // Whatever made the colour whole (a purchase, a trade, an auction or a bankruptcy), it is shown right after it.
     if (st.kind === "stamp" || st.kind === "trade" || st.kind === "sold" || st.kind === "bankrupt")
       for (const c of completed(before, state.pub.properties)) {
-        const note: Note = { kind: "fullColour", ...c, ms: DUR.fullColour };
+        const note: Note = { kind: "fullColour", ...c, ms: DUR.fullColour, ...(isBetween(st) ? { between: true } : {}) };
         steps.push(note);
         state = applyStep(state, note);
       }
@@ -316,7 +341,8 @@ export function planTimeline(events: readonly GameEvent[], shown: Shown, level: 
   /** A Kilometer Zero payout arrives before the move that earned it; it is shown once the token has passed. */
   const pendingPayout = new Map<SeatId, number>();
 
-  for (const e of events) {
+  const turnOver = events.findLastIndex((e) => e.type === "turnStarted" || e.type === "ended");
+  for (const [at, e] of events.entries()) {
     switch (e.type) {
       case "rolled": {
         const a = active(e.player);
@@ -424,7 +450,7 @@ export function planTimeline(events: readonly GameEvent[], shown: Shown, level: 
           aGave: { properties: [...e.aGave.properties], releaseCards: e.aGave.releaseCards, cash: !!e.aGave.cash },
           bGave: { properties: [...e.bGave.properties], releaseCards: e.bGave.releaseCards, cash: !!e.bGave.cash },
           fees: [],
-          ms: level === "simple" ? DUR.tradeSimple : DUR.trade,
+          ...(at < turnOver ? { ms: DUR.trade, between: true } : { ms: level === "simple" ? DUR.tradeSimple : DUR.trade }),
         });
         break;
       case "turnStarted":
@@ -521,5 +547,5 @@ export function planTimeline(events: readonly GameEvent[], shown: Shown, level: 
       }
     }
   }
-  return { steps: prioritize(steps), resync: false };
+  return { steps: prioritize(listed(steps)), resync: false };
 }

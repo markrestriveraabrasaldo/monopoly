@@ -17,6 +17,9 @@ import {
   SYSTEM_ACTIONS,
   TIME_LIMIT_DEFAULT,
   TIME_LIMIT_OPTIONS,
+  COLOUR_SIGN_MS,
+  TRADE_SCENE_MS,
+  TRADE_SCENES_MAX,
   TURN_SECONDS_DEFAULT,
   type Action,
   type AuctionState,
@@ -82,6 +85,7 @@ export function createGame(now: number): GameState {
     paused: false,
     finalTurn: false,
     offers: [],
+    agreed: [],
     closedOffers: [],
     nextOfferId: 1,
     clocks: { turnRemainingMs: null, gameRemainingMs: null, lastSeenAt: now },
@@ -243,7 +247,12 @@ function resetTurnTimer(s: GameState): void {
 function advanceClocks(s: GameState, now: number, events: GameEvent[], random: () => number): void {
   let delta = now - s.clocks.lastSeenAt;
   if (!(delta > 0) || delta > OUTAGE_GAP_MS) delta = 0;
-  if (turnTimerRunning(s)) s.clocks.turnRemainingMs = Math.max(0, s.clocks.turnRemainingMs! - delta);
+  if (turnTimerRunning(s)) {
+    // The trades between two turns are shown first.
+    const hold = s.clocks.holdMs ?? 0;
+    if (hold) s.clocks.holdMs = Math.max(0, hold - delta);
+    s.clocks.turnRemainingMs = Math.max(0, s.clocks.turnRemainingMs! - Math.max(0, delta - hold));
+  }
   if (auctionClockRunning(s) && delta <= AUCTION_GAP_MS) {
     s.auction!.endsInMs = Math.max(0, s.auction!.endsInMs - delta);
     s.auction!.totalLeftMs = Math.max(0, s.auction!.totalLeftMs - delta);
@@ -403,7 +412,13 @@ function finishTurn(s: GameState, events: GameEvent[]): void {
   const was = s.turn.player;
   // Offers closed during the turn before this one have been shown long enough.
   s.closedOffers = s.closedOffers.filter((c) => !c.old);
-  for (const o of [...s.offers]) closeOffer(s, o, "cancelled", "turnEnded", events);
+  for (const o of [...s.offers]) {
+    o.turnsLeft -= 1;
+    if (o.turnsLeft <= 0) closeOffer(s, o, "cancelled", "roundOver", events);
+  }
+  const whole = wholeColours(s);
+  const trades = settleAgreed(s, events);
+  const signs = [...wholeColours(s)].filter((k) => !whole.has(k)).length;
   for (const c of s.closedOffers) c.old = true;
   if (s.finalTurn) {
     endByTimeLimit(s, events);
@@ -412,6 +427,7 @@ function finishTurn(s: GameState, events: GameEvent[]): void {
   const next = nextInGameAfter(s, was);
   if (!next) return;
   startTurn(s, next.id, events);
+  s.clocks.holdMs = s.clocks.turnRemainingMs === null ? 0 : Math.min(trades, TRADE_SCENES_MAX) * TRADE_SCENE_MS + signs * COLOUR_SIGN_MS;
 }
 
 function rollDice(random: () => number): [number, number] {
@@ -743,7 +759,7 @@ function goOut(s: GameState, p: Player, reason: "bankrupt" | "removed" | "left",
   p.outDetail = { creditor: reason === "bankrupt" ? creditor : null, properties: owned, owed, ...couldRaise };
   events.push({ type: "out", player: p.id, reason, creditor: reason === "bankrupt" ? creditor : null, properties: owned, owed, ...couldRaise });
   if (creditor !== "bank") chargeInheritFee(s, player(s, creditor), inherited, events);
-  for (const o of s.offers.filter((x) => x.from === p.id || x.to === p.id)) closeOffer(s, o, "cancelled", "left", events);
+  for (const o of [...s.offers, ...(s.agreed ?? [])].filter((x) => x.from === p.id || x.to === p.id)) closeOffer(s, o, "cancelled", "left", events);
   handOffHost(s, p.id, events);
   if (inGamePlayers(s).length <= 1) {
     endLastStanding(s, events);
@@ -791,6 +807,7 @@ function endGame(s: GameState, winners: SeatId[], reason: "lastStanding" | "time
   s.auction = null;
   s.opening = null;
   s.offers = [];
+  s.agreed = [];
   s.winners = winners;
   s.endReason = reason;
   s.clocks.turnRemainingMs = null;
@@ -815,6 +832,7 @@ type OfferOutcome = Extract<GameEvent, { type: "offerClosed" }>["outcome"];
 /** Closes one offer without a trade. Everyone learns that it closed; only its two players get the reason. */
 function closeOffer(s: GameState, o: TradeOffer, outcome: OfferOutcome, why: OfferEnd, events: GameEvent[], square: number | null = null, holder: SeatId | null = null): void {
   s.offers = s.offers.filter((x) => x.id !== o.id);
+  s.agreed = (s.agreed ?? []).filter((x) => x.id !== o.id);
   s.closedOffers.push({ id: o.id, from: o.from, to: o.to, give: o.give, get: o.get, why, square, holder, old: false });
   events.push({ type: "offerClosed", from: o.from, to: o.to, outcome });
 }
@@ -837,7 +855,8 @@ function findOffer(s: GameState, id: unknown, actor: SeatId | null, role: "from"
  * would tell the sender that the other player has less than that amount.
  */
 function closeImpossibleOffers(s: GameState, events: GameEvent[]): void {
-  for (const o of [...s.offers]) {
+  // A player who owes the bank may still mortgage or sell what they promised: the debt comes first, and the trade is off.
+  for (const o of [...(s.agreed ?? []), ...s.offers]) {
     for (const [seat, b] of [[o.from, o.give], [o.to, o.get]] as const) {
       const gone = b.properties.find((i) => s.properties[i]!.owner !== seat);
       const built = b.properties.find((i) => setHasBuildings(s, i));
@@ -878,38 +897,114 @@ function openOffer(s: GameState, fromId: SeatId, toId: SeatId, giveRaw: unknown,
   const from = player(s, fromId);
   const to = findPlayer(s, toId);
   if (!to || !to.inGame || !from.inGame || to.id === from.id) refuse("offer_invalid");
-  if (s.turn?.player !== from.id && s.turn?.player !== to.id) refuse("not_your_turn");
+  // Who goes first is still being rolled for.
+  if (!s.turn) refuse("wrong_phase");
   if (s.offers.some((o) => samePair(o, { from: from.id, to: to.id }))) refuse("offer_open");
   const give = cleanBundle(giveRaw);
   const get = cleanBundle(getRaw);
   if (isEmpty(give) && isEmpty(get)) refuse("offer_invalid");
+  if (promisedThing(s, give, get) !== undefined) refuse("promised");
+  if (give.cash > from.cash - promisedCash(s, from.id)) refuse("offer_invalid");
   if (!bundleValid(s, from, give) || !bundleValid(s, to, get)) refuse("offer_invalid");
   const mortgaged = [...give.properties, ...get.properties].filter((i) => s.properties[i]!.mortgaged);
-  const o: TradeOffer = { id: s.nextOfferId++, from: from.id, to: to.id, give, get, mortgaged };
+  const o: TradeOffer = { id: s.nextOfferId++, from: from.id, to: to.id, give, get, mortgaged, turnsLeft: inGamePlayers(s).length };
   s.offers.push(o);
   s.closedOffers = s.closedOffers.filter((c) => !samePair(c, o));
   events.push({ type: "offerOpened", from: from.id, to: to.id });
 }
 
-function executeOffer(s: GameState, o: TradeOffer, events: GameEvent[], random: () => number): void {
-  const a = player(s, o.from);
-  const b = player(s, o.to);
-  const ok = a.inGame && b.inGame && bundleValid(s, a, o.give) && bundleValid(s, b, o.get);
-  const feeFor = (props: number[]) => props.filter((i) => s.properties[i]!.mortgaged).reduce((t, i) => t + transferFee(i), 0);
-  const aFee = feeFor(o.get.properties);
-  const bFee = feeFor(o.give.properties);
-  const aCashAfter = a.cash - o.give.cash + o.get.cash;
-  const bCashAfter = b.cash - o.get.cash + o.give.cash;
-  // Rent money already raised can't be traded away. It closes like any trade that can't go through, so the other player learns nothing.
-  const dodges = (p: Player, left: number) => canPayRent(p) && !canPayRent(p, left);
-  if (!ok || aCashAfter < aFee || bCashAfter < bFee || dodges(a, aCashAfter - aFee) || dodges(b, bCashAfter - bFee)) {
+/** What a player has already promised to pay in agreed trades, with the bank's fee for mortgaged places they get. */
+export function promisedCash(s: Pick<GameState, "agreed" | "properties">, id: SeatId, except?: number): number {
+  return (s.agreed ?? [])
+    .filter((o) => o.id !== except && (o.from === id || o.to === id))
+    .reduce((n, o) => {
+      const [pays, gets] = o.from === id ? [o.give, o.get] : [o.get, o.give];
+      return n + pays.cash + gets.properties.filter((i) => s.properties[i]!.mortgaged).reduce((t, i) => t + transferFee(i), 0);
+    }, 0);
+}
+
+/** The first place or release card in these bundles that is part of an agreed trade, if any. */
+function promisedThing(s: GameState, ...bundles: Bundle[]): { square: number | null; holder: SeatId } | undefined {
+  for (const o of s.agreed ?? [])
+    for (const [holder, b] of [[o.from, o.give], [o.to, o.get]] as const) {
+      const square = b.properties.find((i) => bundles.some((x) => x.properties.includes(i)));
+      if (square !== undefined) return { square, holder };
+      if (b.releaseCards.some((c) => bundles.some((x) => x.releaseCards.includes(c)))) return { square: null, holder };
+    }
+  return undefined;
+}
+
+/** Two waiting players agreed: it happens when the turn ends, and nothing in it can be promised again. */
+function agreeOffer(s: GameState, o: TradeOffer, events: GameEvent[]): void {
+  if (!tradeCash(s, o)) {
     closeOffer(s, o, "failed", "failed", events);
     return;
   }
+  s.offers = s.offers.filter((x) => x.id !== o.id);
+  (s.agreed ??= []).push(o);
+  events.push({ type: "offerClosed", from: o.from, to: o.to, outcome: "agreed" });
+  for (const x of [...s.offers]) {
+    const taken = promisedThing(s, x.give, x.get);
+    if (taken) closeOffer(s, x, "closed", "promised", events, taken.square, taken.holder);
+  }
+}
+
+/** Makes the trades waiting players agreed on, in the order they agreed. Returns how many went through. */
+/** Every colour one player has all of, with its owner. */
+function wholeColours(s: GameState): Set<string> {
+  const out = new Set<string>();
+  for (const { id } of C.sets) {
+    const owners = new Set(C.squares.filter((q) => q.kind === "district" && q.set === id).map((q) => s.properties[q.index]!.owner));
+    const [owner] = owners;
+    if (owners.size === 1 && owner) out.add(`${owner}:${id}`);
+  }
+  return out;
+}
+
+function settleAgreed(s: GameState, events: GameEvent[]): number {
+  let made = 0;
+  for (const o of [...(s.agreed ?? [])]) {
+    s.agreed = s.agreed!.filter((x) => x.id !== o.id);
+    const before = events.length;
+    // In the order they were agreed: when someone is short by now, the first ones still happen.
+    // Only a player on turn can owe a forced move, so no dice are needed here.
+    executeOffer(s, o, events, () => 0, false);
+    if (events.slice(before).some((e) => e.type === "traded")) made++;
+  }
+  return made;
+}
+
+/** What both players have left after a trade and the bank's fees, or null when it can't go through. */
+function tradeCash(s: GameState, o: TradeOffer, promises = true): { aCash: number; bCash: number; aFee: number; bFee: number } | null {
+  const a = player(s, o.from);
+  const b = player(s, o.to);
+  const feeFor = (props: number[]) => props.filter((i) => s.properties[i]!.mortgaged).reduce((t, i) => t + transferFee(i), 0);
+  const aFee = feeFor(o.get.properties);
+  const bFee = feeFor(o.give.properties);
+  const aCash = a.cash - o.give.cash + o.get.cash - aFee;
+  const bCash = b.cash - o.get.cash + o.give.cash - bFee;
+  const ok = a.inGame && b.inGame && bundleValid(s, a, o.give) && bundleValid(s, b, o.get);
+  // Rent money already raised can't be traded away. It closes like any trade that can't go through, so the other player learns nothing.
+  const dodges = (p: Player, left: number) => canPayRent(p) && !canPayRent(p, left);
+  // Cash promised in another trade can't be spent on this one.
+  const short = (p: Player, left: number, pays: number) => left < 0 || (promises && pays > 0 && left < promisedCash(s, p.id, o.id));
+  if (!ok || short(a, aCash, o.give.cash + aFee) || short(b, bCash, o.get.cash + bFee) || dodges(a, aCash) || dodges(b, bCash)) return null;
+  return { aCash, bCash, aFee, bFee };
+}
+
+function executeOffer(s: GameState, o: TradeOffer, events: GameEvent[], random: () => number, promises = true): void {
+  const a = player(s, o.from);
+  const b = player(s, o.to);
+  const cash = tradeCash(s, o, promises);
+  if (!cash) {
+    closeOffer(s, o, "failed", "failed", events);
+    return;
+  }
+  const { aFee, bFee } = cash;
   for (const i of o.give.properties) s.properties[i]!.owner = b.id;
   for (const i of o.get.properties) s.properties[i]!.owner = a.id;
-  a.cash = aCashAfter - aFee;
-  b.cash = bCashAfter - bFee;
+  a.cash = cash.aCash;
+  b.cash = cash.bCash;
   a.releaseCards = a.releaseCards.filter((c) => !o.give.releaseCards.includes(c)).concat(o.get.releaseCards);
   b.releaseCards = b.releaseCards.filter((c) => !o.get.releaseCards.includes(c)).concat(o.give.releaseCards);
   s.offers = s.offers.filter((x) => x.id !== o.id);
@@ -942,10 +1037,13 @@ export function upgradeState(state: GameState): GameState {
   // Only one offer could be open at a time before.
   if (s.offers === undefined) {
     const o = s.offer ?? null;
-    s.offers = o ? [{ ...o, mortgaged: [...o.give.properties, ...o.get.properties].filter((i) => s.properties[i]?.mortgaged) }] : [];
+    s.offers = o ? [{ ...o, turnsLeft: s.order.length, mortgaged: [...o.give.properties, ...o.get.properties].filter((i) => s.properties[i]?.mortgaged) }] : [];
     delete s.offer;
   }
   if (s.closedOffers === undefined) s.closedOffers = [];
+  // Offers used to close when the turn ended; now they stay for a round, and waiting players can agree on trades.
+  for (const o of s.offers) o.turnsLeft ??= inGamePlayers(s).length;
+  if (s.agreed === undefined) s.agreed = [];
   // Games from before there were auctions carry on without them.
   if (s.settings.auctions === undefined) s.settings.auctions = false;
   if (s.auction === undefined) s.auction = null;
@@ -1184,6 +1282,7 @@ const HANDLERS: Handlers = {
     s.turn = null;
     s.auction = null;
     s.offers = [];
+    s.agreed = [];
     s.closedOffers = [];
     s.opening = null;
     s.paused = false;
@@ -1272,7 +1371,7 @@ const HANDLERS: Handlers = {
     if (!Number.isInteger(a.amount) || a.amount <= 0) refuse("bid_invalid");
     if (auction.high && a.amount <= auction.high.amount) refuse("bid_taken");
     if (a.amount < nextBid(auction)) refuse("bid_too_low");
-    if (a.amount > p.cash) refuse("not_enough_cash");
+    if (a.amount > p.cash - promisedCash(s, p.id)) refuse("not_enough_cash");
     auction.high = { seat: p.id, amount: a.amount };
     auction.endsInMs = Math.min(auction.totalLeftMs, Math.max(auction.endsInMs, AUCTION_BID_MS));
     events.push({ type: "bid", player: p.id, square: auction.square, amount: a.amount });
@@ -1360,7 +1459,9 @@ const HANDLERS: Handlers = {
   acceptOffer(s, a, ctx, events) {
     const o = findOffer(s, a.offer, ctx.actor, "to");
     requireConfirmed(a);
-    executeOffer(s, o, events, ctx.random);
+    // With the player on turn it happens at once: they may need it to pay rent or to build.
+    if (s.turn?.player === o.from || s.turn?.player === o.to) executeOffer(s, o, events, ctx.random);
+    else agreeOffer(s, o, events);
   },
   declineOffer(s, a, ctx, events) {
     closeOffer(s, findOffer(s, a.offer, ctx.actor, "to"), "declined", "declined", events);

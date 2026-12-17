@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { SquareArt } from "../art";
 import { useConfirm } from "../components/ConfirmDialog";
 import { auctionWhy, money, nameOf, reasonText, setColor, squareName } from "../lib/format";
+import { promisedIn } from "../lib/property";
 import { vibrate } from "../lib/vibrate";
 import { GameButton } from "./GameButton";
 import { SHIELD_MS } from "./OfferNotice";
@@ -45,7 +46,9 @@ export function AuctionCard({ pub, priv, act, openCard, ms }: Pick<PhoneProps, "
   const mine = high?.seat === priv.seat;
   const passed = a.passed.includes(priv.seat);
   const least = nextBid(a);
-  const broke = priv.cash < least;
+  const { cash: promised } = promisedIn(pub, priv);
+  const free = priv.cash - promised;
+  const broke = free < least;
   const left = Math.ceil(ms / 1000);
   const wait = busy ? "Wait a moment." : pub.paused ? "The game is paused." : null;
   const rest = a.of - a.number;
@@ -115,7 +118,7 @@ export function AuctionCard({ pub, priv, act, openCard, ms }: Pick<PhoneProps, "
           {RAISES.map((r) => {
             const amount = (high?.amount ?? 0) + r;
             return (
-              <GameButton key={r} className={r === AUCTION_STEP && !mine ? "primary" : undefined} unavailable={stop !== null || amount > priv.cash} reason={stop ?? `You have ${money(priv.cash)}.`} onPress={() => void bid(amount)} onRefused={setError}>
+              <GameButton key={r} className={r === AUCTION_STEP && !mine ? "primary" : undefined} unavailable={stop !== null || amount > free} reason={stop ?? (promised ? `You can bid up to ${money(Math.max(0, free))}. ${money(promised)} is promised.` : `You have ${money(priv.cash)}.`)} onPress={() => void bid(amount)} onRefused={setError}>
                 <span className="raise">+{money(r)}</span>
                 <span className="total">Bid {money(amount)}</span>
               </GameButton>
@@ -126,6 +129,7 @@ export function AuctionCard({ pub, priv, act, openCard, ms }: Pick<PhoneProps, "
       <div className="auction-foot">
         <span>
           You have <b>{money(priv.cash)}</b>
+          {promised > 0 && `, and ${money(promised)} is promised in a trade`}
         </span>
         {canBid && (
           <GameButton unavailable={stop !== null} reason={stop ?? ""} onPress={() => void run({ type: "passAuction", square: a.square })} onRefused={setError}>

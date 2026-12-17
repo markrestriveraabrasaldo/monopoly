@@ -221,7 +221,7 @@ export function sceneFor(id: string | null): Scene {
       lito.releaseCards = ["t6"];
       break;
     case "trade-1":
-      // The line is about offering when it is not your turn: Nena is on turn and Lito sends her an offer.
+      // The line is about trading while you wait: Nena is on turn and Lito sends her an offer.
       turn.player = NENA;
       break;
     case "trade-2":
@@ -235,6 +235,7 @@ export function sceneFor(id: string | null): Scene {
         give: { properties: [at("LRT-1 Carriedo")], cash: 500, releaseCards: [] },
         get: { properties: [at("Kuryente Co-op")], cash: 0, releaseCards: [] },
         mortgaged: [],
+        turnsLeft: 3,
       }];
       break;
     case "end-1":

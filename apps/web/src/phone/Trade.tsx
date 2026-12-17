@@ -5,7 +5,7 @@ import { TokenArt } from "../art";
 import { useConfirm } from "../components/ConfirmDialog";
 import { ReleaseLogo } from "../components/ReleaseCard";
 import { listNames, money, nameOf, setColor, squareName, tokenOf } from "../lib/format";
-import { tradeFacts } from "../lib/property";
+import { promisedIn, tradeFacts } from "../lib/property";
 import { useReducedMotion } from "../lib/useReducedMotion";
 import { describeBundle, emptyBundle, TradeForm, type Draft, type SetDraft } from "./TradeForm";
 import type { PhoneProps } from "./types";
@@ -59,8 +59,9 @@ export function Trade({ pub, priv, act, start, draft: kept, setDraft: keep }: Ph
   const onTurn = pub.turn?.player ?? null;
   const myTurn = onTurn === priv.seat;
   const withMe = (id: SeatId) => priv.offers.some((o) => o.from === id || o.to === id);
-  const free = others.filter((p) => (myTurn || p.id === onTurn) && !withMe(p.id));
-  const later = myTurn ? [] : others.filter((p) => p.id !== onTurn).map((p) => p.nickname);
+  const agreedWith = (id: SeatId) => priv.agreed.some((o) => o.from === id || o.to === id);
+  const free = others.filter((p) => !withMe(p.id) && !agreedWith(p.id));
+  const promised = promisedIn(pub, priv).cash;
 
   return (
     <section className="panel trades" aria-label="Trades">
@@ -74,17 +75,12 @@ export function Trade({ pub, priv, act, start, draft: kept, setDraft: keep }: Ph
           <Envelope />
         </div>
       )}
+      {priv.agreed.length > 0 && <h3 className="settings-card-title">Agreed</h3>}
+      {priv.agreed.map(agreedCard)}
       {incoming.length > 0 && <h3 className="settings-card-title">Offers for you</h3>}
       {incoming.map(incomingCard)}
       {mine.length > 0 && <h3 className="settings-card-title">{mine.length > 1 ? "Offers" : "Offer"} you sent</h3>}
       {mine.map(sentCard)}
-      {myTurn && priv.offers.length > 0 && (
-        <p className="muted">
-          {mine.length > 0
-            ? "Offers that are still open close when you end your turn."
-            : `${incoming.length > 1 ? "Pick the one you want. " : ""}Offers you don't answer close when you end your turn.`}
-        </p>
-      )}
       {priv.closedOffers.length > 0 && <h3 className="settings-card-title">Closed</h3>}
       {priv.closedOffers.map((o) => (
         <div key={o.id} className="offer-card closed">
@@ -101,11 +97,7 @@ export function Trade({ pub, priv, act, start, draft: kept, setDraft: keep }: Ph
           ))}
         </div>
       )}
-      {onTurn && later.length > 0 && (
-        <p className="muted trade-who">
-          It is {name(onTurn)}'s turn, so you can only trade with {name(onTurn)} now. You can trade with {listNames(later, "or")} on your turn or on {later.length > 1 ? "theirs" : `${later[0]}'s`}.
-        </p>
-      )}
+      {onTurn && !myTurn && !pub.auction && <p className="muted trade-who">You can trade with anyone while you wait.</p>}
       {error && (
         <p className="error" role="alert">
           {error}
@@ -150,11 +142,34 @@ export function Trade({ pub, priv, act, start, draft: kept, setDraft: keep }: Ph
     );
   }
 
+  /** How many turns an offer still has, this one included. */
+  function openFor({ turnsLeft }: TradeOffer) {
+    return <p className="muted">{turnsLeft > 1 ? `Open for ${turnsLeft} more turns.` : "Open until this turn ends."}</p>;
+  }
+
+  /** Both said yes, and it happens as the turn ends. Nobody can take it back. */
+  function agreedCard(offer: TradeOffer) {
+    const [other, give, get] = offer.from === priv.seat ? [offer.to, offer.give, offer.get] : [offer.from, offer.get, offer.give];
+    return (
+      <div key={offer.id} className="offer-card" role="group" aria-label={`Agreed with ${name(other)}`}>
+        {who(other, `Agreed with ${name(other)}`)}
+        <dl>
+          <dt>You give</dt>
+          <dd>{bundle(give)}</dd>
+          <dt>You get</dt>
+          <dd>{bundle(get)}</dd>
+        </dl>
+        {factLines(other, give, get)}
+        {onTurn && <p className="agreed-when">This happens when {name(onTurn)}'s turn ends. Watch the TV!</p>}
+      </div>
+    );
+  }
+
   function incomingCard(offer: TradeOffer) {
     // What accepting would cost beyond this phone's own cash, with the 10% for mortgaged places it would receive.
     const mortgaged = offer.give.properties.filter((i) => pub.properties[i]?.mortgaged);
     const fee = mortgaged.reduce((t, i) => t + transferFee(i), 0);
-    const short = offer.get.cash + fee - offer.give.cash - priv.cash;
+    const short = offer.get.cash + fee - offer.give.cash - (priv.cash - promised);
     return (
       <div key={offer.id} className="offer-card" role="group" aria-label={`Offer from ${name(offer.from)}`}>
         {who(offer.from, `${name(offer.from)} offers`)}
@@ -167,16 +182,17 @@ export function Trade({ pub, priv, act, start, draft: kept, setDraft: keep }: Ph
         {factLines(offer.from, offer.get, offer.give)}
         {short > 0 && (
           <p className="need-cash">
-            You have {money(priv.cash)}. You need {money(short)} more to accept{fee > 0 ? `, with the ${money(fee)} bank fee for ${listNames(mortgaged.map(squareName))} (mortgaged)` : ""}. Only you can see this.
+            You have {money(priv.cash)}{promised > 0 && `, and ${money(promised)} is promised`}. You need {money(short)} more to accept{fee > 0 ? `, with the ${money(fee)} bank fee for ${listNames(mortgaged.map(squareName))} (mortgaged)` : ""}. Only you can see this.
           </p>
         )}
+        {openFor(offer)}
         <div className="row">
           <button
             type="button"
             className="primary"
             disabled={disabled || short > 0}
             onClick={async () => {
-              if (await confirm("Accept this trade?", { body: [`You get ${describeBundle(offer.give)} and give ${describeBundle(offer.get)}.`, ...tradeFacts(pub, priv.seat, offer.from, offer.get, offer.give)].join(" "), confirmLabel: "Accept" }))
+              if (await confirm("Accept this trade?", { body: [`You get ${describeBundle(offer.give)} and give ${describeBundle(offer.get)}.`, ...tradeFacts(pub, priv.seat, offer.from, offer.get, offer.give), ...(onTurn && !myTurn && onTurn !== offer.from ? [`It happens when ${name(onTurn)}'s turn ends, and you can't take it back.`] : [])].join(" "), confirmLabel: "Accept" }))
                 await run({ type: "acceptOffer", offer: offer.id, confirmed: true });
             }}
           >
@@ -194,7 +210,7 @@ export function Trade({ pub, priv, act, start, draft: kept, setDraft: keep }: Ph
   }
 
   function sentCard(offer: TradeOffer) {
-    const rivals = myTurn ? [] : pub.openOffers.map((o) => (o.from === offer.to ? o.to : o.from)).filter((id) => id !== priv.seat).map(name);
+    const rivals = offer.to !== onTurn ? [] : pub.openOffers.filter((o) => o.from === onTurn || o.to === onTurn).map((o) => (o.from === offer.to ? o.to : o.from)).filter((id) => id !== priv.seat).map(name);
     return (
       <div key={offer.id} className="offer-card" role="group" aria-label={`Offer to ${name(offer.to)}`}>
         {who(offer.to, `Waiting for ${name(offer.to)}`)}
@@ -210,6 +226,7 @@ export function Trade({ pub, priv, act, start, draft: kept, setDraft: keep }: Ph
             {listNames(rivals)} {rivals.length > 1 ? "have offers" : "has an offer"} open with {name(offer.to)} too. {name(offer.to)} can choose.
           </p>
         )}
+        {openFor(offer)}
         <button type="button" disabled={disabled} onClick={() => run({ type: "withdrawOffer", offer: offer.id })}>
           Withdraw offer
         </button>
@@ -226,6 +243,8 @@ export function Trade({ pub, priv, act, start, draft: kept, setDraft: keep }: Ph
       declined: mine ? `${other} declined it.` : "You declined it.",
       withdrawn: mine ? "You withdrew it." : `${other} withdrew it.`,
       turnEnded: "The turn ended before it was answered.",
+      roundOver: "Nobody answered it for a whole round.",
+      promised: `${o.square === null ? "The release card" : thing} is promised in another trade.`,
       left: `${other} is out of the game.`,
       failed: "The trade could not go through, so nothing changed hands.",
       gone: `${holder} no longer ${o.holder === priv.seat ? "have" : "has"} ${thing}.`,

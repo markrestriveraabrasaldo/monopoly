@@ -7,7 +7,7 @@ The tour's trading chapter SHALL say, in Taglish and English, that players can t
 
 #### Scenario: Trading chapter
 - **WHEN** the trading chapter plays
-- **THEN** the voice, the caption and the drawn phones show two waiting players trading
+- **THEN** the voice, the caption and the drawn phones show a waiting player making an offer, and the words say when a trade between two waiting players happens
 
 #### Scenario: Voice can't play
 - **WHEN** the recording can't be played

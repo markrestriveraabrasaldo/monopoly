@@ -3,7 +3,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { isOwnable, manilaContent as C, type Bundle, type SeatId } from "@mte/engine";
 import { ReleaseLogo } from "../components/ReleaseCard";
 import { listNames, money, nameOf, setColor, squareName } from "../lib/format";
-import { readCash, tradeFacts, whyNoTrade } from "../lib/property";
+import { promisedIn, readCash, tradeFacts, whyNoTrade } from "../lib/property";
 import { GameButton } from "./GameButton";
 import type { PhoneProps } from "./types";
 
@@ -73,14 +73,15 @@ export function TradeForm({
   const [refused, setRefused] = useState<string | null>(null);
   // The offer being answered can close while the form is open; what was filled in is kept as a new offer.
   const counter = draft.counters !== null && priv.offers.some((o) => o.id === draft.counters);
-  const cardsOf = (seat: SeatId) => pub.players.find((p) => p.id === seat)?.releaseCards ?? [];
+  const promised = promisedIn(pub, priv);
+  const cardsOf = (seat: SeatId) => (pub.players.find((p) => p.id === seat)?.releaseCards ?? []).filter((id) => !promised.cards.includes(id));
   const seatOf = (side: Side) => (side === "give" ? me : draft.to);
   const change = (side: Side, f: (b: Bundle) => Bundle) => setDraft((d) => d && { ...d, [side]: f(d[side]) });
   const flip = <T,>(list: T[], x: T) => (list.includes(x) ? list.filter((y) => y !== x) : [...list, x]);
 
   // Something picked earlier may have been sold, traded or built on since. It leaves the draft, with the reason.
   const gone = (["give", "get"] as const).flatMap((side) => draft[side].properties.flatMap((i) => {
-    const why = whyNoTrade(pub, i, seatOf(side));
+    const why = whyNoTrade(pub, i, seatOf(side), promised.places);
     return why ? [{ side, i, why }] : [];
   }));
   const goneCards = (["give", "get"] as const).some((side) => draft[side].releaseCards.some((id) => !cardsOf(seatOf(side)).includes(id)));
@@ -94,14 +95,14 @@ export function TradeForm({
         properties: d[side].properties.filter((i) => !gone.some((g) => g.side === side && g.i === i)),
         releaseCards: d[side].releaseCards.filter((id) => cardsOf(seatOf(side)).includes(id)),
       });
-      const notes = gone.map((g) => `${squareName(g.i)} left the offer. ${g.why}`).concat(goneCards ? ["A release card left the offer, because it has been used or traded."] : []);
+      const notes = gone.map((g) => `${squareName(g.i)} left the offer. ${g.why}`).concat(goneCards ? ["A release card left the offer, because it has been used, traded or promised."] : []);
       return { ...d, give: clean("give"), get: clean("get"), dropped: [...new Set([...(d.dropped ?? []), ...notes])] };
     });
     // `key` captures what can't be traded any more.
   }, [key]);
 
   const typed = draft.typed ?? { give: draft.give.cash ? String(draft.give.cash) : "", get: draft.get.cash ? String(draft.get.cash) : "" };
-  const cash = { give: readCash(typed.give, priv.cash), get: readCash(typed.get, null) };
+  const cash = { give: readCash(typed.give, Math.max(0, priv.cash - promised.cash), promised.cash), get: readCash(typed.get, null) };
   const type = (side: Side, text: string) =>
     setDraft((d) => d && { ...d, typed: { ...typed, [side]: text }, [side]: { ...d[side], cash: readCash(text, null).cash } });
 
@@ -117,7 +118,7 @@ export function TradeForm({
             index={i}
             mortgaged={pub.properties[i]!.mortgaged}
             picked={draft[side].properties.includes(i)}
-            why={whyNoTrade(pub, i, seat)}
+            why={whyNoTrade(pub, i, seat, promised.places)}
             onToggle={() => change(side, (b) => ({ ...b, properties: flip(b.properties, i) }))}
           />
         ))}
@@ -139,7 +140,7 @@ export function TradeForm({
   const cashRow = (side: Side): ReactNode => (
     <div className="cash-pick">
       <label>
-        <span>Cash {side === "give" && <small>You have {money(priv.cash)}. Only you see this.</small>}</span>
+        <span>Cash {side === "give" && <small>You have {money(priv.cash)}{promised.cash > 0 && `, and ${money(promised.cash)} is promised`}. Only you see this.</small>}</span>
         <input type="text" inputMode="numeric" autoComplete="off" placeholder="0" aria-label={`Cash you ${side}`} aria-invalid={cash[side].error !== null} value={typed[side]} onChange={(e) => type(side, e.target.value)} />
       </label>
       <div className="cash-quick">

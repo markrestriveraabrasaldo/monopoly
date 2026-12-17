@@ -49,9 +49,11 @@ export interface PublicView {
   } | null;
   /** The auction that is on, with what is left of its time. */
   auction: Omit<AuctionState, "then" | "totalLeftMs"> | null;
-  clocks: { turnRemainingMs: number | null; gameRemainingMs: number | null };
+  clocks: { turnRemainingMs: number | null; gameRemainingMs: number | null; /** The turn timer starts after this much time. */ holdMs: number };
   /** Who has an open offer with whom, oldest first; never what is in it. */
   openOffers: { from: SeatId; to: SeatId }[];
+  /** Who agreed on a trade that happens when the turn ends; never what is in it. */
+  agreed: { from: SeatId; to: SeatId }[];
   winners: SeatId[];
   endReason: GameState["endReason"];
   /** Who closed the game for a new one, if anyone. */
@@ -67,6 +69,8 @@ export interface PrivateView {
   releaseCards: { id: string; text: string }[];
   /** Open offers this seat sent or received, oldest first. */
   offers: TradeOffer[];
+  /** Trades this seat agreed on that happen when the turn ends. */
+  agreed: TradeOffer[];
   /** This seat's offers that closed without a trade, in this turn or the one before, and why. */
   closedOffers: ClosedOffer[];
 }
@@ -120,8 +124,9 @@ export function publicView(s: GameState): PublicView {
         }
       : null,
     auction: publicAuction(s.auction),
-    clocks: { turnRemainingMs: s.clocks.turnRemainingMs, gameRemainingMs: s.clocks.gameRemainingMs },
+    clocks: { turnRemainingMs: s.clocks.turnRemainingMs, gameRemainingMs: s.clocks.gameRemainingMs, holdMs: s.clocks.holdMs ?? 0 },
     openOffers: s.offers.map((o) => ({ from: o.from, to: o.to })),
+    agreed: (s.agreed ?? []).map((o) => ({ from: o.from, to: o.to })),
     winners: [...s.winners],
     endReason: s.endReason,
     closedBy: s.closedBy ?? null,
@@ -141,6 +146,7 @@ export function privateView(s: GameState, seat: SeatId): PrivateView | null {
     cash: p.cash,
     releaseCards: p.releaseCards.map((id) => ({ id, text: CARD_TEXT[id] ?? "" })),
     offers: clone(s.offers.filter(mine)),
+    agreed: clone((s.agreed ?? []).filter(mine)),
     closedOffers: clone(s.closedOffers.filter(mine)),
   };
 }

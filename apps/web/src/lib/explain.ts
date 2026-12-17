@@ -32,15 +32,16 @@ export function nextStep(pub: PublicView, seat: SeatId, releaseCards = 0): strin
   // The auction says itself what can be done in it.
   if (pub.auction) return pub.turn?.player === seat ? "The auction comes first. Your turn goes on after it." : "The auction comes first. The game goes on after it.";
   const name = nameOf(pub);
-  // On their own turn the usual next step stays; the offer notice says the rest.
-  const incoming = pub.turn?.player === seat ? undefined : pub.openOffers.find((o) => o.to === seat);
-  if (incoming) return `${name(incoming.from)} sent you a trade offer. Answer it in Trade.`;
+  // On their own turn the usual next step stays; the number on the Trade tab says the rest.
+  const incoming = pub.turn?.player === seat ? [] : pub.openOffers.filter((o) => o.to === seat);
+  if (incoming.length === 1) return `${name(incoming[0]!.from)} sent you a trade offer. Answer it in Trade.`;
+  if (incoming.length) return `${incoming.length} offers are waiting for your answer in Trade.`;
   const t = pub.turn;
   if (!t) return null;
   if (me.debt && t.player !== seat)
     return `You owe ${money(me.debt.amount)} to ${name(me.debt.creditor)}${me.debt.for === "inheritFee" ? " for the mortgaged properties you received" : ""}. Sell buildings or mortgage in Properties to raise it now; it is paid as soon as you have enough. You can't roll until it is paid.`;
   if (t.player !== seat)
-    return `While you wait, you can look at your properties or offer ${name(t.player)} a trade.`;
+    return "While you wait, you can look at your properties or trade with anyone.";
 
   if (t.debt)
     return `You owe ${money(t.debt.amount)} to ${name(t.debt.creditor)}. Sell buildings, mortgage or trade to raise it, or declare bankruptcy. ${

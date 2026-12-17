@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { GameEvent, PublicView, SeatId } from "@mte/engine";
-import { behindMs, DUR, fromPublic, isMoment, planTimeline, type MotionLevel } from "../anim/plan";
+import { behindMs, DUR, fromPublic, isBetween, isMoment, onlyScenes, planTimeline, type MotionLevel } from "../anim/plan";
 import { MAX_BEHIND_MS, rateFor } from "../anim/player";
 import type { RoomSnapshot } from "./net";
 
@@ -10,21 +10,37 @@ const START_MS = 200;
 const STEP_MS = 20;
 /** A phone is never further behind the game than this, whatever the board does. */
 export const MAX_HOLD_MS = 5000;
+/** The trades between turns add at most this much: three scenes, and the signs of the colours they complete. */
+export const MAX_TRADES_MS = 24_000;
 
 /**
  * How long the board needs to show a roll and where it led, so a phone can wait for the token. 0 for anything
- * without a roll: buying, building and trading answer at once. Big moments are not waited for.
+ * without a roll: buying, building and trading answer at once. Big moments are not waited for, except the trades
+ * between turns: the next player can't roll before those are over. `walk` is how long it takes to get to them.
  */
-export function holdMs(events: readonly GameEvent[], before: PublicView, level: MotionLevel): number {
-  if (level === "off" || before.phase !== "playing" || !events.some((e) => e.type === "rolled")) return 0;
-  const { steps, resync } = planTimeline(events, fromPublic(before), level);
+export function holds(events: readonly GameEvent[], before: PublicView, level: MotionLevel): { walk: number; trades: number } {
+  const none = { walk: 0, trades: 0 };
+  const rolled = level !== "off" && events.some((e) => e.type === "rolled");
+  if (before.phase !== "playing" || (!rolled && !events.some((e) => e.type === "traded"))) return none;
+  const { steps: all, resync } = planTimeline(events, fromPublic(before), level === "off" ? "simple" : level);
+  const steps = level === "off" ? onlyScenes(all) : all;
   // The board jumps to the end instead of playing these.
-  if (resync || behindMs(steps) > MAX_BEHIND_MS) return 0;
-  const end = steps.findIndex(isMoment);
-  const walk = end < 0 ? steps : steps.slice(0, end);
-  if (!walk.length) return 0;
-  const ms = walk.reduce((n, step, i) => n + step.ms / rateFor(steps.slice(i)) + STEP_MS, START_MS);
-  return Math.min(MAX_HOLD_MS, Math.round(ms));
+  if (resync || behindMs(steps) > MAX_BEHIND_MS) return none;
+  const time = (from: number, to: number) => steps.slice(from, to).reduce((n, step, i) => n + step.ms / rateFor(steps.slice(from + i)) + STEP_MS, 0);
+  const scenes = steps.findIndex(isBetween);
+  const end = scenes < 0 ? steps.findIndex(isMoment) : scenes;
+  const last = steps.findLastIndex(isBetween) + 1;
+  const walk = scenes < 0 && !rolled ? 0 : time(0, end < 0 ? steps.length : end);
+  return {
+    walk: walk || scenes >= 0 ? Math.min(MAX_HOLD_MS, Math.round(START_MS + walk)) : 0,
+    trades: scenes < 0 ? 0 : Math.min(MAX_TRADES_MS, Math.round(time(scenes, last))),
+  };
+}
+
+/** The whole time a phone waits for the board after these events. */
+export function holdMs(events: readonly GameEvent[], before: PublicView, level: MotionLevel): number {
+  const h = holds(events, before, level);
+  return h.walk + h.trades;
 }
 
 /** Several states shown at once: the newest one, with everything that happened on the way to it. */
@@ -34,6 +50,8 @@ export const merged = (snaps: readonly RoomSnapshot[]): RoomSnapshot => (snaps.l
 export interface Moving {
   player: SeatId;
   dice: [number, number] | null;
+  /** The turn is over and the board shows the trades that were agreed during it. */
+  trades?: boolean;
 }
 
 /**
@@ -43,7 +61,7 @@ export interface Moving {
  */
 export function useInStep(snap: RoomSnapshot | null, level: MotionLevel): { snap: RoomSnapshot | null; moving: Moving | null } {
   const [view, setView] = useState<{ snap: RoomSnapshot | null; moving: Moving | null }>({ snap: null, moving: null });
-  const queue = useRef<{ snap: RoomSnapshot; at: number; from: number; roll: Moving | null }[]>([]);
+  const queue = useRef<{ snap: RoomSnapshot; at: number; from: number; roll: Moving | null; /** When the trades between turns start, or null. */ tradesAt: number | null }[]>([]);
   const latest = useRef<RoomSnapshot | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const levelRef = useRef(level);
@@ -57,9 +75,17 @@ export function useInStep(snap: RoomSnapshot | null, level: MotionLevel): { snap
     queue.current = queue.current.slice(due.length);
     const next = queue.current[0];
     const diceAt = next ? next.from + START_MS + DUR.dice : 0;
-    const moving = next?.roll ? { player: next.roll.player, dice: now >= diceAt ? next.roll.dice : null } : null;
+    const tradesAt = next?.tradesAt ?? null;
+    const moving =
+      next && tradesAt !== null && now >= tradesAt
+        ? { player: next.snap.public.turn?.player ?? "", dice: null, trades: true }
+        : next?.roll
+          ? { player: next.roll.player, dice: now >= diceAt ? next.roll.dice : null }
+          : null;
     setView((v) => ({ snap: due.length ? merged(due.map((q) => q.snap)) : v.snap, moving }));
-    if (next) timer.current = setTimeout(() => step.current(), Math.max(0, (next.roll && now < diceAt ? Math.min(diceAt, next.at) : next.at) - now));
+    if (!next) return;
+    const wakes = [next.at, ...(next.roll ? [diceAt] : []), ...(tradesAt !== null ? [tradesAt] : [])].filter((t) => t > now);
+    timer.current = setTimeout(() => step.current(), Math.max(0, Math.min(next.at, ...wakes) - now));
   };
 
   useLayoutEffect(() => {
@@ -69,12 +95,12 @@ export function useInStep(snap: RoomSnapshot | null, level: MotionLevel): { snap
     const now = Date.now();
     // A phone that just connected shows the game as it is.
     if (snap.fresh || !before) {
-      queue.current = [{ snap, at: now, from: now, roll: null }];
+      queue.current = [{ snap, at: now, from: now, roll: null, tradesAt: null }];
     } else {
       const from = Math.max(now, queue.current.at(-1)?.at ?? 0);
-      const hold = document.visibilityState === "hidden" ? 0 : holdMs(snap.events, before.public, levelRef.current);
-      const rolled = hold ? snap.events.find((e) => e.type === "rolled") : undefined;
-      queue.current.push({ snap, from, at: Math.min(now + MAX_HOLD_MS, from + hold), roll: rolled?.type === "rolled" ? { player: rolled.player, dice: rolled.dice } : null });
+      const { walk, trades } = document.visibilityState === "hidden" ? { walk: 0, trades: 0 } : holds(snap.events, before.public, levelRef.current);
+      const rolled = walk ? snap.events.find((e) => e.type === "rolled") : undefined;
+      queue.current.push({ snap, from, at: Math.max(from, Math.min(now + MAX_HOLD_MS, from + walk)) + trades, tradesAt: trades ? Math.max(from, Math.min(now + MAX_HOLD_MS, from + walk)) : null, roll: rolled?.type === "rolled" ? { player: rolled.player, dice: rolled.dice } : null });
     }
     step.current();
   }, [snap]);

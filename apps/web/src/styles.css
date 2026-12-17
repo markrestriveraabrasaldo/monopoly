@@ -734,6 +734,12 @@ p.setting-hint { margin: 0.2rem 0 0.5rem; }
 .deal-summary { position: absolute; left: 50%; bottom: calc(12.963% + 88 * var(--u)); transform: translate(-50%, 0); width: max-content; max-width: calc(740 * var(--u)); background: var(--ink); color: var(--cream); border: calc(4 * var(--u)) solid var(--cream); outline: calc(4 * var(--u)) solid var(--ink); border-radius: calc(12 * var(--u)); padding: calc(10 * var(--u)) calc(22 * var(--u)); font-size: calc(24 * var(--u)); text-align: center; }
 .deal-summary b { color: var(--yellow); font-family: var(--sign); font-weight: 400; letter-spacing: 0.04em; font-size: calc(26 * var(--u)); }
 .deal-fees { position: absolute; left: 50%; top: calc(87.037% - 82 * var(--u)); transform: translate(-50%, 0); width: max-content; max-width: calc(750 * var(--u)); font-size: calc(20 * var(--u)); line-height: 1.3; color: var(--cream); text-align: center; text-shadow: 1px 1px 0 var(--ink); }
+.deal-list { position: absolute; left: 50%; top: 36.5%; transform: translateX(-50%); width: calc(690 * var(--u)); margin: 0; padding: 0; list-style: none; display: grid; gap: calc(12 * var(--u)); }
+.deal-list li { background: var(--ink); color: var(--cream); border: calc(3 * var(--u)) solid var(--cream); border-radius: calc(10 * var(--u)); padding: calc(10 * var(--u)) calc(16 * var(--u)); font-size: calc(28 * var(--u)); line-height: 1.25; text-align: center; overflow-wrap: anywhere; }
+.deal-list small { display: block; font-size: 0.72em; }
+.deal-list.many { gap: calc(6 * var(--u)); }
+.deal-list.many li { font-size: calc(22 * var(--u)); line-height: 1.2; padding: calc(4 * var(--u)) calc(10 * var(--u)); }
+.deal-list b { color: var(--yellow); font-family: var(--sign); font-weight: 400; letter-spacing: 0.04em; }
 .level-full .deal-shade { animation: words-in 300ms both; }
 .level-full .deal-plate { animation: deal-plate-in 500ms 100ms cubic-bezier(.2, 1.6, .4, 1) both; }
 .level-full .deal-side.side-a { animation: deal-side-a 500ms 300ms cubic-bezier(.2, .8, .3, 1) both; }
@@ -1484,6 +1490,9 @@ label.release-check { display: grid; grid-template-columns: auto 2.4rem 1fr; gap
 .stage-wait { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.4rem; text-align: center; border: 3px dashed #b9ab8f; border-radius: 14px; padding: 0.6rem; }
 .stage-wait svg { width: 7.5rem; height: auto; animation: wait-bob 2.4s ease-in-out infinite; }
 .stage-wait p { font-size: 1.05rem; }
+.stage-trades { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.8rem; text-align: center; }
+.stage-trades .deal-hd { border: 3px solid var(--ink); border-radius: 14px; padding: 10px 22px 14px; transform: rotate(-1.5deg); }
+.stage-trades p { font-size: 1.05rem; }
 @keyframes wait-bob { 50% { transform: translateY(-5px); } }
 button.settling[aria-disabled="true"] { opacity: 1; cursor: pointer; box-shadow: 0 4px 0 var(--ink); }
 .hand .actions { margin-top: 0; min-height: 3.6rem; align-content: start; }

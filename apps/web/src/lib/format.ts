@@ -36,9 +36,10 @@ export const listNames = (names: string[], last = "and"): string =>
 /** The board's line about open trade offers: who is trading with the player on turn, never what is in them. */
 export function tradingLine(pub: PublicView): string | null {
   const on = pub.turn?.player;
-  if (!on || !pub.openOffers.length) return null;
+  const open = pub.openOffers.filter((o) => o.from === on || o.to === on);
+  if (!on || !open.length) return null;
   const name = nameOf(pub);
-  const who = pub.openOffers.map((o) => name(o.from === on ? o.to : o.from));
+  const who = open.map((o) => name(o.from === on ? o.to : o.from));
   return `${who.length > 3 ? `${who.length} players` : listNames(who)} ${who.length > 1 ? "are" : "is"} trading with ${name(on)}`;
 }
 
@@ -139,6 +140,8 @@ export function describeEvent(e: GameEvent, name: (id: SeatId | "bank" | null) =
     case "offerOpened":
       return `${name(e.from)} made an offer to ${name(e.to)}`;
     case "offerClosed":
+      // The board shows it when it happens, after the turn.
+      if (e.outcome === "agreed") return null;
       return e.outcome === "countered" ? `${name(e.to)} made a counter-offer` : `The offer between ${name(e.from)} and ${name(e.to)} was ${e.outcome}`;
     case "traded":
       return `${name(e.a)} and ${name(e.b)} traded: ${tradeSummary(e, name)}`;
@@ -319,6 +322,7 @@ export function historyRows(e: GameEvent, name: (id: SeatId | "bank" | null) => 
     case "offerOpened":
       return [`${name(e.from)} made a trade offer`, `${name(e.to)} can answer it`];
     case "offerClosed":
+      if (e.outcome === "agreed") return null;
       if (e.outcome === "declined") return [`${name(e.to)} said no to the trade`];
       if (e.outcome === "withdrawn") return [`${name(e.from)} took the trade offer back`];
       if (e.outcome === "countered") return [`${name(e.to)} made a counter-offer`];
@@ -546,6 +550,7 @@ export const REASON_TEXT: Record<string, string> = {
   offer_invalid: "That offer isn't valid.",
   offer_open: "You two already have an offer open. Answer it or withdraw it first.",
   no_offer: "That offer is already closed.",
+  promised: "Something in that offer is promised in another trade.",
   kick_not_allowed: "You can only kick a player after 3 timed-out turns.",
   player_connected: "That player is still connected.",
   player_offline: "That player is offline right now, so they can't be the host.",

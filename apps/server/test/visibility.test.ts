@@ -145,6 +145,21 @@ describe("history and trade privacy (10.3)", () => {
     expect(JSON.stringify(b.msgs)).not.toMatch(/1111|2222|closedOffers/);
   });
 
+  it("a trade between two waiting players: agreed once however often it is accepted, and others learn only who", async () => {
+    const { room, players } = await startedRoom(3);
+    const [ana, ben, carla] = players;
+    const b = await board(room);
+    expect((await ben!.client.act({ type: "offer", to: carla!.seat, give: { properties: [], cash: 3333, releaseCards: [] }, get: { properties: [], cash: 0, releaseCards: [] } })).ok).toBe(true);
+    const accept = { type: "acceptOffer" as const, offer: 1, confirmed: true };
+    const both = await Promise.all([carla!.client.act(accept), carla!.client.act(accept)]);
+    expect(both.map((r) => r.ok).sort()).toEqual([false, true]);
+    await settle();
+    expect((await b.latestState()).public.agreed).toEqual([{ from: ben!.seat, to: carla!.seat }]);
+    expect((await carla!.client.latestState()).private!.agreed).toMatchObject([{ give: { cash: 3333 } }]);
+    expect((await ana!.client.latestState()).private!.agreed).toEqual([]);
+    expect(JSON.stringify(b.msgs) + JSON.stringify(ana!.client.msgs)).not.toContain("3333");
+  });
+
   it("refuses an answer with no offer number, or one that is not a whole number above zero", async () => {
     const { players } = await startedRoom(2);
     const c = players[0]!.client;

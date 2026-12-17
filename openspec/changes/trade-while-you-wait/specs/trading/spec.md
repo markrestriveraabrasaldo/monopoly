@@ -98,15 +98,19 @@ When an offer between two players who are not on turn is accepted, the system SH
 - **THEN** the trade still happens when the turn ends
 
 ### Requirement: What is agreed is reserved
-Places, release cards and cash in an agreed trade SHALL NOT be used in another offer, and its places SHALL NOT be mortgaged, have their mortgage lifted or be built on until the trade has happened or is cancelled. Cash SHALL still be taken for rent, fees and cards. Other open offers with those places or cards SHALL close, and their players SHALL be told that the place is promised.
+Places, release cards and cash in an agreed trade SHALL NOT be used in another offer, and its places SHALL NOT be mortgaged, have their mortgage lifted or be built on until the trade has happened or is cancelled. A player who owes money SHALL still be able to mortgage a promised place to pay it, and that SHALL cancel the trade. Cash SHALL still be taken for rent, fees and cards. Other open offers with those places or cards SHALL close, and their players SHALL be told that the place is promised.
 
 #### Scenario: Same place promised twice
 - **WHEN** Ben and Carla both ask Dan for Malate and Dan accepts Ben's offer
-- **THEN** Carla's offer closes and Carla's phone says Dan has promised Malate to someone
+- **THEN** Carla's offer closes and Carla's phone says Malate is promised in another trade
 
 #### Scenario: Offering a promised place
 - **WHEN** Dan tries to put Malate in another offer
-- **THEN** its card is greyed and says it is promised to Ben, and the server refuses it if sent anyway
+- **THEN** its card is greyed and says it is promised in an agreed trade, and the server refuses it if sent anyway
+
+#### Scenario: Debt before the trade
+- **WHEN** Dan promised Malate and must mortgage it to pay the bank before the turn ends
+- **THEN** the mortgage goes through, the trade is cancelled, and both traders are told that Malate is now mortgaged
 
 ### Requirement: Agreed trades stay private until they happen
 Until an agreed trade happens, the system SHALL tell the board and other phones only which two players have agreed, and never what is in it.
@@ -116,7 +120,7 @@ Until an agreed trade happens, the system SHALL tell the board and other phones 
 - **THEN** it receives only that Ben and Dan have agreed
 
 ### Requirement: The Trade page lists every offer and agreed trade
-The phone SHALL list agreed trades first, then offers for the player, then offers they sent, then offers that closed in this turn or the one before, with the reason. It SHALL offer a new trade with every player in the game they have no open offer with. The Trade tab SHALL show how many offers wait for an answer. The board SHALL say who has an offer open with the player on turn.
+The phone SHALL list agreed trades first, then offers for the player, then offers they sent, then offers that closed in this turn or the one before, with the reason. It SHALL offer a new trade with every player in the game they have no open offer or agreed trade with. The Trade tab SHALL show how many offers wait for an answer. The board SHALL say who has an offer open with the player on turn.
 
 #### Scenario: Choosing
 - **WHEN** Ana opens Trade with three offers waiting

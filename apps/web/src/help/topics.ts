@@ -387,17 +387,24 @@ export const TOPICS: Topic[] = [
         title: { en: "When you can trade", tl: "Kailan puwede" },
         steps: [
           {
-            title: { en: "It must be one of your turns", tl: "Dapat turn ng isa sa inyo" },
+            title: { en: "Any time, with anyone", tl: "Kahit kailan, kahit kanino" },
             text: {
-              en: "On your turn, you can offer to anyone. If it is not, only to the player whose turn it is.",
-              tl: "Pag turn mo, puwede kang mag-offer kahit kanino. Pag hindi, sa player na naka-turn lang.",
+              en: "You can trade on your turn and while you wait. Only a pause or an auction stops it.",
+              tl: "Puwede kang makipag-trade pag turn mo at habang naghihintay ka. Bawal lang pag naka-pause o may auction.",
+            },
+          },
+          {
+            title: { en: "When it happens", tl: "Kailan matutuloy" },
+            text: {
+              en: "With the player on turn, it happens at once. Between two waiting players, it happens when the turn ends, and nobody can take it back.",
+              tl: "Pag kasama ang naka-turn, tuloy agad. Pag pareho kayong naghihintay, matutuloy pag natapos ang turn, at wala nang bawian.",
             },
           },
           {
             title: { en: "One offer per player", tl: "Isang offer bawat player" },
             text: {
-              en: "Different players can have offers open at the same time. The player on turn chooses. Unanswered offers are gone when the turn ends.",
-              tl: "Puwedeng sabay-sabay ang offer ng iba't ibang player. Ang naka-turn ang pipili. Mawawala ang hindi nasagot pag natapos ang turn.",
+              en: "You and another player can have one offer open at a time. It stays open for one round, until everyone has had a turn.",
+              tl: "Isang offer lang ang bukas sa pagitan ninyong dalawa. Bukas 'yon nang isang ikot, hanggang maka-turn ang lahat.",
             },
           },
           {

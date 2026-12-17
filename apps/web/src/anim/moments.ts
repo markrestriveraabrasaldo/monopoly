@@ -249,6 +249,12 @@ export async function bankruptEffect(root: HTMLElement, step: Extract<Step, { ki
   }
 }
 
+/** The list of trades has no flights: the badges of its places flip one by one. */
+export async function tradeListEffect(root: HTMLElement, step: Extract<Step, { kind: "tradeList" }>, ms: number, ctx: MomentCtx): Promise<void> {
+  const moved = step.deals.flatMap((d) => [...d.aGave.properties, ...d.bGave.properties]);
+  await Promise.all([wait(300).then(() => simpleFlips(root, moved, ctx)), wait(ms)]);
+}
+
 export async function tradeEffect(root: HTMLElement, step: Extract<Step, { kind: "trade" }>, ms: number, ctx: MomentCtx): Promise<void> {
   const moved = [...step.aGave.properties, ...step.bGave.properties];
   const s = space(root);

@@ -21,6 +21,7 @@ export {
   rollForOrder,
   squareIndex,
   openingWaiting,
+  promisedCash,
   transferFee,
   upgradeState,
   validNickname,

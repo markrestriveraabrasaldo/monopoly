@@ -1,5 +1,5 @@
 import type { GameEvent, PublicView } from "@mte/engine";
-import { applySteps, behindMs, duringMoment, fromPublic, isMoment, isNote, planTimeline, prioritize, totalMs, type MotionLevel, type Shown, type Step } from "./plan";
+import { applySteps, behindMs, duringMoment, fromPublic, isBetween, isMoment, isNote, onlyScenes, planTimeline, prioritize, totalMs, type MotionLevel, type Shown, type Step } from "./plan";
 
 /** Where the motion happens. The real one drives the page; tests use a fake. */
 export interface Stage {
@@ -82,9 +82,12 @@ export class Animator {
   receive(pub: PublicView, events: readonly GameEvent[], snapshot = false): void {
     this.latest = pub;
     if (snapshot || !this.shown) return this.snapTo(pub);
-    if ((this.level === "off" || this.hidden) && !this.running) return this.instant(pub, events);
+    const off = this.level === "off";
     const base = this.projected ?? this.shown;
-    const plan = planTimeline(events, base, this.level);
+    const plan = planTimeline(events, base, off ? "simple" : this.level);
+    const scenes = plan.steps.some(isBetween);
+    if (!this.running && (this.hidden || (off && !scenes))) return this.instant(pub, events);
+    if (off) plan.steps = onlyScenes(plan.steps);
     if (plan.resync) return this.snapTo(pub);
     if (plan.steps.length === 0) {
       if (!this.running) this.settle();
@@ -159,7 +162,7 @@ export class Animator {
       // The celebration is the last thing: from here the board shows the final state (standings included).
       if (step.kind === "celebrate" && this.latest?.phase === "ended") this.shown = { ...this.shown, pub: this.latest };
       this.emit(this.shown);
-      this.opts.onStep?.(step);
+      if (step.ms > 0 || this.level !== "off") this.opts.onStep?.(step);
       try {
         await this.stage.play(step, rate, (part) => {
           if (gen !== this.generation || this.shown === after) return;
@@ -172,7 +175,7 @@ export class Animator {
         // A failed effect never holds up the game.
       }
       if (gen !== this.generation) return;
-      if (step.kind === "bankrupt" || step.kind === "trade") this.shown = after;
+      if (step.kind === "bankrupt" || step.kind === "trade" || step.kind === "tradeList") this.shown = after;
     }
     this.running = false;
     this.settle();

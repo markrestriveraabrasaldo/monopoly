@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 
-/** Counts down locally from the last server value; corrected on every state message. */
-export function useCountdown(remainingMs: number | null, receivedAt: number, running: boolean): number | null {
+/** Counts down locally from the last server value; corrected on every state message. It stands still for `waitMs` first. */
+export function useCountdown(remainingMs: number | null, receivedAt: number, running: boolean, waitMs = 0): number | null {
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
     if (!running || remainingMs === null) return;
@@ -9,7 +9,7 @@ export function useCountdown(remainingMs: number | null, receivedAt: number, run
     return () => clearInterval(t);
   }, [running, remainingMs]);
   if (remainingMs === null) return null;
-  return running ? Math.max(0, remainingMs - (now - receivedAt)) : remainingMs;
+  return running ? Math.max(0, remainingMs - Math.max(0, now - receivedAt - waitMs)) : remainingMs;
 }
 
 export function formatClock(ms: number): string {
