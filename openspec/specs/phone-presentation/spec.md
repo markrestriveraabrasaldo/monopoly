@@ -330,7 +330,7 @@ After a roll every phone SHALL keep showing the game as it was before the roll u
 
 #### Scenario: Back after being away
 - **WHEN** a phone reconnects or is looked at again while a token is moving
-- **THEN** it shows the current game at once
+- **THEN** it shows the current game at once, without waiting for the token
 
 ### Requirement: What happened, on every phone
 Everything that happens in the game SHALL show on every phone as a small pop-up above the tabs: rent, taxes, cards with their words, passing Kilometer Zero, Presinto, buying, building, mortgaging, debts, players leaving or losing connection, and turns the game finished. It SHALL wait for the token like the rest of the phone, and SHALL show nothing the board's history does not show. What happened to this player SHALL stand out and show the money with a plus or a minus.
@@ -359,8 +359,12 @@ Pop-ups SHALL take no taps, SHALL leave the turn buttons free, and SHALL leave a
 - **THEN** only what happened to them pops up
 
 #### Scenario: Just connected
-- **WHEN** a phone reconnects
+- **WHEN** a phone opens or reloads the game, or was away for more than 90 seconds
 - **THEN** nothing old pops up
+
+#### Scenario: Back after a short drop
+- **WHEN** a phone loses its connection for a few seconds while something happens
+- **THEN** what it missed pops up once and is listed under "What happened"
 
 ### Requirement: Properties grouped by colour
 The Properties page SHALL show the player's own places as drawn cards grouped by colour, stations and utilities, and SHALL say how many places of each colour the player has and how many it takes. It SHALL say houses and tower, never a level.
@@ -518,8 +522,12 @@ When a player receives rent, their own phone SHALL say who paid, how much and fo
 - **THEN** no other phone shows this notice
 
 #### Scenario: Reconnecting
-- **WHEN** Ben's phone reconnects after the payment
+- **WHEN** Ben's phone reconnects after it showed the notice, or reloads
 - **THEN** the notice does not show again
+
+#### Scenario: Paid while away
+- **WHEN** Ana pays while Ben's phone has no connection for a few seconds
+- **THEN** the notice shows once when it is back
 
 ### Requirement: The phone stays awake during a game
 Where the browser allows it, a phone SHALL stay awake while a game is running and its page is in view.
