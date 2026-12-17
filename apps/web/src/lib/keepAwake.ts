@@ -152,6 +152,31 @@ export function useKeepAwake(open: boolean, youtube: "none" | "waiting" | "playi
   useEffect(() => wake.current(), [activity]);
 }
 
+/** Keeps a phone on while `on` and the page is in view, where the browser can. Elsewhere nothing happens and nothing is said. */
+export function usePhoneAwake(on: boolean): void {
+  useEffect(() => {
+    const wl = (navigator as { wakeLock?: { request(t: "screen"): Promise<{ release(): Promise<void> }> } }).wakeLock;
+    if (!on || !wl) return;
+    let live = true;
+    let lock: { release(): Promise<void> } | null = null;
+    const letGo = (l: { release(): Promise<void> } | null) => void l?.release().catch(() => {});
+    const take = () => {
+      if (document.visibilityState !== "visible") return;
+      // The browser lets go of it by itself while the page is hidden.
+      letGo(lock);
+      lock = null;
+      wl.request("screen").then((l) => (live ? (lock = l) : letGo(l)), () => {});
+    };
+    take();
+    document.addEventListener("visibilitychange", take);
+    return () => {
+      live = false;
+      document.removeEventListener("visibilitychange", take);
+      letGo(lock);
+    };
+  }, [on]);
+}
+
 /** Puts the silent video over the place the board left for it, or back behind the page. */
 function settle(video: HTMLVideoElement, spot: Element | null = document.querySelector(`[${AWAKE_SPOT}]`)): void {
   const r = spot?.getBoundingClientRect();

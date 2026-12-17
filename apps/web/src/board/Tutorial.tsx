@@ -248,7 +248,7 @@ export function TutorialBoard({
       <div className="board-layout">
         <Board pub={pub} overlay={line?.target.kind === "ping" && <PingLayer ping={EXAMPLE_PING} pub={pub} hold />}>
           {phone ? (
-            <TutorialPhone scene={scene} tab={phone.tab} press={phone.press} drafting={id === "trade-1"} label={t.lang === "tl" ? "Sample na phone" : "Example phone"} />
+            <TutorialPhone scene={scene} tab={phone.tab} press={phone.press} drafting={id === "trade-1"} lobby={phone.lobby} lang={t.lang} label={t.lang === "tl" ? "Sample na phone" : "Example phone"} />
           ) : (
             <CenterPanel pub={pub} shown={scene.shown} />
           )}

@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./test";
 import { join, openBoard, playOrder, setDice, startGame } from "./helpers";
 
 test("a phone says where the token lands only when the board shows it", async ({ browser }) => {
@@ -32,6 +32,6 @@ test("the turn sign leaves the turn buttons free on a tablet", async ({ browser 
   const sign = first.locator(".turn-sign");
   await sign.waitFor();
   const top = await sign.evaluate((el) => (el as HTMLElement).offsetTop);
-  const end = await first.getByRole("button", { name: "End turn" }).boundingBox();
+  const end = await first.getByRole("button", { name: "Roll dice" }).boundingBox();
   expect(top).toBeGreaterThan(end!.y + end!.height + 20);
 });

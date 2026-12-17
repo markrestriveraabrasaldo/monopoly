@@ -8,21 +8,22 @@ import { NewGameButton } from "../components/NewGameButton";
 import { BoardMusic, forgetPlace } from "./BoardMusic";
 import { TitleSign } from "./TitleSign";
 import { startNewGame } from "../lib/newGame";
-import { beforeFirstRoll, boardHint, openingOrder, ordinal } from "../lib/explain";
+import { beforeFirstRoll, boardHint, noteText, oneAway, openingOrder, ordinal } from "../lib/explain";
 import { manilaContent as C, NORMAL_LEVEL, type InvitedPlayer, type PublicView } from "@mte/engine";
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { Drawn, SquareArt, TokenArt } from "../art";
 import { sleepyTv } from "../art/moments";
 import { textOn } from "../art/palette";
-import { fromPublic, type MotionLevel, type Shown } from "../anim/plan";
+import { fromPublic, type MotionLevel, type Note, type Shown } from "../anim/plan";
 import { formatClock, useCountdown } from "../components/Countdown";
 import { Qr } from "../components/Qr";
 import { gameClockRunning, turnTimerRunning } from "../lib/clocks";
-import { money, nameOf, reasonText, setColor, tokenOf, tradingLine, nameLength } from "../lib/format";
+import { money, nameOf, PRESINTO, reasonText, setColor, tokenOf, tradingLine, nameLength } from "../lib/format";
 import { joinLink } from "../lib/routes";
 import { useRoom } from "../lib/useRoom";
 import { Celebration, LobbyFlags, MomentLayer, Nudge, TopFlags } from "./Moments";
 import { Board } from "./Board";
+import { AuctionStage, SoldStage } from "./AuctionStage";
 import { PingLayer } from "./PingLayer";
 import { History, useHistory } from "./History";
 import { ScreenCheck } from "./ScreenCheck";
@@ -65,7 +66,7 @@ export function BoardApp({ roomId, boardSecret, joinSecret, origin = location.or
   const told = useTold(room.snap, anim.whenIdle);
   const lines = useHistory(told?.events, told?.public ?? null);
   const nudge = useNudge(latestPub);
-  const tip = useTips(told, room.tutorial, room.sound !== false, (t) => room.conn?.send({ t: "tutorialTipPlayed", tip: t }));
+  const tip = useTips(told, room.tutorial, room.sound !== false, (t) => room.conn?.send({ t: "tutorialTipPlayed", tip: t }), undefined, undefined, latestPub);
   // YouTube's player keeps a TV awake by itself; without it the silent video does.
   const [videoPlays, setVideoPlays] = useState(false);
   const youtube = !!room.music?.playlist;
@@ -85,6 +86,13 @@ export function BoardApp({ roomId, boardSecret, joinSecret, origin = location.or
   const receivedAt = room.snap?.receivedAt ?? Date.now();
   const turnMs = useCountdown(latestPub?.clocks.turnRemainingMs ?? null, receivedAt, latestPub ? turnTimerRunning(latestPub) : false);
   const gameMs = useCountdown(latestPub?.clocks.gameRemainingMs ?? null, receivedAt, latestPub ? gameClockRunning(latestPub) : false);
+  const auctionMs = useCountdown(latestPub?.auction?.endsInMs ?? null, receivedAt, !!latestPub?.auction && !latestPub.paused);
+  const soon = !!latestPub && turnTimerRunning(latestPub) && turnMs !== null && turnMs > 0 && turnMs <= SOON_MS;
+  const tick = soon ? Math.ceil(turnMs / 1000) : 0;
+  const { tick: playTick } = anim;
+  useEffect(() => {
+    if (tick) playTick();
+  }, [tick, playTick]);
   // The host closed this game from their phone: this screen opens the new game and shows its QR code.
   const hostClosed = latestPub?.endReason === "newGame" && latestPub.closedBy !== "board";
   // The host called everyone to a rematch: this screen opens its lobby.
@@ -207,6 +215,7 @@ export function BoardApp({ roomId, boardSecret, joinSecret, origin = location.or
       <div className="board-layout">
         <Board
           pub={pub}
+          lit={shown.note?.kind === "fullColour" ? shown.note.squares : undefined}
           overlay={
             <>
               <MomentLayer shown={shown} level={anim.level} />
@@ -217,10 +226,10 @@ export function BoardApp({ roomId, boardSecret, joinSecret, origin = location.or
             </>
           }
         >
-          <CenterPanel pub={{ ...(told?.public ?? latestPub), paused: latestPub.paused }} shown={shown} latest={lines[0]?.text ?? null} />
+          <CenterPanel soon={soon && !shown.pub.auction} pub={{ ...(told?.public ?? latestPub), paused: latestPub.paused }} shown={shown} latest={lines[0]?.text ?? null} auctionMs={latestPub.auction?.square === shown.pub.auction?.square ? auctionMs : 0} />
         </Board>
         <aside className="sidebar">
-          <SideHeader turnMs={turnMs} gameMs={gameMs} />
+          <SideHeader turnMs={turnMs} gameMs={gameMs} soon={soon} />
           <PlayerList pub={pub} latest={told?.public ?? latestPub} moving={rolledSince(told?.public.turn, latestPub.turn)} />
           <div className="side-row">
             <History lines={lines} pub={latestPub} />
@@ -250,12 +259,21 @@ export function BoardApp({ roomId, boardSecret, joinSecret, origin = location.or
   );
 }
 
+/** The last stretch of a turn, when the clock turns red and ticks. */
+export const SOON_MS = 10_000;
+
 /** Letters in the longest word, which can't wrap. */
 const longestWord = (s: string): number => Math.max(...s.split(/\s+/).map((w) => w.length));
 
 /** Whether the player on turn has rolled since the state the board still talks about. */
 const rolledSince = (told: PublicView["turn"] | undefined, now: PublicView["turn"]): boolean =>
   !!told && (told.player !== now?.player || told.rolled !== now.rolled || told.doubles !== now.doubles);
+
+const MOTION_WHY: Record<MotionLevel, string> = {
+  full: "Full: vehicles drive, coins fly and the winner gets a fiesta.",
+  simple: "Simple: vehicles jump to their place. Best for a slow TV.",
+  off: "Off: nothing moves. Words say what happened.",
+};
 
 export function BoardControls(props: {
   /** Levels: 0 is off. */
@@ -319,6 +337,7 @@ export function BoardControls(props: {
                 </button>
               ))}
             </span>
+            <p className="settings-why">{MOTION_WHY[props.level]}</p>
             <span className="settings-label">Screen</span>
             <FullscreenButton />
             {props.onScreenCheck && (
@@ -458,7 +477,7 @@ export function LobbyBoard({ pub, link, invited = null, online = true, onCancel,
           </h2>
           <p>
             Turn timer: {pub.settings.turnSeconds ? `${pub.settings.turnSeconds} s` : "off"} · Time limit:{" "}
-            {pub.settings.timeLimitMinutes ? `${pub.settings.timeLimitMinutes} min` : "none"}
+            {pub.settings.timeLimitMinutes ? `${pub.settings.timeLimitMinutes} min` : "none"} · Auctions: {pub.settings.auctions ? "on" : "off"}
           </p>
         </header>
         <SeatList pub={pub} invited={invited} />
@@ -545,13 +564,13 @@ function ClockTime({ text }: { text: string }) {
   );
 }
 
-export function SideHeader({ turnMs, gameMs }: { turnMs: number | null; gameMs: number | null }) {
+export function SideHeader({ turnMs, gameMs, soon = false }: { turnMs: number | null; gameMs: number | null; soon?: boolean }) {
   return (
     <div className="side-header">
       <span className="script-hello">Sakay na!</span>
       <span className="clocks">
         {turnMs !== null && (
-          <span className="clock" aria-label="Turn timer">
+          <span className={`clock${soon ? " soon" : ""}`} aria-label="Turn timer">
             <span className="clock-label">Turn</span> <ClockTime text={formatClock(turnMs)} />
           </span>
         )}
@@ -569,7 +588,7 @@ export function SideHeader({ turnMs, gameMs }: { turnMs: number | null; gameMs: 
  * The middle of the board: whose turn it is, the dice, the square just landed on, a drawn card and
  * the latest public payment. Built from the public view only.
  */
-export function CenterPanel({ pub, shown, latest = null }: { pub: PublicView; shown?: Shown; latest?: string | null }) {
+export function CenterPanel({ pub, shown, latest = null, auctionMs = null, soon = false }: { /** The last seconds of the turn. */ soon?: boolean; pub: PublicView; shown?: Shown; latest?: string | null; /** What is left of the auction's time. */ auctionMs?: number | null }) {
   const view = shown ?? fromPublic(pub);
   const stagePub = view.pub;
   const name = nameOf(pub);
@@ -581,19 +600,35 @@ export function CenterPanel({ pub, shown, latest = null }: { pub: PublicView; sh
         <TitleSign />
       </div>
     );
+  // An auction takes the whole middle: it is the only thing anyone can do.
+  if (stagePub.auction || view.sold)
+    return (
+      <div className="center-panel">
+        <TitleSign />
+        {pub.paused && <p className="banner">Paused by the host</p>}
+        {pub.finalTurn && <FinalTurn />}
+        {stagePub.auction ? <AuctionStage pub={stagePub} ms={auctionMs ?? stagePub.auction.endsInMs} /> : <SoldStage pub={stagePub} sold={view.sold!} />}
+      </div>
+    );
   const dice = stagePub.turn?.lastDice ?? null;
   const tok = current ? tokenOf(current.token) : undefined;
-  const hint = boardHint(stagePub);
+  // The Presinto sign beside it says it itself. After "Not sold", a double still needs its "rolls again".
+  const cell = view.note?.kind === "freed" || view.note?.kind === "stayed";
+  const hint = cell ? null : boardHint(stagePub);
   const trading = tradingLine(pub);
+  const t = stagePub.turn;
+  const away = t && !t.rolled && !dice && !stagePub.opening && !beforeFirstRoll(stagePub) ? oneAway(stagePub) : [];
   return (
     <div className="center-panel">
       <TitleSign />
       {pub.paused && <p className="banner">Paused by the host</p>}
-      {pub.finalTurn && <p className="banner">Final turn</p>}
+      {pub.finalTurn && <FinalTurn />}
       {current && !current.connected && !pub.paused && <p className="banner warn">Waiting for {current.nickname} to reconnect</p>}
       <div className="stage-row">
-        {view.landed !== null ? (
-          <LandedSign index={view.landed} pub={stagePub} payment={view.payment} />
+        {view.note?.kind === "freed" || view.note?.kind === "stayed" ? (
+          <CellSign note={view.note} pub={stagePub} />
+        ) : view.landed !== null ? (
+          <LandedSign index={view.landed} pub={stagePub} payment={view.payment} unsold={view.note?.kind === "notSold" && view.note.square === view.landed ? noteText(view.note, stagePub) : null} />
         ) : view.card ? (
           <CardFace card={view.card} />
         ) : (
@@ -608,7 +643,19 @@ export function CenterPanel({ pub, shown, latest = null }: { pub: PublicView; sh
               </span>
             </p>
           )}
-          {hint && (
+          {soon && current && (
+            <p className="turn-hint time-low" role="status">
+              Hurry, {current.nickname}! Time is almost up.
+            </p>
+          )}
+          {away.length > 0 && !hint && !soon && (
+            <ul className="one-away" aria-label="One place away">
+              {away.map((t) => (
+                <li key={t}>{t}</li>
+              ))}
+            </ul>
+          )}
+          {hint && !soon && (
             <p className="turn-hint" role="status" aria-label="What is happening">
               {hint}
             </p>
@@ -668,14 +715,46 @@ function PaymentRibbon({ payment, pub }: { payment: NonNullable<Shown["payment"]
 }
 
 /** Big enough to read from the couch, small enough that the longest word fits on the sign. */
-function nameSize(name: string): number {
+export function nameSize(name: string): number {
   const longest = Math.max(...name.split(/\s+/).map((w) => w.length));
   return Math.min(4.4, 20.8 / (longest * 0.8));
 }
 
-const KIND_BAND: Record<string, string> = { transit: "#14378a", utility: "#16a085", tax: "#c81e1e", card: "#e8518d", start: "#f2c230", detention: "#cfd6da", rest: "#7fc08a", goToDetention: "#c81e1e" };
+export const KIND_BAND: Record<string, string> = { transit: "#14378a", utility: "#16a085", tax: "#c81e1e", card: "#e8518d", start: "#f2c230", detention: "#cfd6da", rest: "#7fc08a", goToDetention: "#c81e1e" };
 
-function LandedSign({ index, pub, payment }: { index: number; pub: PublicView; payment: Shown["payment"] }) {
+/** Stays up for the whole last turn, with what decides the game. */
+function FinalTurn() {
+  return (
+    <p className="banner final">
+      <b>Final turn</b> <span>The richest player wins after it</span>
+    </p>
+  );
+}
+
+/** Presinto, with the player behind its bars: they slide apart when the player gets out, and stay shut after a miss. */
+function CellSign({ note, pub }: { note: Extract<Note, { kind: "freed" | "stayed" }>; pub: PublicView }) {
+  const p = pub.players.find((q) => q.id === note.player);
+  const t = noteText(note, pub);
+  return (
+    <div className={`landed cell-sign ${note.kind}`} role="status" style={{ "--band": KIND_BAND.detention } as CSSProperties}>
+      <div className="landed-band" aria-hidden="true" />
+      <div className="landed-name" style={{ fontSize: `clamp(14px, ${nameSize(PRESINTO)}cqw, 88px)` }}>
+        {PRESINTO}
+      </div>
+      <div className="cell" aria-hidden="true">
+        {p && <TokenArt id={p.token} color={tokenOf(p.token)?.color ?? "#888"} />}
+        <span className="cell-bars" data-cell-bars>
+          <i />
+          <i />
+        </span>
+      </div>
+      <div className="cell-head">{t.head}</div>
+      <p className="cell-why">{t.why}</p>
+    </div>
+  );
+}
+
+function LandedSign({ index, pub, payment, unsold = null }: { index: number; pub: PublicView; payment: Shown["payment"]; /** Nobody bought it, and no auction follows. */ unsold?: { head: string; why: string } | null }) {
   const sq = C.squares[index];
   if (!sq) return null;
   const prop = pub.properties[index];
@@ -707,7 +786,13 @@ function LandedSign({ index, pub, payment }: { index: number; pub: PublicView; p
           <span className="amount-label">Rent</span> <span className="amount">{money(rent)}</span>
         </div>
       )}
-      {price !== null && (
+      {unsold && price !== null && (
+        <div className="not-sold" role="status" data-not-sold>
+          <b>{unsold.head}</b>
+          <span>{unsold.why}</span>
+        </div>
+      )}
+      {price !== null && !unsold && (
         <div className="landed-amount">
           <span className="amount-label">Price</span> <span className="amount">{money(price)}</span>
         </div>
@@ -771,7 +856,7 @@ export function RejoinQr({ link }: { link: string }) {
     <div className="panel rejoin-qr">
       <Qr text={link} label="Rejoin QR code" size={140} />
       <div>
-        <h3>Lost your connection?</h3>
+        <h3>Lost connection?</h3>
         <span className="scan">Scan to rejoin</span>
       </div>
     </div>

@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./test";
 import { advance, join, openBoard, setDice, startGame, tab } from "./helpers";
 
 const PHONES = [
@@ -109,6 +109,7 @@ test("the host calls a rematch in the middle of a game", async ({ browser }) => 
   const ben = await join(browser, joinLink, "Ben", /Tricycle/);
   await startGame(ana, ben);
   await tab(ana, /Options/).click();
+  await ana.getByRole("button", { name: /Start over/ }).click();
   await ana.getByRole("button", { name: "New game with same players" }).click();
   await fits(ana);
   await ana.getByRole("button", { name: "Keep playing" }).click();

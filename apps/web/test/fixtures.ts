@@ -60,9 +60,9 @@ export function lobby(n = 3): Fixture {
   return f;
 }
 
-/** s1 starts; play order is s1, s2, s3. */
-export function started(n = 3): Fixture {
-  return lobby(n).do("s1", { type: "start" }).finishOpening();
+/** s1 starts; play order is s1, s2, s3. Places nobody buys stay unowned unless a test asks for auctions. */
+export function started(n = 3, auctions = false): Fixture {
+  return lobby(n).do("s1", { type: "setSettings", auctions }).do("s1", { type: "start" }).finishOpening();
 }
 
 export function fakeAct(result: Ack = { ok: true }) {

@@ -47,14 +47,18 @@ export function useTips(
   onPlayed: (tip: TipId) => void,
   narrator: Narrator = sharedTipNarrator(),
   now: () => number = Date.now,
+  /** The newest state, when `snap` waits for the board's motion. */
+  latest: PublicView | null = snap?.public ?? null,
 ): Tip | null {
   const [playing, setPlaying] = useState<Tip | null>(null);
   const queue = useRef<{ tip: TipId; at: number }[]>([]);
   const played = useRef(new Set<TipId>());
   const before = useRef<PublicView | null>(null);
   const busy = useRef(false);
-  const ctx = useRef({ t, sound, onPlayed });
-  ctx.current = { t, sound, onPlayed };
+  const ctx = useRef({ t, sound, onPlayed, latest });
+  ctx.current = { t, sound, onPlayed, latest };
+  /** The trade tip is only true while an offer is open. Other tips explain something that has already happened. */
+  const over = (id: TipId) => id === "offer" && ctx.current.latest?.openOffers.length === 0;
 
   const next = useRef<() => void>(() => {});
   next.current = () => {
@@ -62,7 +66,7 @@ export function useTips(
     const { t: tut, sound: snd } = ctx.current;
     while (queue.current.length) {
       const q = queue.current.shift()!;
-      if (now() - q.at > TIP_LATE_MS || played.current.has(q.tip) || !tut?.tips) continue;
+      if (now() - q.at > TIP_LATE_MS || played.current.has(q.tip) || !tut?.tips || over(q.tip)) continue;
       const tip = TIPS.find((x) => x.id === q.tip)!;
       played.current.add(q.tip);
       busy.current = true;
@@ -92,6 +96,15 @@ export function useTips(
     next.current();
     // Only new states from the room bring new events.
   }, [snap]);
+
+  const noOffer = latest?.openOffers.length === 0;
+  useEffect(() => {
+    if (playing?.id !== "offer" || !noOffer) return;
+    narrator.stop();
+    busy.current = false;
+    setPlaying(null);
+    next.current();
+  }, [playing, noOffer, narrator]);
 
   // A new game: tips may play again.
   const phase = snap?.public.phase;

@@ -1,4 +1,4 @@
-import { expect, test, type Browser, type Page } from "@playwright/test";
+import { expect, test, type Browser, type Page } from "./test";
 import { advance, join, openBoard, place, playOrder, setDice, setupRoom, startGame, tab } from "./helpers";
 
 /** A game with the turn timer off, at TV size; players in play order. */
@@ -53,9 +53,9 @@ test("a trade shows the KASUNDUAN plate without the cash amount and is over with
   await setupRoom(g.board, g.roomId, { owners: { [place("Tondo")]: A, [place("LRT-1 Carriedo")]: B } });
   await tab(a, /Trade/).click();
   await a.getByRole("button", { name: `Trade with ${B}` }).click();
-  await a.getByLabel("Make an offer").getByLabel("Tondo").check();
+  await a.getByLabel("Make an offer").getByRole("button", { name: "Tondo", exact: true }).click();
   await a.getByLabel("Cash you give").fill("777");
-  await a.getByLabel("Make an offer").getByLabel("LRT-1 Carriedo").check();
+  await a.getByLabel("Make an offer").getByRole("button", { name: "LRT-1 Carriedo", exact: true }).click();
   await a.getByRole("button", { name: "Send offer" }).click();
   await tab(b, /Trade/).click();
   await b.getByRole("group", { name: `Offer from ${A}` }).getByRole("button", { name: "Accept" }).click();

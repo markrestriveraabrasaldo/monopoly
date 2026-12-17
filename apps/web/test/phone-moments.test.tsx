@@ -82,7 +82,7 @@ describe("going out on the phone (5.2)", () => {
     render(<GoingOut pub={f.pub()} seat="s1" />);
     expect(screen.getByText("Sira na!")).toBeTruthy();
     expect(screen.getByText("You're out of the game")).toBeTruthy();
-    expect(screen.getByText("You owed Ben ₱4,340 rent and couldn't pay it, even after selling everything you could.")).toBeTruthy();
+    expect(screen.getByText("You owed Ben ₱4,340 rent and couldn't pay it, so you chose to go bankrupt.")).toBeTruthy();
     expect(screen.getByText("All 2 of your properties now belong to Ben, with any cash you had left.")).toBeTruthy();
     expect(screen.queryByRole("button")).toBeNull();
     expect(() => f.do("s1", { type: "offer", to: "s2", give: { properties: [], cash: 0, releaseCards: [] }, get: { properties: [], cash: 0, releaseCards: [] } })).toThrow(/refused/);

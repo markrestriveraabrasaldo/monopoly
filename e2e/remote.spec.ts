@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./test";
 import { advance, join, openBoard, setDice, startGame } from "./helpers";
 
 test.describe.configure({ timeout: 240_000 });

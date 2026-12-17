@@ -71,7 +71,7 @@ describe("the script (add-voice-tutorial 2.1)", () => {
   });
 
   it("Tagalog keeps the game's own words as they are on screen", () => {
-    const words = ["Presinto", "Suerte", "Tsismis", "Kilometer Zero", "Huli Ka!", "Roll dice", "End turn", "Buy", "Hand", "Properties", "Trade", "Options", "Luneta Rest Stop", "Sampaloc", "Pay rent", "Find my token", "Show on board", "Details"];
+    const words = ["Presinto", "Suerte", "Tsismis", "Kilometer Zero", "Huli Ka!", "Roll dice", "End turn", "Buy", "Hand", "Properties", "Trade", "Options", "Luneta Rest Stop", "Sampaloc", "Pay rent", "Find my token", "Show on board", "Details", "Phone sounds", "I'm out"];
     for (const l of allLines()) for (const w of words) if (l.en.includes(w)) expect(l.tl, `${l.id}: ${w}`).toContain(w);
   });
 
@@ -109,6 +109,29 @@ describe("the script (add-voice-tutorial 2.1)", () => {
     rerender(<TutorialBoard t={stepOf("money-4")} sound={false} onStep={() => {}} />);
     expect(phone().textContent).toContain("Left after paying₱700");
     expect(phone().textContent).toContain("Pay rent ₱650");
+  });
+
+  it("the auction lines show the auction on the TV, then the phone with the bid to beat", () => {
+    const { container, rerender } = render(<TutorialBoard t={stepOf("property-5")} sound={false} onStep={() => {}} />);
+    expect(screen.getByRole("region", { name: "Auction: Pandacan" }).textContent).toContain("Lito didn't buy it, so anyone can bid.");
+    rerender(<TutorialBoard t={stepOf("property-6")} sound={false} onStep={() => {}} />);
+    const phone = container.querySelector("[data-tutorial-phone]")!;
+    expect(phone.textContent).toContain("Nena has the highest bid. Bid more to win it!");
+    expect(phone.querySelector("[data-press]")?.textContent).toBe("+₱100Bid ₱700");
+    expect(phone.textContent).toContain("I'm out");
+  });
+
+  it("the settings line shows the lobby's settings, and the help line the help button in the language of the tour", () => {
+    const { container, rerender } = render(<TutorialBoard t={stepOf("end-4")} sound={false} onStep={() => {}} />);
+    const phone = () => container.querySelector("[data-tutorial-phone]")!;
+    for (const s of ["Turn timer", "Game time limit", "Auctions"]) expect(phone().textContent).toContain(s);
+    expect(phone().querySelector("[data-press]")?.textContent).toContain("When a player doesn't buy a place, everyone can bid for it.");
+    for (const lang of ["en", "tl"] as const) {
+      rerender(<TutorialBoard t={{ ...stepOf("phone-6"), lang }} sound={false} onStep={() => {}} />);
+      const words = lang === "en" ? "How does this work" : "Paano 'to";
+      expect(phone().querySelector("[data-press]")?.textContent).toContain(words);
+      expect(allLines().find((l) => l.id === "phone-6")![lang]).toContain(words);
+    }
   });
 
   it("works out the next step, across chapters and past the end", () => {
@@ -469,6 +492,30 @@ describe("first-time tips (3.4)", () => {
     expect(result.current).toBeNull();
   });
 
+  it("the trade tip stops once no offer is open, at once and not only when the board catches up; other tips go on", () => {
+    const v = voices();
+    const n = new Narrator({ makeAudio: v.make });
+    const f = started(3);
+    const none = { properties: [], cash: 0, releaseCards: [] };
+    const t = { ...TUTORIAL_DEFAULT };
+    const { result, rerender } = renderHook(({ s, latest }) => useTips(s, t, true, vi.fn(), n, undefined, latest), { initialProps: { s: snap(f, true), latest: f.pub() } });
+    f.do("s1", { type: "offer", to: "s2", give: { ...none, cash: 100 }, get: none });
+    f.do("s1", { type: "offer", to: "s3", give: { ...none, cash: 100 }, get: none });
+    const told = snap(f);
+    rerender({ s: told, latest: f.pub() });
+    expect(result.current?.id).toBe("offer");
+    f.do("s2", { type: "declineOffer", offer: 1 });
+    rerender({ s: told, latest: f.pub() });
+    expect(result.current?.id).toBe("offer");
+    f.do("s3", { type: "acceptOffer", offer: 2, confirmed: true });
+    rerender({ s: told, latest: f.pub() });
+    expect(result.current).toBeNull();
+    expect(v.made[0]!.paused).toBe(true);
+    f.do("s1", { type: "roll" }, dice(2, 2));
+    rerender({ s: snap(f), latest: f.pub() });
+    expect(result.current?.id).toBe("doubles");
+  });
+
   it("two tips at once: the second waits for the first, and is dropped if more than 10 seconds late", () => {
     vi.useFakeTimers();
     let clock = 0;
@@ -482,6 +529,7 @@ describe("first-time tips (3.4)", () => {
       { type: "rolled", player: "s1", dice: [2, 2] },
       { type: "offerOpened", from: "s2", to: "s1" },
     ];
+    f.state.offers = [{ id: 1, from: "s2", to: "s1", give: { properties: [], cash: 100, releaseCards: [] }, get: { properties: [], cash: 0, releaseCards: [] }, mortgaged: [] }];
     rerender({ s: snap(f) });
     expect(result.current?.id).toBe("doubles");
     clock = 3000;

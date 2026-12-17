@@ -158,11 +158,11 @@ describe("the host starts a rematch", () => {
     ana.send({ t: "tutorialLang", lang: "tl" });
     await settle();
     await runInDurableObject(stub(room.roomId), (r: RoomObject) => {
-      (r as unknown as { snap: { state: { settings: unknown } } }).snap.state.settings = { turnSeconds: 0, timeLimitMinutes: 60 };
+      (r as unknown as { snap: { state: { settings: unknown } } }).snap.state.settings = { turnSeconds: 0, timeLimitMinutes: 60, auctions: false };
     });
     await ask(ana, { confirmed: true });
     const c = await board(await tv.next("rematchBoard"));
-    expect((await c.latestState()).public.settings).toEqual({ turnSeconds: 0, timeLimitMinutes: 60 });
+    expect((await c.latestState()).public.settings).toEqual({ turnSeconds: 0, timeLimitMinutes: 60, auctions: false });
     expect(await c.next("sound")).toEqual({ t: "sound", on: false, level: 3 });
     expect(await c.next("music")).toMatchObject({ playlist: "PLabcdefghij1234", level: 7 });
     expect((await c.next("motion")).level).toBe("simple");
@@ -175,7 +175,7 @@ describe("the host starts a rematch", () => {
       try {
         return await r.createRematch(
           { roomId: id, joinSecret: "j".repeat(20), boardSecret: "b".repeat(20) },
-          { from: "x", settings: { turnSeconds: 7, timeLimitMinutes: 60 }, prefs: {}, host: { nickname: "Ana", token: "jeepney", secret: "s".repeat(20) }, invited: [] },
+          { from: "x", settings: { turnSeconds: 7, timeLimitMinutes: 60, auctions: true }, prefs: {}, host: { nickname: "Ana", token: "jeepney", secret: "s".repeat(20) }, invited: [] },
         );
       } catch (e) {
         return String(e);

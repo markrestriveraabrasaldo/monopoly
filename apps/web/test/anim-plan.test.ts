@@ -138,7 +138,7 @@ describe("planner: money, property and card moments (5.2)", () => {
     const events: GameEvent[] = [{ type: "traded", a: "s1", b: "s2", aGave: { properties: [place("Sampaloc")], releaseCards: 0, cash: true }, bGave: { properties: [place("Tondo"), place("Paco")], releaseCards: 1, cash: false } }];
     const { steps } = planTimeline(events, before);
     expect(steps.some((s) => s.kind === "coins")).toBe(false);
-    expect(steps).toEqual([expect.objectContaining({ kind: "trade", a: "s1", b: "s2", aGave: { properties: [place("Sampaloc")], releaseCards: 0, cash: true }, fees: [], ms: DUR.trade })]);
+    expect(steps).toEqual([expect.objectContaining({ kind: "trade", a: "s1", b: "s2", aGave: { properties: [place("Sampaloc")], releaseCards: 0, cash: true }, fees: [], ms: DUR.trade }), expect.objectContaining({ kind: "fullColour", player: "s1" })]);
     const after = applySteps(before, steps).pub.properties;
     expect([after[place("Sampaloc")]!.owner, after[place("Tondo")]!.owner, after[place("Paco")]!.owner]).toEqual(["s2", "s1", "s1"]);
     expect(JSON.stringify(steps)).not.toMatch(/amount/);

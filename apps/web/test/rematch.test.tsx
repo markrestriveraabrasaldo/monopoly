@@ -59,6 +59,8 @@ describe("starting over in the middle of a game", () => {
         <Session pub={f.pub()} priv={f.priv(seat)} act={a} openCard={vi.fn()} roomId="r" transfer={null} requestTransfer={vi.fn()} rematch={rematch} />
       </ConfirmProvider>,
     );
+    const over = screen.queryByRole("button", { name: /Start over/ });
+    if (over) fireEvent.click(over);
     return { a, rematch };
   };
 
@@ -125,7 +127,7 @@ describe("an invited phone", () => {
     const { answer } = show({ answer: "no" }, { reason: "token_taken", taken: { nicknames: ["Ana", "Elena"], tokens: ["jeepney", "tricycle"] }, n: 1 });
     expect(screen.getByRole("alert").textContent).toContain("Choose another");
     expect((screen.getByLabelText("Your name") as HTMLInputElement).value).toBe("Ben");
-    expect((screen.getByRole("button", { name: "Tricycle" }) as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getByRole("button", { name: /Tricycle/ }) as HTMLButtonElement).disabled).toBe(true);
     fireEvent.click(screen.getByRole("button", { name: "Kalesa" }));
     fireEvent.click(screen.getByRole("button", { name: "Join the rematch" }));
     expect(answer).toHaveBeenCalledWith({ yes: true, nickname: "Ben", token: "kalesa" });
@@ -218,7 +220,7 @@ describe("changing a name or ride in the rematch's lobby", () => {
     const a = open();
     expect((screen.getByLabelText("Your name") as HTMLInputElement).value).toBe("Ben");
     expect(screen.getByRole("button", { name: "Tricycle" }).getAttribute("aria-pressed")).toBe("true");
-    for (const name of ["Jeepney", "Bangka"]) expect((screen.getByRole("button", { name }) as HTMLButtonElement).disabled).toBe(true);
+    for (const name of ["Jeepney", "Bangka"]) expect((screen.getByRole("button", { name: new RegExp(name) }) as HTMLButtonElement).disabled).toBe(true);
     fireEvent.change(screen.getByLabelText("Your name"), { target: { value: "Benjie" } });
     fireEvent.click(screen.getByRole("button", { name: "Taxi" }));
     await act(async () => fireEvent.click(screen.getByRole("button", { name: "Save" })));

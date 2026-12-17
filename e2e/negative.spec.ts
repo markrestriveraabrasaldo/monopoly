@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./test";
 import { join, openBoard, phone, playOrder, setDice, tab, startGame } from "./helpers";
 
 test("refuses a ninth player", async ({ browser }) => {
@@ -23,7 +23,7 @@ test("refuses late joins, out-of-turn rolls, double-tap buys and non-host pauses
   await expect(late.getByText("This game has already started.")).toBeVisible();
 
   // Out-of-turn roll.
-  await expect(other.getByRole("button", { name: "Roll dice" })).toHaveAttribute("aria-disabled", "true");
+  await expect(other.getByRole("button", { name: "Roll dice" })).toHaveCount(0);
   await expect(other.getByText(`${first}'s turn`)).toBeVisible();
 
   // Double-tap buy: one purchase only.

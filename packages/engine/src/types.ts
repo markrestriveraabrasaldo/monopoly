@@ -15,11 +15,22 @@ export const OUTAGE_GAP_MS = 30 * 1000;
 export const KICK_AFTER_AUTO_TURNS = 3;
 export const MAX_BUILDING_LEVEL = 5; // 4 houses, then the top-tier tower
 
+/** The lowest first bid, and how much more than the highest bid the next one must be. */
+export const AUCTION_STEP = 100;
+export const AUCTION_START_MS = 15 * 1000;
+/** Every bid leaves at least this long to answer it. */
+export const AUCTION_BID_MS = 8 * 1000;
+export const AUCTION_MAX_MS = 90 * 1000;
+/** During an auction the server ticks every 10 s or sooner; a longer silence means it was not running. */
+export const AUCTION_GAP_MS = 15 * 1000;
+
 export interface Settings {
   /** 0 turns the timer off. */
   turnSeconds: number;
   /** 0 means no limit. */
   timeLimitMinutes: number;
+  /** Places nobody buys are auctioned. */
+  auctions: boolean;
 }
 
 export interface Player {
@@ -65,6 +76,8 @@ export interface OutDetail {
   /** The squares they owned when they went out. */
   properties: number[];
   owed: OwedNote | null;
+  /** Bankrupt with something still to sell or mortgage: they chose to stop. Missing in games saved before this was kept. */
+  couldRaise?: boolean;
 }
 
 /** What a debt is for, so the screens can explain it. */
@@ -89,6 +102,28 @@ export interface TurnState {
   doubles: number;
   lastDice: [number, number] | null;
   pendingBuy: number | null;
+}
+
+/** A place going to the highest bidder. All of it is public, and it never holds anyone's cash. */
+export interface AuctionState {
+  square: number;
+  /** Places still to come after this one, when a bankrupt player's places are auctioned. */
+  queue: number[];
+  /** Which one of how many this is. */
+  number: number;
+  of: number;
+  /** Why it started, and whose place it was or who didn't buy it. */
+  why: "declined" | "bankrupt";
+  from: SeatId;
+  high: { seat: SeatId; amount: number } | null;
+  passed: SeatId[];
+  /** The highest bidder who went out of the game, so bidding started again. */
+  lost: SeatId | null;
+  endsInMs: number;
+  /** What is left of the longest time one auction may take. */
+  totalLeftMs: number;
+  /** What happens to the turn when the last auction is over. */
+  then: "carryOn" | "autoPlay" | "endTurn";
 }
 
 export interface Bundle {
@@ -149,6 +184,8 @@ export interface GameState {
   properties: Record<number, PropertyState>;
   decks: Record<DeckId, string[]>;
   turn: TurnState | null;
+  /** The auction that is on. Missing in games saved before there were auctions. */
+  auction?: AuctionState | null;
   paused: boolean;
   finalTurn: boolean;
   /** Open offers, oldest first. One of the two players is always on turn, and each pair has at most one. */
@@ -166,7 +203,7 @@ export interface GameState {
 export type Action =
   // lobby
   | { type: "join"; seat: SeatId; nickname: string; token: string }
-  | { type: "setSettings"; turnSeconds?: number; timeLimitMinutes?: number }
+  | { type: "setSettings"; turnSeconds?: number; timeLimitMinutes?: number; auctions?: boolean }
   | { type: "rename"; seat: SeatId; nickname: string }
   /** A player gives themself another name or vehicle before the start. */
   | { type: "changeMe"; nickname: string; token: string }
@@ -182,6 +219,12 @@ export type Action =
   | { type: "endTurn" }
   | { type: "payRelease" }
   | { type: "useReleaseCard" }
+  // auction
+  /** Names the place and the whole bid, so a late tap can't bid on another place or more than the player saw. */
+  | { type: "bid"; square: number; amount: number }
+  | { type: "passAuction"; square: number }
+  /** Host: the auction that is on finishes, and the ones after it don't happen. */
+  | { type: "skipAuctions"; confirmed?: boolean }
   // property
   | { type: "build"; square: number; confirmed?: boolean }
   | { type: "sellBuilding"; square: number }
@@ -237,6 +280,14 @@ export type GameEvent =
   | { type: "passedStart"; player: SeatId; amount: number }
   | { type: "bought"; player: SeatId; square: number; price: number }
   | { type: "declined"; player: SeatId; square: number }
+  | { type: "auctionStarted"; square: number; why: AuctionState["why"]; from: SeatId; number: number; of: number }
+  | { type: "bid"; player: SeatId; square: number; amount: number }
+  | { type: "auctionPassed"; player: SeatId; square: number }
+  /** The highest bidder left the game, so bidding starts again. */
+  | { type: "auctionRestarted"; player: SeatId; square: number }
+  | { type: "auctionWon"; player: SeatId; square: number; amount: number }
+  | { type: "auctionUnsold"; square: number }
+  | { type: "auctionsSkipped"; left: number }
   | { type: "rentPaid"; from: SeatId; to: SeatId; square: number; amount: number }
   | { type: "taxPaid"; player: SeatId; square: number; amount: number }
   | { type: "paidBank"; player: SeatId; amount: number; reason: "card" | "releaseFee" | "tradeFee" | "liftMortgage" | "inheritFee" }
@@ -261,7 +312,7 @@ export type GameEvent =
   | { type: "hostChanged"; host: SeatId }
   | { type: "connected"; player: SeatId }
   | { type: "disconnected"; player: SeatId }
-  | { type: "out"; player: SeatId; reason: "bankrupt" | "removed" | "left"; creditor: Creditor | null; properties: number[]; owed: OwedNote | null }
+  | { type: "out"; player: SeatId; reason: "bankrupt" | "removed" | "left"; creditor: Creditor | null; properties: number[]; owed: OwedNote | null; couldRaise?: boolean }
   | { type: "finalTurn" }
   | { type: "ended"; winners: SeatId[]; reason: "lastStanding" | "timeLimit" | "newGame"; by?: SeatId | "board" };
 
@@ -307,9 +358,18 @@ export type Reason =
   | "no_offer"
   | "not_party"
   | "player_connected"
+  | "player_offline"
   | "player_not_connected"
   | "kick_not_allowed"
-  | "not_waiting";
+  | "not_waiting"
+  | "auction_running"
+  | "auction_over"
+  | "bid_invalid"
+  | "bid_too_low"
+  | "bid_taken"
+  | "highest_bidder"
+  | "already_passed"
+  | "nothing_to_skip";
 
 export type Result =
   | { ok: true; state: GameState; events: GameEvent[] }

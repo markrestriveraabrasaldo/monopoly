@@ -35,10 +35,22 @@ function checkInvariants(s: GameState): void {
   }
   const cards = [...s.decks.tsismis, ...s.decks.suerte, ...s.players.flatMap((p) => p.releaseCards)];
   expect(cards.length).toBe(C.decks.tsismis.cards.length + C.decks.suerte.cards.length);
-  if (s.phase === "playing") expect(s.players.find((p) => p.id === s.turn!.player)?.inGame).toBe(true);
+  if (s.auction) {
+    expect(s.properties[s.auction.square]!.owner).toBeNull();
+    const high = s.auction.high;
+    if (high) expect(s.players.find((p) => p.id === high.seat)!.cash).toBeGreaterThanOrEqual(high.amount);
+  } else if (s.phase === "playing") expect(s.players.find((p) => p.id === s.turn!.player)?.inGame).toBe(true);
 }
 
 function candidateActions(s: GameState, rnd: () => number): { actor: string; action: Action }[] {
+  if (s.auction) {
+    const { square, high } = s.auction;
+    return s.players.filter((p) => p.inGame).flatMap((p) => [
+      { actor: p.id, action: { type: "bid", square, amount: (high?.amount ?? 0) + 100 * Math.ceil(rnd() * 5) } as Action },
+      { actor: p.id, action: { type: "passAuction", square } as Action },
+      ...(rnd() < 0.02 ? [{ actor: p.id, action: { type: "leave", confirmed: true } as Action }] : []),
+    ]);
+  }
   const t = s.turn!;
   const me = t.player;
   const p = s.players.find((x) => x.id === me)!;

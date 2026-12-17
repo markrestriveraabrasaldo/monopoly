@@ -105,10 +105,10 @@ describe("each action counts once (9.4)", () => {
 });
 
 describe("timers, handover and expiry (9.5)", () => {
-  it("finishes a turn when the turn timer runs out", async () => {
+  it("finishes a turn when the turn timer runs out, after the auction of the place it stopped on", async () => {
     const { room, players, t0 } = await startedRoom(3);
     const [ana] = players;
-    for (let t = 10_000; t <= 90_000; t += 10_000) {
+    for (let t = 10_000; t <= 150_000; t += 10_000) {
       await control(room.roomId, { now: t0 + t });
       await runDurableObjectAlarm(stub(room.roomId));
     }

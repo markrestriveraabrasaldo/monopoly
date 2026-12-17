@@ -2,6 +2,11 @@ import { clone } from "./clone";
 import { manilaContent as C } from "./content/manila";
 import type { Card, CardEffect, DeckId, OwnableSquare, Square } from "./content/types";
 import {
+  AUCTION_BID_MS,
+  AUCTION_GAP_MS,
+  AUCTION_MAX_MS,
+  AUCTION_START_MS,
+  AUCTION_STEP,
   HOST_HANDOVER_MS,
   KICK_AFTER_AUTO_TURNS,
   MAX_BUILDING_LEVEL,
@@ -14,6 +19,7 @@ import {
   TIME_LIMIT_OPTIONS,
   TURN_SECONDS_DEFAULT,
   type Action,
+  type AuctionState,
   type Bundle,
   type Context,
   type Creditor,
@@ -62,7 +68,7 @@ export function createGame(now: number): GameState {
     version: 1,
     board: BOARD,
     phase: "lobby",
-    settings: { turnSeconds: TURN_SECONDS_DEFAULT, timeLimitMinutes: TIME_LIMIT_DEFAULT },
+    settings: { turnSeconds: TURN_SECONDS_DEFAULT, timeLimitMinutes: TIME_LIMIT_DEFAULT, auctions: true },
     players: [],
     host: null,
     order: [],
@@ -72,6 +78,7 @@ export function createGame(now: number): GameState {
       suerte: C.decks.suerte.cards.map((c) => c.id),
     },
     turn: null,
+    auction: null,
     paused: false,
     finalTurn: false,
     offers: [],
@@ -212,7 +219,7 @@ function current(s: GameState): Player {
 // ---------------------------------------------------------------- clocks
 
 function turnTimerRunning(s: GameState): boolean {
-  if (s.phase !== "playing" || s.paused || !s.turn || s.clocks.turnRemainingMs === null) return false;
+  if (s.phase !== "playing" || s.paused || !s.turn || s.auction || s.clocks.turnRemainingMs === null) return false;
   return findPlayer(s, s.turn.player)?.connected === true;
 }
 
@@ -220,11 +227,13 @@ function gameClockRunning(s: GameState): boolean {
   return s.phase === "playing" && !s.paused && !s.opening && s.clocks.gameRemainingMs !== null;
 }
 
-
+function auctionClockRunning(s: GameState): boolean {
+  return s.phase === "playing" && !s.paused && !!s.auction;
+}
 
 /** True while some clock is counting down, so the server needs to keep ticking. */
 export function clocksRunning(s: GameState): boolean {
-  return turnTimerRunning(s) || gameClockRunning(s);
+  return turnTimerRunning(s) || gameClockRunning(s) || auctionClockRunning(s);
 }
 
 function resetTurnTimer(s: GameState): void {
@@ -235,6 +244,10 @@ function advanceClocks(s: GameState, now: number, events: GameEvent[], random: (
   let delta = now - s.clocks.lastSeenAt;
   if (!(delta > 0) || delta > OUTAGE_GAP_MS) delta = 0;
   if (turnTimerRunning(s)) s.clocks.turnRemainingMs = Math.max(0, s.clocks.turnRemainingMs! - delta);
+  if (auctionClockRunning(s) && delta <= AUCTION_GAP_MS) {
+    s.auction!.endsInMs = Math.max(0, s.auction!.endsInMs - delta);
+    s.auction!.totalLeftMs = Math.max(0, s.auction!.totalLeftMs - delta);
+  }
   if (gameClockRunning(s)) s.clocks.gameRemainingMs = Math.max(0, s.clocks.gameRemainingMs! - delta);
   s.clocks.lastSeenAt = Math.max(s.clocks.lastSeenAt, now);
 
@@ -248,7 +261,80 @@ function advanceClocks(s: GameState, now: number, events: GameEvent[], random: (
     s.finalTurn = true;
     events.push({ type: "finalTurn" });
   }
-  if (turnTimerRunning(s) && s.clocks.turnRemainingMs === 0) autoFinishTurn(s, "timer", events, random);
+  // Never both: the turn timer waits for an auction, and one that has just ended leaves the rest of the turn its time.
+  if (auctionClockRunning(s)) {
+    if (s.auction!.endsInMs === 0) finishAuction(s, events, random);
+  } else if (turnTimerRunning(s) && s.clocks.turnRemainingMs === 0) autoFinishTurn(s, "timer", events, random);
+}
+
+// ---------------------------------------------------------------- auctions
+
+/** Everyone who may still win this auction: in the game, owing nothing and not out of the bidding. */
+function bidders(s: GameState, a: AuctionState): SeatId[] {
+  return inGamePlayers(s)
+    .filter((p) => !p.debt && !a.passed.includes(p.id))
+    .map((p) => p.id);
+}
+
+/** The lowest bid that would be taken now. */
+export function nextBid(a: Pick<AuctionState, "high">): number {
+  return (a.high?.amount ?? 0) + AUCTION_STEP;
+}
+
+function startAuction(s: GameState, a: Pick<AuctionState, "square" | "queue" | "number" | "of" | "why" | "from" | "then">, events: GameEvent[]): void {
+  s.auction = { ...a, high: null, passed: [], lost: null, endsInMs: AUCTION_START_MS, totalLeftMs: AUCTION_MAX_MS };
+  events.push({ type: "auctionStarted", square: a.square, why: a.why, from: a.from, number: a.number, of: a.of });
+}
+
+/** Ends the auction at once when nobody is left who could still bid against the highest one. */
+function settleAuction(s: GameState, events: GameEvent[], random: () => number): void {
+  while (s.auction && s.phase === "playing") {
+    const a = s.auction;
+    if (bidders(s, a).some((id) => id !== a.high?.seat)) return;
+    finishAuction(s, events, random);
+  }
+}
+
+/** Sells the place to the highest bidder, or leaves it with the bank, and goes on to the next place or the turn. */
+function finishAuction(s: GameState, events: GameEvent[], random: () => number): void {
+  const a = s.auction!;
+  if (a.high) {
+    const p = player(s, a.high.seat);
+    p.cash -= a.high.amount;
+    s.properties[a.square]!.owner = p.id;
+    events.push({ type: "auctionWon", player: p.id, square: a.square, amount: a.high.amount });
+  } else events.push({ type: "auctionUnsold", square: a.square });
+  const [square, ...queue] = a.queue;
+  if (square !== undefined) return startAuction(s, { ...a, square, queue, number: a.number + 1 }, events);
+  s.auction = null;
+  if (a.then === "endTurn") finishTurn(s, events);
+  else if (a.then === "autoPlay") playOn(s, events, random);
+}
+
+/** The place the player on turn doesn't buy: auctioned when the host wants auctions, with the bank otherwise. */
+function declineBuy(s: GameState, then: AuctionState["then"], events: GameEvent[]): void {
+  const t = s.turn!;
+  const square = t.pendingBuy!;
+  t.pendingBuy = null;
+  events.push({ type: "declined", player: t.player, square });
+  if (s.settings.auctions) startAuction(s, { square, queue: [], number: 1, of: 1, why: "declined", from: t.player, then }, events);
+}
+
+/** A player who goes out takes their bid along. */
+function leaveAuction(s: GameState, id: SeatId, events: GameEvent[]): void {
+  const a = s.auction;
+  if (!a) return;
+  if (s.turn?.player === id) a.then = "endTurn";
+  if (a.high?.seat !== id) return;
+  // Everyone gets a new chance, also those who stopped because the bid was too high for them.
+  Object.assign(a, { high: null, passed: [], lost: id, endsInMs: AUCTION_START_MS, totalLeftMs: AUCTION_MAX_MS });
+  events.push({ type: "auctionRestarted", player: id, square: a.square });
+}
+
+/** The auction a phone means; one that is over, or has moved on to another place, can't be answered. */
+function auctionFor(s: GameState, i: unknown): AuctionState {
+  if (!s.auction || s.auction.square !== i) refuse("auction_over");
+  return s.auction;
 }
 
 // ---------------------------------------------------------------- host
@@ -589,14 +675,21 @@ function autoFinishTurn(s: GameState, by: "timer" | "host", events: GameEvent[],
   const p = current(s);
   if (by === "timer") p.autoPlayedTurns += 1;
   events.push({ type: "autoPlayed", player: p.id, by });
-  for (let guard = 0; guard < 50 && s.turn === t && s.phase === "playing"; guard++) {
+  playOn(s, events, random);
+}
+
+/** Plays the rest of the turn without its player. An auction comes first: the turn goes on when it is over. */
+function playOn(s: GameState, events: GameEvent[], random: () => number): void {
+  const t = s.turn;
+  if (!t) return;
+  const p = current(s);
+  for (let guard = 0; guard < 50 && s.turn === t && s.phase === "playing" && !s.auction; guard++) {
     if (p.debt) {
       liquidate(s, p, events);
       if (p.cash >= p.debt.amount) payDebtNow(s, p, events, random);
       else goOut(s, p, "bankrupt", p.debt.creditor, events);
     } else if (t.pendingBuy !== null) {
-      events.push({ type: "declined", player: p.id, square: t.pendingBuy });
-      t.pendingBuy = null;
+      declineBuy(s, "autoPlay", events);
     } else if (t.rollOwed) {
       doRoll(s, events, random);
     } else {
@@ -607,12 +700,18 @@ function autoFinishTurn(s: GameState, by: "timer" | "host", events: GameEvent[],
 
 // ---------------------------------------------------------------- going out and ending
 
+/** Whether a player still has a building to sell or a place to mortgage. Both are public. */
+export function canRaise(s: Pick<GameState, "properties">, id: SeatId): boolean {
+  return Object.values(s.properties).some((p) => p.owner === id && (p.level > 0 || !p.mortgaged));
+}
+
 function goOut(s: GameState, p: Player, reason: "bankrupt" | "removed" | "left", creditor: Creditor, events: GameEvent[]): void {
   if (!p.inGame) return;
   const wasCurrent = s.turn?.player === p.id;
   const inherited: number[] = [];
   const owned = Object.entries(s.properties).filter(([, prop]) => prop.owner === p.id).map(([k]) => Number(k));
   const owed = reason === "bankrupt" && p.debt ? { amount: p.debt.amount, for: p.debt.for, ...(p.debt.square !== undefined ? { square: p.debt.square } : {}) } : null;
+  const couldRaise = reason === "bankrupt" ? { couldRaise: canRaise(s, p.id) } : {};
   for (const [k, prop] of Object.entries(s.properties)) {
     if (prop.owner !== p.id) continue;
     const i = Number(k);
@@ -641,8 +740,8 @@ function goOut(s: GameState, p: Player, reason: "bankrupt" | "removed" | "left",
   p.outOrder = s.players.filter((x) => x.outOrder !== null && x.outOrder !== undefined).length + 1;
   p.detention = null;
   p.debt = null;
-  p.outDetail = { creditor: reason === "bankrupt" ? creditor : null, properties: owned, owed };
-  events.push({ type: "out", player: p.id, reason, creditor: reason === "bankrupt" ? creditor : null, properties: owned, owed });
+  p.outDetail = { creditor: reason === "bankrupt" ? creditor : null, properties: owned, owed, ...couldRaise };
+  events.push({ type: "out", player: p.id, reason, creditor: reason === "bankrupt" ? creditor : null, properties: owned, owed, ...couldRaise });
   if (creditor !== "bank") chargeInheritFee(s, player(s, creditor), inherited, events);
   for (const o of s.offers.filter((x) => x.from === p.id || x.to === p.id)) closeOffer(s, o, "cancelled", "left", events);
   handOffHost(s, p.id, events);
@@ -650,9 +749,18 @@ function goOut(s: GameState, p: Player, reason: "bankrupt" | "removed" | "left",
     endLastStanding(s, events);
     return;
   }
-  if (wasCurrent) {
-    finishTurn(s, events);
+  if (s.auction) {
+    leaveAuction(s, p.id, events);
+    return;
   }
+  // Nobody waits for the places of someone who left or was removed: they are simply free again.
+  if (reason === "bankrupt" && creditor === "bank" && s.settings.auctions && owned.length) {
+    const [square, ...queue] = owned.sort((a, b) => a - b);
+    if (wasCurrent) Object.assign(s.turn!, { pendingBuy: null, rollOwed: false });
+    startAuction(s, { square: square!, queue, number: 1, of: owned.length, why: "bankrupt", from: p.id, then: wasCurrent ? "endTurn" : "carryOn" }, events);
+    return;
+  }
+  if (wasCurrent) finishTurn(s, events);
 }
 
 /**
@@ -680,6 +788,7 @@ function chargeInheritFee(s: GameState, c: Player, inherited: number[], events: 
 function endGame(s: GameState, winners: SeatId[], reason: "lastStanding" | "timeLimit", events: GameEvent[]): void {
   s.phase = "ended";
   s.turn = null;
+  s.auction = null;
   s.opening = null;
   s.offers = [];
   s.winners = winners;
@@ -837,6 +946,9 @@ export function upgradeState(state: GameState): GameState {
     delete s.offer;
   }
   if (s.closedOffers === undefined) s.closedOffers = [];
+  // Games from before there were auctions carry on without them.
+  if (s.settings.auctions === undefined) s.settings.auctions = false;
+  if (s.auction === undefined) s.auction = null;
   if (s.turn && "debt" in s.turn) {
     const old = s.turn.debt ?? null;
     delete s.turn.debt;
@@ -885,6 +997,8 @@ function moveToBoard(s: GameState): void {
 // ---------------------------------------------------------------- reducer
 
 const LOBBY_ACTIONS = new Set(["join", "setSettings", "rename", "changeMe", "kick", "start", "leave", "handHost", "connect", "disconnect", "tick"]);
+/** What can happen while a place is being auctioned. Everything else waits, so no cash changes under a bid. */
+const AUCTION_ACTIONS = new Set(["bid", "passAuction", "skipAuctions", "leave", "kick", "remove", "pause", "resume", "handHost", "newGame", "connect", "disconnect", "tick"]);
 const ALWAYS_ALLOWED = new Set(["connect", "disconnect", "tick"]);
 const ALLOWED_WHILE_PAUSED = new Set(["resume", "handHost", "newGame", "connect", "disconnect", "tick"]);
 
@@ -907,9 +1021,11 @@ export function apply(state: GameState, action: Action, ctx: Context): Result {
     advanceClocks(s, ctx.now, events, ctx.random);
     if (s.phase === "ended" && !ALWAYS_ALLOWED.has(type)) refuse("game_over");
     if (s.paused && !ALLOWED_WHILE_PAUSED.has(type)) refuse("paused");
+    if (s.auction && !AUCTION_ACTIONS.has(type)) refuse("auction_running");
     (HANDLERS[type] as Handler<typeof action>)(s, action, ctx, events);
     // Someone leaving or being removed can finish the opening roll.
     if (s.opening) settleOpening(s, events);
+    settleAuction(s, events, ctx.random);
     if (s.phase === "playing") closeImpossibleOffers(s, events);
     return { ok: true, state: s, events };
   } catch (e) {
@@ -990,6 +1106,10 @@ const HANDLERS: Handlers = {
       if (!(TIME_LIMIT_OPTIONS as readonly number[]).includes(a.timeLimitMinutes)) refuse("invalid_setting");
       next.timeLimitMinutes = a.timeLimitMinutes;
     }
+    if (a.auctions !== undefined) {
+      if (typeof a.auctions !== "boolean") refuse("invalid_setting");
+      next.auctions = a.auctions;
+    }
     s.settings = next;
     events.push({ type: "settingsChanged", settings: next });
   },
@@ -1062,6 +1182,7 @@ const HANDLERS: Handlers = {
     s.closedBy = ctx.actor ?? "board";
     s.phase = "ended";
     s.turn = null;
+    s.auction = null;
     s.offers = [];
     s.closedOffers = [];
     s.opening = null;
@@ -1107,11 +1228,10 @@ const HANDLERS: Handlers = {
     events.push({ type: "bought", player: p.id, square: sq.index, price: sq.price });
   },
   decline(s, _a, ctx, events) {
-    const p = requireTurn(s, ctx);
+    requireTurn(s, ctx);
     const t = s.turn!;
     if (t.pendingBuy === null) refuse("nothing_to_buy");
-    events.push({ type: "declined", player: p.id, square: t.pendingBuy });
-    t.pendingBuy = null;
+    declineBuy(s, "carryOn", events);
   },
   endTurn(s, _a, ctx, events) {
     requireTurn(s, ctx);
@@ -1140,6 +1260,39 @@ const HANDLERS: Handlers = {
     s.decks[CARDS[id]!.deck].push(id);
     p.detention = null;
     events.push({ type: "released", player: p.id, how: "card" });
+  },
+
+  // ---- auction
+  bid(s, a, ctx, events) {
+    const auction = auctionFor(s, a.square);
+    const p = player(s, ctx.actor);
+    if (p.debt) refuse("in_debt");
+    if (auction.passed.includes(p.id)) refuse("already_passed");
+    if (auction.high?.seat === p.id) refuse("highest_bidder");
+    if (!Number.isInteger(a.amount) || a.amount <= 0) refuse("bid_invalid");
+    if (auction.high && a.amount <= auction.high.amount) refuse("bid_taken");
+    if (a.amount < nextBid(auction)) refuse("bid_too_low");
+    if (a.amount > p.cash) refuse("not_enough_cash");
+    auction.high = { seat: p.id, amount: a.amount };
+    auction.endsInMs = Math.min(auction.totalLeftMs, Math.max(auction.endsInMs, AUCTION_BID_MS));
+    events.push({ type: "bid", player: p.id, square: auction.square, amount: a.amount });
+  },
+  passAuction(s, a, ctx, events) {
+    const auction = auctionFor(s, a.square);
+    const p = player(s, ctx.actor);
+    if (p.debt) refuse("in_debt");
+    if (auction.passed.includes(p.id)) refuse("already_passed");
+    if (auction.high?.seat === p.id) refuse("highest_bidder");
+    auction.passed.push(p.id);
+    events.push({ type: "auctionPassed", player: p.id, square: auction.square });
+  },
+  skipAuctions(s, a, ctx, events) {
+    requireHost(s, ctx);
+    if (!s.auction?.queue.length) refuse("nothing_to_skip");
+    requireConfirmed(a);
+    events.push({ type: "auctionsSkipped", left: s.auction.queue.length });
+    s.auction.queue = [];
+    s.auction.of = s.auction.number;
   },
 
   // ---- property
@@ -1284,6 +1437,8 @@ const HANDLERS: Handlers = {
     const host = requireHost(s, ctx);
     const target = player(s, a.seat);
     if (target.id === host.id || !target.inGame) refuse("not_allowed");
+    // A host who is not there could not resume, skip or start anything.
+    if (!target.connected) refuse("player_offline");
     setHost(s, target.id, events);
   },
 

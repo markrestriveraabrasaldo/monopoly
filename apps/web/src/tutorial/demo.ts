@@ -1,4 +1,4 @@
-import { apply, createGame, manilaContent as C, privateView, publicView, squareIndex as at, type Action, type GameEvent, type GameState, type PrivateView, type PublicView } from "@mte/engine";
+import { apply, AUCTION_START_MS, createGame, manilaContent as C, privateView, publicView, squareIndex as at, type Action, type GameEvent, type GameState, type PrivateView, type PublicView } from "@mte/engine";
 import type { Shown } from "../anim/plan";
 import { describeEvent, nameOf } from "../lib/format";
 
@@ -16,6 +16,8 @@ export interface Scene {
   gameMs: number;
   /** What the history box says, newest first. */
   history: string[];
+  /** The same players before their game started, for the line about the game settings. */
+  lobby: PublicView;
 }
 
 const LITO = "d1";
@@ -24,7 +26,7 @@ const TSISMIS = C.squares.findIndex((s) => s.kind === "card" && s.deck === "tsis
 const SKY = ["Sampaloc", "Santa Mesa", "Quiapo"].map(at);
 const MANGO = ["Malate", "Pasay", "Cubao"].map(at);
 
-function baseGame(): GameState {
+function baseGame(start = true): GameState {
   let s: GameState = createGame(0);
   const act = (actor: string | null, action: Action) => {
     const r = apply(s, action, { actor, now: 0, random: () => 0.5 });
@@ -32,6 +34,7 @@ function baseGame(): GameState {
   };
   act(null, { type: "join", seat: LITO, nickname: "Lito", token: "jeepney" });
   act(null, { type: "join", seat: NENA, nickname: "Nena", token: "bangka" });
+  if (!start) return s;
   act(LITO, { type: "start" });
   s.opening = null;
   s.order = [LITO, NENA];
@@ -42,6 +45,8 @@ function baseGame(): GameState {
   s.turn = { player: LITO, rolled: false, rollOwed: true, doubles: 0, lastDice: null, pendingBuy: null };
   return s;
 }
+
+const LOBBY = publicView(baseGame(false));
 
 const own = (s: GameState, seat: string, squares: number[], level = 0, mortgaged = false) => {
   for (const i of squares) s.properties[i] = { owner: seat, level, mortgaged };
@@ -73,6 +78,12 @@ function eventsFor(id: string | null): GameEvent[] {
     case "property-1":
     case "special-5":
       return [...litosTurn, rolled(LITO)];
+    case "property-5":
+    case "property-6": {
+      const square = at("Pandacan");
+      const started: GameEvent[] = [...litosTurn, rolled(LITO), { type: "auctionStarted", square, why: "declined", from: LITO, number: 1, of: 1 }];
+      return id === "property-5" ? started : [...started, { type: "bid", player: NENA, square, amount: 600 }];
+    }
     case "property-2":
       return [turnOf(NENA), rolled(NENA), { type: "rentPaid", from: NENA, to: LITO, square: SKY[0]!, amount: 70 }];
     case "special-1": {
@@ -155,6 +166,25 @@ export function sceneFor(id: string | null): Scene {
       turn.player = NENA;
       show = { landed: SKY[0]!, payment: { from: NENA, to: LITO, amount: 70, square: SKY[0]! } };
       break;
+    case "property-5":
+    case "property-6":
+      // Lito did not buy Pandacan. Nena bids first, and Lito's phone shows what he can do about it.
+      Object.assign(turn, { rolled: true, rollOwed: false, lastDice: [3, 4] });
+      s.auction = {
+        square: at("Pandacan"),
+        queue: [],
+        number: 1,
+        of: 1,
+        why: "declined",
+        from: LITO,
+        high: id === "property-6" ? { seat: NENA, amount: 600 } : null,
+        passed: [],
+        lost: null,
+        endsInMs: id === "property-6" ? 9_000 : AUCTION_START_MS,
+        totalLeftMs: 60_000,
+        then: "carryOn",
+      };
+      break;
     case "special-1":
       land(TSISMIS);
       show = { landed: TSISMIS, card: { deck: "tsismis", text: C.decks.tsismis.cards[0]!.text } };
@@ -213,8 +243,11 @@ export function sceneFor(id: string | null): Scene {
   }
   const pub = publicView(s);
   const history = eventsFor(id).map((e) => describeEvent(e, nameOf(pub))).filter((x): x is string => x !== null).reverse();
-  return { pub, history, shown: { pub, landed: null, card: null, payment: null, moment: null, ...show }, priv: privateView(s, seat)!, gameMs };
+  return { pub, history, shown: { pub, landed: null, card: null, sold: null, note: null, payment: null, moment: null, ...show }, priv: privateView(s, seat)!, gameMs, lobby: LOBBY };
 }
+
+/** The place Lito has open on Properties. */
+export const DEMO_PLACE = SKY[0]!;
 
 /** The offer Lito is putting together while the trading line is spoken. */
 export const DEMO_DRAFT = {

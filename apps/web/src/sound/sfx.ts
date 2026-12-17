@@ -6,7 +6,7 @@ import { effectsOut } from "./volume";
 /**
  * Sound effects for the board screen, generated in the browser with the Web Audio API.
  * No audio files: nothing to license, nothing to download. Each effect is one function,
- * so a recorded sample can replace it later. Phones never use this module.
+ * so a recorded sample can replace it later. A phone has its own three sounds (phoneSounds.ts).
  */
 
 export type Effect =
@@ -21,6 +21,14 @@ export type Effect =
   | "turn"
   | "land"
   | "out"
+  | "auction"
+  | "bid"
+  | "unsold"
+  | "complete"
+  | "freed"
+  | "stayed"
+  | "final"
+  | "tick"
   | "join"
   | "start"
   | "win"
@@ -57,6 +65,22 @@ export function effectFor(step: Step): Effect | null {
       return "out";
     case "trade":
       return "stamp";
+    case "auction":
+      return "auction";
+    case "bid":
+      return "bid";
+    case "sold":
+      return step.player ? "stamp" : "unsold";
+    case "notSold":
+      return "unsold";
+    case "fullColour":
+      return "complete";
+    case "freed":
+      return "freed";
+    case "stayed":
+      return "stayed";
+    case "finalTurn":
+      return "final";
     default:
       return null;
   }
@@ -164,7 +188,7 @@ interface ToneOpts {
   attack?: number;
 }
 
-function tone(a: AudioLike, t: number, freq: number, dur: number, opts: ToneOpts = {}): void {
+export function tone(a: AudioLike, t: number, freq: number, dur: number, opts: ToneOpts = {}): void {
   const osc = a.createOscillator();
   const g = a.createGain();
   osc.type = opts.type ?? "triangle";
@@ -180,7 +204,7 @@ function tone(a: AudioLike, t: number, freq: number, dur: number, opts: ToneOpts
 }
 
 /** A bell-like ding: a sine with a quieter, higher partial. */
-function bell(a: AudioLike, t: number, freq: number, dur = 0.5, gain = 0.12): void {
+export function bell(a: AudioLike, t: number, freq: number, dur = 0.5, gain = 0.12): void {
   tone(a, t, freq, dur, { type: "sine", gain });
   tone(a, t, freq * 2.76, dur * 0.4, { type: "sine", gain: gain * 0.25 });
 }
@@ -266,6 +290,47 @@ const EFFECTS: Record<Exclude<Effect, "hop">, (a: AudioLike, t: number) => void>
   },
   // A comic slide-whistle down: out, but with a smile.
   out: (a, t) => tone(a, t, 1200, 0.6, { type: "sine", gain: 0.1, to: 300 }),
+  // Three knocks on the table and a chime: bidding is open.
+  auction: (a, t) => {
+    for (const at of [0, 0.16, 0.32]) {
+      noise(a, t + at, 0.05, { filter: "lowpass", freq: 900, gain: 0.4 });
+      tone(a, t + at, 220, 0.08, { type: "sine", gain: 0.2, to: 140 });
+    }
+    bell(a, t + 0.5, G5, 0.3, 0.08);
+    bell(a, t + 0.6, E6, 0.45, 0.08);
+  },
+  // A raised hand: one quick step up.
+  bid: (a, t) => {
+    bell(a, t, C6, 0.16, 0.08);
+    bell(a, t + 0.08, G6, 0.28, 0.08);
+  },
+  // Nobody wanted it: two soft steps down.
+  unsold: (a, t) => {
+    tone(a, t, E5, 0.18, { type: "triangle", gain: 0.08 });
+    tone(a, t + 0.16, C5, 0.3, { type: "triangle", gain: 0.08 });
+  },
+  // The whole colour: one sparkle for each sign, then the chord.
+  complete: (a, t) => {
+    [C5, E5, G5].forEach((f, i) => bell(a, t + i * 0.22, f, 0.35, 0.09));
+    [C6, E6, G6].forEach((f) => bell(a, t + 0.72, f, 0.8, 0.07));
+  },
+  // A bolt slides back, then two happy steps up.
+  freed: (a, t) => {
+    noise(a, t, 0.12, { freq: 1200, gain: 0.25 });
+    bell(a, t + 0.14, G5, 0.2, 0.08);
+    bell(a, t + 0.24, C6, 0.35, 0.08);
+  },
+  // The bars rattle and stay shut.
+  stayed: (a, t) => {
+    for (const at of [0, 0.09, 0.18]) noise(a, t + at, 0.04, { freq: 900, gain: 0.25 });
+    tone(a, t + 0.26, E5, 0.25, { type: "triangle", gain: 0.07, to: C5 });
+  },
+  // A bell for the last round.
+  final: (a, t) => {
+    for (const at of [0, 0.35, 0.7]) bell(a, t + at, G5, 0.6, 0.11);
+  },
+  // One soft tick of the turn clock.
+  tick: (a, t) => tone(a, t, 1000, 0.035, { type: "sine", gain: 0.05 }),
   // Someone joined: a quick rising "hello".
   join: (a, t) => {
     bell(a, t, G5, 0.25, 0.09);

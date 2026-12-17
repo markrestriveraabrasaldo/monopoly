@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./test";
 import { join, openBoard, playOrder, setDice, startGame } from "./helpers";
 
 const TOKENS = [/Jeepney/, /Tricycle/, /Bangka/, /Kalesa/, /Pedicab/, /Bus/, /Taxi/, /Habal/];
@@ -85,7 +85,7 @@ test("phones say who paid rent to whom", async ({ browser }) => {
   await setDice(payer, roomId, 5, 6);
   await payer.getByRole("button", { name: "Roll dice" }).click();
   await expect(payer.getByRole("log", { name: "What just happened" })).toContainText(`To ${order[1]}, for landing on Sampaloc.`);
-  await expect(owner.getByRole("log", { name: "What just happened" })).toContainText(`${order[0]} landed on your Sampaloc.`);
+  await expect(owner.getByRole("log", { name: "What just happened" })).toContainText(`${order[0]} paid rent for Sampaloc.`);
   // It does not cover the turn buttons, and stays in the list afterwards.
   const pop = await payer.locator(".news-pop").boundingBox();
   const end = await payer.getByRole("button", { name: "End turn" }).boundingBox();

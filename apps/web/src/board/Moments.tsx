@@ -2,8 +2,9 @@ import type { PublicView, SeatId } from "@mte/engine";
 import type { CSSProperties, ReactNode } from "react";
 import { Drawn, TokenArt } from "../art";
 import { bunting, medal, rays } from "../art/moments";
-import type { MomentStep, MotionLevel, Shown } from "../anim/plan";
-import { boardTradeFee, endReasonText, gaveText, money, nameOf, outStrip, place, standings, nameLength, tokenOf, winnerLine, type Standing } from "../lib/format";
+import type { MomentStep, MotionLevel, Note, Shown } from "../anim/plan";
+import { boardTradeFee, endReasonText, gaveText, money, nameOf, outStrip, place, setColor, squareName, standings, nameLength, tokenOf, winnerLine, type Standing } from "../lib/format";
+import { noteText } from "../lib/explain";
 
 /**
  * The words and signs of the big moments, as in the samples the owner approved. The motion (parade, tow
@@ -18,13 +19,33 @@ export function MomentLayer({ shown, level }: { shown: Shown; level: MotionLevel
     <div className={`moment-layer level-${level}`} data-moments>
       {m?.kind === "bankrupt" && <OutStrip m={m} pub={shown.pub} />}
       {m?.kind === "trade" && <Deal m={m} pub={shown.pub} />}
+      {(shown.note?.kind === "fullColour" || shown.note?.kind === "finalTurn") && <NoteSign note={shown.note} pub={shown.pub} />}
+    </div>
+  );
+}
+
+/** A full colour, with its signs in a row, or the final turn. */
+function NoteSign({ note, pub }: { note: Note; pub: PublicView }) {
+  const t = noteText(note, pub);
+  const full = note.kind === "fullColour" ? note : null;
+  return (
+    <div className={`note-sign ${full ? "full-colour" : "final-turn"}`} role="status" data-note={note.kind} style={full ? ({ "--band": setColor(full.squares[0]!) } as CSSProperties) : undefined}>
+      {full && (
+        <div className="note-places" aria-hidden="true">
+          {full.squares.map((i) => (
+            <span key={i}>{squareName(i)}</span>
+          ))}
+        </div>
+      )}
+      <div className="note-head">{t.head}</div>
+      <p className="note-why">{t.why}</p>
     </div>
   );
 }
 
 function OutStrip({ m, pub }: { m: Extract<MomentStep, { kind: "bankrupt" }>; pub: PublicView }) {
   const name = nameOf(pub);
-  const s = outStrip(name(m.player), "bankrupt", m.creditor, m.owed, m.properties.length, name);
+  const s = outStrip(name(m.player), "bankrupt", m.creditor, m.owed, m.properties.length, name, m.couldRaise, m.auctioned);
   return (
     <div className={`out-strip${m.short ? " short" : ""}`} role="status" data-moment="bankrupt">
       <div className="strip-head">{s.head}</div>

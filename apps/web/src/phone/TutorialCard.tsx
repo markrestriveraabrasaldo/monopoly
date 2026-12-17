@@ -116,7 +116,7 @@ export function TutorialCard({ t, isHost, send }: { t: TutorialState; isHost: bo
           {nowPlaying(t)}
         </p>
       ) : (
-        <p className="muted">A guided tour on the TV, 4 to 5 minutes long, with a voice, for anyone new to the game.</p>
+        <p className="muted">A guided tour on the TV, about 5 minutes long, with a voice, for anyone new to the game.</p>
       )}
       <LitTabs t={t} />
       <p className="muted">The host controls the tutorial.</p>

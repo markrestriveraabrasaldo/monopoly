@@ -58,9 +58,9 @@ describe("fonts ship with the app", () => {
   });
 });
 
-describe("sound never reaches the phones (game-sound)", () => {
-  it("no phone file imports the sound module", () => {
-    for (const f of files(join(SRC, "phone"))) expect(readFileSync(f, "utf8"), f).not.toMatch(/from\s+["'][./]*sound\//);
+describe("phones make only their own three sounds (game-sound)", () => {
+  it("no phone file imports the board's sound", () => {
+    for (const f of files(join(SRC, "phone"))) expect(readFileSync(f, "utf8"), f).not.toMatch(/from\s+["'][./]*sound\/(?!phoneSounds["'])/);
   });
 
   it("only the board's hook creates sound", () => {

@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./test";
 import { join, openBoard, playOrder, setDice, startGame } from "./helpers";
 
 const hint = (p: Page) => p.getByLabel("What you can do now");
@@ -22,7 +22,7 @@ test("phones and the board explain doubles and the ways out of Presinto", async 
   const turnHint = board.getByLabel("What is happening");
 
   await expect(hint(first!)).toHaveText("Roll the dice to move.");
-  await expect(hint(second!)).toHaveText(`While you wait, you can manage your properties or offer ${firstName} a trade.`);
+  await expect(hint(second!)).toHaveText(`While you wait, you can look at your properties or offer ${firstName} a trade.`);
 
   // Doubles: buy or skip first, then roll again.
   await setDice(first!, roomId, 2, 2);

@@ -6,10 +6,10 @@
 
 ## 2. Build
 
-- [ ] 2.1 New order and the folded Start over; tests for host, guest and a host change while it is open
-- [ ] 2.2 Help links on the four places, and Back to where the player was; tests, also with a trade draft open and a turn starting
-- [ ] 2.3 Starting language and the button's words; tests for own choice, host's choice and none
-- [ ] 2.4 Declare bankruptcy from Rent to pay; tests for something left to sell, nothing left, and enough cash
+- [x] 2.1 New order and the folded Start over; tests for host, guest and a host change while it is open
+- [x] 2.2 Help links on the four places, and Back to where the player was; tests, also with a trade draft open and a turn starting
+- [x] 2.3 Starting language and the button's words; tests for own choice, host's choice and none
+- [x] 2.4 Declare bankruptcy from Rent to pay; tests for something left to sell, nothing left, and enough cash
 
 ## 3. Wrap-up
 

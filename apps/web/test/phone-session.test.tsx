@@ -81,6 +81,44 @@ describe("host moderation and session (11.5)", () => {
     expect(btn("Remove")).toBeTruthy();
   });
 
+  it("passes the host after a question, and Cancel changes nothing", async () => {
+    const f = started(3);
+    f.do(null, { type: "disconnect", seat: "s3" });
+    const { act } = renderSession(f, "s1");
+    const card = screen.getByRole("region", { name: "Pass the host" });
+    expect(card.textContent).toContain("Ana, you're the host");
+    expect(screen.queryByRole("button", { name: "Ben" })).toBeNull();
+    fireEvent.click(btn("Choose"));
+    expect(screen.queryByRole("button", { name: "Carla" })).toBeNull();
+    expect(card.textContent).toContain("Carla is offline");
+    fireEvent.click(btn("Ben"));
+    expect(screen.getByRole("dialog").textContent).toContain("Ben gets the host buttons and yours go away");
+    fireEvent.click(btn("Cancel"));
+    expect(act).not.toHaveBeenCalled();
+    fireEvent.click(btn("Ben"));
+    fireEvent.click(btn("Make Ben host"));
+    await waitFor(() => expect(act).toHaveBeenCalledWith({ type: "handHost", seat: "s2" }));
+  });
+
+  it("says so when there is nobody to pass the host to", () => {
+    const f = started(2);
+    f.do(null, { type: "disconnect", seat: "s2" });
+    renderSession(f, "s1");
+    const card = screen.getByRole("region", { name: "Pass the host" });
+    expect(card.textContent).toContain("There is nobody to pass it to");
+    expect(card.querySelector("button")).toBeNull();
+  });
+
+  it("can be passed while the game is paused, and a guest has no way to pass it", () => {
+    const f = started(3).do("s1", { type: "pause" });
+    renderSession(f, "s1");
+    expect(btn("Choose").disabled).toBe(false);
+    cleanup();
+    renderSession(f, "s2");
+    expect(screen.queryByRole("region", { name: "Pass the host" })).toBeNull();
+    expect(document.body.textContent).toContain("Only the host, Ana,");
+  });
+
   it("shows a seat-move QR on the host's phone", () => {
     const f = started(3);
     const { requestTransfer } = renderSession(f, "s1", fakeAct(), { seat: "s2", code: "CODE123", expiresAt: 0 });

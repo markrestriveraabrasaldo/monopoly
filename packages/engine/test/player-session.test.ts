@@ -147,6 +147,29 @@ describe("host role", () => {
     expect(g.state.host).toBe("p2");
   });
 
+  it("refuses a player who is offline or out of the game, and a confirmation that comes too late", () => {
+    const g = started(4);
+    g.do(null, { type: "disconnect", seat: "p2" });
+    g.refuse("p1", { type: "handHost", seat: "p2" }, "player_offline");
+    g.do("p4", { type: "leave", confirmed: true });
+    g.refuse("p1", { type: "handHost", seat: "p4" }, "not_allowed");
+    g.refuse("p1", { type: "handHost", seat: "p1" }, "not_allowed");
+    expect(g.state.host).toBe("p1");
+    g.do("p1", { type: "handHost", seat: "p3" });
+    g.do(null, { type: "connect", seat: "p2" });
+    g.refuse("p1", { type: "handHost", seat: "p2" }, "not_host");
+    expect(g.state.host).toBe("p3");
+  });
+
+  it("can be passed while paused, and the new host resumes the game", () => {
+    const g = started(3);
+    g.do("p1", { type: "pause" });
+    g.do("p1", { type: "handHost", seat: "p2" });
+    g.refuse("p1", { type: "resume" }, "not_host");
+    g.do("p2", { type: "resume" });
+    expect(g.state.paused).toBe(false);
+  });
+
   it("refuses a non-host taking the role", () => {
     const g = started(3);
     g.refuse("p2", { type: "handHost", seat: "p2" }, "not_host");

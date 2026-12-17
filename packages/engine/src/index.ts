@@ -14,6 +14,7 @@ export {
   liftCost,
   MAX_DETENTION_ATTEMPTS,
   netWorth,
+  nextBid,
   rentFor,
   rentQuote,
   type RentQuote,

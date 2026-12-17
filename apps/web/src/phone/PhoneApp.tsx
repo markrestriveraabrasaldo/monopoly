@@ -20,17 +20,23 @@ import { RejoinScreen } from "./RejoinScreen";
 import { GoingOut, PhoneMomentCard, ResultScreen, usePhoneMoment } from "./Moments";
 import { heldTokens, RematchAsk, RematchInvite, TvAsk } from "./Rematch";
 import { Session } from "./Session";
+import { AuctionCard } from "./AuctionCard";
 import { PHONE_TABS } from "./tabs";
 import { TutorialBox, TutorialCard } from "./TutorialCard";
 import { Trade } from "./Trade";
+import type { Draft } from "./TradeForm";
 import { PropertyCard } from "./PropertyCard";
 import type { Tab } from "./types";
 import { NewsPops } from "./News";
 import { useNews } from "../lib/news";
+import { useDrawnCard } from "../lib/drawnCard";
+import { usePhoneAwake } from "../lib/keepAwake";
+import { usePhoneSounds } from "./usePhoneSounds";
 import { OfferNotice, useOfferArrivals } from "./OfferNotice";
 import { TurnSign } from "./TurnSign";
 import { isApplePhone, pageByName } from "../lib/lanName";
 import { useTurnPulse } from "./useTurnPulse";
+import { HelpDesk } from "../help/HelpDesk";
 import { Icon } from "../components/Icon";
 
 export function PhoneApp({ roomId, joinSecret, moveCode }: { roomId: string; joinSecret?: string; moveCode?: string }) {
@@ -44,7 +50,11 @@ export function PhoneApp({ roomId, joinSecret, moveCode }: { roomId: string; joi
   }, [roomId, joinSecret, moveCode]);
   const room = useRoom(roomId, hello);
   const [tab, setTab] = useState<Tab>("hand");
+  // Counts presses, so pressing the tab they are on also closes help.
+  const [pressed, setPressed] = useState(0);
   const [card, setCard] = useState<number | null>(null);
+  // An offer being written stays here, so another tab, help or a lost connection doesn't lose it.
+  const [draft, setDraft] = useState<Draft | null>(null);
   const closeCard = useCallback(() => setCard(null), []);
   const [joinError, setJoinError] = useState<string | null>(null);
 
@@ -120,9 +130,12 @@ export function PhoneApp({ roomId, joinSecret, moveCode }: { roomId: string; joi
   const receivedAt = room.snap?.receivedAt ?? Date.now();
   const turnMs = useCountdown(now?.clocks.turnRemainingMs ?? null, receivedAt, now ? turnTimerRunning(now) : false);
   const gameMs = useCountdown(now?.clocks.gameRemainingMs ?? null, receivedAt, now ? gameClockRunning(now) : false);
+  const auctionMs = useCountdown(now?.auction?.endsInMs ?? null, receivedAt, !!now?.auction && !now.paused);
   const reduce = useReducedMotion();
   const [moment, closeMoment] = usePhoneMoment(snap);
   const news = useNews(snap);
+  const [drawn, closeDrawn] = useDrawnCard(snap);
+  usePhoneAwake(now?.phase === "playing");
   // Confetti on the result screen only for a phone that saw the game end live, not one opened afterwards.
   const phase = pub?.phase;
   const [sawEnd, setSawEnd] = useState<"live" | "late" | null>(null);
@@ -143,6 +156,7 @@ export function PhoneApp({ roomId, joinSecret, moveCode }: { roomId: string; joi
   const myTurn = pub && priv ? pub.phase === "playing" && pub.turn?.player === priv.seat && !inOpening && !showOrder : null;
   const { pulse, sign } = useTurnPulse(myTurn, reduce);
   const { arrivals, shield } = useOfferArrivals(priv, sign);
+  const sounds = usePhoneSounds({ turn: sign, offers: arrivals, snap });
 
   if (!hello) return <Message text="Scan the QR code on the board to join." />;
   if (room.fatal) return <Message text={reasonText(room.fatal)} />;
@@ -179,7 +193,7 @@ export function PhoneApp({ roomId, joinSecret, moveCode }: { roomId: string; joi
   if (room.role === "joiner" || !priv) {
     return (
       <main className="phone">
-        <JoinScreen pub={pub} taken={heldTokens(pub, room.invited)} serverError={joinError} onJoin={(nickname, token) => room.conn!.send({ t: "join", nickname, token })} />
+        <JoinScreen pub={pub} taken={heldTokens(pub, room.invited)} serverError={joinError} next="The host starts the game when everyone is in." onJoin={(nickname, token) => room.conn!.send({ t: "join", nickname, token })} />
       </main>
     );
   }
@@ -248,29 +262,38 @@ export function PhoneApp({ roomId, joinSecret, moveCode }: { roomId: string; joi
           <OpeningRoll {...props} onDone={() => setShowOrder(false)} />
         ) : (
           <>
+            {pub.auction && <AuctionCard key={`${pub.auction.square}-${pub.auction.number}`} pub={pub} priv={priv} act={act} openCard={setCard} ms={now?.auction?.square === pub.auction.square ? (auctionMs ?? 0) : 0} />}
             {tab !== "trade" && !sign && <OfferNotice pub={pub} priv={priv} arrivals={arrivals} reduce={reduce} onOpen={() => setTab("trade")} />}
-            {tab === "hand" && <Hand {...props} moving={moving} news={news.list} />}
-            {tab === "manage" && <Manage {...props} />}
-            {tab === "trade" && <Trade {...props} />}
-            {tab === "options" && (
-              <Session
-                {...props}
-                roomId={roomId}
-                transfer={transfer}
-                requestTransfer={(seat) => room.conn!.send({ t: "transfer", seat })}
-                sound={room.sound}
-                soundLevel={room.soundLevel}
-                setSound={(s) => room.conn!.send({ t: "sound", ...s })}
-                motion={room.motion}
-                setMotion={(level) => room.conn!.send({ t: "motion", level })}
-                music={hostMusic}
-                rematch={(confirmed) => room.conn!.rematch(confirmed)}
-                hostLang={room.tutorial?.langChosen ? room.tutorial.lang : null}
-              />
-            )}
+            <HelpDesk
+              at={`${tab}-${pressed}`}
+              auctions={pub.settings.auctions}
+              myTurn={pub.turn?.player === priv.seat}
+              hostLang={room.tutorial?.langChosen ? room.tutorial.lang : null}
+              goToHand={() => setTab("hand")}
+            >
+              {tab === "hand" && <Hand {...props} moving={moving} news={news.list} card={drawn} onCloseCard={closeDrawn} />}
+              {tab === "manage" && <Manage {...props} />}
+              {tab === "trade" && <Trade {...props} draft={draft} setDraft={setDraft} />}
+              {tab === "options" && (
+                <Session
+                  {...props}
+                  phoneSounds={sounds}
+                  roomId={roomId}
+                  transfer={transfer}
+                  requestTransfer={(seat) => room.conn!.send({ t: "transfer", seat })}
+                  sound={room.sound}
+                  soundLevel={room.soundLevel}
+                  setSound={(s) => room.conn!.send({ t: "sound", ...s })}
+                  motion={room.motion}
+                  setMotion={(level) => room.conn!.send({ t: "motion", level })}
+                  music={hostMusic}
+                  rematch={(confirmed) => room.conn!.rematch(confirmed)}
+                />
+              )}
+            </HelpDesk>
             <nav className="tabs" aria-label="Phone sections">
               {PHONE_TABS.map(([id, label]) => (
-                <button key={id} type="button" aria-current={tab === id} onClick={() => setTab(id)}>
+                <button key={id} type="button" aria-current={tab === id} onClick={() => { setTab(id); setPressed((n) => n + 1); }}>
                   {label}
                   {id === "trade" && waiting > 0 && (
                     <>
@@ -282,7 +305,7 @@ export function PhoneApp({ roomId, joinSecret, moveCode }: { roomId: string; joi
               ))}
             </nav>
             {/* Elsewhere a player is busy with something, so only what happened to them pops up. */}
-            <NewsPops items={tab === "hand" ? news.pops : news.pops.filter((i) => i.mine)} reduce={reduce} />
+            <NewsPops items={tab === "hand" ? news.pops.filter((i) => !i.onHand) : news.pops.filter((i) => i.mine)} reduce={reduce} />
             {sign && me && <TurnSign token={me.token} reduce={reduce} />}
             {shield && tab !== "trade" && <div className="tap-shield" aria-hidden="true" />}
             {card !== null && <PropertyCard index={card} {...props} onClose={closeCard} />}

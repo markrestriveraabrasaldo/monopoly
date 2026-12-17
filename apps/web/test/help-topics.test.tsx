@@ -4,8 +4,13 @@ import { existsSync } from "node:fs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ConfirmProvider } from "../src/components/ConfirmDialog";
 import { hasVoice, HelpTopics } from "../src/help/HelpTopics";
+import { HelpDesk, HelpLink } from "../src/help/HelpDesk";
 import { EXAMPLE, TOPICS, type Topic } from "../src/help/topics";
+import { Manage } from "../src/phone/Manage";
+import { RentDue } from "../src/phone/RentDue";
 import { Session } from "../src/phone/Session";
+import { PresintoStage } from "../src/phone/Stage";
+import { Trade } from "../src/phone/Trade";
 import { LINE_GAP_MS, Narrator, type VoiceEl } from "../src/tutorial/narrator";
 import { allLines } from "../src/tutorial/script";
 import { fakeAct, started } from "./fixtures";
@@ -34,8 +39,8 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe("the topics (add-help-topics 1.1)", () => {
-  it("are the nine agreed ones, in order", () => {
-    expect(TOPICS.map((t) => t.title.tl)).toEqual(["Doubles", "Presinto", "Kumpletong kulay at bahay", "Train at utility", "Kulang sa renta", "Sangla", "Ang bangko", "Trade", "Pag naubos ang oras"]);
+  it("are the ten agreed ones, in order", () => {
+    expect(TOPICS.map((t) => t.title.tl)).toEqual(["Doubles", "Presinto", "Kumpletong kulay at bahay", "Train at utility", "Kulang sa renta", "Sangla", "Ang bangko", "Auction", "Trade", "Pag naubos ang oras"]);
   });
   it("have both languages, no emoji, and recordings that are real lines", () => {
     const ids = new Set(allLines().map((l) => l.id));
@@ -190,12 +195,14 @@ describe("what the topics say is what the game does (1.2)", () => {
 });
 
 describe("help in Options (2.1 to 2.5)", () => {
-  const session = (seat: string, goTo = vi.fn()) => {
+  const session = (seat: string, goTo = vi.fn(), hostLang: "en" | "tl" | null = "tl") => {
     const f = started(2);
     const send = fakeAct();
     const view = () => (
       <ConfirmProvider>
-        <Session pub={f.pub()} priv={f.priv(seat)} act={send} roomId="r" transfer={null} requestTransfer={vi.fn()} goTo={goTo} />
+        <HelpDesk at="options" auctions myTurn={f.pub().turn?.player === seat} hostLang={hostLang} goToHand={() => goTo("hand")}>
+          <Session pub={f.pub()} priv={f.priv(seat)} act={send} roomId="r" transfer={null} requestTransfer={vi.fn()} goTo={goTo} />
+        </HelpDesk>
       </ConfirmProvider>
     );
     const r = render(view());
@@ -210,12 +217,12 @@ describe("help in Options (2.1 to 2.5)", () => {
   it("opens the list, a topic, and goes back step by step, sending nothing", () => {
     const { send } = session("s2");
     fireEvent.click(btn(/Paano 'to/));
-    expect(screen.getAllByRole("listitem")).toHaveLength(9);
+    expect(screen.getAllByRole("listitem")).toHaveLength(10);
     fireEvent.click(btn(/^Presinto/));
     expect(screen.getByRole("heading", { name: "Presinto" })).toBeTruthy();
     expect(screen.getByText("Magbayad ng ₱500")).toBeTruthy();
     fireEvent.click(btn("Back"));
-    expect(screen.getAllByRole("listitem")).toHaveLength(9);
+    expect(screen.getAllByRole("listitem")).toHaveLength(10);
     fireEvent.click(btn("Back"));
     expect(btn("Leave game")).toBeTruthy();
     expect(send).not.toHaveBeenCalled();
@@ -236,28 +243,162 @@ describe("help in Options (2.1 to 2.5)", () => {
     expect(screen.queryByText("Turn mo na!")).toBeNull();
   });
 
-  it("remembers English on this phone, and falls back to Taglish for anything unknown", () => {
+  it("remembers Taglish on this phone, and falls back to English for anything unknown", () => {
     const open = () => render(<HelpTopics myTurn={false} onClose={vi.fn()} goToHand={vi.fn()} />);
     open();
-    expect(screen.getByRole("radio", { name: "Taglish" }).getAttribute("aria-checked")).toBe("true");
-    fireEvent.click(screen.getByRole("radio", { name: "English" }));
-    expect(btn(/^Mortgage/)).toBeTruthy();
+    expect(screen.getByRole("radio", { name: "English" }).getAttribute("aria-checked")).toBe("true");
+    fireEvent.click(screen.getByRole("radio", { name: "Taglish" }));
+    expect(btn(/^Sangla/)).toBeTruthy();
     cleanup();
     open();
-    expect(btn(/^Mortgage/)).toBeTruthy();
+    expect(btn(/^Sangla/)).toBeTruthy();
     cleanup();
     localStorage.setItem("mte.helpLang", "klingon");
     open();
-    expect(btn(/^Sangla/)).toBeTruthy();
+    expect(btn(/^Mortgage/)).toBeTruthy();
+  });
+});
+
+describe("help where it is needed (tidier-options-and-help)", () => {
+  const desk = (hostLang: "en" | "tl" | null = null, at = "trade", myTurn = false, goToHand = vi.fn()) => (
+    <HelpDesk at={at} auctions myTurn={myTurn} hostLang={hostLang} goToHand={goToHand}>
+      <input aria-label="Cash you give" defaultValue="" />
+      <HelpLink topic="trade" />
+    </HelpDesk>
+  );
+
+  it("opens the matching topic, and Back returns to the page with what was typed and how far it was scrolled", () => {
+    render(desk());
+    fireEvent.change(screen.getByLabelText("Cash you give"), { target: { value: "700" } });
+    Object.defineProperty(window, "scrollY", { value: 420, configurable: true });
+    fireEvent.click(btn(/How does this work/));
+    expect(screen.getByRole("heading", { level: 2, name: topic("trade").title.en })).toBeTruthy();
+    fireEvent.click(btn("Back"));
+    expect((screen.getByLabelText("Cash you give") as HTMLInputElement).value).toBe("700");
+    expect(window.scrollTo).toHaveBeenLastCalledWith(0, 420);
+    expect(screen.queryByRole("region", { name: topic("trade").title.en })).toBeNull();
+  });
+
+  it("says when the turn starts, and goes to Hand or closes when another tab is pressed", () => {
+    const goToHand = vi.fn();
+    const r = render(desk(null, "trade", false, goToHand));
+    fireEvent.click(btn(/How does this work/));
+    r.rerender(desk(null, "trade", true, goToHand));
+    expect(screen.getByText("It's your turn!")).toBeTruthy();
+    fireEvent.click(btn("Go to Hand"));
+    expect(goToHand).toHaveBeenCalled();
+    fireEvent.click(btn(/How does this work/));
+    r.rerender(desk(null, "manage", true, goToHand));
+    expect(screen.queryByRole("button", { name: "Back" })).toBeNull();
+  });
+
+  it("the link is in the language of help: the host's, then the player's own, and can be switched on the topic itself", () => {
+    const r = render(desk("tl"));
+    fireEvent.click(btn(/Paano 'to/));
+    fireEvent.click(screen.getByRole("radio", { name: "English" }));
+    expect(screen.getByRole("heading", { level: 2, name: topic("trade").title.en })).toBeTruthy();
+    fireEvent.click(btn("Back"));
+    expect(btn(/How does this work/)).toBeTruthy();
+    r.rerender(desk("tl"));
+    expect(btn(/How does this work/)).toBeTruthy();
+  });
+
+  it("sits on Presinto, Properties, Trade and Rent to pay", () => {
+    const f = started(3);
+    Object.assign(f.player("s1"), { detention: 0, position: 10, debt: { amount: 350, creditor: "s2", for: "rent" } });
+    f.player("s1").cash = 100;
+    const props = { pub: f.pub(), priv: f.priv("s1"), act: fakeAct(), goTo: vi.fn() };
+    const links = (ui: React.ReactElement) => {
+      const r = render(<ConfirmProvider>{ui}</ConfirmProvider>);
+      const n = screen.getAllByRole("button", { name: /How does this work/ }).length;
+      r.unmount();
+      return n;
+    };
+    expect(links(<PresintoStage used={0} waiting={false} />)).toBe(1);
+    expect(links(<RentDue {...props} />)).toBe(1);
+    expect(links(<Manage {...props} />)).toBe(2);
+    expect(links(<Trade {...props} />)).toBe(1);
+    expect(links(<Trade {...props} start={{ to: "s2", counters: null, give: { properties: [], cash: 0, releaseCards: [] }, get: { properties: [], cash: 0, releaseCards: [] } } as never} />)).toBe(1);
+  });
+});
+
+describe("Options in order, and bankruptcy from Rent to pay", () => {
+  const options = (seat: string, setup: (f: ReturnType<typeof started>) => void = () => {}) => {
+    const f = started(3);
+    setup(f);
+    const act = fakeAct();
+    const ui = () => (
+      <ConfirmProvider>
+        <Session pub={f.pub()} priv={f.priv(seat)} act={act} roomId="r" transfer={null} requestTransfer={vi.fn()} rematch={vi.fn()} sound setSound={vi.fn()} phoneSounds={{ on: true, set: vi.fn() }} />
+      </ConfirmProvider>
+    );
+    const r = render(ui());
+    return { f, act, redraw: () => r.rerender(ui()) };
+  };
+  const cards = () => [...document.querySelectorAll("section[aria-label]")].map((e) => e.getAttribute("aria-label")).slice(1);
+
+  it("host: help and pause first, leaving and starting over last, folded", () => {
+    const { act, f, redraw } = options("s1");
+    expect(screen.getAllByRole("button").slice(0, 2).map((b) => b.textContent)).toEqual([expect.stringContaining("How does this work?"), "Pause game"]);
+    expect(cards()[0]).toBe("Game");
+    expect(cards().at(-1)).toBe("Start over");
+    expect(screen.queryByRole("button", { name: /New game/ })).toBeNull();
+    fireEvent.click(btn(/Start over/));
+    fireEvent.click(btn("New game with a new QR code"));
+    fireEvent.click(btn("Cancel"));
+    expect(act).not.toHaveBeenCalled();
+    // Someone else becomes the host while it is open.
+    f.state.host = "s2";
+    redraw();
+    expect(screen.queryByRole("button", { name: /Start over|New game|Pause/ })).toBeNull();
+    expect(btn("Leave game")).toBeTruthy();
+  });
+
+  it("guest: help, their own sounds, who can change the board, and Leave game", () => {
+    options("s2");
+    expect(cards()).toEqual(["This phone", "Board settings"]);
+    expect(btn("Leave game")).toBeTruthy();
+  });
+
+  const owing = (cash: number, mortgaged: boolean | null) => {
+    const f = started(3);
+    Object.assign(f.player("s1"), { cash, debt: { amount: 350, creditor: "s2", for: "rent" } });
+    if (mortgaged !== null) f.state.properties[EXAMPLE] = { owner: "s1", level: 0, mortgaged };
+    const act = fakeAct();
+    render(
+      <ConfirmProvider>
+        <RentDue pub={f.pub()} priv={f.priv("s1")} act={act} goTo={vi.fn()} />
+      </ConfirmProvider>,
+    );
+    return act;
+  };
+  it("nothing left to sell or mortgage: a trade or bankruptcy, which asks first", async () => {
+    const send = owing(100, true);
+    expect(screen.getByText(/nothing left to sell or mortgage/)).toBeTruthy();
+    expect(btn("Offer a trade")).toBeTruthy();
+    fireEvent.click(btn("Declare bankruptcy"));
+    await act(async () => void fireEvent.click(btn("Cancel")));
+    expect(send).not.toHaveBeenCalled();
+    fireEvent.click(btn("Declare bankruptcy"));
+    await act(async () => void fireEvent.click(screen.getAllByRole("button", { name: "Declare bankruptcy" }).at(-1)!));
+    expect(send).toHaveBeenCalledWith({ type: "declareBankruptcy", confirmed: true });
+  });
+  it("something left, or enough cash: no bankruptcy", () => {
+    owing(100, false);
+    expect(btn("Sell or mortgage")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Declare bankruptcy" })).toBeNull();
+    cleanup();
+    owing(400, null);
+    expect(screen.queryByRole("button", { name: "Declare bankruptcy" })).toBeNull();
   });
 });
 
 describe("help follows the host's tutorial language", () => {
   const at = (hostLang: "en" | "tl" | null) => <HelpTopics myTurn={false} hostLang={hostLang} onClose={vi.fn()} goToHand={vi.fn()} />;
 
-  it("uses the host's pick, also when it changes while help is open, and Taglish when nobody picked", () => {
+  it("uses the host's pick, also when it changes while help is open, and English when nobody picked", () => {
     const { rerender } = render(at(null));
-    expect(btn(/^Sangla/)).toBeTruthy();
+    expect(btn(/^Mortgage/)).toBeTruthy();
     rerender(at("en"));
     expect(btn(/^Mortgage/)).toBeTruthy();
     rerender(at("tl"));
@@ -289,7 +430,7 @@ describe("Listen (3.1, 3.2)", () => {
   }
   const open = (name: RegExp, manifest: Record<string, unknown> = everyVoice) => {
     const v = fakeNarrator();
-    const r = render(<HelpTopics myTurn={false} onClose={vi.fn()} goToHand={vi.fn()} makeNarrator={() => v.narrator} manifest={manifest} />);
+    const r = render(<HelpTopics myTurn={false} hostLang="tl" onClose={vi.fn()} goToHand={vi.fn()} makeNarrator={() => v.narrator} manifest={manifest} />);
     fireEvent.click(btn(name));
     return { ...v, ...r };
   };

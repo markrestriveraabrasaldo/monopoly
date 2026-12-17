@@ -67,6 +67,13 @@ const drawings = {
       <path d="M19 5v14" fill="none" {...line} strokeWidth={2.6} />
     </>
   ),
+  /** The host: a small crown. */
+  crown: (
+    <>
+      <path d="M2.5 7.5 7 12l5-8 5 8 4.5-4.5L20 19H4z" fill={P.yellow} {...line} />
+      <circle cx="12" cy="15.2" r="1.7" fill={P.red} {...line} strokeWidth={1.2} />
+    </>
+  ),
   /** The turn timer: a stopwatch. */
   timer: (
     <>

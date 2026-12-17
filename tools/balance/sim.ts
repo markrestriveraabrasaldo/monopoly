@@ -31,6 +31,8 @@ export interface Options {
   /** Deal this whole group to one player before the first turn, at its normal price. */
   deal?: string;
   maxTurns?: number;
+  /** Auction places nobody buys. On unless false, like in the game. */
+  auctions?: boolean;
   /** Extra starting cash for each place further back in the turn order. */
   laterCash?: number;
 }
@@ -48,6 +50,9 @@ export interface Report {
   firstOut: number | null;
   /** Turn when somebody first owned a whole colour, or null. */
   firstSet: number | null;
+  auctions: number;
+  /** What each place sold at auction went for, as a share of its price. */
+  soldFor: number[];
   stops: number[];
   income: number[];
   /** The first whole colour of the game and who had it. */
@@ -72,7 +77,7 @@ export function playGame(o: Options): Report {
   const no = (x: string) => Number(x.slice(1));
   let s: GameState = createGame(0);
   let now = 0;
-  const r: Report = { winners: [], order: [], dealtTo: null, reason: "", turns: 0, rolls: 0, doubles: 0, out: 0, firstOut: null, firstSet: null, first: null, stops: C.squares.map(() => 0), income: C.squares.map(() => 0), held: {}, level: {} };
+  const r: Report = { winners: [], order: [], dealtTo: null, reason: "", turns: 0, rolls: 0, doubles: 0, out: 0, firstOut: null, firstSet: null, first: null, auctions: 0, soldFor: [], stops: C.squares.map(() => 0), income: C.squares.map(() => 0), held: {}, level: {} };
   const held = new Map<string, Set<number>>(GROUPS.map((g) => [g, new Set()]));
   let rentSquare: number | undefined;
 
@@ -89,7 +94,9 @@ export function playGame(o: Options): Report {
         r.out++;
         r.firstOut ??= r.turns;
       }
-      if (e.type === "bought" || e.type === "traded" || e.type === "out")
+      if (e.type === "auctionStarted") r.auctions++;
+      if (e.type === "auctionWon") r.soldFor.push(e.amount / price(e.square));
+      if (e.type === "bought" || e.type === "auctionWon" || e.type === "traded" || e.type === "out")
         for (const g of GROUPS) {
           const who = whole(g);
           if (!who) continue;
@@ -120,7 +127,7 @@ export function playGame(o: Options): Report {
   const mine = (x: string) => ownable.map((q) => q.index).filter((i) => owner(i) === x);
 
   for (let i = 0; i < o.players; i++) act(null, { type: "join", seat: id(i), nickname: `Player ${i}`, token: C.tokens[i]!.id });
-  act(id(0), { type: "setSettings", timeLimitMinutes: o.limit, turnSeconds: 90 });
+  act(id(0), { type: "setSettings", timeLimitMinutes: o.limit, turnSeconds: 90, auctions: o.auctions ?? true });
   act(id(0), { type: "start" });
   while (s.opening) act(s.host, { type: "rollForRest", confirmed: true });
   r.order = s.order.map(no);
@@ -228,9 +235,44 @@ export function playGame(o: Options): Report {
     }
   };
 
+  /** Everyone bids up to what the place is worth to them, a few hundred at a time, until nobody goes higher. */
+  const bidding = () => {
+    const i = s.auction!.square;
+    const group = MEMBERS.get(groupOf.get(i)!)!;
+    const worth = new Map(
+      s.players
+        .filter((p) => p.inGame && !p.debt)
+        .map((p) => {
+          const rest = group.filter((m) => m !== i);
+          const has = rest.filter((m) => owner(m) === p.id).length;
+          const completes = has === rest.length;
+          const blocks = !completes && rest.every((m) => owner(m) && owner(m) === owner(rest[0]!));
+          const keen = completes ? 2 + rnd() * 1.5 : blocks ? 1.2 + rnd() * 0.8 : has ? 0.9 + rnd() * 0.5 : 0.5 + rnd() * 0.6;
+          return [p.id, Math.min(price(i) * keen, p.cash - reserve(p.id) * 0.4)] as const;
+        }),
+    );
+    while (s.auction?.square === i) {
+      now += 1500;
+      const { high } = s.auction;
+      const least = (high?.amount ?? 0) + 100;
+      const keen = [...worth].filter(([x, w]) => x !== high?.seat && w >= least);
+      if (!keen.length) {
+        for (const x of worth.keys()) if (x !== high?.seat && s.auction?.square === i) act(x, { type: "passAuction", square: i });
+        return;
+      }
+      const [x, w] = keen[Math.floor(rnd() * keen.length)]!;
+      const raise = w - least > 1500 ? 1000 : w - least > 700 ? 500 : 100;
+      if (!act(x, { type: "bid", square: i, amount: least - 100 + raise })) act(null, { type: "tick" });
+    }
+  };
+
   let seenTurn = -1;
   const cap = o.maxTurns ?? 3000;
   while (s.phase === "playing" && r.turns < cap) {
+    if (s.auction) {
+      bidding();
+      continue;
+    }
     const owing = s.players.find((p) => p.inGame && p.debt);
     if (owing) {
       raise(owing.id);
@@ -280,6 +322,11 @@ export function playGame(o: Options): Report {
 export interface Summary {
   medianTurns: number;
   withBankruptcy: number;
+  auctionsPerGame: number;
+  /** What a place goes for at auction, as a share of its price: the middle one. */
+  soldFor: number | null;
+  /** Turn when somebody first owned a whole colour: the middle game, or null when most never had one. */
+  medianFirstSet: number | null;
   doubles: number;
   winsByOrder: number[];
   /** Chance to win for whoever completed the first colour of the game, by that colour. */
@@ -287,6 +334,8 @@ export interface Summary {
   timesFirst: Record<string, number>;
   winWhenHeld: Record<string, number | null>;
 }
+
+const middle = (xs: number[]): number | null => xs.sort((a, b) => a - b)[Math.floor(xs.length / 2)] ?? null;
 
 export function summarise(reports: Report[]): Summary {
   const n = reports.length;
@@ -297,6 +346,9 @@ export function summarise(reports: Report[]): Summary {
   return {
     medianTurns: reports.map((r) => r.turns).sort((a, b) => a - b)[Math.floor(n / 2)] ?? 0,
     withBankruptcy: add((r) => Number(r.out > 0)) / n,
+    auctionsPerGame: add((r) => r.auctions) / n,
+    soldFor: middle(reports.flatMap((r) => r.soldFor)),
+    medianFirstSet: middle(reports.map((r) => r.firstSet ?? Infinity).filter((x) => x !== Infinity)),
     doubles: add((r) => r.doubles) / add((r) => r.rolls),
     winsByOrder: (reports[0]?.order ?? []).map((_, i) => add((r) => share(r, r.order[i]!)) / n),
     winWhenFirst: Object.fromEntries(GROUPS.map((g) => [g, ratio(first(g).reduce((t, r) => t + share(r, r.first!.seat), 0), first(g).length)])),

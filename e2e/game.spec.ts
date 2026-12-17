@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./test";
 import { advance, join, openBoard, place, playOrder, setDice, startGame, tab } from "./helpers";
 
 test("one board and three phones play a game to a time-limit result", async ({ browser }) => {
@@ -12,7 +12,7 @@ test("one board and three phones play a game to a time-limit result", async ({ b
   // Host settings, then start.
   await ana.getByLabel("Turn timer").selectOption("0");
   await ana.getByLabel("Game time limit").selectOption("30");
-  await expect(ben.getByLabel("Game time limit")).toHaveValue("30");
+  await expect(ben.getByText("The richest player wins when 30 minutes are over.")).toBeVisible();
   await startGame(ana, ben, carla);
   const order = await playOrder(board);
   const pages = { Ana: ana, Ben: ben, Carla: carla } as Record<string, typeof ana>;
@@ -21,7 +21,7 @@ test("one board and three phones play a game to a time-limit result", async ({ b
   const b = pages[order[1]!]!;
   const c = pages[order[2]!]!;
   await expect(a.getByText("It's your turn.")).toBeVisible();
-  await expect(b.getByRole("button", { name: "Roll dice" })).toHaveAttribute("aria-disabled", "true");
+  await expect(b.getByRole("button", { name: "Roll dice" })).toHaveCount(0);
 
   // The first player buys Sampaloc.
   await setDice(a, roomId, 5, 6);
@@ -51,7 +51,7 @@ test("one board and three phones play a game to a time-limit result", async ({ b
   // The first player sells Sampaloc to the second for ₱1,500.
   await tab(a, /Trade/).click();
   await a.getByRole("button", { name: `Trade with ${B}` }).click();
-  await a.getByLabel("Sampaloc").check();
+  await a.getByRole("button", { name: "Sampaloc", exact: true }).click();
   await a.getByLabel("Cash you get").fill("1500");
   await a.getByRole("button", { name: "Send offer" }).click();
   await expect(c.getByText(/wants to trade|1,500/)).toHaveCount(0);

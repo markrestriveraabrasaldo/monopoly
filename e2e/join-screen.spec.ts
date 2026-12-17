@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./test";
 import { join, openBoard } from "./helpers";
 
 test("the join screen fits a full room on any TV, with every name whole", async ({ browser }) => {

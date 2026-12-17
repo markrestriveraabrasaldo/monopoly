@@ -1,7 +1,7 @@
 import { clone } from "./clone";
 import { manilaContent as C } from "./content/manila";
 import { netWorth, openingWaiting } from "./engine";
-import type { Creditor, Debt, DebtFor, OutDetail, GameState, ClosedOffer, OpeningRoll, SeatId, Settings, TradeOffer } from "./types";
+import type { AuctionState, Creditor, Debt, DebtFor, OutDetail, GameState, ClosedOffer, OpeningRoll, SeatId, Settings, TradeOffer } from "./types";
 
 /** What the board and every phone may see. Never contains cash, offer contents or deck order. */
 export interface PublicView {
@@ -47,6 +47,8 @@ export interface PublicView {
     pendingBuy: number | null;
     debt: { creditor: Creditor; amount: number; for: DebtFor; square?: number } | null;
   } | null;
+  /** The auction that is on, with what is left of its time. */
+  auction: Omit<AuctionState, "then" | "totalLeftMs"> | null;
   clocks: { turnRemainingMs: number | null; gameRemainingMs: number | null };
   /** Who has an open offer with whom, oldest first; never what is in it. */
   openOffers: { from: SeatId; to: SeatId }[];
@@ -117,6 +119,7 @@ export function publicView(s: GameState): PublicView {
           debt: debtOfCurrent(s),
         }
       : null,
+    auction: publicAuction(s.auction),
     clocks: { turnRemainingMs: s.clocks.turnRemainingMs, gameRemainingMs: s.clocks.gameRemainingMs },
     openOffers: s.offers.map((o) => ({ from: o.from, to: o.to })),
     winners: [...s.winners],
@@ -140,6 +143,12 @@ export function privateView(s: GameState, seat: SeatId): PrivateView | null {
     offers: clone(s.offers.filter(mine)),
     closedOffers: clone(s.closedOffers.filter(mine)),
   };
+}
+
+function publicAuction(a: GameState["auction"]): PublicView["auction"] {
+  if (!a) return null;
+  const { then: _then, totalLeftMs: _total, ...shown } = clone(a);
+  return shown;
 }
 
 function debtOfCurrent(s: GameState): ReturnType<typeof publicDebt> | null {
