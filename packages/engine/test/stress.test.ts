@@ -93,7 +93,12 @@ function check(s: GameState): void {
       }
     }
     for (const o of s.offers) for (const b of [o.give, o.get]) if ([...b.properties.map(String), ...b.releaseCards].some((x) => promised.has(x))) throw new Error("an open offer with something promised");
-  } else if (s.agreed?.length) throw new Error("agreed trades outside a game");
+    for (const x of s.plans ?? []) {
+      if (x.player === s.turn!.player) throw new Error("a plan of the player on turn should have happened");
+      if (!alive.some((p) => p.id === x.player)) throw new Error("a plan of someone who is out");
+    }
+  } else if (s.plans?.length) throw new Error("plans outside a game");
+  else if (s.agreed?.length) throw new Error("agreed trades outside a game");
   const a = s.auction;
   if (a) {
     if (s.phase !== "playing") throw new Error("an auction in a game that is over");
@@ -102,11 +107,12 @@ function check(s: GameState): void {
     if (a.endsInMs <= 0 || a.totalLeftMs < 0) throw new Error("an auction that should be over");
   }
   const pub = publicView(s);
-  if (s.phase !== "ended" && /"(cash|netWorth|text)"/.test(JSON.stringify(pub))) throw new Error("the board sees a secret");
+  if (s.phase !== "ended" && /"(cash|netWorth|text|plans|missedPlans)"/.test(JSON.stringify(pub))) throw new Error("the board sees a secret");
   for (const p of s.players) {
     const mine = privateView(s, p.id)!;
     if (mine.offers.some((o) => o.from !== p.id && o.to !== p.id)) throw new Error("a phone sees someone else's offer");
     if (mine.agreed.some((o) => o.from !== p.id && o.to !== p.id)) throw new Error("a phone sees someone else's agreed trade");
+    if ([...mine.plans, ...mine.missedPlans].some((x) => x.player !== p.id)) throw new Error("a phone sees someone else's plans");
   }
 }
 
@@ -136,6 +142,15 @@ function play(seed: number): { ended: boolean; done: Set<string> } {
       if (next >= 0 && next < moved) throw new Error("a trade after the next turn started");
       if (!agreed.length) throw new Error("a trade nobody agreed on");
     }
+    const planned = r.events.findLastIndex((e) => "planned" in e);
+    if (planned >= 0) {
+      done.add("planned");
+      const next = r.events.findIndex((e) => e.type === "turnStarted" || e.type === "ended");
+      if (next < planned) throw new Error("a plan after the next turn started");
+      for (const e of r.events) if ("planned" in e && !s.plans?.some((x) => x.player === e.player && x.square === e.square)) throw new Error("a plan nobody made");
+    }
+    if (r.state.missedPlans?.length) done.add("missed");
+    if (r.events.some((e) => e.type === "turnStarted") && r.state.plans?.some((x) => s.plans?.some((y) => y.id === x.id))) throw new Error("a plan outlived the turn");
     if (r.events.some((e) => e.type === "offerClosed" && e.outcome === "agreed")) done.add("agreed");
     if (r.events.some((e) => e.type === "turnStarted") && r.state.agreed?.some((o) => agreed.some((x) => x.id === o.id))) throw new Error("an agreed trade outlived the turn");
     s = r.state;
@@ -178,7 +193,12 @@ function play(seed: number): { ended: boolean; done: Set<string> } {
         const places = owned(p.id);
         act(p.id, p.cash >= p.debt!.amount || !places.length ? { type: "payDebt" } : { type: rnd() < 0.5 ? "sellBuilding" : "mortgage", square: pick(places), confirmed: true });
       } else if (roll < 0.55) act(actor, { type: pick(["roll", "roll", "buy", "buy", "decline", "endTurn", "endTurn", "payRelease", "useReleaseCard", "payDebt"] as const), confirmed } as Action);
-      else if (roll < 0.75) act(actor, { type: pick(["build", "build", "build", "sellBuilding", "mortgage", "liftMortgage", "liftMortgage"] as const), square, confirmed } as Action);
+      else if (roll < 0.63) {
+        const who = rnd() < 0.95 ? pick(ids) : on;
+        const theirs = owned(who);
+        const back = s.plans?.length && rnd() < 0.2 ? pick(s.plans) : null;
+        act(back && rnd() < 0.9 ? back.player : who, back ? { type: "takeBackPlan", plan: back.id } : { type: "plan", kind: pick(["build", "build", "sellBuilding", "mortgage", "liftMortgage"] as const), square: theirs.length ? pick(theirs) : square, confirmed });
+      } else if (roll < 0.75) act(actor, { type: pick(["build", "build", "build", "sellBuilding", "mortgage", "liftMortgage", "liftMortgage"] as const), square, confirmed } as Action);
       else if (roll < 0.83) {
         const to = pick(ids);
         act(actor, { type: "offer", to, give: bundle(actor), get: bundle(to) });
@@ -236,6 +256,6 @@ describe("stress", () => {
     }
     expect(problems.join("\n\n")).toBe("");
     expect(ended).toBeGreaterThan(0);
-    for (const must of ["auctionWon", "auctionUnsold", "traded", "built", "mortgaged", "unmortgaged", "out", "detained", "released", "autoPlayed", "hostChanged", "debtPaid", "agreed", "traded after the turn"]) expect(done, must).toContain(must);
+    for (const must of ["auctionWon", "auctionUnsold", "traded", "built", "mortgaged", "unmortgaged", "out", "detained", "released", "autoPlayed", "hostChanged", "debtPaid", "agreed", "traded after the turn", "planned", "missed", "action takeBackPlan"]) expect(done, must).toContain(must);
   });
 });

@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { SquareArt } from "../art";
 import { useConfirm } from "../components/ConfirmDialog";
 import type { DrawnCard } from "../lib/drawnCard";
+import { canPlan } from "../lib/plans";
 import { detentionTry, nextStep, openingLine } from "../lib/explain";
 import { decidingLine, money, nameOf, setColor, squareName, tokenOf } from "../lib/format";
 import { useReducedMotion } from "../lib/useReducedMotion";
@@ -110,14 +111,19 @@ export function Hand({ pub, priv, act, point, openCard, goTo, moving = null, new
   const button = { settling, onRefused: setError };
   const wait = busy ? "Wait a moment." : null;
 
-  const said = shaking && !moving ? "Rolling…" : moving ? movingLine(moving, priv.seat, name) : nextStep(pub, priv.seat, priv.releaseCards.length);
+  const asked = pub.openOffers.some((o) => o.to === priv.seat);
+  const planned =
+    priv.plans.length && canPlan(pub, priv) && pub.phase === "playing" && !pub.paused && !pub.auction && !asked
+      ? `You planned ${priv.plans.length} ${priv.plans.length === 1 ? "thing" : "things"} for when ${name(turn!.player)}'s turn ends. See Properties to change it.`
+      : null;
+  const said = shaking && !moving ? "Rolling…" : moving ? movingLine(moving, priv.seat, name) : (planned ?? nextStep(pub, priv.seat, priv.releaseCards.length));
   const opening = openingLine(pub, priv.seat);
   const current = turn ? pub.players.find((p) => p.id === turn.player) : undefined;
 
   const stage = rentDue || (pub.auction && !moving) ? null : shaking ? (
     <DiceStage rolling dice={null} ready={false} />
   ) : moving?.trades ? (
-    <TradesStage />
+    <TradesStage moves={moving.moves} />
   ) : moving ? (
     <DiceStage rolling={!moving.dice && !reduce} dice={moving.dice} ready={false} />
   ) : card ? (

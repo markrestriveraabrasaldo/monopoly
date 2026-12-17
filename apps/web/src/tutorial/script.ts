@@ -103,8 +103,8 @@ export const CHAPTERS: Chapter[] = [
       {
         id: "phone-3",
         target: phone("manage", "Details"),
-        en: "Properties lists what you own. Here you build houses, sell them, and mortgage places for cash. Tap Details to see a place's full card, with its price and every rent.",
-        tl: "Nasa Properties ang mga lugar mo. Dito ka magtatayo o magbebenta ng bahay, at magsasangla kung kailangan mo ng cash. I-tap ang Details para makita ang presyo at lahat ng renta.",
+        en: "Properties lists what you own. Here you build houses, sell them, and mortgage places for cash. Tap Details to see a place's full card, with its price and every rent. Not your turn yet? You can plan these while you wait, and they happen when the turn ends.",
+        tl: "Nasa Properties ang mga lugar mo. Dito ka magtatayo o magbebenta ng bahay, at magsasangla kung kailangan mo ng cash. I-tap ang Details para makita ang presyo at lahat ng renta. Hindi mo pa turn? Puwede ka nang magplano habang naghihintay, at matutuloy 'yon pag natapos ang turn.",
       },
       {
         id: "phone-4",

@@ -19,7 +19,7 @@ function detained(missed = 0) {
 describe("telling players what they can do (add-turn-explanations)", () => {
   it("tells a waiting player whose turn it is and what they may do meanwhile", () => {
     const f = started(3);
-    expect(nextStep(f.pub(), "s2")).toBe("While you wait, you can look at your properties or trade with anyone.");
+    expect(nextStep(f.pub(), "s2")).toBe("While you wait, you can plan houses and mortgages in Properties, or trade with anyone.");
     const offer = { give: { properties: [], cash: 10, releaseCards: [] }, get: { properties: [], cash: 0, releaseCards: [] } };
     f.do("s3", { type: "offer", to: "s2", ...offer });
     expect(nextStep(f.pub(), "s2")).toBe("Carla sent you a trade offer. Answer it in Trade.");

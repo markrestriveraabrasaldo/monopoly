@@ -51,6 +51,7 @@ export function effectFor(step: Step): Effect | null {
     case "stamp":
       return "stamp";
     case "build":
+    case "moves":
       return "build";
     case "mortgage":
       return "mortgage";

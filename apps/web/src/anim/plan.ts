@@ -1,4 +1,5 @@
-import { AUCTION_START_MS, TRADE_SCENES_MAX, manilaContent as C, type DeckId, type GameEvent, type OwedNote, type PublicView, type SeatId } from "@mte/engine";
+import { AUCTION_START_MS, movesExtraMs, TRADE_SCENES_MAX, manilaContent as C, type DeckId, type GameEvent, type OwedNote, type PublicView, type SeatId } from "@mte/engine";
+import type { Move } from "../lib/plans";
 
 /**
  * Turns public game events into timed animation steps. Pure: no timers, no DOM.
@@ -42,6 +43,8 @@ export const DUR = {
   /** Who won an auction and for how much, or that nobody wanted the place. */
   sold: 2800,
   trade: 4800,
+  /** What up to four waiting players built, sold or mortgaged; each one more adds a little. */
+  moves: 4800,
   tradeSimple: 1800,
   /** A full colour: its signs light up one by one, with what it means. */
   fullColour: 2000,
@@ -139,15 +142,17 @@ export type Step =
   | ({ kind: "trade"; ms: number; between?: boolean } & Deal)
   /** The rest of them, when there are more than three. */
   | { kind: "tradeList"; deals: Deal[]; ms: number; between: true }
+  /** What waiting players had planned, shown together after the turn and after any trades. */
+  | { kind: "moves"; by: { player: SeatId; did: Move[] }[]; ms: number; between: true }
   | { kind: "auction"; auction: NonNullable<PublicView["auction"]>; ms: number }
   | { kind: "bid"; player: SeatId; amount: number; ms: number }
   | { kind: "sold"; square: number; player: SeatId | null; amount: number; ms: number }
   | { kind: "celebrate"; winners: SeatId[]; reason: "lastStanding" | "timeLimit"; ms: number };
 
 /** The steps that are big moments rather than ordinary motion. */
-export const isMoment = (st: Step): boolean => st.kind === "celebrate" || st.kind === "bankrupt" || st.kind === "trade" || st.kind === "tradeList";
+export const isMoment = (st: Step): boolean => st.kind === "celebrate" || st.kind === "bankrupt" || st.kind === "trade" || st.kind === "tradeList" || st.kind === "moves";
 
-/** A step of the trades shown between two turns. */
+/** A step of the trades and plans shown between two turns. */
 export const isBetween = (st: Step): boolean => "between" in st && st.between === true;
 
 /** With motion off only the trades between turns still take their time, so everyone can read them. */
@@ -174,7 +179,7 @@ export function prioritize(steps: readonly Step[]): Step[] {
 }
 
 export type StepKind = Step["kind"];
-export type MomentStep = Extract<Step, { kind: "celebrate" | "bankrupt" | "trade" | "tradeList" }>;
+export type MomentStep = Extract<Step, { kind: "celebrate" | "bankrupt" | "trade" | "tradeList" | "moves" }>;
 
 export interface Plan {
   steps: Step[];
@@ -266,6 +271,11 @@ export function applyStep(s: Shown, step: Step): Shown {
           for (const i of list) if (props[i]) props[i] = { ...props[i]!, owner: to };
       return { ...s, note: null, moment: step, pub: { ...pub, properties: props } };
     }
+    case "moves": {
+      const props = { ...pub.properties };
+      for (const m of step.by.flatMap((x) => x.did)) if (props[m.square]) props[m.square] = { ...props[m.square]!, ...(m.level === undefined ? { mortgaged: m.type === "mortgaged" } : { level: m.level }) };
+      return { ...s, note: null, moment: step, pub: { ...pub, properties: props } };
+    }
     case "auction":
       return { ...s, sold: null, note: null, moment: null, pub: { ...pub, auction: step.auction } };
     case "bid":
@@ -295,11 +305,11 @@ export function applyStep(s: Shown, step: Step): Shown {
 }
 
 /**
- * What the board shows while a bankruptcy or a trade plays: its words, with the result drawn only as far
+ * What the board shows while a bankruptcy, a trade or the plans between turns play: its words, with the result drawn only as far
  * as the motion has got (the squares whose badge has flipped, and whether the player's placard is out).
  */
 export function duringMoment(s: Shown, step: Step, done: { squares: ReadonlySet<number>; out: boolean }): Shown {
-  if ((step.kind !== "bankrupt" && step.kind !== "trade" && step.kind !== "tradeList") || (step.kind === "bankrupt" && step.short)) return applyStep(s, step);
+  if ((step.kind !== "bankrupt" && step.kind !== "trade" && step.kind !== "tradeList" && step.kind !== "moves") || (step.kind === "bankrupt" && step.short)) return applyStep(s, step);
   const after = applyStep(s, step);
   const properties = { ...s.pub.properties };
   for (const i of done.squares) if (after.pub.properties[i]) properties[i] = after.pub.properties[i]!;
@@ -352,6 +362,22 @@ export function planTimeline(events: readonly GameEvent[], shown: Shown, level: 
   const known = (id: Party) => id === "bank" || find(id) !== undefined;
   /** A Kilometer Zero payout arrives before the move that earned it; it is shown once the token has passed. */
   const pendingPayout = new Map<SeatId, number>();
+
+  /** All plans that happened as the turn ended go in one sign. False when they don't match the board. */
+  const plansShown = (): boolean => {
+    if (steps.some((st) => st.kind === "moves")) return true;
+    const by: { player: SeatId; did: Move[] }[] = [];
+    for (const e of events) {
+      if (!("planned" in e) || !e.planned) continue;
+      if (!known(e.player) || !isSquare(e.square) || !state.pub.properties[e.square]) return false;
+      const move: Move = { type: e.type, square: e.square, ...("level" in e ? { level: e.level } : {}) };
+      const mine = by.find((x) => x.player === e.player);
+      if (mine) mine.did.push(move);
+      else by.push({ player: e.player, did: [move] });
+    }
+    push({ kind: "moves", by, ms: DUR.moves + movesExtraMs(by.length), between: true });
+    return true;
+  };
 
   const turnOver = events.findLastIndex((e) => e.type === "turnStarted" || e.type === "ended");
   for (const [at, e] of events.entries()) {
@@ -449,11 +475,19 @@ export function planTimeline(events: readonly GameEvent[], shown: Shown, level: 
       case "built":
       case "soldBuilding":
         if (!isSquare(e.square) || !state.pub.properties[e.square]) return resync();
+        if (e.planned) {
+          if (!plansShown()) return resync();
+          break;
+        }
         push({ kind: "build", square: e.square, level: e.level, ms: DUR.build });
         break;
       case "mortgaged":
       case "unmortgaged":
         if (!isSquare(e.square) || !state.pub.properties[e.square]) return resync();
+        if (e.planned) {
+          if (!plansShown()) return resync();
+          break;
+        }
         push({ kind: "mortgage", square: e.square, mortgaged: e.type === "mortgaged", ms: DUR.mortgage });
         break;
       case "cardDrawn":

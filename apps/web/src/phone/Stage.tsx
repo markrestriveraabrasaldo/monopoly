@@ -109,8 +109,18 @@ export function WaitStage({ token, color, doing }: { token: string; color: strin
   );
 }
 
-/** While the board shows the trades that were agreed during the turn that just ended. */
-export function TradesStage() {
+/** While the board shows the trades that were agreed during the turn that just ended, and then what waiting players planned. */
+export function TradesStage({ moves = false }: { moves?: boolean }) {
+  if (moves)
+    return (
+      <div className="stage stage-trades">
+        <div className="deal-hd">
+          <div className="deal-hd-small">Between turns</div>
+          <div className="deal-hd-big">MAY GALAW!</div>
+        </div>
+        <p>Players built, sold or mortgaged while they waited.</p>
+      </div>
+    );
   return (
     <div className="stage stage-trades">
       <div className="deal-hd">

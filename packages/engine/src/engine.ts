@@ -19,6 +19,8 @@ import {
   TIME_LIMIT_DEFAULT,
   TIME_LIMIT_OPTIONS,
   COLOUR_SIGN_MS,
+  MOVES_SCENE_MS,
+  movesExtraMs,
   TRADE_SCENE_MS,
   TRADE_SCENES_MAX,
   TURN_SECONDS_DEFAULT,
@@ -32,6 +34,8 @@ import {
   type GameState,
   type OfferEnd,
   type OpeningRoll,
+  type Plan,
+  type PlanKind,
   type Player,
   type Reason,
   type Result,
@@ -87,6 +91,8 @@ export function createGame(now: number): GameState {
     finalTurn: false,
     offers: [],
     agreed: [],
+    plans: [],
+    missedPlans: [],
     closedOffers: [],
     nextOfferId: 1,
     clocks: { turnRemainingMs: null, gameRemainingMs: null, lastSeenAt: now },
@@ -420,6 +426,7 @@ function finishTurn(s: GameState, events: GameEvent[]): void {
   const whole = wholeColours(s);
   const trades = settleAgreed(s, events);
   const signs = [...wholeColours(s)].filter((k) => !whole.has(k)).length;
+  const movers = settlePlans(s, was, events);
   for (const c of s.closedOffers) c.old = true;
   if (s.finalTurn) {
     endByTimeLimit(s, events);
@@ -428,7 +435,7 @@ function finishTurn(s: GameState, events: GameEvent[]): void {
   const next = nextInGameAfter(s, was);
   if (!next) return;
   startTurn(s, next.id, events);
-  s.clocks.holdMs = s.clocks.turnRemainingMs === null ? 0 : Math.min(trades, TRADE_SCENES_MAX) * TRADE_SCENE_MS + signs * COLOUR_SIGN_MS;
+  s.clocks.holdMs = s.clocks.turnRemainingMs === null ? 0 : Math.min(trades, TRADE_SCENES_MAX) * TRADE_SCENE_MS + signs * COLOUR_SIGN_MS + (movers ? MOVES_SCENE_MS + movesExtraMs(movers) : 0);
 }
 
 function rollDice(random: () => number): [number, number] {
@@ -769,6 +776,122 @@ function doMortgage(s: GameState, p: Player, i: number, events: GameEvent[]): vo
   events.push({ type: "mortgaged", player: p.id, square: i });
 }
 
+/** Builds, sells, mortgages or lifts a mortgage on a player's own place. Every way to do it goes through these checks. */
+function manage(s: GameState, p: Player, kind: PlanKind, square: number, events: GameEvent[], random: () => number, confirm: () => void = () => {}): void {
+  if (p.debt && (kind === "build" || kind === "liftMortgage")) refuse("in_debt");
+  const sq = ownable(square);
+  const prop = s.properties[sq.index]!;
+  const levels = () => {
+    if (sq.kind !== "district") refuse("not_a_district");
+    return setMembers(sq.set).map((m) => s.properties[m]!);
+  };
+  switch (kind) {
+    case "build": {
+      const members = levels();
+      if (prop.owner !== p.id) refuse("not_owner");
+      if (!members.every((m) => m.owner === p.id)) refuse("incomplete_set");
+      if (members.some((m) => m.mortgaged)) refuse("mortgaged");
+      if (prop.level >= MAX_BUILDING_LEVEL) refuse("max_level");
+      if (prop.level > Math.min(...members.map((m) => m.level))) refuse("uneven_building");
+      const cost = buildingCost(sq.index);
+      if (p.cash < cost) refuse("not_enough_cash");
+      confirm();
+      p.cash -= cost;
+      prop.level += 1;
+      events.push({ type: "built", player: p.id, square: sq.index, level: prop.level });
+      return;
+    }
+    case "sellBuilding": {
+      const members = levels();
+      if (prop.owner !== p.id) refuse("not_owner");
+      if (prop.level === 0) refuse("no_building");
+      if (prop.level < Math.max(...members.map((m) => m.level))) refuse("uneven_building");
+      confirm();
+      sellOneLevel(s, p, sq.index, events);
+      settleDebtIfCovered(s, p, events, random);
+      return;
+    }
+    case "mortgage": {
+      if (prop.owner !== p.id) refuse("not_owner");
+      if (prop.mortgaged) refuse("mortgaged");
+      if (setHasBuildings(s, sq.index)) refuse("set_has_buildings");
+      confirm();
+      doMortgage(s, p, sq.index, events);
+      settleDebtIfCovered(s, p, events, random);
+      return;
+    }
+    case "liftMortgage": {
+      if (prop.owner !== p.id) refuse("not_owner");
+      if (!prop.mortgaged) refuse("not_mortgaged");
+      const cost = liftCost(sq.index);
+      if (p.cash < cost) refuse("not_enough_cash");
+      confirm();
+      p.cash -= cost;
+      prop.mortgaged = false;
+      events.push({ type: "unmortgaged", player: p.id, square: sq.index });
+      return;
+    }
+  }
+}
+
+// ---------------------------------------------------------------- plans
+
+/** The plan that takes back what another one does. Taking the first one back does the same for free. */
+const UNDOES: Record<PlanKind, PlanKind> = { build: "sellBuilding", sellBuilding: "build", mortgage: "liftMortgage", liftMortgage: "mortgage" };
+
+/** Does one planned thing, or says why it can't be done. Nothing changes when it can't. */
+function tryPlan(s: GameState, p: Player, x: Pick<Plan, "kind" | "square">, events: GameEvent[]): Reason | null {
+  try {
+    // Only a player on turn can owe a forced move, so no dice are needed here.
+    manage(s, p, x.kind, x.square, events, () => 0);
+    return null;
+  } catch (e) {
+    if (e instanceof Refusal) return e.reason;
+    throw e;
+  }
+}
+
+/** Refuses a plan that could not happen after the ones this player already has, if the turn ended now. */
+function checkPlan(s: GameState, p: Player, kind: PlanKind, square: number): void {
+  const sq = ownable(square);
+  const mine = (s.plans ?? []).filter((x) => x.player === p.id);
+  if (mine.some((x) => x.square === square && x.kind === UNDOES[kind])) refuse("already_planned");
+  if (s.properties[square]!.owner === p.id) {
+    const touched = kind === "build" && sq.kind === "district" ? setMembers(sq.set) : [square];
+    if (promisedThing(s, { properties: touched, cash: 0, releaseCards: [] })) refuse("promised");
+  }
+  const then = clone(s);
+  const me = player(then, p.id);
+  me.cash -= promisedCash(s, p.id);
+  for (const x of mine) tryPlan(then, me, x, []);
+  const why = tryPlan(then, me, { kind, square }, []);
+  if (why) refuse(why);
+}
+
+/** Does what waiting players planned, starting with the player who is next. Returns how many players did something. */
+function settlePlans(s: GameState, was: SeatId, events: GameEvent[]): number {
+  const plans = s.plans ?? [];
+  s.plans = [];
+  s.missedPlans = [];
+  let players = 0;
+  for (const p of seatedAfter(s, was).filter((x) => x.inGame)) {
+    let did = false;
+    for (const x of plans.filter((y) => y.player === p.id)) {
+      const done: GameEvent[] = [];
+      const why = tryPlan(s, p, x, done);
+      if (why) {
+        const cost = x.kind === "build" ? buildingCost(x.square) : liftCost(x.square);
+        s.missedPlans.push({ ...x, why, ...(why === "not_enough_cash" ? { short: cost - p.cash } : {}) });
+        continue;
+      }
+      did = true;
+      for (const e of done) events.push(e.type === "built" || e.type === "soldBuilding" || e.type === "mortgaged" || e.type === "unmortgaged" ? { ...e, planned: true } : e);
+    }
+    if (did) players++;
+  }
+  return players;
+}
+
 /** Finishes the current turn safely: used by the turn timer and by the host's skip. */
 function autoFinishTurn(s: GameState, by: "timer" | "host", events: GameEvent[], random: () => number): void {
   const t = s.turn;
@@ -844,6 +967,7 @@ function goOut(s: GameState, p: Player, reason: "bankrupt" | "removed" | "left",
   delete p.alsoOwes;
   p.outDetail = { creditor: reason === "bankrupt" ? creditor : null, properties: owned, owed, ...couldRaise };
   events.push({ type: "out", player: p.id, reason, creditor: reason === "bankrupt" ? creditor : null, properties: owned, owed, ...couldRaise });
+  s.plans = (s.plans ?? []).filter((x) => x.player !== p.id);
   passOnDebts(s, p.id, creditor, events);
   if (creditor !== "bank") chargeInheritFee(s, player(s, creditor), inherited, events);
   for (const o of [...s.offers, ...(s.agreed ?? [])].filter((x) => x.from === p.id || x.to === p.id)) closeOffer(s, o, "cancelled", "left", events);
@@ -891,6 +1015,7 @@ function endGame(s: GameState, winners: SeatId[], reason: "lastStanding" | "time
   s.opening = null;
   s.offers = [];
   s.agreed = [];
+  s.plans = [];
   s.winners = winners;
   s.endReason = reason;
   s.clocks.turnRemainingMs = null;
@@ -1127,6 +1252,9 @@ export function upgradeState(state: GameState): GameState {
   // Offers used to close when the turn ended; now they stay for a round, and waiting players can agree on trades.
   for (const o of s.offers) o.turnsLeft ??= inGamePlayers(s).length;
   if (s.agreed === undefined) s.agreed = [];
+  // Games from before players could plan while they wait.
+  if (s.plans === undefined) s.plans = [];
+  if (s.missedPlans === undefined) s.missedPlans = [];
   // Games from before there were auctions carry on without them.
   if (s.settings.auctions === undefined) s.settings.auctions = false;
   if (s.auction === undefined) s.auction = null;
@@ -1368,6 +1496,8 @@ const HANDLERS: Handlers = {
     s.auction = null;
     s.offers = [];
     s.agreed = [];
+    s.plans = [];
+    s.missedPlans = [];
     s.closedOffers = [];
     s.opening = null;
     s.paused = false;
@@ -1481,59 +1611,32 @@ const HANDLERS: Handlers = {
 
   // ---- property
   build(s, a, ctx, events) {
-    const p = requireTurn(s, ctx);
-    requireNoDebt(s);
-    const sq = ownable(a.square);
-    if (sq.kind !== "district") refuse("not_a_district");
-    const prop = s.properties[sq.index]!;
-    if (prop.owner !== p.id) refuse("not_owner");
-    const members = setMembers(sq.set);
-    if (!members.every((m) => s.properties[m]!.owner === p.id)) refuse("incomplete_set");
-    if (members.some((m) => s.properties[m]!.mortgaged)) refuse("mortgaged");
-    if (prop.level >= MAX_BUILDING_LEVEL) refuse("max_level");
-    if (prop.level > Math.min(...members.map((m) => s.properties[m]!.level))) refuse("uneven_building");
-    const cost = buildingCost(sq.index);
-    if (p.cash < cost) refuse("not_enough_cash");
-    requireConfirmed(a);
-    p.cash -= cost;
-    prop.level += 1;
-    events.push({ type: "built", player: p.id, square: sq.index, level: prop.level });
+    manage(s, requireTurn(s, ctx), "build", a.square, events, ctx.random, () => requireConfirmed(a));
   },
   sellBuilding(s, a, ctx, events) {
-    const p = requireTurnOrDebt(s, ctx);
-    const sq = ownable(a.square);
-    if (sq.kind !== "district") refuse("not_a_district");
-    const prop = s.properties[sq.index]!;
-    if (prop.owner !== p.id) refuse("not_owner");
-    if (prop.level === 0) refuse("no_building");
-    const members = setMembers(sq.set);
-    if (prop.level < Math.max(...members.map((m) => s.properties[m]!.level))) refuse("uneven_building");
-    sellOneLevel(s, p, sq.index, events);
-    settleDebtIfCovered(s, p, events, ctx.random);
+    manage(s, requireTurnOrDebt(s, ctx), "sellBuilding", a.square, events, ctx.random);
   },
   mortgage(s, a, ctx, events) {
-    const p = requireTurnOrDebt(s, ctx);
-    const sq = ownable(a.square);
-    const prop = s.properties[sq.index]!;
-    if (prop.owner !== p.id) refuse("not_owner");
-    if (prop.mortgaged) refuse("mortgaged");
-    if (setHasBuildings(s, sq.index)) refuse("set_has_buildings");
-    requireConfirmed(a);
-    doMortgage(s, p, sq.index, events);
-    settleDebtIfCovered(s, p, events, ctx.random);
+    manage(s, requireTurnOrDebt(s, ctx), "mortgage", a.square, events, ctx.random, () => requireConfirmed(a));
   },
   liftMortgage(s, a, ctx, events) {
-    const p = requireTurn(s, ctx);
-    requireNoDebt(s);
-    const sq = ownable(a.square);
-    const prop = s.properties[sq.index]!;
-    if (prop.owner !== p.id) refuse("not_owner");
-    if (!prop.mortgaged) refuse("not_mortgaged");
-    const cost = liftCost(sq.index);
-    if (p.cash < cost) refuse("not_enough_cash");
-    p.cash -= cost;
-    prop.mortgaged = false;
-    events.push({ type: "unmortgaged", player: p.id, square: sq.index });
+    manage(s, requireTurn(s, ctx), "liftMortgage", a.square, events, ctx.random);
+  },
+  plan(s, a, ctx) {
+    if (s.phase !== "playing" || !s.turn) refuse("wrong_phase");
+    const p = player(s, ctx.actor);
+    if (s.turn.player === p.id) refuse("your_turn");
+    if (p.debt) refuse("in_debt");
+    if (!Object.hasOwn(UNDOES, a.kind)) refuse("not_allowed");
+    checkPlan(s, p, a.kind, a.square);
+    if (a.kind === "build" || a.kind === "mortgage") requireConfirmed(a);
+    s.nextPlanId = (s.nextPlanId ?? 0) + 1;
+    (s.plans ??= []).push({ id: s.nextPlanId, player: p.id, kind: a.kind, square: a.square });
+  },
+  takeBackPlan(s, a, ctx) {
+    const mine = (s.plans ?? []).find((x) => x.id === a.plan && x.player === ctx.actor);
+    if (!mine) refuse("no_plan");
+    s.plans = s.plans!.filter((x) => x !== mine);
   },
 
   // ---- trade

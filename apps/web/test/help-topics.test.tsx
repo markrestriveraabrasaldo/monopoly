@@ -135,7 +135,7 @@ describe("what the topics say is what the game does (1.2)", () => {
     says("stations", "dice × ₱100");
   });
 
-  it("building: evenly, with nothing mortgaged, only on your turn", () => {
+  it("building: evenly, with nothing mortgaged", () => {
     const s = started(2).state;
     own(s, SKY);
     const build: Action = { type: "build", square: EXAMPLE, confirmed: true };
