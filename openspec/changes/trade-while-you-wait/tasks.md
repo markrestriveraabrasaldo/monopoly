@@ -29,3 +29,4 @@
 
 - [x] 5.1 Browser test with four phones: two waiting players trade during a third one's turn, and the TV shows it after the turn
 - [x] 5.2 Compare with the samples side by side, then `pnpm check` and `pnpm e2e` locally
+- [x] 5.3 The line between turns on the TV leaves out places another player owns (Mark, 2026-12-17); tests

@@ -176,12 +176,22 @@ describe("between turns", () => {
     f.player("s1").position = place("Paco");
     return f;
   };
-  it("names at most two players who are one place away, the nearest first, and who has the place", () => {
-    const f = quiet(own(own(own(started(4), "s1", ["Malate", "Cubao"]), "s2", ["Paco"]), "s3", ["Sampaloc", "Santa Mesa", "Tondo"]));
-    expect(oneAway(f.pub())).toEqual(["Ben needs Tondo from Carla to complete Maroon", "Carla needs Paco from Ben to complete Maroon"]);
+  it("names at most two players who are one place away, the nearest first", () => {
+    const f = quiet(own(own(own(started(4), "s1", ["Malate", "Cubao"]), "s2", ["Paco"]), "s3", ["Sampaloc", "Santa Mesa"]));
+    expect(oneAway(f.pub())).toEqual(["Ben needs Tondo to complete Maroon", "Carla needs Quiapo to complete Sky"]);
     render(<CenterPanel pub={f.pub()} />);
     expect(screen.getByLabelText("One place away").children).toHaveLength(2);
     expect(document.body.textContent).not.toContain("15,000");
+  });
+
+  it("leaves out a place another player owns, so the TV never hints at a trade", () => {
+    const f = quiet(own(own(started(3), "s1", ["Malate", "Cubao"]), "s2", ["Pasay"]));
+    expect(oneAway(f.pub())).toEqual([]);
+    render(<CenterPanel pub={f.pub()} />);
+    expect(screen.queryByLabelText("One place away")).toBeNull();
+    // Someone with another colour one free place away is still named for that one.
+    own(f, "s1", ["Paco"]);
+    expect(oneAway(f.pub())).toEqual(["Ana needs Tondo to complete Maroon"]);
   });
 
   it("shows nothing when nobody is close, says nothing about who can pay, and goes when the dice roll", () => {

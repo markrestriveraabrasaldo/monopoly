@@ -78,11 +78,11 @@ export function boardHint(pub: PublicView): string | null {
 }
 
 /**
- * Who needs only one more place for a full colour, at most two of them: first the one whose vehicle has the
- * fewest squares to go to it. Owners are public, and nothing here knows who can pay.
+ * Who needs only one more place for a full colour that nobody owns yet, at most two of them: first the one whose vehicle has the
+ * fewest squares to go to it. A place someone owns is left out, because naming it would hint at a trade.
+ * Owners are public, and nothing here knows who can pay.
  */
 export function oneAway(pub: PublicView): string[] {
-  const name = nameOf(pub);
   const close: { ahead: number; text: string }[] = [];
   for (const p of pub.players) {
     if (!p.inGame) continue;
@@ -92,9 +92,9 @@ export function oneAway(pub: PublicView): string[] {
       const missing = squares.filter((i) => pub.properties[i]?.owner !== p.id);
       if (missing.length !== 1) continue;
       const i = missing[0]!;
+      if (pub.properties[i]?.owner) continue;
       const ahead = (i - p.position + C.squares.length) % C.squares.length || C.squares.length;
-      const owner = pub.properties[i]?.owner;
-      if (!best || ahead < best.ahead) best = { ahead, text: `${p.nickname} needs ${squareName(i)}${owner ? ` from ${name(owner)}` : ""} to complete ${set.name}` };
+      if (!best || ahead < best.ahead) best = { ahead, text: `${p.nickname} needs ${squareName(i)} to complete ${set.name}` };
     }
     if (best) close.push(best);
   }
