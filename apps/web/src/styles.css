@@ -711,6 +711,8 @@ p.setting-hint { margin: 0.2rem 0 0.5rem; }
 .smoke-puff { width: calc(34 * var(--u)); height: calc(34 * var(--u)); margin: calc(-17 * var(--u)); border-radius: 50%; background: #3a3a3a; }
 .tow-truck { left: 0; width: calc(190 * var(--u)); }
 .tow-chain { width: calc(22 * var(--u)); height: calc(4 * var(--u)); background: repeating-linear-gradient(90deg, #1b1b1b 0 6px, transparent 6px 9px); opacity: 0; }
+/* While the big badge turns, the small one under it is hidden, so a place never shows two owners. */
+[data-flipping] .owner { visibility: hidden; }
 .flip-badge { width: calc(44 * var(--u)); height: calc(44 * var(--u)); margin: calc(-22 * var(--u)); border-radius: 50%; border: calc(4 * var(--u)) solid var(--ink); display: grid; place-items: center; font-weight: 800; font-size: calc(22 * var(--u)); line-height: 1; backface-visibility: hidden; }
 .plus-one { font-family: var(--sign); font-size: calc(26 * var(--u)); color: #fff; background: var(--ink); border-radius: calc(8 * var(--u)); padding: 0 calc(8 * var(--u)); white-space: nowrap; opacity: 0; }
 .bankrupt-stamp, .placard .stamp-out { font-family: var(--display); font-size: calc(46 * var(--u)); line-height: normal; color: var(--red); border: calc(6 * var(--u)) solid var(--red); border-radius: calc(10 * var(--u)); padding: 0 calc(18 * var(--u)); transform: translate(-50%, -50%) rotate(-9deg); background: rgba(251, 246, 230, 0.85); letter-spacing: 0.04em; white-space: nowrap; }
@@ -721,7 +723,7 @@ p.setting-hint { margin: 0.2rem 0 0.5rem; }
 
 /* The trade: the middle of the board goes dark, with a blue plate and the two vehicles facing each other. */
 .deal { position: absolute; inset: 0; }
-.deal-shade { position: absolute; inset: calc(12.963% + 6 * var(--u)); background: rgba(14, 52, 46, 0.94); border-radius: calc(6 * var(--u)); }
+.deal-shade { position: absolute; z-index: 1; pointer-events: none; inset: calc(12.963% + 6 * var(--u)); background: rgba(14, 52, 46, 0.94); border-radius: calc(6 * var(--u)); }
 .deal-plate { position: absolute; left: 50%; top: 25.56%; transform: translate(-50%, -50%) rotate(-1.5deg); background: linear-gradient(#1c4aa8, #14378a); border: calc(7 * var(--u)) solid #e8e8e8; outline: calc(4 * var(--u)) solid var(--ink); border-radius: calc(18 * var(--u)); padding: calc(8 * var(--u)) calc(40 * var(--u)) calc(12 * var(--u)); text-align: center; box-shadow: 0 calc(8 * var(--u)) 0 var(--ink); white-space: nowrap; }
 .deal-route { font-family: var(--sign); color: var(--cream); letter-spacing: 0.24em; font-size: calc(18 * var(--u)); text-transform: uppercase; }
 .deal-title { --o: calc(2 * var(--u)); font-family: var(--display); color: var(--yellow); font-size: calc(64 * var(--u)); line-height: 1; text-shadow: calc(4 * var(--u)) calc(4 * var(--u)) 0 var(--ink), calc(-1 * var(--o)) calc(-1 * var(--o)) 0 var(--ink), var(--o) calc(-1 * var(--o)) 0 var(--ink), calc(-1 * var(--o)) var(--o) 0 var(--ink); }
@@ -740,7 +742,7 @@ p.setting-hint { margin: 0.2rem 0 0.5rem; }
 .deal-list.many { gap: calc(6 * var(--u)); }
 .deal-list.many li { font-size: calc(22 * var(--u)); line-height: 1.2; padding: calc(4 * var(--u)) calc(10 * var(--u)); }
 .deal-list b { color: var(--yellow); font-family: var(--sign); font-weight: 400; letter-spacing: 0.04em; }
-.level-full .deal-shade { animation: words-in 300ms both; }
+.deal-shade.level-full { animation: words-in 300ms both; }
 .level-full .deal-plate { animation: deal-plate-in 500ms 100ms cubic-bezier(.2, 1.6, .4, 1) both; }
 .level-full .deal-side.side-a { animation: deal-side-a 500ms 300ms cubic-bezier(.2, .8, .3, 1) both; }
 .level-full .deal-side.side-b { animation: deal-side-b 500ms 300ms cubic-bezier(.2, .8, .3, 1) both; }

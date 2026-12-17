@@ -16,12 +16,16 @@ import { noteText } from "../lib/explain";
 export function MomentLayer({ shown, level }: { shown: Shown; level: MotionLevel }) {
   const m = shown.moment;
   return (
-    <div className={`moment-layer level-${level}`} data-moments>
-      {m?.kind === "bankrupt" && <OutStrip m={m} pub={shown.pub} />}
-      {m?.kind === "trade" && <Deal m={m} pub={shown.pub} />}
-      {m?.kind === "tradeList" && <DealList m={m} pub={shown.pub} />}
-      {(shown.note?.kind === "fullColour" || shown.note?.kind === "finalTurn") && <NoteSign note={shown.note} pub={shown.pub} />}
-    </div>
+    <>
+      {/* Under the vehicles, which stand half over the middle: the shade must not cut them in two. */}
+      {(m?.kind === "trade" || m?.kind === "tradeList") && <div className={`deal-shade level-${level}`} aria-hidden="true" />}
+      <div className={`moment-layer level-${level}`} data-moments>
+        {m?.kind === "bankrupt" && <OutStrip m={m} pub={shown.pub} />}
+        {m?.kind === "trade" && <Deal m={m} pub={shown.pub} />}
+        {m?.kind === "tradeList" && <DealList m={m} pub={shown.pub} />}
+        {(shown.note?.kind === "fullColour" || shown.note?.kind === "finalTurn") && <NoteSign note={shown.note} pub={shown.pub} />}
+      </div>
+    </>
   );
 }
 
@@ -60,7 +64,6 @@ function Deal({ m, pub }: { m: Extract<MomentStep, { kind: "trade" }>; pub: Publ
   const name = nameOf(pub);
   return (
     <div className="deal" role="status" data-moment="trade">
-      <div className="deal-shade" aria-hidden="true" />
       <div className="deal-plate">
         <div className="deal-route">{m.between ? "Between turns" : "Trade done"}</div>
         <div className="deal-title">KASUNDUAN!</div>
@@ -88,7 +91,6 @@ function DealList({ m, pub }: { m: Extract<MomentStep, { kind: "tradeList" }>; p
   const name = nameOf(pub);
   return (
     <div className="deal" role="status" data-moment="tradeList">
-      <div className="deal-shade" aria-hidden="true" />
       <div className="deal-plate">
         <div className="deal-route">Between turns</div>
         <div className="deal-title">{m.deals.length} more trades</div>

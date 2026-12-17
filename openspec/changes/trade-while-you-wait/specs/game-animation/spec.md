@@ -28,3 +28,18 @@ The board SHALL show trades agreed by waiting players after the current turn end
 #### Scenario: No board connected
 - **WHEN** no board is connected as the turn ends
 - **THEN** the trade happens, every phone says who traded what, and the game goes on
+
+### Requirement: The trade scene leaves the board readable
+While a trade shows, the vehicles on the board SHALL stay fully visible in front of the dark middle, and each place SHALL show one owner badge at a time.
+
+#### Scenario: Vehicle beside the middle
+- **WHEN** a trade shows and Ben's vehicle stands on Sampaloc
+- **THEN** the whole vehicle is visible, not only the half on the square
+
+#### Scenario: Owner changes
+- **WHEN** Malate goes from Dan to Ben
+- **THEN** Dan's badge turns into Ben's in the same spot, and Malate never shows two badges
+
+#### Scenario: Bankruptcy
+- **WHEN** a bankrupt player's places go to another player
+- **THEN** each badge turns in its own spot in the same way
