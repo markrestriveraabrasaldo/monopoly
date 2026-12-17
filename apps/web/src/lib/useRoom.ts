@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { NORMAL_LEVEL } from "@mte/engine";
 import type { CreatedRoom, InvitedPlayer, MotionLevel, MusicCommand, NowPlaying, PointAt, SeatId, ServerError, ServerMessage, TutorialState } from "@mte/engine";
 import type { Invite, Refused } from "../phone/Rematch";
@@ -94,7 +95,9 @@ export function useRoom(roomId: string, hello: Hello | null, factory?: SocketFac
     if (!helloRef.current) return;
     const c = new RoomConnection(roomId, helloRef.current, factory);
     const off = c.subscribe({
-      state: setSnap,
+      // Each state is drawn on its own. Two that arrive while a slow screen is busy would otherwise become one, and what
+      // the first one told (a roll, a card) would be lost.
+      state: (s) => flushSync(() => setSnap(s)),
       status: setStatus,
       fatal: setFatal,
       message: (m) => {

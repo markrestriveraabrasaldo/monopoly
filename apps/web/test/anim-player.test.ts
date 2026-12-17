@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import type { Shown, Step } from "../src/anim/plan";
-import { Animator, MAX_BEHIND_MS, type Stage } from "../src/anim/player";
+import { Animator, AWAY_MS, FAR_BEHIND_MS, MAX_RATE, type Stage } from "../src/anim/player";
 import { dice, started, place } from "./fixtures";
 
 /** A stage that records steps and finishes each one when told to (or at once). */
@@ -85,14 +85,16 @@ describe("animation player (add-jeepney-look-and-feel 6.1)", () => {
 });
 
 describe("catching up (6.2)", () => {
-  it("speeds up a long queue, then skips it when it would fall more than 6 seconds behind", async () => {
+  it("plays every roll of a long queue, faster and with each walk as one move, and skips nothing", async () => {
     const { stage, a, seen } = setup(false);
     const f = started(3);
     a.receive(f.pub(), [], true);
+    let rolls = 0;
     // Many turns arrive within a second: roll, decline, end turn, for everyone, again and again.
     for (let i = 0; i < 10; i++) {
       const who = f.state.turn!.player;
       f.do(who, { type: "roll" }, dice(1, 2));
+      rolls++;
       a.receive(f.pub(), f.events);
       if (f.state.turn!.pendingBuy !== null) {
         f.do(who, { type: "decline" });
@@ -101,15 +103,45 @@ describe("catching up (6.2)", () => {
       f.do(who, { type: "endTurn" });
       a.receive(f.pub(), f.events);
     }
-    expect(a.queuedMs).toBeLessThanOrEqual(MAX_BEHIND_MS);
-    // Finish whatever is left; the board ends exactly on the current public state.
-    for (let i = 0; i < 200 && (a.pending || stage.played.length < 1); i++) {
+    expect(a.pending).toBeGreaterThan(0);
+    for (let i = 0; i < 500 && (a.pending || stage.played.length < 1); i++) {
       stage.finishOne();
       await flush();
     }
     stage.finishOne();
     await flush();
+    expect(stage.played.filter((p) => p.step.kind === "dice")).toHaveLength(rolls);
+    expect(stage.played.some((p) => p.step.kind === "jump")).toBe(true);
+    expect(Math.max(...stage.played.map((p) => p.rate))).toBe(MAX_RATE);
+    // It takes a fraction of the time that has piled up, so the board catches up.
+    expect(stage.played.reduce((n, p) => n + p.step.ms / p.rate, 0)).toBeLessThan(FAR_BEHIND_MS);
     expect(seen.at(-1)!.pub).toEqual(f.pub());
+  });
+
+  it("a slow TV still shows the roll, the card and where it led when the next turn is already there", async () => {
+    const { stage, a, seen } = setup(false);
+    const f = started(3);
+    const suerte = f.state.players[0]!.position + 8;
+    expect(suerte).toBe(8);
+    for (const deck of Object.values(f.state.decks)) if (deck.includes("s3")) deck.unshift(...deck.splice(deck.indexOf("s3"), 1));
+    a.receive(f.pub(), [], true);
+    f.do("s1", { type: "roll" }, dice(3, 5));
+    a.receive(f.pub(), f.events);
+    // The TV is still on the first step when everything else comes.
+    f.do("s1", { type: "decline" });
+    a.receive(f.pub(), f.events);
+    for (let i = 0; i < 100 && a.pending; i++) {
+      stage.finishOne();
+      await flush();
+    }
+    stage.finishOne();
+    await flush();
+    const kinds = stage.played.map((p) => p.step.kind);
+    expect(kinds[0]).toBe("dice");
+    expect(kinds).toContain("card");
+    expect(kinds.indexOf("card")).toBeGreaterThan(kinds.findIndex((k) => k === "hop" || k === "jump"));
+    expect(seen.some((s) => pos(s, "s1") === suerte)).toBe(true);
+    expect(pos(seen.at(-1)!, "s1")).toBe(place("Bonifacio Global City"));
   });
 
   it("plays at more than normal speed when over 4 seconds are queued", async () => {
@@ -127,10 +159,11 @@ describe("catching up (6.2)", () => {
     expect(stage.played[1]!.rate).toBeGreaterThanOrEqual(2);
   });
 
-  it("drops its queue when the tab is hidden", () => {
-    const { a, seen } = setup(false);
+  it("stops when the page is hidden, and plays what nobody saw when it is shown again", async () => {
+    const { stage, a, seen } = setup(false);
     const f = started(3);
     f.standBefore("s1", "Sampaloc");
+    const start = pos({ pub: f.pub() } as Shown, "s1");
     a.receive(f.pub(), [], true);
     f.rollTo("s1", "Sampaloc");
     a.receive(f.pub(), f.events);
@@ -138,6 +171,52 @@ describe("catching up (6.2)", () => {
     a.setHidden(true);
     expect(a.pending).toBe(0);
     expect(pos(seen.at(-1)!, "s1")).toBe(place("Sampaloc"));
+    f.do("s1", { type: "buy", confirmed: true });
+    a.receive(f.pub(), f.events);
+    expect(stage.played).toHaveLength(1);
+    a.setHidden(false);
+    expect(pos(a.shown, "s1")).toBe(start);
+    for (let i = 0; i < 40; i++) {
+      stage.finishOne();
+      await flush();
+    }
+    // The dice were cut short, so they play again from the start.
+    expect(stage.played.filter((p) => p.step.kind === "dice")).toHaveLength(2);
+    expect(stage.played.filter((p) => p.step.kind === "hop")).toHaveLength(7);
+    expect(seen.at(-1)!.pub).toEqual(f.pub());
+  });
+
+  it("shows only the result of what happened long before the page was shown again", () => {
+    vi.useFakeTimers();
+    try {
+      const { stage, a, seen } = setup(false);
+      const f = started(3);
+      f.standBefore("s1", "Sampaloc");
+      a.receive(f.pub(), [], true);
+      a.setHidden(true);
+      f.rollTo("s1", "Sampaloc");
+      a.receive(f.pub(), f.events);
+      vi.advanceTimersByTime(AWAY_MS + 1);
+      a.setHidden(false);
+      expect(stage.played).toHaveLength(0);
+      expect(seen.at(-1)!.pub).toEqual(f.pub());
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("replays nothing after being hidden with motion off", () => {
+    const { stage, a } = setup(false);
+    const f = started(3);
+    f.standBefore("s1", "Sampaloc");
+    a.receive(f.pub(), [], true);
+    a.setLevel("off");
+    a.setHidden(true);
+    f.rollTo("s1", "Sampaloc");
+    a.receive(f.pub(), f.events);
+    a.setHidden(false);
+    expect(stage.played).toHaveLength(0);
+    expect(a.shown!.pub).toEqual(f.pub());
   });
 });
 

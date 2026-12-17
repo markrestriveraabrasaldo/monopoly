@@ -18,7 +18,7 @@ async function finish(roomId: string): Promise<void> {
     const r = room as unknown as { snap: { state: Record<string, unknown> & { players: { id: string }[] }; lastActivity: number }; persist: (s: unknown) => void; broadcast: (e: unknown[]) => void };
     const state = structuredClone(r.snap.state);
     Object.assign(state, { phase: "ended", endReason: "timeLimit", winners: [state.players[0]!.id], turn: null });
-    r.snap = { state, lastActivity: r.snap.lastActivity };
+    r.snap = { ...r.snap, state };
     r.persist(r.snap);
     r.broadcast([]);
   });

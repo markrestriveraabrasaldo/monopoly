@@ -86,6 +86,19 @@ describe("a phone in step with the board", () => {
     expect(result.current.snap!.public.turn!.pendingBuy).toBeNull();
   });
 
+  it("after a short drop it shows the game as it is, with everything it missed", () => {
+    const f = started(3);
+    f.standBefore("s1", "Sampaloc");
+    const { result, rerender } = renderHook(({ s }) => useInStep(s, "full"), { initialProps: { s: snap(f, "s2", true) } });
+    f.rollTo("s1", "Sampaloc");
+    const missed = f.events;
+    rerender({ s: { ...snap(f, "s2"), missed: true } });
+    expect(result.current.moving).toBeNull();
+    expect(result.current.snap!.public.turn!.pendingBuy).not.toBeNull();
+    expect(result.current.snap!.events).toEqual(missed);
+    expect(result.current.snap!.fresh).toBe(false);
+  });
+
   it("says to watch the board meanwhile, and no turn button works", () => {
     const f = started(3);
     const hand = (seat: string, dice: [number, number] | null) => (

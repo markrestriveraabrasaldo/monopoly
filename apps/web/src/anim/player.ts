@@ -1,5 +1,5 @@
 import type { GameEvent, PublicView } from "@mte/engine";
-import { applySteps, behindMs, duringMoment, fromPublic, isBetween, isMoment, isNote, onlyScenes, planTimeline, prioritize, totalMs, type MotionLevel, type Shown, type Step } from "./plan";
+import { applySteps, behindMs, DUR, duringMoment, fromPublic, isBetween, isMoment, isNote, onlyScenes, planTimeline, prioritize, totalMs, type MotionLevel, type Shown, type Step } from "./plan";
 
 /** Where the motion happens. The real one drives the page; tests use a fake. */
 export interface Stage {
@@ -14,8 +14,12 @@ export type Reveal = (part: { squares?: number[]; out?: boolean }) => void;
 
 /** Up to this much queued motion plays at normal speed. */
 export const NORMAL_SPEED_MS = 4000;
-/** Never be further behind the game than this; beyond it the queue is skipped. */
-export const MAX_BEHIND_MS = 6000;
+/** The fastest that ordinary motion plays. */
+export const MAX_RATE = 6;
+/** Further behind than this, each walk still waiting becomes one move, so even a very slow screen catches up. */
+export const FAR_BEHIND_MS = 12_000;
+/** A hidden board plays what happened in this long when it is shown again. Of anything older it shows only the result. */
+export const AWAY_MS = 90_000;
 
 /** With motion off nothing plays, so a sign over the board or an auction's result stays up this long and then goes. */
 export const STILL_MS = 3500;
@@ -23,7 +27,19 @@ export const STILL_MS = 3500;
 /** How fast the first of these steps plays. Big moments keep their own pace; only ordinary motion speeds up to catch up. */
 export function rateFor(steps: readonly Step[]): number {
   const remaining = behindMs(steps);
-  return !steps.length || isMoment(steps[0]!) || remaining <= NORMAL_SPEED_MS ? 1 : Math.min(4, Math.max(2, remaining / 2000));
+  return !steps.length || isMoment(steps[0]!) || remaining <= NORMAL_SPEED_MS ? 1 : Math.min(MAX_RATE, Math.max(2, remaining / 2000));
+}
+
+/** The same steps with every walk as a single move from its start to its end. Nothing else is left out. */
+export function condense(steps: readonly Step[]): Step[] {
+  const out: Step[] = [];
+  for (const st of steps) {
+    const last = out.at(-1);
+    if (st.kind !== "hop") out.push(st);
+    else if (last?.kind === "jump" && last.player === st.player && last.to === st.from) out[out.length - 1] = { ...last, to: st.to };
+    else out.push({ kind: "jump", player: st.player, from: st.from, to: st.to, ms: DUR.jump });
+  }
+  return out;
 }
 
 export interface AnimatorOptions {
@@ -48,6 +64,10 @@ export class Animator {
   private idle: (() => void)[] = [];
   level: MotionLevel;
   hidden = false;
+  /** The step that is playing, and what the board showed before it. */
+  private current: { before: Shown; step: Step } | null = null;
+  /** While hidden: the steps nobody saw, batch by batch, with what the board showed before each. */
+  private away: { at: number; from: Shown; steps: Step[] }[] = [];
 
   constructor(
     private stage: Stage,
@@ -81,7 +101,11 @@ export class Animator {
    */
   receive(pub: PublicView, events: readonly GameEvent[], snapshot = false): void {
     this.latest = pub;
-    if (snapshot || !this.shown) return this.snapTo(pub);
+    if (snapshot || !this.shown) {
+      this.away = [];
+      return this.snapTo(pub);
+    }
+    if (this.hidden && !this.running) this.missed(events);
     const off = this.level === "off";
     const base = this.projected ?? this.shown;
     const plan = planTimeline(events, base, off ? "simple" : this.level);
@@ -97,19 +121,52 @@ export class Animator {
     // The celebration plays first: anything still queued before it is cut short.
     if (plan.steps.some((st) => st.kind === "celebrate")) this.queue = prioritize(this.queue);
     this.projected = applySteps(base, plan.steps);
-    if (behindMs(this.queue) > MAX_BEHIND_MS) return this.snapTo(pub);
+    if (behindMs(this.queue) > FAR_BEHIND_MS) this.queue = condense(this.queue);
     if (!this.running) void this.run();
   }
 
   setLevel(level: MotionLevel): void {
     this.level = level;
-    if (level === "off" && this.latest) this.snapTo(this.latest);
+    if (level !== "off") return;
+    this.away = [];
+    if (this.latest) this.snapTo(this.latest);
   }
 
-  /** A hidden tab is throttled by the browser, so it stops animating and catches up at once. */
+  /**
+   * A hidden tab is throttled by the browser, so it stops animating and follows the game without motion. Shown again,
+   * the board goes back to where it was and plays what nobody saw.
+   */
   setHidden(hidden: boolean): void {
+    if (hidden === this.hidden) return;
     this.hidden = hidden;
-    if (hidden && this.latest && (this.running || this.queue.length)) this.snapTo(this.latest);
+    if (!hidden) return this.playMissed();
+    this.away = [];
+    if (!this.latest || (!this.running && !this.queue.length)) return;
+    // The step that was cut short plays again from its start.
+    if (this.level !== "off") this.away = [{ at: Date.now(), from: this.current?.before ?? this.shown!, steps: [...(this.current ? [this.current.step] : []), ...this.queue] }];
+    this.snapTo(this.latest);
+  }
+
+  private missed(events: readonly GameEvent[]): void {
+    if (this.level === "off") return;
+    const before = this.away.at(-1);
+    const from = before ? applySteps(before.from, before.steps) : this.shown!;
+    const plan = planTimeline(events, from, this.level);
+    if (plan.resync) this.away = [];
+    else if (plan.steps.length) this.away.push({ at: Date.now(), from, steps: plan.steps });
+  }
+
+  private playMissed(): void {
+    const since = Date.now() - AWAY_MS;
+    const batches = this.away.filter((b) => b.at >= since);
+    this.away = [];
+    const steps = prioritize(batches.flatMap((b) => b.steps));
+    if (!steps.length || this.running || this.level === "off") return;
+    this.shown = batches[0]!.from;
+    this.projected = applySteps(this.shown, steps);
+    this.queue = behindMs(steps) > FAR_BEHIND_MS ? condense(steps) : steps;
+    this.emit(this.shown);
+    void this.run();
   }
 
   /** No motion: the centre stage still shows what happened, and the board jumps to the latest state. */
@@ -135,6 +192,7 @@ export class Animator {
   snapTo(pub: PublicView): void {
     this.generation++;
     this.queue = [];
+    this.current = null;
     this.projected = null;
     this.running = false;
     this.shown = fromPublic(pub, this.shown ?? undefined);
@@ -156,6 +214,7 @@ export class Animator {
       const step = this.queue.shift()!;
       const rate = rateFor([step, ...this.queue]);
       const before = this.shown!;
+      this.current = { before, step };
       const after = applySteps(before, [step]);
       const done = { squares: new Set<number>(), out: false };
       this.shown = duringMoment(before, step, done);
@@ -178,6 +237,7 @@ export class Animator {
       if (step.kind === "bankrupt" || step.kind === "trade" || step.kind === "tradeList") this.shown = after;
     }
     this.running = false;
+    this.current = null;
     this.settle();
     this.nowIdle();
   }
