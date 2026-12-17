@@ -271,7 +271,7 @@ const rolledSince = (told: PublicView["turn"] | undefined, now: PublicView["turn
 
 const MOTION_WHY: Record<MotionLevel, string> = {
   full: "Full: vehicles drive, coins fly and the winner gets a fiesta.",
-  simple: "Simple: vehicles jump to their place. Best for a slow TV.",
+  simple: "Simple: vehicles drive, a few coins fly and the winner gets confetti. Best for a slow TV.",
   off: "Off: nothing moves. Words say what happened.",
 };
 

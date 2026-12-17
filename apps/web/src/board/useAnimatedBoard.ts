@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
-import { initialMotion, saveMotion, type Smoothness } from "../anim/motion";
+import { initialMotion, prefersReducedMotion, saveMotion, type Smoothness } from "../anim/motion";
 import type { MotionLevel, Shown } from "../anim/plan";
 import { Animator } from "../anim/player";
 import { DomStage } from "../anim/stage";
@@ -82,6 +82,7 @@ export function useAnimatedBoard(snap: RoomSnapshot | null, soundOn: boolean | n
       deps.stage ??
       new DomStage(() => rootRef.current, {
         simple: () => levelRef.current !== "full",
+        calm: () => levelRef.current === "off" || (levelRef.current === "simple" && prefersReducedMotion()),
         trimmed: () => trimmedRef.current,
         ignoreFrames: () => ignoring.current,
         view: () => animatorRef.current?.shown?.pub ?? null,

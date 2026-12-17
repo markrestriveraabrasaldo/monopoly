@@ -1,4 +1,5 @@
-import { place } from "./fixtures";
+import { place, started } from "./fixtures";
+import type { RoomSnapshot } from "../src/lib/net";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { PublicView } from "@mte/engine";
 import { FrameMonitor, SLOW_WINDOW_MS, SLOW_WINDOWS } from "../src/anim/motion";
@@ -28,19 +29,46 @@ function recordAnimate() {
 }
 
 describe("board stage (game-animation 6.5, 6.7)", () => {
-  it("full motion makes a token travel; simple motion only fades it in place", async () => {
+  it("full and simple motion make a token travel; a calm board only fades it in place", async () => {
     const calls = recordAnimate();
     const root = page();
-    let simple = false;
-    const stage = new DomStage(() => root, { simple: () => simple, onSlow: () => {} });
+    let calm = false;
+    const stage = new DomStage(() => root, { simple: () => true, calm: () => calm, onSlow: () => {} });
     const hop: Step = { kind: "hop", player: "s1", from: 0, to: place("Tondo"), ms: 180 };
     await stage.play(hop, 1);
     expect(String(calls.at(-1)!.frames[0]!.transform)).toContain("translate");
-    simple = true;
+    await stage.play({ kind: "dice", player: "s1", dice: [1, 2], ms: 700 } as Step, 1);
+    expect(calls.at(-1)!.frames).toBe(KEYFRAMES.diceTumble);
+    calm = true;
     await stage.play(hop, 1);
     expect(calls.at(-1)!.frames).toBe(KEYFRAMES.fadeIn);
     await stage.play({ kind: "dice", player: "s1", dice: [1, 2], ms: 700 } as Step, 1);
     expect(calls.at(-1)!.frames).toBe(KEYFRAMES.fadeIn);
+  });
+
+  it("at Simple a vehicle drives past every square, round the corner, in one motion", async () => {
+    const calls = recordAnimate();
+    const root = page();
+    Object.defineProperty(root.querySelector("[data-board]"), "clientWidth", { value: 1000 });
+    const stage = new DomStage(() => root, { simple: () => true, onSlow: () => {} });
+    await stage.play({ kind: "jump", player: "s1", from: 8, to: 12, steps: 4, ms: 670 }, 1);
+    expect(calls).toHaveLength(1);
+    const at = calls[0]!.frames.map((f) => String(f.transform).match(/-?[\d.]+(?:e-?\d+)?/g)!.map(Number));
+    expect(at).toHaveLength(5);
+    expect(at.at(-1)).toEqual([0, 0]);
+    const offsets = calls[0]!.frames.map((f) => f.offset!);
+    expect([offsets[0], offsets.at(-1)]).toEqual([0, 1]);
+    expect([...offsets].sort((a, b) => a - b)).toEqual(offsets);
+    // First along one side, then along the next: never across the middle.
+    for (let i = 1; i < at.length; i++) expect(Math.min(Math.abs(at[i]![0]! - at[i - 1]![0]!), Math.abs(at[i]![1]! - at[i - 1]![1]!))).toBeLessThan(40);
+  });
+
+  it("a walk backwards past the start drives backwards", async () => {
+    const calls = recordAnimate();
+    const stage = new DomStage(() => page(), { simple: () => true, onSlow: () => {} });
+    await stage.play({ kind: "jump", player: "s1", from: 1, to: 38, steps: -3, ms: 590 }, 1);
+    expect(calls[0]!.frames).toHaveLength(4);
+    expect(calls[0]!.frames.every((f) => !String(f.transform).includes("NaN"))).toBe(true);
   });
 
   it("without the animation feature, every step finishes at once and nothing throws", async () => {
@@ -129,6 +157,30 @@ describe("board motion hook: one step at a time (game-animation)", () => {
     });
     return { result, slow, choose: (l: "full" | "simple" | "off") => act(() => result.current.setLevel(l)) };
   }
+
+  it("Simple moves, but only fades on a device set to reduce motion, also when Simple is picked by hand", async () => {
+    const { act, renderHook } = await import("@testing-library/react");
+    const { useAnimatedBoard } = await import("../src/board/useAnimatedBoard");
+    const calls = recordAnimate();
+    const diceFrames = async (reduced: boolean) => {
+      vi.stubGlobal("matchMedia", () => ({ matches: reduced }));
+      const f = started(3);
+      f.standBefore("s1", "Sampaloc");
+      const snap = (fresh: boolean) => ({ public: f.pub(), private: null, events: f.events, receivedAt: 0, fresh }) as unknown as RoomSnapshot;
+      const { result, rerender, unmount } = renderHook(({ s }) => useAnimatedBoard(s, false), { initialProps: { s: snap(true) } });
+      result.current.rootRef.current = page();
+      act(() => result.current.setLevel("simple"));
+      await act(async () => {});
+      calls.length = 0;
+      f.rollTo("s1", "Sampaloc");
+      rerender({ s: snap(false) });
+      await act(async () => {});
+      unmount();
+      return calls[0]?.frames;
+    };
+    expect(await diceFrames(false)).toBe(KEYFRAMES.diceTumble);
+    expect(await diceFrames(true)).toBe(KEYFRAMES.fadeIn);
+  });
 
   it("first leaves out small extras and still says Full, then switches to Simple and says so", async () => {
     const { result, slow } = await setup();

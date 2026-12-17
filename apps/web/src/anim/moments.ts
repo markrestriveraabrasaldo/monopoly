@@ -10,11 +10,14 @@ import { bankruptFlipMs, coinCount, DUR, type Step } from "./plan";
  * The motion of the big moments, as in the samples the owner approved. Sizes are written for a
  * 1920 by 1080 screen, where the board is 1038 px wide, and scaled by `u` for any other. Each effect
  * adds its own short-lived elements to the whole-screen layer and removes them when it ends; the
- * words are drawn by React. At Simple only state changes (badges, tags) play; nothing travels.
+ * words are drawn by React. At Simple the state changes (badges, tags), a few coins and the winner's confetti play;
+ * on a calm board nothing travels.
  */
 
 export interface MomentCtx {
   simple: boolean;
+  /** Plain fades only: motion is off, or the device asks for less of it. */
+  calm: boolean;
   /** A slow screen keeps every main animation but fewer small extras. Asked as it plays, so it can change midway. */
   trimmed: () => boolean;
   /** What the board showed when the step began. */
@@ -415,10 +418,10 @@ export function coinsEffect(root: HTMLElement, step: Extract<Step, { kind: "coin
     const minus = pill("minus", `−${money(step.amount)}`, pr);
     parts.push(play(minus, [{ opacity: 0, translate: "0 0" }, { opacity: 1, offset: 0.2 }, { opacity: 1, offset: 0.7 }, { opacity: 0, translate: `0 ${22 * u}px` }], { duration: t(1500), delay: t(250) }).done);
   }
-  if (ctx.simple) plus();
+  if (ctx.calm) plus();
   else {
-    // 3. Coins stream from payer to owner; more rent, more coins (6 to 16).
-    const n = coinCount(step.amount);
+    // 3. Coins stream from payer to owner; more rent, more coins (6 to 16). Simple has a few, without sparks.
+    const n = ctx.simple ? SIMPLE_COINS : coinCount(step.amount);
     const end = (id: string, r: Box) => ({ x: r.left + r.width * (id === "bank" ? 0.5 : 0.1), y: r.top + r.height / 2 });
     const a = end(step.from, pr);
     const b = end(step.to, or);
@@ -448,13 +451,13 @@ export function coinsEffect(root: HTMLElement, step: Extract<Step, { kind: "coin
           if (landed === 1) plus();
           if (step.to === "bank") return;
           void play(oc, [{ scale: "1" }, { scale: "1.025" }, { scale: "1" }], { duration: 160, fill: "none" });
-          for (let k = 0; k < 2; k++) {
+          for (let k = 0; k < (ctx.simple ? 0 : 2); k++) {
             const sp = make(fx, "coin-spark");
             place(sp, b.x, b.y);
             const ang = Math.random() * Math.PI * 2;
             void play(sp, [{ transform: "rotate(45deg) scale(1)", opacity: 1 }, { transform: `translate(${Math.cos(ang) * 50 * u}px,${Math.sin(ang) * 50 * u}px) rotate(45deg) scale(.2)`, opacity: 0 }], { duration: 500 }).done.then(() => sp.remove());
           }
-          if (landed === n) void play(oc, [{ boxShadow: NO_GLOW }, { boxShadow: `0 0 0 ${6 * u}px #f2c230, 0 0 ${30 * u}px ${10 * u}px rgba(242,194,48,.7)`, offset: 0.3 }, { boxShadow: NO_GLOW }], { duration: 900, fill: "none" });
+          if (landed === n && !ctx.simple) void play(oc, [{ boxShadow: NO_GLOW }, { boxShadow: `0 0 0 ${6 * u}px #f2c230, 0 0 ${30 * u}px ${10 * u}px rgba(242,194,48,.7)`, offset: 0.3 }, { boxShadow: NO_GLOW }], { duration: 900, fill: "none" });
         }),
       );
     }
@@ -471,7 +474,13 @@ export function coinsEffect(root: HTMLElement, step: Extract<Step, { kind: "coin
   return Promise.all([pop, wait(ms)]).then(() => undefined);
 }
 
+/** At Simple every payment has this many coins. */
+export const SIMPLE_COINS = 5;
+
 const HONKS = ["BEEP BEEP!", "PEEP PEEP!", "BUSINA!", "TOOT TOOT!", "BEEP!", "PRRT!", "HONK!", "BEEP!"];
+
+/** How long the winner stands still on a calm board before the way to a new game shows. */
+const CALM_WINNER = 4000;
 
 /** How long the parade drives, and when it sets off. */
 const DRIVE = 9500;
@@ -479,11 +488,16 @@ const SET_OFF = 500;
 
 /**
  * The winner leads every vehicle one lap of the real squares, under the big sign, then they park up the
- * left side and honk. They stay parked until the board is left. Full only.
+ * left side and honk. They stay parked until the board is left. Simple has only the confetti.
  */
 export async function celebrateEffect(root: HTMLElement, step: Extract<Step, { kind: "celebrate" }>, ms: number, ctx: MomentCtx): Promise<void> {
   const s = space(root, "[data-parade]");
-  if (ctx.simple || !s || typeof requestAnimationFrame !== "function") return wait(ms);
+  if (ctx.calm) return wait(Math.min(ms, CALM_WINNER));
+  if (!s || typeof requestAnimationFrame !== "function") return wait(ms);
+  if (ctx.simple) {
+    fiesta(qs(root, "[data-confetti]"), ms, s.u, "simple");
+    return wait(ms);
+  }
   const { u, layer } = s;
   s.board.classList.add("parading");
   const order = ctx.view?.order.length ? ctx.view.order : (ctx.view?.players.map((p) => p.id) ?? step.winners);
@@ -586,7 +600,7 @@ export async function celebrateEffect(root: HTMLElement, step: Extract<Step, { k
   );
   // A honk now and then on the way round.
   [1300, 2600, 3900, 5200].forEach((at, k) => honk(cars[(k + 1) % cars.length], at));
-  fiesta(qs(root, "[data-confetti]"), ms, u, ctx.trimmed());
+  fiesta(qs(root, "[data-confetti]"), ms, u, ctx.trimmed() ? "trimmed" : "full");
   await wait(ms);
 }
 
@@ -610,9 +624,9 @@ function hop(el: HTMLElement, hops: Hop[], life: number, total: number, look: [n
   void play(el, [...frames, { ...end, offset: 1, opacity: 0 }], { duration: total });
 }
 
-/** Bunches of confetti and fireworks: all of them, or fewer on a slow screen. */
-export const BUNCHES = { full: 24, trimmed: 8 } as const;
-export const FIREWORKS = { full: 4, trimmed: 2 } as const;
+/** Bunches of confetti and fireworks: all of them, fewer on a slow screen, or the one fall of confetti at Simple. */
+export const BUNCHES = { full: 24, trimmed: 8, simple: 12 } as const;
+export const FIREWORKS = { full: 4, trimmed: 2, simple: 0 } as const;
 const PIECES = 22;
 const SPARKS = 64;
 const BURST = 1500;
@@ -624,12 +638,12 @@ const anyColor = () => FIESTA[Math.floor(Math.random() * FIESTA.length)]!;
  * Falling confetti and fireworks. Each bunch and each firework is drawn once, and the browser moves the finished
  * pictures by itself: nothing is drawn again while they play, which is what a TV is slow at.
  */
-function fiesta(sky: HTMLElement | null, ms: number, u: number, trimmed: boolean): void {
+function fiesta(sky: HTMLElement | null, ms: number, u: number, much: keyof typeof BUNCHES): void {
   if (!sky) return;
   const W = sky.clientWidth || 1920;
   const H = sky.clientHeight || 1080;
   const size = 280 * u;
-  const bunches = trimmed ? BUNCHES.trimmed : BUNCHES.full;
+  const bunches = BUNCHES[much];
   for (let i = 0; i < bunches; i++) {
     let paper = "";
     for (let k = 0; k < PIECES; k++) {
@@ -646,7 +660,7 @@ function fiesta(sky: HTMLElement | null, ms: number, u: number, trimmed: boolean
     const drift = between(-60, 60) * u;
     void play(el, [{ transform: `translate(${x.toFixed(0)}px, ${(-size * 1.2).toFixed(0)}px) rotate(0deg)` }, { transform: `translate(${(x + drift).toFixed(0)}px, ${(H + size * 0.2).toFixed(0)}px) rotate(${turn.toFixed(0)}deg)` }], { duration: fall, delay, iterations: Math.max(1, Math.floor((ms - delay) / fall)) });
   }
-  const rockets = trimmed ? FIREWORKS.trimmed : FIREWORKS.full;
+  const rockets = FIREWORKS[much];
   const every = 1900 / rockets;
   for (let i = 0; i < rockets; i++) {
     const c = FIESTA[(i * 2 + 1) % FIESTA.length]!;

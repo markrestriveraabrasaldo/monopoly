@@ -90,7 +90,7 @@ describe("planner: dice, movement, landing and turns (add-jeepney-look-and-feel 
     expect(applySteps(before, steps).pub.turn!.player).toBe("s2");
   });
 
-  it("uses a single jump instead of hops in simple motion", () => {
+  it("drives the whole walk in one go in simple motion, and goes straight to Presinto", () => {
     const f = started(3);
     f.standBefore("s1", "Sampaloc");
     const before = fromPublic(f.pub());
@@ -98,6 +98,22 @@ describe("planner: dice, movement, landing and turns (add-jeepney-look-and-feel 
     const { steps } = planTimeline(f.events, before, "simple");
     expect(steps.filter((s) => s.kind === "hop")).toHaveLength(0);
     expect(steps.filter((s) => s.kind === "jump")).toHaveLength(1);
+    const n = (place("Sampaloc") - before.pub.players.find((p) => p.id === "s1")!.position + 40) % 40;
+    const squares = steps.find((s) => s.kind === "jump")!;
+    expect(squares).toMatchObject({ to: place("Sampaloc"), steps: n, ms: DUR.driveStart + n * DUR.driveEach });
+    const far = planTimeline([{ type: "moved", player: "s1", from: 0, to: 25, steps: 25 } as unknown as GameEvent], fromPublic({ ...f.pub(), players: f.pub().players.map((p) => ({ ...p, position: 0 })) }), "simple");
+    expect(far.steps.find((s) => s.kind === "jump")!.ms).toBe(DUR.driveMax);
+    const caught = planTimeline([{ type: "detained", player: "s1" } as unknown as GameEvent], fromPublic(f.pub()), "simple").steps.find((s) => s.kind === "jump")!;
+    expect(caught).not.toHaveProperty("steps");
+  });
+
+  it("fits an ordinary turn in 4 seconds at Simple", () => {
+    const f = started(3).rollTo("s1", "Sampaloc").do("s1", { type: "buy", confirmed: true }).do("s1", { type: "endTurn" });
+    f.standBefore("s2", "Sampaloc");
+    const before = fromPublic(f.pub());
+    f.rollTo("s2", "Sampaloc");
+    expect(totalMs(planTimeline(f.events, before, "simple").steps) - DUR.jump).toBeLessThan(ORDINARY_TURN_BUDGET_MS);
+    expect(DUR.dice + DUR.driveMax + DUR.land + DUR.coins).toBeLessThan(ORDINARY_TURN_BUDGET_MS);
   });
 });
 

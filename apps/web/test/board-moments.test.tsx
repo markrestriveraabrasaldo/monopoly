@@ -1,4 +1,4 @@
-import { BUNCHES, FIREWORKS } from "../src/anim/moments";
+import { BUNCHES, FIREWORKS, SIMPLE_COINS } from "../src/anim/moments";
 import type { GameEvent, PublicView } from "@mte/engine";
 import { render, renderHook, screen, act } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -34,7 +34,7 @@ function page(pub: PublicView): HTMLElement {
   return root;
 }
 
-const stageFor = (root: HTMLElement, pub: PublicView, simple: boolean) => new DomStage(() => root, { simple: () => simple, onSlow: () => {}, view: () => pub });
+const stageFor = (root: HTMLElement, pub: PublicView, simple: boolean, calm = false) => new DomStage(() => root, { simple: () => simple, calm: () => calm, onSlow: () => {}, view: () => pub });
 
 async function play(stage: DomStage, step: Step, during: () => void = () => {}): Promise<void> {
   vi.useFakeTimers();
@@ -166,16 +166,35 @@ describe("winner celebration (finish-look-and-feel 4.2)", () => {
     }
   });
 
-  it("Simple: no parade and no confetti, but the plate, reason and standings", async () => {
+  it("Simple: five coins for any payment, none on a calm board", async () => {
+    stubAnimate();
+    const root = page(started(3).pub());
+    const coins = async (amount: number, simple: boolean, calm: boolean) => {
+      let n = -1;
+      await play(stageFor(root, started(3).pub(), simple, calm), { kind: "coins", from: "s1", to: "s2", amount, ms: DUR.coins }, () => (n = root.querySelectorAll(".coin").length));
+      return n;
+    };
+    expect([await coins(100, true, false), await coins(3000, true, false)]).toEqual([SIMPLE_COINS, SIMPLE_COINS]);
+    expect(await coins(3000, true, true)).toBe(0);
+    expect(await coins(3000, false, false)).toBeGreaterThan(SIMPLE_COINS);
+  });
+
+  it("Simple: a fall of confetti, no parade or fireworks, and the plate, reason and standings", async () => {
     stubAnimate();
     const f = started(3);
     const pub = ended(f, ["s2"]);
     const root = page(pub);
+    root.insertAdjacentHTML("beforeend", "<div data-confetti></div>");
     let cars = -1;
+    const falling = () => [root.querySelectorAll(".confetti-bunch").length, root.querySelectorAll(".firework").length];
+    // A device that asks for less motion gets none of it.
+    await play(stageFor(root, pub, true, true), { kind: "celebrate", winners: ["s2"], reason: "timeLimit", ms: DUR.celebrateSimple });
+    expect(falling()).toEqual([0, 0]);
     await play(stageFor(root, pub, true), { kind: "celebrate", winners: ["s2"], reason: "timeLimit", ms: DUR.celebrateSimple }, () => (cars = root.querySelectorAll(".parade-car").length));
     expect(cars).toBe(0);
+    expect(falling()).toEqual([BUNCHES.simple, 0]);
     const { container } = render(<Celebration pub={pub} shown={{ ...fromPublic(pub), moment: { kind: "celebrate", winners: ["s2"], reason: "timeLimit", ms: 1 } }} level="simple" />);
-    expect(container.querySelector("[data-confetti]")).toBeNull();
+    expect(container.querySelector("[data-confetti]")).not.toBeNull();
     expect(screen.getByText("Ben wins!")).toBeTruthy();
     expect(screen.getAllByText("Richest when time ran out").length).toBeGreaterThan(0);
     expect(screen.getByLabelText("Final standings").querySelectorAll("li")).toHaveLength(3);

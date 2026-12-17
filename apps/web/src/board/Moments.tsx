@@ -185,7 +185,7 @@ export function Celebration({ shown, pub, level, children }: { shown: Shown; pub
       <div className="fiesta-rays" aria-hidden="true">
         <Drawn d={RAYS} />
       </div>
-      {live && level === "full" && <div className="confetti" data-confetti aria-hidden="true" />}
+      {live && level !== "off" && <div className="confetti" data-confetti aria-hidden="true" />}
       <div className="fiesta-flags first" aria-hidden="true">
         <Drawn d={bunting({ n: 26, sag: 40 })} stretch />
       </div>

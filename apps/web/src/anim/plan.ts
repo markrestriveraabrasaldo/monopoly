@@ -16,6 +16,10 @@ export const DUR = {
   hopMax: 180,
   hopsTotalMax: 1500,
   jump: 500,
+  /** A whole walk in one go, at Simple: a start, then this much a square, up to a limit. */
+  driveStart: 350,
+  driveEach: 80,
+  driveMax: 1200,
   land: 450,
   coins: 700,
   stamp: 450,
@@ -25,9 +29,9 @@ export const DUR = {
   caught: 600,
   turn: 400,
   out: 300,
-  /** The big moments, at Full. Simple keeps only their words and state changes. */
+  /** The big moments, at Full. Simple keeps their words and state changes, and a little confetti for the winner. */
   celebrate: 13500,
-  celebrateSimple: 4000,
+  celebrateSimple: 7000,
   bankruptSimple: 2200,
   /** A bankruptcy that ends the game shows at least its strip before the celebration. */
   bankruptBeforeEnd: 1500,
@@ -100,7 +104,8 @@ export type Step =
   | Note
   | { kind: "dice"; player: SeatId; dice: [number, number]; ms: number }
   | { kind: "hop"; player: SeatId; from: number; to: number; ms: number }
-  | { kind: "jump"; player: SeatId; from: number; to: number; ms: number }
+  /** Straight to a square, or past `steps` squares on the way to it (negative is backwards). */
+  | { kind: "jump"; player: SeatId; from: number; to: number; steps?: number; ms: number }
   | { kind: "land"; player: SeatId; square: number; ms: number }
   | { kind: "coins"; from: Party; to: Party; amount: number; ms: number; square?: number }
   | { kind: "stamp"; square: number; owner: SeatId | null; ms: number }
@@ -313,7 +318,7 @@ function listed(steps: Step[]): Step[] {
 
 /**
  * Plans the animation for one batch of public events, starting from what the board shows.
- * `level` "simple" replaces square-by-square travel with a single jump.
+ * `level` "simple" replaces square-by-square travel with one drive along the squares.
  */
 export function planTimeline(events: readonly GameEvent[], shown: Shown, level: MotionLevel = "full"): Plan {
   const steps: Step[] = [];
@@ -369,7 +374,7 @@ export function planTimeline(events: readonly GameEvent[], shown: Shown, level: 
         if (n === 0) {
           // stays put
         } else if (level === "simple") {
-          push({ kind: "jump", player: e.player, from, to: e.to, ms: DUR.jump });
+          push({ kind: "jump", player: e.player, from, to: e.to, steps, ms: Math.min(DUR.driveMax, DUR.driveStart + n * DUR.driveEach) });
         } else {
           const dir = Math.sign(steps);
           const each = Math.min(DUR.hopMax, Math.floor(DUR.hopsTotalMax / n));
