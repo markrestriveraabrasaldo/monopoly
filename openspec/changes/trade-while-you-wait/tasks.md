@@ -2,7 +2,7 @@
 
 ## 1. Samples
 
-- [ ] 1.1 Pictures of the TV between turns and the phone while waiting, after agreeing, and on the player's own turn; the owner approves them
+- [x] 1.1 Pictures of the TV between turns and the phone while waiting, after agreeing, and on the player's own turn; the owner approves them
 
 ## 2. Rules (engine)
 
