@@ -1,0 +1,26 @@
+# game-animation Specification Delta
+
+## ADDED Requirements
+
+### Requirement: Trades between turns
+The board SHALL show trades agreed by waiting players after the current turn ends and before the next turn's sign, each with the trade scene and the words "Between turns". With more than three, the first two SHALL have their own scene and the rest SHALL share one list. The next player SHALL NOT be able to roll before the scenes are over, and their turn clock SHALL start after them. During the turn the board SHALL NOT announce that a trade was agreed.
+
+#### Scenario: One trade agreed
+- **WHEN** Ben and Dan agreed a trade during Ana's turn and Ana ends the turn
+- **THEN** the board shows the trade scene with what each gave, and then Ben's turn sign
+
+#### Scenario: Five trades agreed
+- **WHEN** five trades happen after one turn
+- **THEN** two scenes play and one list shows the other three
+
+#### Scenario: Trade that could not go through
+- **WHEN** an agreed trade fails as the turn ends
+- **THEN** the board shows no scene for it and nothing about why
+
+#### Scenario: Motion off
+- **WHEN** motion is off
+- **THEN** the sign with what each gave shows without movement, for as long as a scene
+
+#### Scenario: No board connected
+- **WHEN** no board is connected as the turn ends
+- **THEN** the trade happens, every phone says who traded what, and the game goes on
