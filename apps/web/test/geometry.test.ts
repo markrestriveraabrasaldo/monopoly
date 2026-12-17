@@ -8,26 +8,24 @@ const inside = (inner: { x: number; y: number; w: number; h: number }, outer: { 
   inner.x >= outer.x - 1e-9 && inner.y >= outer.y - 1e-9 && inner.x + inner.w <= outer.x + outer.w + 1e-9 && inner.y + inner.h <= outer.y + outer.h + 1e-9;
 
 describe("token placement", () => {
-  it("vehicles stand inside their own place, in the half the words leave free", () => {
+  it("a lone token stands in the middle of its square", () => {
     for (let i = 0; i < C.squares.length; i++) {
       const b = squareBox(i);
-      const a = tokenArea(i);
-      expect(inside(a, b), `square ${i}`).toBe(true);
-      expect(a.h, `square ${i}`).toBeLessThan(b.h / 2);
       const s = tokenSpot(i, 0, 1);
-      expect(s.x, `square ${i}`).toBeCloseTo(a.x + a.w / 2, 9);
-      expect(s.y, `square ${i}`).toBeCloseTo(a.y + a.h / 2, 9);
+      expect(s.x, `square ${i}`).toBeCloseTo(b.x + b.w / 2, 9);
+      expect(s.y, `square ${i}`).toBeCloseTo(b.y + b.h / 2, 9);
+      expect(inside(tokenArea(i), b), `square ${i}`).toBe(true);
     }
   });
 
-  it("several tokens are centred there as a group and never overlap each other", () => {
+  it("several tokens are centred on the square as a group and never overlap each other", () => {
     for (let i = 0; i < C.squares.length; i++)
       for (let n = 2; n <= 8; n++) {
         const boxes = Array.from({ length: n }, (_, k) => {
           const s = tokenSpot(i, k, n);
           return { x: s.x - s.w / 2, y: s.y - (s.w * ASPECT) / 2, w: s.w, h: s.w * ASPECT };
         });
-        const b = tokenArea(i);
+        const b = squareBox(i);
         const left = Math.min(...boxes.map((q) => q.x));
         const right = Math.max(...boxes.map((q) => q.x + q.w));
         const top = Math.min(...boxes.map((q) => q.y));
@@ -45,7 +43,7 @@ describe("token placement", () => {
       }
   });
 
-  it("one to eight tokens on a square all stay in that place", () => {
+  it("one to eight tokens on a square all stay inside the square", () => {
     for (let i = 0; i < C.squares.length; i++)
       for (let n = 1; n <= 8; n++)
         for (let k = 0; k < n; k++) {

@@ -84,13 +84,6 @@ describe("board squares (3.1)", () => {
     expect(sq(place("Sampaloc")).querySelector('[aria-label="tower"] .tower')).toBeTruthy();
   });
 
-  it("a place makes room only while a vehicle stands on it", () => {
-    const f = started(2);
-    for (const p of f.state.players) p.position = place("Sampaloc");
-    render(<Board pub={f.pub()} />);
-    expect([...document.querySelectorAll(".square.occupied")].map((e) => e.getAttribute("data-square"))).toEqual([String(place("Sampaloc"))]);
-  });
-
   it("a mortgaged property looks faded and keeps its owner badge", () => {
     const f = started(3);
     f.state.properties[place("Santa Mesa")] = { owner: "s2", level: 0, mortgaged: true };

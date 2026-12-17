@@ -42,31 +42,17 @@ export function squareCentre(i: number): { x: number; y: number } {
 export const TOKEN_WIDTH = (0.84 / TRACK) * 100;
 const TOKEN_ASPECT = 90 / 140;
 
-/** A district whose name takes two lines on the low signs of the two sides, so its vehicles get a little less room. */
-export const longName = (i: number): boolean => C.squares[i]!.kind === "district" && C.squares[i]!.name.length > 11;
-
-/**
- * Where the vehicles on square i stand, in percent of the board: on the place itself. Along the top and bottom that is
- * the colour band, on the sides the lower half, and on places with a picture (the corners too) where the picture is.
- * The sign moves its words out of the way (`.occupied`), so the name and the owner's badge can always be read.
- */
+/** The part of square i that tokens stand in, in percent of the board: the square, less a small margin. */
 export function tokenArea(i: number): { x: number; y: number; w: number; h: number } {
   const b = squareBox(i);
-  const { side } = cellOf(i);
-  const unit = 100 / TRACK;
-  const flat = side === "left" || side === "right";
-  const corner = b.w > unit * 1.1 && b.h > unit * 1.1;
-  const district = C.squares[i]!.kind === "district";
-  const h = corner ? 0.46 : flat ? (longName(i) ? 0.3 : 0.37) : district ? 0.54 : 0.47;
-  // Near the top of the sign, or near its bottom where that is the side with the colour band or the free half.
-  const low = !corner && district && side !== "bottom";
-  const edge = 0.08 * unit;
-  return { x: b.x + edge, y: low ? b.y + b.h - edge - h * unit : b.y + edge, w: b.w - edge * 2, h: h * unit };
+  // Kept a little in from the square's edges so outlines never spill onto the next square or off the board.
+  const e = 0.07;
+  return { x: b.x + b.w * e, y: b.y + b.h * e, w: b.w * (1 - 2 * e), h: b.h * (1 - 2 * e) };
 }
 
 /**
  * Where the k-th of n tokens on square i sits and how wide it is (percent of the board). A lone token
- * stands in the middle of that place; several share it in a centred grid, so each stays visible.
+ * stands in the middle of the square; several share it in a centred grid, so each stays visible.
  */
 export function tokenSpot(i: number, k: number, n: number): { x: number; y: number; w: number } {
   const r = tokenArea(i);
@@ -76,10 +62,10 @@ export function tokenSpot(i: number, k: number, n: number): { x: number; y: numb
   const rows = Math.ceil(n / cols);
   const cw = r.w / cols;
   const ch = r.h / rows;
-  const w = Math.min(TOKEN_WIDTH, cw * 0.9, (ch * 0.94) / TOKEN_ASPECT);
-  // Pack the tokens together around the middle of it, a short last row centred under the others.
-  const stepX = Math.min(cw, w * 1.12);
-  const stepY = Math.min(ch, w * TOKEN_ASPECT * 1.12);
+  const w = Math.min(TOKEN_WIDTH, cw * 0.98, (ch * 0.98) / TOKEN_ASPECT);
+  // Pack the tokens together around the middle of the square, a short last row centred under the others.
+  const stepX = Math.min(cw, w * 1.06);
+  const stepY = Math.min(ch, w * TOKEN_ASPECT * 1.06);
   const row = Math.floor(k / cols);
   const inRow = row === rows - 1 ? n - row * cols : cols;
   const col = k - row * cols;
