@@ -2,7 +2,7 @@
 
 ## 1. Samples
 
-- [ ] 1.1 Pictures of Hand (your turn, landed, after buying, waiting), a drawn card, Presinto and money received, at 390 and 320 pixels, and the three sounds to listen to; the owner approves them
+- [x] 1.1 Pictures of Hand (your turn, landed, after buying, waiting), a drawn card, Presinto and money received, at 390 and 320 pixels, and the three sounds to listen to; the owner approves them
 
 ## 2. Hand
 
@@ -24,4 +24,4 @@
 ## 5. Wrap-up
 
 - [ ] 5.1 Try it on a real iPhone and an Android phone
-- [ ] 5.2 Compare each page with its sample side by side, show the owner, then `pnpm check` and `pnpm e2e` locally
+- [x] 5.2 Compare each page with its sample side by side, show the owner, then `pnpm check` and `pnpm e2e` locally

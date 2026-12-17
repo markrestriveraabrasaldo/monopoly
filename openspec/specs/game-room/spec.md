@@ -56,7 +56,7 @@ The system SHALL accept a nickname only if, after trimming surrounding whitespac
 - **THEN** exactly one gets the token and the other is asked to pick again
 
 ### Requirement: Lobby settings
-The system SHALL let the host, and only the host, set the turn timer (off, or a number of seconds, default 90) and the game time limit (none, 30, 60, 90 or 120 minutes, default 90) while the room is in the lobby.
+The system SHALL let the host, and only the host, set the turn timer (off, or a number of seconds, default 90) the game time limit (none, 30, 60, 90 or 120 minutes, default 90) and whether places nobody buys are auctioned (on or off, default on) while the room is in the lobby.
 
 #### Scenario: Default time limit
 - **WHEN** a room is created and the host changes nothing
@@ -71,8 +71,12 @@ The system SHALL let the host, and only the host, set the turn timer (off, or a 
 - **THEN** the change is refused and the settings are unchanged
 
 #### Scenario: Invalid setting value
-- **WHEN** the host sends a time limit that is not one of the allowed values
+- **WHEN** the host sends a time limit that is not one of the allowed values, or an auction setting that is not on or off
 - **THEN** the change is refused and the settings are unchanged
+
+#### Scenario: Auctions explained
+- **WHEN** the host or a guest looks at the auction setting
+- **THEN** the lobby says that when a player doesn't buy a place, everyone can bid for it, or that it stays unowned when the setting is off
 
 ### Requirement: Lobby moderation
 The system SHALL let the host, and only the host, rename or kick any other player while the room is in the lobby. A kicked player's seat, nickname and token SHALL be freed.
@@ -177,7 +181,7 @@ Until the game starts, every player in a rematch lobby, the host included, SHALL
 - **THEN** it is refused
 
 ### Requirement: Settings carry over to a rematch
-The new lobby SHALL start with the finished game's turn timer, time limit, sound and music settings, and its host SHALL be able to change them before the start.
+The new lobby SHALL start with the finished game's turn timer, time limit, auction, sound and music settings, and its host SHALL be able to change them before the start.
 
 #### Scenario: Same settings
 - **WHEN** a rematch follows a game with no turn timer and a playlist
@@ -217,3 +221,22 @@ While players are joining, the board SHALL offer a way back to the start page. W
 #### Scenario: A rematch is cancelled
 - **WHEN** the board cancels a rematch lobby
 - **THEN** players who have not answered yet are told the rematch was cancelled
+
+### Requirement: Settings explain themselves
+Beside the turn timer and the game time limit, the lobby SHALL say in one line what the chosen value does, to the host and to guests.
+
+#### Scenario: Turn timer
+- **WHEN** the turn timer is 90 seconds
+- **THEN** the lobby says each turn lasts up to 90 seconds and the game finishes it after that, without buying anything
+
+#### Scenario: Timer off
+- **WHEN** the host turns the turn timer off
+- **THEN** the lobby says players can take as long as they want
+
+#### Scenario: Time limit
+- **WHEN** the time limit is 60 minutes
+- **THEN** the lobby says the richest player wins when 60 minutes are over
+
+#### Scenario: Change refused
+- **WHEN** the server refuses a change
+- **THEN** the line still describes the value in force

@@ -2,7 +2,7 @@
 
 ## 1. Samples
 
-- [ ] 1.1 Pictures of the row, the list, the question, the new host's phone and the TV; the owner approves them
+- [x] 1.1 Pictures of the row, the list, the question, the new host's phone and the TV; the owner approves them
 
 ## 2. Build
 
@@ -12,4 +12,4 @@
 
 ## 3. Wrap-up
 
-- [ ] 3.1 Compare with the samples side by side, show the owner, then `pnpm check` and `pnpm e2e` locally
+- [x] 3.1 Compare with the samples side by side, show the owner, then `pnpm check` and `pnpm e2e` locally

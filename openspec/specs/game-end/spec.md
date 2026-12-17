@@ -74,7 +74,7 @@ The system SHALL declare a player bankrupt when they cannot cover a debt after s
 
 #### Scenario: Bankrupt to the bank
 - **WHEN** a player goes bankrupt owing the bank
-- **THEN** their buildings are removed, their properties become unowned and unmortgaged, no fee is charged to anyone, and the board says the properties go back to the bank
+- **THEN** their buildings are removed, their properties become unowned and unmortgaged, no fee is charged to anyone, and the board says the properties go back to the bank, and that they are auctioned next when auctions are on and the game goes on
 
 #### Scenario: Declaring bankruptcy when not in debt
 - **WHEN** a player who is not in debt settlement sends a declare-bankruptcy action
@@ -128,3 +128,22 @@ The system SHALL compute each remaining player's net worth as cash, plus the lis
 #### Scenario: Net worth is not revealed during play
 - **WHEN** the game is still in progress
 - **THEN** no phone and not the board can obtain another player's net worth or cash
+
+### Requirement: True reason for going out
+When a player goes bankrupt, the board and that player's phone SHALL say they could not pay even after selling everything only if nothing was left to sell or mortgage. Otherwise they SHALL say the player chose to go bankrupt.
+
+#### Scenario: Nothing left
+- **WHEN** Carla owes Ben ₱350 and goes bankrupt with no building and every place mortgaged
+- **THEN** the board and Carla's phone say Carla couldn't pay ₱350 rent to Ben, even after selling everything
+
+#### Scenario: Chose to stop early
+- **WHEN** Carla owes Ben ₱350, still has 3 places to mortgage and declares bankruptcy
+- **THEN** the board says Carla couldn't pay ₱350 rent to Ben and chose to go bankrupt, and nothing says Carla sold everything
+
+#### Scenario: Game saved before this change
+- **WHEN** a player went out before the update
+- **THEN** the screens say the player couldn't pay, without saying what was sold
+
+#### Scenario: No cash revealed
+- **WHEN** any reason is shown
+- **THEN** it contains no player's cash

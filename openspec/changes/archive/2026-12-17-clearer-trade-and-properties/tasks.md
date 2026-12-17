@@ -2,7 +2,7 @@
 
 ## 1. Samples
 
-- [ ] 1.1 Pictures of Properties, an open card, the trade form, its summary and an incoming offer, at 390 and 320 pixels; the owner approves them
+- [x] 1.1 Pictures of Properties, an open card, the trade form, its summary and an incoming offer, at 390 and 320 pixels; the owner approves them
 
 ## 2. Properties
 
@@ -20,4 +20,4 @@
 
 ## 4. Wrap-up
 
-- [ ] 4.1 Compare each page with its sample side by side, show the owner, then `pnpm check` and `pnpm e2e` locally
+- [x] 4.1 Compare each page with its sample side by side, show the owner, then `pnpm check` and `pnpm e2e` locally

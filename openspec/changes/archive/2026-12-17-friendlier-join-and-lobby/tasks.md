@@ -2,7 +2,7 @@
 
 ## 1. Samples
 
-- [ ] 1.1 Pictures of join, and of the lobby for the host and a guest with 2 and 8 players, at 390 and 320 pixels; the owner approves them
+- [x] 1.1 Pictures of join, and of the lobby for the host and a guest with 2 and 8 players, at 390 and 320 pixels; the owner approves them
 
 ## 2. Build
 
@@ -13,4 +13,4 @@
 
 ## 3. Wrap-up
 
-- [ ] 3.1 Compare with the samples side by side, show the owner, then `pnpm check` and `pnpm e2e` locally
+- [x] 3.1 Compare with the samples side by side, show the owner, then `pnpm check` and `pnpm e2e` locally

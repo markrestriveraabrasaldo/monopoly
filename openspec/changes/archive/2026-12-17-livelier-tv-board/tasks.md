@@ -2,7 +2,7 @@
 
 ## 1. Samples
 
-- [ ] 1.1 Pictures of between turns, vehicles on squares (1, 4 and 8), the rejoin card, the clock warning, final turn and settings, and moving samples of full colour and Presinto; the owner approves them
+- [x] 1.1 Pictures of between turns, vehicles on squares (1, 4 and 8), the rejoin card, the clock warning, final turn and settings, and moving samples of full colour and Presinto; the owner approves them
 
 ## 2. Moments
 
@@ -20,4 +20,4 @@
 ## 4. Wrap-up
 
 - [ ] 4.1 Check the processor use at Full motion, and try it on the owner's TV
-- [ ] 4.2 Compare with the samples side by side, show the owner, then `pnpm check` and `pnpm e2e` locally
+- [x] 4.2 Compare with the samples side by side, show the owner, then `pnpm check` and `pnpm e2e` locally
