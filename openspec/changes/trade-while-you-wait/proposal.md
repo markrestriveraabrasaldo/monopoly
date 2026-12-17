@@ -54,7 +54,7 @@ None.
 - `game-animation`: agreed trades are shown between turns.
 - `turn-play`: what a waiting player is told, and the pause before the next turn.
 - `auctions`: promised cash can't be bid.
-- `board-presentation`: the line between turns names only places nobody owns. It changes a rule added by `livelier-tv-board`, so that change is archived first.
+- `board-presentation`: the line between turns names only places nobody owns, and vehicles stand inside their place. These change rules added by `livelier-tv-board`, so that change is archived first.
 - `in-game-help` and `game-tutorial`: the trading rules they explain.
 
 ## Impact

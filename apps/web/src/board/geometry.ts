@@ -42,29 +42,26 @@ export function squareCentre(i: number): { x: number; y: number } {
 export const TOKEN_WIDTH = (0.84 / TRACK) * 100;
 const TOKEN_ASPECT = 90 / 140;
 
-/** How far vehicles reach into their square, and into the middle of the board, in ordinary squares. */
-const INTO_SQUARE = 0.17;
-const INTO_MIDDLE = 0.48;
-/** A corner has more free room on both sides. */
-const CORNER_INTO = 0.3;
-const CORNER_MIDDLE = 0.6;
+/** A district whose name takes two lines on the low signs of the two sides, so its vehicles get a little less room. */
+export const longName = (i: number): boolean => C.squares[i]!.kind === "district" && C.squares[i]!.name.length > 11;
 
 /**
- * Where the vehicles on square i stand, in percent of the board: on the edge that faces the middle, over the
- * colour band, so the square's name and its owner's badge can always be read. On a corner that is the inner corner.
+ * Where the vehicles on square i stand, in percent of the board: on the place itself. Along the top and bottom that is
+ * the colour band, on the sides the lower half, and on places with a picture (the corners too) where the picture is.
+ * The sign moves its words out of the way (`.occupied`), so the name and the owner's badge can always be read.
  */
 export function tokenArea(i: number): { x: number; y: number; w: number; h: number } {
   const b = squareBox(i);
-  const { row, col } = cellOf(i);
+  const { side } = cellOf(i);
   const unit = 100 / TRACK;
-  const corner = (row === 1 || row === RING) && (col === 1 || col === RING);
-  const into = (corner ? CORNER_INTO : INTO_SQUARE) * unit;
-  const reach = into + (corner ? CORNER_MIDDLE : INTO_MIDDLE) * unit;
-  const along = 0.04 * unit;
-  const x = col === 1 ? b.x + b.w - into : col === RING ? b.x + into - reach : b.x + along;
-  const y = row === 1 ? b.y + b.h - into : row === RING ? b.y + into - reach : b.y + along;
-  if (corner) return { x, y, w: reach, h: reach };
-  return row === 1 || row === RING ? { x, y, w: b.w - along * 2, h: reach } : { x, y, w: reach, h: b.h - along * 2 };
+  const flat = side === "left" || side === "right";
+  const corner = b.w > unit * 1.1 && b.h > unit * 1.1;
+  const district = C.squares[i]!.kind === "district";
+  const h = corner ? 0.46 : flat ? (longName(i) ? 0.3 : 0.37) : district ? 0.54 : 0.47;
+  // Near the top of the sign, or near its bottom where that is the side with the colour band or the free half.
+  const low = !corner && district && side !== "bottom";
+  const edge = 0.08 * unit;
+  return { x: b.x + edge, y: low ? b.y + b.h - edge - h * unit : b.y + edge, w: b.w - edge * 2, h: h * unit };
 }
 
 /**
@@ -79,10 +76,10 @@ export function tokenSpot(i: number, k: number, n: number): { x: number; y: numb
   const rows = Math.ceil(n / cols);
   const cw = r.w / cols;
   const ch = r.h / rows;
-  const w = Math.min(TOKEN_WIDTH, cw * 0.98, (ch * 0.98) / TOKEN_ASPECT);
+  const w = Math.min(TOKEN_WIDTH, cw * 0.9, (ch * 0.94) / TOKEN_ASPECT);
   // Pack the tokens together around the middle of it, a short last row centred under the others.
-  const stepX = Math.min(cw, w * 1.06);
-  const stepY = Math.min(ch, w * TOKEN_ASPECT * 1.06);
+  const stepX = Math.min(cw, w * 1.12);
+  const stepY = Math.min(ch, w * TOKEN_ASPECT * 1.12);
   const row = Math.floor(k / cols);
   const inRow = row === rows - 1 ? n - row * cols : cols;
   const col = k - row * cols;

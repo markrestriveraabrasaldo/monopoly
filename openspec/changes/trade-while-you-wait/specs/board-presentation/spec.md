@@ -24,3 +24,26 @@ While nobody has rolled in a turn, the centre SHALL show up to two players who a
 #### Scenario: No cash
 - **WHEN** the line is shown
 - **THEN** it says nothing about who can afford the place
+
+### Requirement: Vehicles beside the name
+Vehicles SHALL stand inside the place they are on, never on a neighbouring place or on the middle of the board. The place SHALL make room for them, so its name, its price and its owner badge with the rent can still be read.
+
+#### Scenario: One vehicle
+- **WHEN** Ben stands on Sampaloc
+- **THEN** his whole vehicle is inside Sampaloc and the name Sampaloc can be read in full
+
+#### Scenario: Start of the game
+- **WHEN** every player stands on Kilometer Zero
+- **THEN** all their vehicles are inside Kilometer Zero, side by side, and none is on Tondo or Forbes Park
+
+#### Scenario: Full square
+- **WHEN** 8 vehicles stand on one square
+- **THEN** the name can still be read and each vehicle can be told apart
+
+#### Scenario: Long name with a high rent
+- **WHEN** a vehicle stands on Bonifacio Global City with a tower on it
+- **THEN** the name, the owner badge and the five-figure rent are all inside the place
+
+#### Scenario: Vehicle leaves
+- **WHEN** the last vehicle moves away
+- **THEN** the place shows its picture or colour band and its words as before

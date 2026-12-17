@@ -8,20 +8,15 @@ const inside = (inner: { x: number; y: number; w: number; h: number }, outer: { 
   inner.x >= outer.x - 1e-9 && inner.y >= outer.y - 1e-9 && inner.x + inner.w <= outer.x + outer.w + 1e-9 && inner.y + inner.h <= outer.y + outer.h + 1e-9;
 
 describe("token placement", () => {
-  it("a vehicle stands on the edge that faces the middle, clear of the name (livelier-tv-board 3.3)", () => {
+  it("vehicles stand inside their own place, in the half the words leave free", () => {
     for (let i = 0; i < C.squares.length; i++) {
       const b = squareBox(i);
-      const { side } = cellOf(i);
       const a = tokenArea(i);
-      const corner = i % 10 === 0;
-      const band = b[side === "top" || side === "bottom" ? "h" : "w"] * (corner ? 0.25 : 0.19);
-      const into = side === "bottom" ? a.y + a.h - b.y : side === "top" ? b.y + b.h - a.y : side === "left" ? b.x + b.w - a.x : a.x + a.w - b.x;
-      expect(into, `square ${i}`).toBeGreaterThan(0);
-      expect(into, `square ${i}`).toBeLessThanOrEqual(band);
+      expect(inside(a, b), `square ${i}`).toBe(true);
+      expect(a.h, `square ${i}`).toBeLessThan(b.h / 2);
       const s = tokenSpot(i, 0, 1);
       expect(s.x, `square ${i}`).toBeCloseTo(a.x + a.w / 2, 9);
       expect(s.y, `square ${i}`).toBeCloseTo(a.y + a.h / 2, 9);
-      expect(inside(a, { x: 0, y: 0, w: 100, h: 100 }), `square ${i}`).toBe(true);
     }
   });
 

@@ -4,7 +4,7 @@ import { Fragment, type CSSProperties, type ReactNode } from "react";
 import { SquarePicture, TokenArt, signTilt } from "../art";
 import { textOn } from "../art/palette";
 import { money, PRESINTO, rentWords, setColor, tokenOf } from "../lib/format";
-import { cellOf, tokenSpot } from "./geometry";
+import { cellOf, longName, tokenSpot } from "./geometry";
 
 const KIND_CLASS: Record<string, string> = { start: "corner", detention: "corner", rest: "corner", goToDetention: "corner" };
 
@@ -36,10 +36,12 @@ function Square({ index, pub, lit }: { index: number; pub: PublicView; lit: numb
   const owner = prop?.owner ? pub.players.find((p) => p.id === prop.owner) : undefined;
   const ownerColor = owner ? (tokenOf(owner.token)?.color ?? "#555") : null;
   const rent = rentQuote(pub.properties, index);
+  // The words make room for the vehicles that stand here.
+  const here = pub.players.some((p) => p.inGame && p.position === index);
   const style = { gridRow: row, gridColumn: col, "--tilt": `${signTilt(index)}deg` } as CSSProperties;
   return (
     <div
-      className={`square ${sq.kind} ${KIND_CLASS[sq.kind] ?? ""} side-${side}${"deck" in sq ? ` deck-${sq.deck}` : ""}${prop?.mortgaged ? " mortgaged" : ""}${owner ? " owned" : ""}${lit >= 0 ? " lit" : ""}`}
+      className={`square ${sq.kind} ${KIND_CLASS[sq.kind] ?? ""} side-${side}${"deck" in sq ? ` deck-${sq.deck}` : ""}${prop?.mortgaged ? " mortgaged" : ""}${owner ? " owned" : ""}${lit >= 0 ? " lit" : ""}${here ? " occupied" : ""}${longName(index) ? " long-name" : ""}`}
       style={lit >= 0 ? ({ ...style, "--lit": lit } as CSSProperties) : style}
       data-square={index}
       role="gridcell"
@@ -69,7 +71,7 @@ function Square({ index, pub, lit }: { index: number; pub: PublicView; lit: numb
 function RentTag({ quote }: { quote: RentQuote }) {
   const [word, amount] = quote.kind === "amount" ? ["Rent", money(quote.amount)] : quote.kind === "perPip" ? ["Dice", money(quote.multiplier)] : ["No", "rent"];
   return (
-    <span className="sq-rent" data-rent aria-hidden="true">
+    <span className={`sq-rent${amount.length > 5 ? " big-rent" : ""}`} data-rent aria-hidden="true">
       <span>
         {word}
         {quote.kind === "perPip" && <i className="times"> ×</i>}
@@ -171,7 +173,7 @@ export function TokenLayer({ pub }: { pub: PublicView }) {
               </>
             )}
             <div
-              className={`token${current ? " current" : ""}${p.detained ? " detained" : ""}`}
+              className={`token${current ? " current" : ""}${p.detained ? " detained" : ""}${n > 2 ? " crowded" : ""}`}
               style={{ left: `${spot.x - w / 2}%`, top: `${spot.y - h / 2}%`, width: `${w}%`, zIndex: current ? 3 : 2 }}
               data-token={p.id}
               data-at={p.position}

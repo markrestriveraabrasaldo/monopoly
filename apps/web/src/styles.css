@@ -328,6 +328,23 @@ body:has(> .keep-awake) { isolation: isolate; }
 .square.transit .sq-rent, .square.transit .sq-rent strong { color: var(--cream); }
 
 .square.transit.mortgaged, .square.transit.mortgaged .sq-rent, .square.transit.mortgaged .sq-rent strong { color: var(--ink); }
+/* Vehicles stand on the place itself (see tokenArea), so its words move over and a picture gives up its spot. */
+.square.occupied.side-bottom .sq-body { padding-top: 3.2cqw; }
+.square.occupied.side-top .sq-body { padding-bottom: 2.8cqw; }
+.square.occupied:not(.district) .sq-body { padding: 4.75cqw 0.3cqw 0.1cqw; gap: 0.1cqw; }
+.square.occupied:is(.side-left, .side-right) .sq-body { padding: 0 0.2cqw 3.6cqw; gap: 0.1cqw; }
+.square.occupied:is(.side-left, .side-right):not(.district) .sq-body { padding: 3.8cqw 0.3cqw 0.1cqw; }
+.square.occupied.corner .sq-body { padding: 5.1cqw 0.3cqw 0.1cqw; }
+/* Tighter letters where a long name and the rent share what is left. */
+.square.occupied:is(.side-top, .side-bottom):not(.district, .corner) .sq-name { font-size: clamp(9px, 1.6cqw, 31px); line-height: 1; }
+.square.occupied.long-name:is(.side-left, .side-right) .sq-name { font-size: clamp(8px, 1.3cqw, 25px); }
+.square.occupied:is(.side-left, .side-right):not(.corner, .long-name) .sq-name { font-size: clamp(9px, 1.6cqw, 31px); }
+.square.occupied:is(.side-left, .side-right):not(.corner) .sq-name { line-height: 1; }
+.square.occupied:is(.side-left, .side-right) .sq-rent { flex-direction: row; gap: 0.35cqw; font-size: clamp(8px, 1.5cqw, 29px); }
+.square.occupied:is(.side-left, .side-right) .sq-rent.big-rent { font-size: clamp(8px, 1.25cqw, 24px); gap: 0.2cqw; }
+.square.occupied:is(.side-left, .side-right) .owner { width: 1.8cqw; height: 1.8cqw; font-size: clamp(7px, 1.05cqw, 20px); border-width: 0.18cqw; }
+.square.occupied.long-name:is(.side-left, .side-right) .sq-body { padding-bottom: 2.9cqw; gap: 0; }
+.square.occupied .sq-pic { display: none; }
 /* On an owned square the stamp lies on the colour band (or the picture), so the badge and "No rent" stay readable. */
 .square.side-bottom .mortgage-mark { top: 11%; transform: translate(-50%, -50%) rotate(-4deg); }
 .square.side-top .mortgage-mark { top: 89%; transform: translate(-50%, -50%) rotate(-4deg); }
@@ -371,6 +388,8 @@ body:has(> .keep-awake) { isolation: isolate; }
 .token { position: absolute; }
 /* The outline sits on an inner part that never moves by itself, so it is drawn once and then carried along. */
 .token-look { display: block; position: relative; filter: drop-shadow(0.22cqw 0 0 #fff) drop-shadow(-0.22cqw 0 0 #fff) drop-shadow(0 0.22cqw 0 #fff) drop-shadow(0 -0.22cqw 0 #fff) drop-shadow(0.16cqw 0 0 var(--ink)) drop-shadow(-0.16cqw 0 0 var(--ink)) drop-shadow(0 0.16cqw 0 var(--ink)) drop-shadow(0 -0.16cqw 0 var(--ink)) drop-shadow(0.2cqw 0.55cqw 0.15cqw rgba(0, 0, 0, 0.55)); }
+/* Small vehicles side by side get a thin outline, so they do not melt into one. */
+.token.crowded .token-look { filter: drop-shadow(0.1cqw 0 0 #fff) drop-shadow(-0.1cqw 0 0 #fff) drop-shadow(0 0.1cqw 0 #fff) drop-shadow(0 -0.1cqw 0 #fff) drop-shadow(0.08cqw 0 0 var(--ink)) drop-shadow(-0.08cqw 0 0 var(--ink)) drop-shadow(0 0.08cqw 0 var(--ink)) drop-shadow(0 -0.08cqw 0 var(--ink)); }
 .token .token-art { display: block; width: 100%; height: auto; }
 .token.detained .bars { position: absolute; inset: -6% 10%; background: repeating-linear-gradient(90deg, transparent 0 18%, var(--ink) 18% 26%); opacity: 0.85; border-radius: 0.3cqw; }
 .token.current { z-index: 3; }

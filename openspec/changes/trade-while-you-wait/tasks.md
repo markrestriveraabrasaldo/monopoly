@@ -31,3 +31,4 @@
 - [x] 5.2 Compare with the samples side by side, then `pnpm check` and `pnpm e2e` locally
 - [x] 5.3 The line between turns on the TV leaves out places another player owns (Mark, 2026-12-17); tests
 - [x] 5.4 Vehicles stay whole in front of the trade scene, and a place shows one owner badge while it changes hands (Mark, 2026-12-17); tests
+- [x] 5.5 Vehicles stand inside their own place, which makes room for them (Mark, 2026-12-17); tests
