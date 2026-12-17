@@ -49,7 +49,7 @@ const action = z.discriminatedUnion("type", [
 ]);
 
 const message = z.discriminatedUnion("t", [
-  z.object({ t: z.literal("hello"), join: secret.optional(), board: secret.optional(), seat: secret.optional(), transfer: secret.optional(), v: z.number().int().optional() }),
+  z.object({ t: z.literal("hello"), join: secret.optional(), board: secret.optional(), seat: secret.optional(), transfer: secret.optional(), v: z.number().int().optional(), since: z.number().int().nonnegative().optional() }),
   z.object({ t: z.literal("join"), nickname: z.string().max(64), token: z.string().max(32) }),
   z.object({ t: z.literal("act"), id: z.string().min(1).max(64), action }),
   z.object({ t: z.literal("transfer"), seat }),

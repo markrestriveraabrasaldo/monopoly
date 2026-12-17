@@ -55,7 +55,20 @@ type Attachment =
 interface Snapshot {
   state: GameState;
   lastActivity: number;
+  recent: Recent;
 }
+
+/** The last batches of public events, so a screen that was away for a moment can show what it missed. */
+interface Recent {
+  /** How many batches there have been so far. */
+  seq: number;
+  batches: { seq: number; at: number; events: GameEvent[] }[];
+}
+
+/** A screen that was away for longer than this, or missed more, only gets the game as it is. */
+export const MISSED_MS = 90_000;
+const MISSED_BATCHES = 60;
+const NO_RECENT: Recent = { seq: 0, batches: [] };
 
 interface JournalRow {
   ok: boolean;
@@ -117,8 +130,10 @@ export class RoomObject extends DurableObject<Env> {
       CREATE TABLE IF NOT EXISTS rejoins (id TEXT PRIMARY KEY, seat TEXT NOT NULL, expires_at INTEGER NOT NULL);
       CREATE TABLE IF NOT EXISTS invites (id TEXT PRIMARY KEY, nickname TEXT NOT NULL, token TEXT NOT NULL, answer TEXT NOT NULL, seat TEXT);
     `);
-    const row = ctx.storage.sql.exec<{ state: string; last_activity: number }>("SELECT state, last_activity FROM snapshot WHERE id = 1").toArray()[0];
-    if (row) this.snap = { state: upgradeState(JSON.parse(row.state) as GameState), lastActivity: row.last_activity };
+    // Rooms made before recent events were kept do not have this column yet.
+    if (!ctx.storage.sql.exec("SELECT name FROM pragma_table_info('snapshot') WHERE name = 'recent'").toArray().length) ctx.storage.sql.exec("ALTER TABLE snapshot ADD COLUMN recent TEXT");
+    const row = ctx.storage.sql.exec<{ state: string; last_activity: number; recent: string | null }>("SELECT state, last_activity, recent FROM snapshot WHERE id = 1").toArray()[0];
+    if (row) this.snap = { state: upgradeState(JSON.parse(row.state) as GameState), lastActivity: row.last_activity, recent: row.recent ? (JSON.parse(row.recent) as Recent) : NO_RECENT };
     this.roomId = this.meta("room_id");
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('{"t":"ping"}', '{"t":"pong"}'));
   }
@@ -130,6 +145,28 @@ export class RoomObject extends DurableObject<Env> {
     return r?.value ?? null;
   }
 
+  /** The recent events with one more batch, which is saved together with the state it led to. */
+  private remember(events: GameEvent[]): Recent {
+    const { seq, batches } = this.snap?.recent ?? NO_RECENT;
+    if (!events.length) return { seq, batches };
+    const at = this.now();
+    return { seq: seq + 1, batches: [...batches.filter((b) => b.at >= at - MISSED_MS), { seq: seq + 1, at, events }].slice(-MISSED_BATCHES) };
+  }
+
+  /** Every event after batch `since`, or null when they are not all kept any more (or the number makes no sense). */
+  private missedSince(since: number | undefined): GameEvent[] | null {
+    const { seq, batches } = this.snap!.recent;
+    if (since === undefined || since > seq) return null;
+    const missed = batches.filter((b) => b.seq > since && b.at >= this.now() - MISSED_MS);
+    return missed.length === seq - since ? missed.flatMap((b) => b.events) : null;
+  }
+
+  /** The first state of a connection: with what this page missed, or else just the game as it is. */
+  private sendFirstState(ws: WebSocket, since: number | undefined): void {
+    const missed = this.missedSince(since);
+    this.sendState(ws, missed ?? [], missed !== null);
+  }
+
   /** Writes the snapshot (1 row) and, when given, the journal row (1 row) in one transaction. */
   persist(snap: Snapshot, journal?: { key: string; result: JournalRow; events: GameEvent[] }): void {
     this.ctx.storage.transactionSync(() => this.writeRows(snap, journal));
@@ -138,9 +175,10 @@ export class RoomObject extends DurableObject<Env> {
   private writeRows(snap: Snapshot, journal?: { key: string; result: JournalRow; events: GameEvent[] }): void {
     {
       this.ctx.storage.sql.exec(
-        "INSERT INTO snapshot (id, state, last_activity) VALUES (1, ?, ?) ON CONFLICT(id) DO UPDATE SET state = excluded.state, last_activity = excluded.last_activity",
+        "INSERT INTO snapshot (id, state, last_activity, recent) VALUES (1, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET state = excluded.state, last_activity = excluded.last_activity, recent = excluded.recent",
         JSON.stringify(snap.state),
         snap.lastActivity,
+        JSON.stringify(snap.recent),
       );
       if (journal) {
         this.ctx.storage.sql.exec(
@@ -161,7 +199,7 @@ export class RoomObject extends DurableObject<Env> {
     if (this.snap) return false;
     const now = this.now();
     const [joinHash, boardHash] = await Promise.all([sha256(joinSecret), sha256(boardSecret)]);
-    const snap: Snapshot = { state: createGame(now), lastActivity: now };
+    const snap: Snapshot = { state: createGame(now), lastActivity: now, recent: NO_RECENT };
     this.ctx.storage.transactionSync(() => {
       this.ctx.storage.sql.exec("INSERT INTO meta (key, value) VALUES ('room_id', ?), ('join_hash', ?), ('board_hash', ?), ('version', ?)", roomId, joinHash, boardHash, String(STATE_VERSION));
       this.writeRows(snap);
@@ -228,7 +266,7 @@ export class RoomObject extends DurableObject<Env> {
     }
     const next = setup.nextCard;
     if (next) for (const deck of Object.values(state.decks)) if (deck.includes(next)) deck.unshift(...deck.splice(deck.indexOf(next), 1));
-    this.snap = { state, lastActivity: this.snap.lastActivity };
+    this.snap = { ...this.snap, state };
     this.persist(this.snap);
     this.broadcast([]);
   }
@@ -384,7 +422,7 @@ export class RoomObject extends DurableObject<Env> {
     this.send(ws, this.motionMessage());
         this.send(ws, this.tutorialMessage());
         this.sendRematch(ws);
-        this.sendState(ws, []);
+        this.sendFirstState(ws, msg.since);
         return;
       }
       return this.reject(ws, att.client, "room_not_found");
@@ -394,7 +432,7 @@ export class RoomObject extends DurableObject<Env> {
       const seat = await this.seatForSecret(msg.seat);
       const p = seat ? findPlayer(state, seat) : undefined;
       if (!seat || !p || (!p.inGame && p.outReason !== "bankrupt")) return this.reject(ws, att.client, "seat_invalid");
-      return this.authenticateSeat(ws, att.client, seat);
+      return this.authenticateSeat(ws, att.client, seat, msg.since);
     }
 
     if (msg.transfer) {
@@ -434,7 +472,7 @@ export class RoomObject extends DurableObject<Env> {
     ws.close(4001, reason);
   }
 
-  private async authenticateSeat(ws: WebSocket, client: string, seat: SeatId): Promise<void> {
+  private async authenticateSeat(ws: WebSocket, client: string, seat: SeatId, since?: number): Promise<void> {
     ws.serializeAttachment({ role: "seat", client, seat } satisfies Attachment);
     this.send(ws, { t: "welcome", role: "seat", seat, roomId: this.roomId! });
     this.send(ws, this.soundMessage());
@@ -444,8 +482,11 @@ export class RoomObject extends DurableObject<Env> {
     this.sendNowPlaying(ws, seat);
     this.sendRematch(ws);
     const p = findPlayer(this.snap!.state, seat);
+    // What it missed comes first, then that it is back like any other news.
+    const told = this.missedSince(since) !== null;
+    if (told) this.sendFirstState(ws, since);
     // A reconnecting phone always gets the game, even if marking it connected could not be saved.
-    if (!(p && !p.connected && p.inGame && (await this.system({ type: "connect", seat })))) this.sendState(ws, []);
+    if (!(p && !p.connected && p.inGame && (await this.system({ type: "connect", seat }))) && !told) this.sendState(ws, []);
     if (this.snap!.state.host === seat) {
       for (const r of this.openRejoins()) this.send(ws, { t: "rejoinRequest", requestId: r.id, seat: r.seat, expiresAt: r.expires_at });
     }
@@ -794,7 +835,7 @@ export class RoomObject extends DurableObject<Env> {
     }
     const secret = randomSecret();
     const hash = await sha256(secret);
-    const snap: Snapshot = { state: r.state, lastActivity: now };
+    const snap: Snapshot = { state: r.state, lastActivity: now, recent: this.remember(r.events) };
     try {
       this.ctx.storage.transactionSync(() => {
         this.ctx.storage.sql.exec("INSERT INTO seats (seat, secret_hash) VALUES (?, ?)", seat, hash);
@@ -838,7 +879,7 @@ export class RoomObject extends DurableObject<Env> {
       this.send(ws, { t: "ack", id, ok: false, reason: r.reason });
       return;
     }
-    const snap: Snapshot = { state: r.state, lastActivity: now };
+    const snap: Snapshot = { state: r.state, lastActivity: now, recent: this.remember(r.events) };
     try {
       this.persist(snap, { key, result: { ok: true }, events: r.events });
     } catch (err) {
@@ -859,7 +900,7 @@ export class RoomObject extends DurableObject<Env> {
     if (!this.snap) return false;
     const r = apply(this.snap.state, action, { actor: null, now: this.now(), random: this.random });
     if (!r.ok) return false;
-    const snap: Snapshot = { state: r.state, lastActivity: this.snap.lastActivity };
+    const snap: Snapshot = { state: r.state, lastActivity: this.snap.lastActivity, recent: this.remember(r.events) };
     try {
       this.persist(snap);
     } catch (err) {
@@ -947,7 +988,7 @@ export class RoomObject extends DurableObject<Env> {
       if (r.ok) ({ state, events } = r);
       else failed = r.reason;
     }
-    const snap: Snapshot = { state, lastActivity: now };
+    const snap: Snapshot = { state, lastActivity: now, recent: this.remember(events) };
     if (!failed) {
       try {
         this.ctx.storage.transactionSync(() => {
@@ -1061,7 +1102,7 @@ export class RoomObject extends DurableObject<Env> {
       if (!r.ok) throw new Error(`rematch refused: ${r.reason}`);
       state = r.state;
     }
-    const snap: Snapshot = { state, lastActivity: now };
+    const snap: Snapshot = { state, lastActivity: now, recent: NO_RECENT };
     this.ctx.storage.transactionSync(() => {
       const sql = this.ctx.storage.sql;
       const meta = { ...setup.prefs, room_id: room.roomId, join_hash: joinHash, board_hash: boardHash, version: String(STATE_VERSION), rematch_from: setup.from };
@@ -1123,7 +1164,7 @@ export class RoomObject extends DurableObject<Env> {
     const joined = apply(s, { type: "join", seat, nickname, token }, { actor: null, now, random: this.random });
     if (!joined.ok) return refuse(joined.reason);
     const away = apply(joined.state, { type: "disconnect", seat }, { actor: null, now, random: this.random });
-    const snap: Snapshot = { state: away.ok ? away.state : joined.state, lastActivity: now };
+    const snap: Snapshot = { state: away.ok ? away.state : joined.state, lastActivity: now, recent: this.remember(joined.events) };
     this.ctx.storage.transactionSync(() => {
       this.ctx.storage.sql.exec("DELETE FROM seats WHERE secret_hash = ?", hash);
       this.ctx.storage.sql.exec("INSERT INTO seats (seat, secret_hash) VALUES (?, ?)", seat, hash);
@@ -1299,7 +1340,7 @@ export class RoomObject extends DurableObject<Env> {
     }
   }
 
-  private sendState(ws: WebSocket, events: GameEvent[]): void {
+  private sendState(ws: WebSocket, events: GameEvent[], missed = false): void {
     const att = ws.deserializeAttachment() as Attachment;
     if (att.role === "pending" || !this.snap) return;
     const state = this.snap.state;
@@ -1313,7 +1354,7 @@ export class RoomObject extends DurableObject<Env> {
       return;
     }
     const priv = att.role === "seat" ? privateView(state, att.seat) : null;
-    this.send(ws, { t: "state", public: publicView(state), private: priv, events, serverNow: this.now() });
+    this.send(ws, { t: "state", public: publicView(state), private: priv, events, serverNow: this.now(), seq: this.snap.recent.seq, ...(missed ? { missed: true as const } : {}) });
   }
 
   private broadcast(events: GameEvent[]): void {

@@ -1,8 +1,9 @@
 import { place } from "./fixtures";
 import { PROTOCOL_VERSION } from "@mte/engine";
+import { useEffect } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, renderHook } from "@testing-library/react";
-import { RoomConnection, WAKE_WAIT_MS, type SocketFactory } from "../src/lib/net";
+import { ANSWER_WAIT_MS, RoomConnection, WAKE_WAIT_MS, type SocketFactory } from "../src/lib/net";
 import { useRoom } from "../src/lib/useRoom";
 
 class FakeSocket {
@@ -84,6 +85,80 @@ describe("connection layer (11.1)", () => {
     expect(resent).toEqual(sent);
     second.receive({ t: "ack", id: sent.id, ok: true });
     await expect(result).resolves.toEqual({ ok: true });
+    conn.close();
+  });
+
+  it("a roll without an answer on a dead connection gets a new one, and is sent again with the same id", async () => {
+    const conn = new RoomConnection("room", { seat: "secret" }, factory, "ws://x");
+    const first = FakeSocket.all[0]!;
+    first.open();
+    first.receive({ t: "welcome", role: "seat", seat: "s1", roomId: "room" });
+    const result = conn.act({ type: "roll" });
+    const sent = first.sent[1] as { id: string };
+    await vi.advanceTimersByTimeAsync(ANSWER_WAIT_MS - 10);
+    expect(conn.status).toBe("open");
+    await vi.advanceTimersByTimeAsync(600);
+    expect(FakeSocket.all).toHaveLength(2);
+    const second = FakeSocket.all[1]!;
+    second.open();
+    second.receive({ t: "welcome", role: "seat", seat: "s1", roomId: "room" });
+    expect(second.sent[1]).toEqual(sent);
+    second.receive({ t: "ack", id: sent.id, ok: true });
+    await expect(result).resolves.toEqual({ ok: true });
+    conn.close();
+  });
+
+  it("a late answer on a living connection keeps it: the same action is asked again, less and less often", async () => {
+    const conn = new RoomConnection("room", { seat: "secret" }, factory, "ws://x");
+    const ws = FakeSocket.all[0]!;
+    // The network answers pings, but the room is busy.
+    const send = ws.send.bind(ws);
+    ws.send = (data) => {
+      send(data);
+      if ((JSON.parse(data) as { t: string }).t === "ping") ws.receive({ t: "pong" });
+    };
+    ws.open();
+    ws.receive({ t: "welcome", role: "seat", seat: "s1", roomId: "room" });
+    const result = conn.act({ type: "roll" });
+    const acts = () => ws.sent.filter((m) => (m as { t: string }).t === "act") as { id: string }[];
+    await vi.advanceTimersByTimeAsync(ANSWER_WAIT_MS * 3 + 100);
+    expect(FakeSocket.all).toHaveLength(1);
+    expect(acts()).toHaveLength(3);
+    expect(new Set(acts().map((m) => m.id)).size).toBe(1);
+    ws.receive({ t: "ack", id: acts()[0]!.id, ok: true });
+    await expect(result).resolves.toEqual({ ok: true });
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(acts()).toHaveLength(3);
+    conn.close();
+  });
+
+  it("says which state it got last when it reconnects, and passes on what it missed as news", async () => {
+    const conn = new RoomConnection("room", { board: "b" }, factory, "ws://x");
+    const seen: { events: unknown[]; fresh: boolean; missed?: boolean }[] = [];
+    conn.subscribe({ state: (s) => seen.push(s) });
+    const open = (ws: FakeSocket) => {
+      ws.open();
+      ws.receive({ t: "welcome", role: "board", roomId: "room" });
+    };
+    const first = FakeSocket.all[0]!;
+    open(first);
+    first.receive({ t: "state", public: {}, private: null, events: [], serverNow: 0, seq: 7 });
+    first.drop();
+    await vi.advanceTimersByTimeAsync(600);
+    const second = FakeSocket.all[1]!;
+    open(second);
+    expect(second.sent[0]).toEqual({ t: "hello", board: "b", v: PROTOCOL_VERSION, since: 7 });
+    const roll = { type: "rolled", player: "s1", dice: [1, 2] };
+    second.receive({ t: "state", public: {}, private: null, events: [roll], serverNow: 0, seq: 8, missed: true });
+    expect(seen.at(-1)).toMatchObject({ events: [roll], fresh: false, missed: true });
+    second.drop();
+    await vi.advanceTimersByTimeAsync(600);
+    const third = FakeSocket.all[2]!;
+    open(third);
+    expect(third.sent[0]).toMatchObject({ since: 8 });
+    // Too long ago: the room only sends the game as it is.
+    third.receive({ t: "state", public: {}, private: null, events: [], serverNow: 0, seq: 50 });
+    expect(seen.at(-1)).toMatchObject({ events: [], fresh: true });
     conn.close();
   });
 
@@ -275,5 +350,27 @@ describe("pinging the board (board-ping)", () => {
     act(() => ws.receive({ t: "pointed", seat: "s1", at: place("Sampaloc") }));
     act(() => ws.receive({ t: "pointed", seat: "s1", at: place("Sampaloc") }));
     expect(result.current.pointed).toEqual({ seat: "s1", at: place("Sampaloc"), n: 2 });
+  });
+});
+
+describe("a busy screen", () => {
+  it("handles every state on its own, also when two arrive before it has drawn the first", () => {
+    FakeSocket.all = [];
+    const seen: unknown[][] = [];
+    const { unmount } = renderHook(() => {
+      const { snap } = useRoom("room", { board: "b" }, factory);
+      useEffect(() => void (snap && seen.push(snap.events)), [snap]);
+    });
+    const ws = FakeSocket.all.at(-1)!;
+    const state = (events: unknown[], seq: number) => ws.receive({ t: "state", public: {}, private: null, events, serverNow: 0, seq });
+    ws.open();
+    ws.receive({ t: "welcome", role: "board", roomId: "room" });
+    act(() => {
+      state([], 1);
+      state(["roll"], 2);
+      state(["buy"], 3);
+    });
+    expect(seen).toEqual([[], ["roll"], ["buy"]]);
+    unmount();
   });
 });

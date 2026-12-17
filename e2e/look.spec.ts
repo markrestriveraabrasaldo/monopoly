@@ -329,7 +329,7 @@ test("a board refreshed mid-move shows the final square without replaying it", a
   expect(new Set(seen)).toEqual(new Set(["11"]));
 });
 
-test("a burst of auto-played turns is caught up within 6 seconds", async ({ browser }) => {
+test("a burst of auto-played turns is played faster, not skipped, and ends on the same board", async ({ browser }) => {
   const g = await startGame(browser, [
     ["Ana", /Jeepney/],
     ["Ben", /Tricycle/],
@@ -339,7 +339,7 @@ test("a burst of auto-played turns is caught up within 6 seconds", async ({ brow
   // Ten turns time out in one go.
   await advance(g.board, g.roomId, 10 * 30_000);
   await expect(ref.getByLabel("Game history")).toContainText(/ran out|timed out|auto/i);
-  await expectSameBoard(g.board, ref, 6_500);
+  await expectSameBoard(g.board, ref, 20_000);
 });
 
 test("the host mutes and unmutes the board, it survives a refresh, and other phones can't change it", async ({ browser }) => {

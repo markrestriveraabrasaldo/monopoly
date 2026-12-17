@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { GameEvent, PublicView, SeatId } from "@mte/engine";
-import { behindMs, DUR, fromPublic, isBetween, isMoment, onlyScenes, planTimeline, type MotionLevel } from "../anim/plan";
-import { MAX_BEHIND_MS, rateFor } from "../anim/player";
+import { DUR, fromPublic, isBetween, isMoment, onlyScenes, planTimeline, type MotionLevel } from "../anim/plan";
+import { rateFor } from "../anim/player";
 import type { RoomSnapshot } from "./net";
 
 /** The message reaches the board a little before it draws, and a TV shows its picture late. */
@@ -25,7 +25,7 @@ export function holds(events: readonly GameEvent[], before: PublicView, level: M
   const { steps: all, resync } = planTimeline(events, fromPublic(before), level === "off" ? "simple" : level);
   const steps = level === "off" ? onlyScenes(all) : all;
   // The board jumps to the end instead of playing these.
-  if (resync || behindMs(steps) > MAX_BEHIND_MS) return none;
+  if (resync) return none;
   const time = (from: number, to: number) => steps.slice(from, to).reduce((n, step, i) => n + step.ms / rateFor(steps.slice(from + i)) + STEP_MS, 0);
   const scenes = steps.findIndex(isBetween);
   const end = scenes < 0 ? steps.findIndex(isMoment) : scenes;
@@ -96,6 +96,10 @@ export function useInStep(snap: RoomSnapshot | null, level: MotionLevel): { snap
     // A phone that just connected shows the game as it is.
     if (snap.fresh || !before) {
       queue.current = [{ snap, at: now, from: now, roll: null, tradesAt: null }];
+    } else if (snap.missed) {
+      // Back after a short gap: the board has shown all this already, so it is not held back, but nothing is left out.
+      for (const q of queue.current) q.at = now;
+      queue.current.push({ snap, at: now, from: now, roll: null, tradesAt: null });
     } else {
       const from = Math.max(now, queue.current.at(-1)?.at ?? 0);
       const { walk, trades } = document.visibilityState === "hidden" ? { walk: 0, trades: 0 } : holds(snap.events, before.public, levelRef.current);

@@ -557,6 +557,13 @@ aside:not(:has(.now-playing)) .history { max-height: 30vh; }
 .opening.many .opening-dice .die { width: 1.6cqw; height: 1.6cqw; }
 .opening.many .opening-token { width: 2.2cqw; }
 .opening.many .opening-reroll { margin-top: -0.4em; font-size: 0.7em; }
+/* Small screens: the sign leaves room for the lines above and below it. */
+@media (max-width: 1199.9px) and (min-aspect-ratio: 1/1) {
+  .opening, .opening.many { padding-block: 0.8cqw; }
+  .opening .opening-title, .opening.many .opening-title { font-size: 2.5cqw; }
+  .opening .opening-sub, .opening.many .opening-sub { font-size: 1.75cqw; line-height: 1.15; }
+  .opening .opening-list li, .opening.many .opening-list li { font-size: 1.85cqw; }
+}
 .board-controls button { font-size: clamp(13px, 0.9vw, 24px); }
 .board-controls button.armed { background: var(--red); color: #fff; }
 .new-game-note { flex-basis: 100%; font-weight: 800; font-size: clamp(12px, 0.85vw, 22px); }
@@ -1156,12 +1163,6 @@ label.release-check { display: grid; grid-template-columns: auto 2.4rem 1fr; gap
   .sidebar:has(.now-playing-player) .np-buttons button { min-width: 0; width: 30px; min-height: 36px; padding: 0; }
   .sidebar:has(.now-playing-player) > .placards:is(.n1, .n2) { grid-auto-rows: minmax(0, 11vw); }
 }
-/* A big screen has room for the code beside the history. */
-@media (min-aspect-ratio: 1/1) and (min-width: 1600px) {
-  .sidebar:has(.now-playing-player):has(.placards:not(.n1, .n2)) > .side-row { flex-direction: row; gap: 1vw; }
-  .sidebar:has(.now-playing-player):has(.placards:not(.n1, .n2)) .rejoin-qr { flex-direction: column; text-align: center; width: 9vw; gap: 0.3vw; }
-  .sidebar:has(.now-playing-player) .rejoin-qr svg { width: 110px; }
-}
 /* One or two players leave room: a wide picture with the song's name and words on its buttons, and the history below it at full width. */
 @media (min-aspect-ratio: 1/1) and (min-height: 680px) {
   .sidebar:has(.now-playing-player):has(.placards:is(.n1, .n2)) { grid-template-rows: auto auto auto minmax(0, 1fr) auto; }
@@ -1224,6 +1225,17 @@ label.release-check { display: grid; grid-template-columns: auto 2.4rem 1fr; gap
 .lobby-side:has(.now-playing) .seat { padding-left: calc(1.6 * var(--l)); padding-right: calc(0.6 * var(--l)); gap: calc(0.6 * var(--l)); }
 .lobby-side:has(.now-playing) .seat-token { width: 26cqi; }
 @media (max-height: 1010px) { .lobby-side .np-buttons, .lobby-side .np-artist { display: none; } .lobby-side .np-title { -webkit-line-clamp: 1; } }
+/* Wide but small TVs: the QR page keeps its buttons beside the title, so the whole code fits. */
+@media (max-width: 1250px) and (min-aspect-ratio: 3/2) {
+  .lobby-board { padding-top: calc(3.9vh + 0.9 * var(--l)) !important; }
+  .lobby-board .title-main, .lobby-board .title-script { font-size: calc(4.2 * var(--l)); }
+  .lobby-corner { top: calc(4vh + 0.5rem); }
+  .lobby-corner button { font-size: 0.7rem; padding: 0.45rem 0.5rem; }
+}
+@media (max-width: 1199.9px) and (max-height: 679.9px) {
+  .lobby-board .lobby-side header h2 { white-space: nowrap; font-size: calc(2.1 * var(--l)); }
+  .lobby-board .lobby-side header p { white-space: nowrap; font-size: calc(1.2 * var(--l)); }
+}
 /* TVs go idle when nobody touches the remote, because everyone plays on a phone. */
 .tv-reminder { grid-area: note; display: grid; grid-template-columns: calc(5.6 * var(--l)) 1fr; gap: calc(1.6 * var(--l)); align-items: center; padding: calc(0.8 * var(--l)) calc(1.8 * var(--l)); background: var(--yellow); color: var(--ink); border: 3px solid var(--ink); border-radius: calc(1 * var(--l)); box-shadow: 0 calc(0.4 * var(--l)) 0 var(--ink); }
 .tv-reminder svg { display: block; width: 100%; height: auto; }
@@ -1631,6 +1643,63 @@ button.settling[aria-disabled="true"] { opacity: 1; cursor: pointer; box-shadow:
 /* One or two players and a song: that row is wide and low, so the words go beside the code. */
 @media (min-aspect-ratio: 1/1) {
   .sidebar:has(.now-playing-player):has(.placards:is(.n1, .n2)) > .side-row .rejoin-qr { flex-direction: row; gap: 0.8vw; width: auto; text-align: left; }
+}
+/* Three or more players and a song: the history and the code get the whole space beside the song and Settings. */
+@media (min-aspect-ratio: 1/1) {
+  .sidebar:has(.now-playing-player):has(.placards:not(.n1, .n2)) { grid-template-rows: auto minmax(0, 1fr) minmax(30vh, auto) auto; }
+  .sidebar:has(.now-playing-player):has(.placards:not(.n1, .n2)) > .side-row { grid-area: 3 / 2 / 5 / 3; flex-direction: column; gap: 1vw; }
+  .sidebar:has(.now-playing-player):has(.placards:not(.n1, .n2)) .rejoin-qr { flex-direction: row; justify-content: center; text-align: left; width: auto; gap: 0.7vw; padding: 0.35vw 0.5vw; }
+  .sidebar:has(.now-playing-player):has(.placards:not(.n1, .n2)) .rejoin-qr svg { width: max(80px, 5.6vw); flex: none; }
+  .sidebar:has(.now-playing-player):has(.placards:not(.n1, .n2)) > .board-controls { grid-area: 4 / 1; }
+}
+/* A narrow side: the song's words go under its picture, so the history beside it is wide enough to read.
+   `:not(.none)` matches any number of players: it gives these rules the same weight as the ones above, so the later one wins. */
+@media (min-aspect-ratio: 1/1) and (max-width: 1199.9px), (min-aspect-ratio: 1/1) and (max-aspect-ratio: 27/16) and (max-width: 1599.9px) {
+  .sidebar:has(.now-playing-player):has(.placards:not(.none)) > .side-row { grid-area: 3 / 2 / 5 / 3; height: 0; min-height: 100%; flex-direction: column; gap: 1vw; }
+  .sidebar:has(.now-playing-player):has(.placards:not(.none)) > .now-playing { grid-area: 3 / 1; }
+  .sidebar:has(.now-playing-player):has(.placards:not(.none)) :is(.now-playing-player, .now-playing-player iframe) { width: 200px; height: 200px; }
+  .sidebar:has(.now-playing-player):has(.placards:not(.none)) > .placards:is(.n1, .n2) { grid-auto-rows: minmax(0, 11vw); }
+  .sidebar:has(.now-playing-player):has(.placards:not(.none)) .np-buttons { gap: 5px; }
+  .sidebar:has(.now-playing-player):has(.placards:not(.none)) .np-buttons button { min-width: 0; width: 30px; min-height: 36px; padding: 0; }
+  .placards.n4 .tag { font-size: min(0.95vw, 17cqh); padding-block: 0.1em; }
+  .sidebar:has(.now-playing-player):has(.placards:not(.none)) .rejoin-qr { flex-direction: row; justify-content: center; text-align: left; width: auto; gap: 0.7vw; padding: 0.35vw 0.5vw; }
+  .sidebar:has(.now-playing-player):has(.placards:not(.none)) .rejoin-qr svg { width: max(80px, 5.6vw); flex: none; }
+  .sidebar:has(.now-playing-player):has(.placards:not(.none)) > .board-controls { grid-area: 4 / 1; }
+  .sidebar:has(.now-playing-player):has(.placards:not(.none)) { grid-template-columns: 222px minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto auto; }
+  .sidebar:has(.now-playing-player):has(.placards:not(.none)) > .now-playing { flex-direction: column; gap: 4px; padding: 8px; text-align: center; width: 222px; box-sizing: border-box; }
+  .sidebar:has(.now-playing-player):has(.placards:not(.none)) .np-text { align-items: center; max-width: 100%; gap: 2px; }
+  .sidebar:has(.now-playing-player):has(.placards:not(.none)) .np-title { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+  .sidebar:has(.now-playing-player):has(.placards:not(.none)) .np-artist { display: none; }
+  .sidebar:has(.now-playing-player):has(.placards:not(.none)) > .board-controls { white-space: nowrap; gap: 6px; }
+  .sidebar:has(.now-playing-player):has(.placards:not(.none)) > .board-controls button { padding-inline: 8px; }
+}
+@media (min-aspect-ratio: 1/1) and (max-width: 1199.9px) {
+  .sidebar:has(.now-playing-player):has(.placards:not(.none)) > .side-row > .rejoin-qr { flex-direction: column; text-align: center; gap: 2px; padding: 4px; }
+  .sidebar:has(.now-playing-player):has(.placards:not(.none)) .history { padding: 0.6vw 0.8vw; }
+}
+/* Small TVs: some give the page only 960 by 540. One line at the top, the song's picture with only its buttons, and Settings under the code. */
+@media (min-aspect-ratio: 1/1) and (max-width: 1199.9px) and (max-height: 679.9px) {
+  .side-header { flex-wrap: nowrap; }
+  .side-header > :first-child { display: none; }
+  .sidebar:has(.now-playing-player):has(.placards:not(.none)) { gap: 8px; grid-template-rows: auto minmax(0, 1fr) 206px auto; }
+  .sidebar:has(.now-playing-player):has(.placards:not(.none)) .np-label { display: none; }
+  .sidebar:has(.now-playing-player):has(.placards:not(.none)) .np-title { display: none; }
+  .sidebar:has(.now-playing-player):has(.placards:not(.none)) > .now-playing { grid-area: 3 / 1 / 5 / 2; padding: 6px; }
+  .sidebar:has(.now-playing-player):has(.placards:not(.none)) > .side-row { grid-area: 3 / 2; gap: 6px; }
+  .sidebar:has(.now-playing-player):has(.placards:not(.none)) > .side-row > .rejoin-qr { flex-direction: row; text-align: left; gap: 8px; padding: 4px 6px; }
+  .sidebar:has(.now-playing-player):has(.placards:not(.none)) > .side-row > .rejoin-qr svg { width: 76px; }
+  .sidebar:has(.now-playing-player):has(.placards:not(.none)) > .side-row > .rejoin-qr :is(h3, .scan) { font-size: 11px; }
+  .sidebar:has(.now-playing-player):has(.placards:not(.none)) > .side-row > .rejoin-qr { width: 100%; box-sizing: border-box; }
+  .sidebar:has(.now-playing-player):has(.placards:not(.none)) > .placards.n4 .placard-text:has(.deciding, .final) { gap: 1px; }
+  .sidebar:has(.now-playing-player):has(.placards:not(.none)) > .placards.n4 .placard-text:has(.deciding, .final) .pname { font-size: 13px; line-height: 1; }
+  .sidebar:has(.now-playing-player):has(.placards:not(.none)) > .placards.n4 .placard-text:has(.deciding, .final) .kind-chip { font-size: 8px; padding-block: 0; }
+  .sidebar:has(.now-playing-player):has(.placards:not(.none)) > .placards.n4 .deciding { font-size: 10px; line-height: 1.1; }
+  .sidebar:has(.now-playing-player):has(.placards:not(.none)) > .side-row > .history { padding: 5px 8px; }
+  .sidebar:has(.now-playing-player):has(.placards:not(.none)) > .board-controls { grid-area: 4 / 2; justify-self: end; gap: 5px; align-self: end; }
+  .sidebar:has(.now-playing-player):has(.placards:not(.none)) > .board-controls button { min-height: 34px; padding: 4px 6px; font-size: 11.5px; }
+  .sidebar:has(.now-playing-player):has(.placards:not(.none)) > .placards:is(.n4, .n7, .n8) { gap: 5px 8px; }
+  .sidebar:has(.now-playing-player):has(.placards:not(.none)) > .placards .placard-text .tags { flex-wrap: nowrap; }
+  .sidebar:has(.now-playing-player):has(.placards:not(.none)) > .placards .tag { font-size: 10px; padding: 1px 5px; }
 }
 /* Easy to point at with a TV remote. */
 .settings-pop button { min-height: max(44px, 2.6vw); }

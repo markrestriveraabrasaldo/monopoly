@@ -1,6 +1,6 @@
 import { PROTOCOL_VERSION, type Action, type ClientMessage, type PrivateView, type PublicView, type ServerError, type ServerMessage, type GameEvent, type PointAt } from "@mte/engine";
 
-export type Hello = Omit<Extract<ClientMessage, { t: "hello" }>, "t">;
+export type Hello = Omit<Extract<ClientMessage, { t: "hello" }>, "t" | "since">;
 
 export interface Ack {
   ok: boolean;
@@ -15,6 +15,8 @@ export interface RoomSnapshot {
   receivedAt: number;
   /** The first state after a connection opened: show it as it is, replay nothing from before. */
   fresh: boolean;
+  /** Back after a short gap: the events are everything that happened meanwhile. */
+  missed?: boolean;
 }
 
 /** "unreachable": several tries in a row failed before the server answered; still retrying. */
@@ -25,6 +27,9 @@ export const HEARTBEAT_MS = 15_000;
 export const DEAD_AFTER_MS = 40_000;
 /** How long a connection may take to answer once the page is looked at again. */
 export const WAKE_WAIT_MS = 2_500;
+/** An action without an answer for this long is looked into. The wait doubles with each try, up to the longest. */
+export const ANSWER_WAIT_MS = 3_000;
+const ANSWER_WAIT_MAX_MS = 24_000;
 const WAKE_EVENTS = ["pageshow", "online"] as const;
 export const UNREACHABLE_AFTER_FAILURES = 3;
 /** A connection that is not welcomed by the server in this time is abandoned and retried. */
@@ -61,13 +66,17 @@ export function newActionId(): string {
  */
 export class RoomConnection {
   private ws: SocketLike | null = null;
-  private pending = new Map<string, { msg: ClientMessage; resolve: (a: Ack) => void; once?: boolean }>();
+  private pending = new Map<string, { msg: ClientMessage; resolve: (a: Ack) => void; once?: boolean; wait?: number }>();
   private listeners = new Set<Listener>();
   private retry = 0;
   private stopped = false;
   private timer: ReturnType<typeof setTimeout> | null = null;
   private heartbeat: ReturnType<typeof setInterval> | null = null;
   private lastHeard = 0;
+  /** Messages heard so far, to see whether anything came since a moment in the same millisecond. */
+  private heard = 0;
+  /** The number of the last state that arrived, so the server can tell what this page missed. */
+  private seq: number | null = null;
   /** Connection attempts in a row that ended before the server welcomed us. */
   failures = 0;
   /** Connection attempts since the page opened, shown on the connecting screen to help diagnose problems. */
@@ -105,12 +114,7 @@ export class RoomConnection {
       this.send({ t: "ping" });
       setTimeout(() => {
         if (this.ws !== ws || this.lastHeard >= asked) return;
-        this.dropped(ws);
-        try {
-          ws.close();
-        } catch {
-          // already closed
-        }
+        this.abandon(ws);
       }, WAKE_WAIT_MS);
     }
   };
@@ -132,9 +136,34 @@ export class RoomConnection {
   act(action: Action, id = newActionId()): Promise<Ack> {
     return new Promise((resolve) => {
       const msg: ClientMessage = { t: "act", id, action };
-      this.pending.set(id, { msg, resolve });
-      if (this.authenticated) this.send(msg);
+      this.pending.set(id, { msg, resolve, wait: ANSWER_WAIT_MS });
+      if (this.authenticated) {
+        this.send(msg);
+        this.expectAnswer(id);
+      }
     });
+  }
+
+  /**
+   * A phone's connection can die without a word, and the roll would wait for the heartbeat to notice. So an action
+   * without an answer is sent again: on a new connection when this one has gone silent. The server counts an id once.
+   */
+  private expectAnswer(id: string): void {
+    const p = this.pending.get(id);
+    const ws = this.ws;
+    if (!p?.wait || !ws) return;
+    const wait = p.wait;
+    const heard = this.heard;
+    const waiting = () => this.ws === ws && this.authenticated && this.pending.get(id) === p;
+    // Something a living connection answers at once, even while the room is busy.
+    setTimeout(() => waiting() && this.send({ t: "ping" }), wait / 2);
+    setTimeout(() => {
+      if (!waiting()) return;
+      p.wait = Math.min(ANSWER_WAIT_MAX_MS, wait * 2);
+      if (this.heard === heard) return this.abandon(ws);
+      this.send(p.msg);
+      this.expectAnswer(id);
+    }, wait);
   }
 
   /** Host only: call everyone to a new game. Resent after a reconnect like an action; the room makes only one. */
@@ -178,16 +207,21 @@ export class RoomConnection {
     this.heartbeat = setInterval(() => {
       if (this.ws !== ws) return;
       if (Date.now() - this.lastHeard > DEAD_AFTER_MS) {
-        this.dropped(ws);
-        try {
-          ws.close();
-        } catch {
-          // already closed
-        }
+        this.abandon(ws);
         return;
       }
       if (ws.readyState === OPEN) ws.send(JSON.stringify({ t: "ping" }));
     }, HEARTBEAT_MS);
+  }
+
+  /** Gives up on a connection that no longer answers, and opens a new one. */
+  private abandon(ws: SocketLike): void {
+    this.dropped(ws);
+    try {
+      ws.close();
+    } catch {
+      // already closed
+    }
   }
 
   /** Handles the end of a socket exactly once, then schedules the next attempt. */
@@ -232,12 +266,13 @@ export class RoomConnection {
     }, CONNECT_TIMEOUT_MS);
     const clear = () => clearTimeout(guard);
     ws.onopen = () => {
-      ws.send(JSON.stringify({ t: "hello", ...this.hello, v: PROTOCOL_VERSION }));
+      ws.send(JSON.stringify({ t: "hello", ...this.hello, v: PROTOCOL_VERSION, ...(this.seq === null ? {} : { since: this.seq }) }));
       this.startHeartbeat(ws);
     };
     ws.onmessage = (ev) => {
       if (this.ws !== ws) return;
       this.lastHeard = Date.now();
+      this.heard++;
       this.onMessage(JSON.parse(String(ev.data)) as ServerMessage);
     };
     ws.onclose = () => {
@@ -259,11 +294,15 @@ export class RoomConnection {
           this.retry = 0;
           this.failures = 0;
           this.setStatus("open");
-          for (const p of this.pending.values()) this.send(p.msg);
+          for (const [id, p] of this.pending) {
+            this.send(p.msg);
+            this.expectAnswer(id);
+          }
         }
         return;
       case "state":
-        this.last = { public: m.public, private: m.private, events: m.events, receivedAt: Date.now(), fresh: this.freshState };
+        this.last = { public: m.public, private: m.private, events: m.events, receivedAt: Date.now(), fresh: this.freshState && !m.missed, ...(m.missed ? { missed: true } : {}) };
+        this.seq = m.seq ?? null;
         this.freshState = false;
         for (const l of this.listeners) l.state?.(this.last);
         return;
