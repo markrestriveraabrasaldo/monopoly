@@ -5,6 +5,7 @@ import { bunting, medal, rays } from "../art/moments";
 import type { MomentStep, MotionLevel, Note, Shown } from "../anim/plan";
 import { boardTradeFee, endReasonText, gaveText, money, nameOf, outStrip, place, setColor, squareName, standings, nameLength, tokenOf, winnerLine, type Standing } from "../lib/format";
 import { noteText } from "../lib/explain";
+import { movesText } from "../lib/plans";
 
 /**
  * The words and signs of the big moments, as in the samples the owner approved. The motion (parade, tow
@@ -18,11 +19,12 @@ export function MomentLayer({ shown, level }: { shown: Shown; level: MotionLevel
   return (
     <>
       {/* Under the vehicles, which stand half over the middle: the shade must not cut them in two. */}
-      {(m?.kind === "trade" || m?.kind === "tradeList") && <div className={`deal-shade level-${level}`} aria-hidden="true" />}
+      {(m?.kind === "trade" || m?.kind === "tradeList" || m?.kind === "moves") && <div className={`deal-shade level-${level}`} aria-hidden="true" />}
       <div className={`moment-layer level-${level}`} data-moments>
         {m?.kind === "bankrupt" && <OutStrip m={m} pub={shown.pub} />}
         {m?.kind === "trade" && <Deal m={m} pub={shown.pub} />}
         {m?.kind === "tradeList" && <DealList m={m} pub={shown.pub} />}
+        {m?.kind === "moves" && <MoveList m={m} pub={shown.pub} />}
         {(shown.note?.kind === "fullColour" || shown.note?.kind === "finalTurn") && <NoteSign note={shown.note} pub={shown.pub} />}
       </div>
     </>
@@ -85,6 +87,29 @@ function Deal({ m, pub }: { m: Extract<MomentStep, { kind: "trade" }>; pub: Publ
 
 /** As many as fit on the board. */
 const LIST_MAX = 5;
+
+/** What waiting players built, sold or mortgaged, one line for each player. */
+function MoveList({ m, pub }: { m: Extract<MomentStep, { kind: "moves" }>; pub: PublicView }) {
+  const name = nameOf(pub);
+  return (
+    <div className="deal" role="status" data-moment="moves">
+      <div className="deal-plate">
+        <div className="deal-route">Between turns</div>
+        <div className="deal-title">MAY GALAW!</div>
+      </div>
+      <ul className={`deal-list move-list${m.by.length > 4 ? " many" : ""}`}>
+        {m.by.map((x) => (
+          <li key={x.player}>
+            <Vehicle pub={pub} id={x.player} />
+            <span>
+              <b>{name(x.player)}</b> {movesText(x.did)}
+            </span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
 
 /** Three or more trades at once, one line each. */
 function DealList({ m, pub }: { m: Extract<MomentStep, { kind: "tradeList" }>; pub: PublicView }) {

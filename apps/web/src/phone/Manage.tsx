@@ -14,6 +14,8 @@ import { OwnedSigns } from "./Hand";
 import type { PhoneProps } from "./types";
 import { owesRent, RentDue } from "./RentDue";
 import { useAction } from "./useAction";
+import { afterPlans, canPlan, missedText, whyNotPlan } from "../lib/plans";
+import { PlanCard } from "./PlanCard";
 
 /** How long a small moment on a card plays. It never stops a tap. */
 export const CARD_MOMENT_MS = 900;
@@ -26,6 +28,7 @@ export function Manage({ pub, priv, act, openCard, start = null }: PhoneProps & 
   const [open, setOpen] = useState<number | null>(start);
   const groups = groupsOf(pub, priv.seat);
   const debt = pub.players.find((p) => p.id === priv.seat)?.debt;
+  const waiting = canPlan(pub, priv);
 
   return (
     <section className="panel manage-page" aria-label="Manage properties">
@@ -43,10 +46,19 @@ export function Manage({ pub, priv, act, openCard, start = null }: PhoneProps & 
           You owe {owedTo(debt, nameOf(pub))} {money(debt.amount)}. Sell houses or mortgage a place to raise it.
         </p>
       )}
+      <PlanCard pub={pub} priv={priv} act={act} />
+      {priv.missedPlans.map((x) => {
+        const { title, text } = missedText(x);
+        return (
+          <p key={x.id} className="notice">
+            <b>{title}.</b> {text}
+          </p>
+        );
+      })}
       {groups.length === 0 ? (
         <p className="muted">You don't own any places yet. The ones you buy will show here.</p>
       ) : (
-        <p className="muted">Tap a place to build, sell or mortgage.</p>
+        <p className="muted">{waiting ? "Tap a place to plan houses or a mortgage." : "Tap a place to build, sell or mortgage."}</p>
       )}
       {groups.map((g) => (
         <section key={g.key} className={`place-group${g.whole ? " whole" : ""}`} aria-label={g.name}>
@@ -73,6 +85,12 @@ function OpenPlace({ index, pub, priv, act, openCard }: { index: number } & Pick
   const { run, busy, error, setError } = useAction(act);
   const reduce = useReducedMotion();
   const p = pub.properties[index]!;
+  // While someone else plays, the same buttons plan it for when that turn ends.
+  const planning = canPlan(pub, priv);
+  const then = planning ? afterPlans(pub, priv).pub.properties[index]! : p;
+  const onlyPlanned = priv.plans.some((x) => x.kind === "build" && x.square === index);
+  const when = planning ? `${nameOf(pub)(pub.turn!.player)}'s turn ends` : "";
+  const plan = (kind: PropertyAction, confirmed?: boolean) => run({ type: "plan", kind, square: index, ...(confirmed ? { confirmed } : {}) });
   const name = squareName(index);
   const cost = buildingCost(index);
 
@@ -93,7 +111,7 @@ function OpenPlace({ index, pub, priv, act, openCard }: { index: number } & Pick
 
   // A plain function, not a component, so an update never rebuilds a button under a thumb.
   const button = (action: PropertyAction, label: string, money_: string, press: () => void, primary = false) => {
-    const why = busy ? null : whyNot(action, index, pub, priv);
+    const why = busy ? null : (planning ? whyNotPlan : whyNot)(action, index, pub, priv);
     return (
       <div className="place-action">
         <GameButton className={primary && !why ? "primary" : undefined} unavailable={busy || why !== null} reason={why?.text ?? "Wait a moment."} onPress={press} onRefused={setError}>
@@ -130,15 +148,24 @@ function OpenPlace({ index, pub, priv, act, openCard }: { index: number } & Pick
           )}
         </div>
       </div>
+      {planning && <p className="plan-when">It happens when {when}.</p>}
       {cost > 0 &&
-        !p.mortgaged &&
-        button("build", p.level === 4 ? "Build a tower" : "Build a house", money(cost), async () => {
+        !then.mortgaged &&
+        button("build", then.level === 4 ? "Build a tower" : "Build a house", money(cost), async () => {
+          if (planning) {
+            if (await confirm(`Plan a ${then.level === 4 ? "tower" : "house"} on ${name} for ${money(cost)}?`, { body: `It happens when ${when}. You can take it back until then.`, confirmLabel: "Plan it" })) await plan("build", true);
+            return;
+          }
           if (await confirm(`Build on ${name} for ${money(cost)}?`, { confirmLabel: "Build" })) await run({ type: "build", square: index, confirmed: true });
         }, true)}
-      {p.level > 0 && button("sellBuilding", p.level >= 5 ? "Sell the tower" : "Sell a house", `+${money(cost / 2)}`, () => void run({ type: "sellBuilding", square: index }))}
+      {p.level > 0 && !onlyPlanned && button("sellBuilding", then.level >= 5 ? "Sell the tower" : "Sell a house", `+${money(cost / 2)}`, () => void (planning ? plan("sellBuilding") : run({ type: "sellBuilding", square: index })))}
       {p.mortgaged
-        ? button("liftMortgage", "Lift mortgage", money(liftCost(index)), () => void run({ type: "liftMortgage", square: index }), true)
+        ? button("liftMortgage", "Lift mortgage", money(liftCost(index)), () => void (planning ? plan("liftMortgage") : run({ type: "liftMortgage", square: index })), true)
         : button("mortgage", "Mortgage", `+${money(mortgageValue(index))}`, async () => {
+            if (planning) {
+              if (await confirm(`Plan to mortgage ${name}?`, { body: `You get ${money(mortgageValue(index))} when ${when}. No rent is collected while it is mortgaged.`, confirmLabel: "Plan it" })) await plan("mortgage", true);
+              return;
+            }
             if (await confirm(`Mortgage ${name}?`, { body: `You get ${money(mortgageValue(index))}. No rent is collected while it is mortgaged.`, confirmLabel: "Mortgage" }))
               await run({ type: "mortgage", square: index, confirmed: true });
           })}

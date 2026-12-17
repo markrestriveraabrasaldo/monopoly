@@ -1,7 +1,7 @@
 import { clone } from "./clone";
 import { manilaContent as C } from "./content/manila";
 import { netWorth, openingWaiting } from "./engine";
-import type { AuctionState, Creditor, Debt, DebtFor, OutDetail, GameState, ClosedOffer, OpeningRoll, SeatId, Settings, TradeOffer } from "./types";
+import type { AuctionState, Creditor, Debt, DebtFor, OutDetail, GameState, ClosedOffer, MissedPlan, OpeningRoll, Plan, SeatId, Settings, TradeOffer } from "./types";
 
 /** What the board and every phone may see. Never contains cash, offer contents or deck order. */
 export interface PublicView {
@@ -73,6 +73,10 @@ export interface PrivateView {
   agreed: TradeOffer[];
   /** This seat's offers that closed without a trade, in this turn or the one before, and why. */
   closedOffers: ClosedOffer[];
+  /** What this seat does when the turn ends, in order. */
+  plans: Plan[];
+  /** This seat's plans that could not happen as the last turn ended, and why. */
+  missedPlans: MissedPlan[];
 }
 
 const CARD_TEXT: Record<string, string> = Object.fromEntries(
@@ -148,6 +152,8 @@ export function privateView(s: GameState, seat: SeatId): PrivateView | null {
     offers: clone(s.offers.filter(mine)),
     agreed: clone((s.agreed ?? []).filter(mine)),
     closedOffers: clone(s.closedOffers.filter(mine)),
+    plans: clone((s.plans ?? []).filter((x) => x.player === seat)),
+    missedPlans: clone((s.missedPlans ?? []).filter((x) => x.player === seat)),
   };
 }
 

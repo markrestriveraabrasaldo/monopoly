@@ -168,7 +168,7 @@ export const TOPICS: Topic[] = [
         kind: "steps",
         title: { en: "When you build", tl: "Pag magtatayo ka" },
         steps: [
-          { title: { en: "Only on your turn", tl: "Sa turn mo lang" }, text: { en: "Go to Properties and tap Build.", tl: "Pumunta sa Properties at i-tap ang Build." } },
+          { title: { en: "On your turn or while waiting", tl: "Sa turn mo o habang naghihintay" }, text: { en: "Go to Properties and tap Build. If you are waiting, it happens when the turn ends.", tl: "Pumunta sa Properties at i-tap ang Build. Kung naghihintay ka, matutuloy 'yon pag natapos ang turn." } },
           { title: { en: "Build evenly", tl: "Pantay-pantay dapat" }, text: { en: "Every place gets one before any place gets two.", tl: "Tig-isa muna ang lahat bago magdalawa ang isa." } },
           { title: { en: "Nothing mortgaged", tl: "Walang nakasangla" }, text: { en: "First lift any mortgage in that colour.", tl: "Tubusin muna ang nakasangla sa kulay na 'yon." } },
         ],
@@ -267,8 +267,8 @@ export const TOPICS: Topic[] = [
             text: { en: "No place of the same colour may have a house.", tl: "Dapat walang bahay ang lahat ng lugar na kapareho ng kulay." },
           },
           {
-            title: { en: "Only on your turn", tl: "Sa turn mo lang" },
-            text: { en: "Or at any time while you are paying off a debt.", tl: "Puwede rin kahit hindi mo turn kung may utang kang binabayaran." },
+            title: { en: "On your turn or while waiting", tl: "Sa turn mo o habang naghihintay" },
+            text: { en: "If you are waiting, it happens when the turn ends. If you are paying off a debt, it happens right away.", tl: "Kung naghihintay ka, matutuloy 'yon pag natapos ang turn. Kung may utang kang binabayaran, agad 'yon." },
           },
         ],
       },

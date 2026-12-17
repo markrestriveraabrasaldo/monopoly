@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { manilaContent, MAX_LEVEL, PLAYLIST_ID, SONG_ID, TUTORIAL_CHAPTER_STEPS, type ClientMessage } from "@mte/engine";
+import { manilaContent, MAX_LEVEL, PLAYLIST_ID, SONG_ID, TUTORIAL_CHAPTER_STEPS, type Action, type ClientMessage } from "@mte/engine";
 
 const secret = z.string().min(10).max(200);
 const seat = z.string().min(1).max(64);
@@ -33,6 +33,8 @@ const action = z.discriminatedUnion("type", [
   z.object({ type: z.literal("sellBuilding"), square }),
   z.object({ type: z.literal("mortgage"), square, confirmed }),
   z.object({ type: z.literal("liftMortgage"), square }),
+  z.object({ type: z.literal("plan"), kind: z.enum(["build", "sellBuilding", "mortgage", "liftMortgage"]), square, confirmed }),
+  z.object({ type: z.literal("takeBackPlan"), plan: offerId }),
   z.object({ type: z.literal("offer"), to: seat, give: bundle, get: bundle }),
   z.object({ type: z.literal("acceptOffer"), offer: offerId, confirmed }),
   z.object({ type: z.literal("declineOffer"), offer: offerId }),
@@ -47,6 +49,13 @@ const action = z.discriminatedUnion("type", [
   z.object({ type: z.literal("remove"), seat, confirmed }),
   z.object({ type: z.literal("handHost"), seat }),
 ]);
+
+/** Only the server makes these; a phone that sends one is refused. "connect" to "tick" are the system's own. */
+type ServerOnly = "join" | "connect" | "disconnect" | "tick";
+/** Fails to compile when the engine has an action this list forgot: phones could then send it and always be refused. */
+type Forgotten = Exclude<Action["type"], z.infer<typeof action>["type"] | ServerOnly>;
+const nothingForgotten: [Forgotten] extends [never] ? true : Forgotten = true;
+void nothingForgotten;
 
 const message = z.discriminatedUnion("t", [
   z.object({ t: z.literal("hello"), join: secret.optional(), board: secret.optional(), seat: secret.optional(), transfer: secret.optional(), v: z.number().int().optional(), since: z.number().int().nonnegative().optional() }),

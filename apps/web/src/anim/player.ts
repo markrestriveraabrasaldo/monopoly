@@ -235,7 +235,7 @@ export class Animator {
         // A failed effect never holds up the game.
       }
       if (gen !== this.generation) return;
-      if (step.kind === "bankrupt" || step.kind === "trade" || step.kind === "tradeList") this.shown = after;
+      if (step.kind === "bankrupt" || step.kind === "trade" || step.kind === "tradeList" || step.kind === "moves") this.shown = after;
     }
     this.running = false;
     this.current = null;

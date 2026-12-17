@@ -297,6 +297,20 @@ export async function tradeListEffect(root: HTMLElement, step: Extract<Step, { k
   await Promise.all([wait(300).then(() => simpleFlips(root, moved, ctx)), wait(ms)]);
 }
 
+/** The places of what waiting players had planned change one by one. */
+export async function movesEffect(root: HTMLElement, step: Extract<Step, { kind: "moves" }>, ms: number, ctx: MomentCtx): Promise<void> {
+  const squares = [...new Set(step.by.flatMap((x) => x.did.map((m) => m.square)))];
+  const change = async () => {
+    await wait(300);
+    for (const sq of squares) {
+      ctx.reveal({ squares: [sq] });
+      await wait(Math.min(250, 1800 / squares.length));
+      if (!ctx.calm) void play(qs(root, `[data-square="${sq}"] .house:last-child`), [{ transform: "scale(1.5)" }, { transform: "none" }], { duration: 300, fill: "none" });
+    }
+  };
+  await Promise.all([change(), wait(ms)]);
+}
+
 export async function tradeEffect(root: HTMLElement, step: Extract<Step, { kind: "trade" }>, ms: number, ctx: MomentCtx): Promise<void> {
   const moved = [...step.aGave.properties, ...step.bGave.properties];
   const s = space(root);

@@ -22,7 +22,7 @@ test("phones and the board explain doubles and the ways out of Presinto", async 
   const turnHint = board.getByLabel("What is happening");
 
   await expect(hint(first!)).toHaveText("Roll the dice to move.");
-  await expect(hint(second!)).toHaveText(`While you wait, you can look at your properties or trade with anyone.`);
+  await expect(hint(second!)).toHaveText(`While you wait, you can plan houses and mortgages in Properties, or trade with anyone.`);
 
   // Doubles: buy or skip first, then roll again.
   await setDice(first!, roomId, 2, 2);

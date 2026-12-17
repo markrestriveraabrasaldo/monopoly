@@ -1,7 +1,8 @@
-import { manilaContent as C, type Creditor, type DeckId, type GameEvent, type PublicView, type SeatId } from "@mte/engine";
+import { manilaContent as C, type Creditor, type DeckId, type GameEvent, type MissedPlan, type PublicView, type SeatId } from "@mte/engine";
 import { useEffect, useRef, useState } from "react";
 import { describeEvent, money, nameOf, owedTo, squareName } from "./format";
 import type { RoomSnapshot } from "./net";
+import { missedText, moneyOf, movesText, type Move } from "./plans";
 
 /** One thing that happened in the game, as this phone tells it. */
 export interface NewsItem {
@@ -32,8 +33,10 @@ type Draft = Omit<NewsItem, "id" | "mine"> & { mine?: boolean };
 const deckAt = (deck: DeckId) => C.squares.findIndex((s) => s.kind === "card" && s.deck === deck);
 const presinto = C.squares.findIndex((s) => s.kind === "detention");
 
+const KIND = { built: "build", soldBuilding: "sellBuilding", mortgaged: "mortgage", unmortgaged: "liftMortgage" } as const;
+
 /** What one batch of events means for this player, in their words. Amounts are only ones the board's history shows too. */
-export function newsFor(events: readonly GameEvent[], pub: PublicView, seat: SeatId): Omit<NewsItem, "id">[] {
+export function newsFor(events: readonly GameEvent[], pub: PublicView, seat: SeatId, missed: readonly MissedPlan[] = []): Omit<NewsItem, "id">[] {
   const name = nameOf(pub);
   const toWhom = (id: Creditor) => (id === seat ? "you" : id === "bank" ? "the bank" : name(id));
   const out: Draft[] = [];
@@ -109,12 +112,23 @@ export function newsFor(events: readonly GameEvent[], pub: PublicView, seat: Sea
         else if (e.creditor === seat) add({ mine: true, title: "Money for you!", text: `${name(e.player)} paid what they owed you.`, amount: e.amount });
         else add({ text: `${said}.` });
         break;
-      case "bought":
-      case "declined":
       case "built":
       case "soldBuilding":
       case "mortgaged":
       case "unmortgaged":
+        if (e.planned) {
+          // Everything one player had planned is one piece of news.
+          if (events.slice(0, i).some((x) => "planned" in x && x.player === e.player)) break;
+          const did = events.flatMap((x): Move[] => ("planned" in x && x.player === e.player ? [x] : []));
+          const what = movesText(did);
+          const amount = did.reduce((n, m) => n + moneyOf({ kind: KIND[m.type], square: m.square }), 0);
+          add(e.player === seat ? { mine: true, title: "Your plans are done", text: `You ${what}.`, amount, square: did.at(-1)!.square } : { text: `${name(e.player)} ${what}.`, square: e.square });
+          break;
+        }
+        add({ quiet: e.player === seat, text: `${said}.`, square: e.square });
+        break;
+      case "bought":
+      case "declined":
         add({ quiet: e.player === seat, text: `${said}.`, square: e.square });
         break;
       case "auctionStarted":
@@ -157,6 +171,10 @@ export function newsFor(events: readonly GameEvent[], pub: PublicView, seat: Sea
         break;
     }
   }
+  if (missed.length && events.some((e) => e.type === "turnStarted" || e.type === "ended")) {
+    const all = missed.map(missedText);
+    add({ mine: true, title: all.length === 1 ? all[0]!.title : `${all.length} plans didn't happen`, text: all.length === 1 ? all[0]!.text : all.length === 2 ? all.map((x) => x.text).join(" ") : `${all[0]!.text} Properties says why for each.`, square: missed[0]!.square });
+  }
   const stop = landing(events, pub, seat);
   if (stop) add(stop);
   return out.map((d) => ({ ...d, mine: d.mine ?? false }));
@@ -187,7 +205,7 @@ export function useNews(snap: RoomSnapshot | null): { pops: NewsItem[]; list: Ne
     const seat = snap?.private?.seat;
     if (!snap || !seat || snap.fresh || snap.public.phase !== "playing") return;
     const now = Date.now();
-    const fresh = newsFor(snap.events, snap.public, seat).map((d) => ({ ...d, id: ++n.current, until: d.quiet ? 0 : now + (d.mine ? NEWS_MS.mine : NEWS_MS.others) }));
+    const fresh = newsFor(snap.events, snap.public, seat, snap.private?.missedPlans).map((d) => ({ ...d, id: ++n.current, until: d.quiet ? 0 : now + (d.mine ? NEWS_MS.mine : NEWS_MS.others) }));
     if (fresh.length) setItems((old) => [...old, ...fresh].slice(-12));
   }, [snap]);
   const [now, setNow] = useState(0);

@@ -27,6 +27,11 @@ export const TRADE_SCENE_MS = 5 * 1000;
 export const TRADE_SCENES_MAX = 3;
 /** A trade that makes a colour whole shows its sign after the scene. */
 export const COLOUR_SIGN_MS = 2000;
+/** The sign with what waiting players built, sold or mortgaged, for up to four of them, and what each one more adds. */
+export const MOVES_SCENE_MS = 5 * 1000;
+export const MOVES_EXTRA_MS = 800;
+/** What the sign takes longer for this many players. */
+export const movesExtraMs = (players: number): number => Math.max(0, players - 4) * MOVES_EXTRA_MS;
 
 /** During an auction the server ticks every 10 s or sooner; a longer silence means it was not running. */
 export const AUCTION_GAP_MS = 15 * 1000;
@@ -157,6 +162,23 @@ export interface TradeOffer {
   turnsLeft: number;
 }
 
+export type PlanKind = "build" | "sellBuilding" | "mortgage" | "liftMortgage";
+
+/** Something a waiting player does with their own place when the turn ends. Only that player ever sees it. */
+export interface Plan {
+  id: number;
+  player: SeatId;
+  kind: PlanKind;
+  square: number;
+}
+
+/** A plan that could not happen when the turn ended, and why. */
+export interface MissedPlan extends Plan {
+  why: Reason;
+  /** How much cash was missing, when that was the reason. */
+  short?: number;
+}
+
 /** Why an offer closed without a trade. Only its two players ever get this. */
 export type OfferEnd = "declined" | "withdrawn" | "turnEnded" | "roundOver" | "left" | "failed" | "gone" | "mortgaged" | "lifted" | "built" | "promised";
 
@@ -212,6 +234,11 @@ export interface GameState {
   /** Offers that closed in this turn or the one before. */
   closedOffers: ClosedOffer[];
   nextOfferId: number;
+  /** What waiting players do when the turn ends, in the order they planned it. Missing in older saved games. */
+  plans?: Plan[];
+  /** Plans that could not happen as the last turn ended. */
+  missedPlans?: MissedPlan[];
+  nextPlanId?: number;
   clocks: Clocks;
   winners: SeatId[];
   endReason: "lastStanding" | "timeLimit" | "newGame" | null;
@@ -249,6 +276,9 @@ export type Action =
   | { type: "sellBuilding"; square: number }
   | { type: "mortgage"; square: number; confirmed?: boolean }
   | { type: "liftMortgage"; square: number }
+  /** While another player is on turn: do this when their turn ends. */
+  | { type: "plan"; kind: PlanKind; square: number; confirmed?: boolean }
+  | { type: "takeBackPlan"; plan: number }
   // trade
   | { type: "offer"; to: SeatId; give: Bundle; get: Bundle }
   | { type: "acceptOffer"; offer: number; confirmed?: boolean }
@@ -322,10 +352,11 @@ export type GameEvent =
   | { type: "debtPaid"; player: SeatId; creditor: Creditor; amount: number }
   /** The one they owed is out, so it is called off. */
   | { type: "debtDropped"; player: SeatId; creditor: SeatId; amount: number }
-  | { type: "built"; player: SeatId; square: number; level: number }
-  | { type: "soldBuilding"; player: SeatId; square: number; level: number }
-  | { type: "mortgaged"; player: SeatId; square: number }
-  | { type: "unmortgaged"; player: SeatId; square: number }
+  /** `planned`: the player planned it while they waited, and it happened as the turn ended. */
+  | { type: "built"; player: SeatId; square: number; level: number; planned?: true }
+  | { type: "soldBuilding"; player: SeatId; square: number; level: number; planned?: true }
+  | { type: "mortgaged"; player: SeatId; square: number; planned?: true }
+  | { type: "unmortgaged"; player: SeatId; square: number; planned?: true }
   | { type: "offerOpened"; from: SeatId; to: SeatId }
   | { type: "offerClosed"; from: SeatId; to: SeatId; outcome: "declined" | "withdrawn" | "cancelled" | "countered" | "failed" | "closed" | "agreed" }
   | { type: "traded"; a: SeatId; b: SeatId; aGave: { properties: number[]; releaseCards: number; cash: boolean }; bGave: { properties: number[]; releaseCards: number; cash: boolean } }
@@ -381,6 +412,9 @@ export type Reason =
   | "offer_open"
   | "no_offer"
   | "promised"
+  | "your_turn"
+  | "already_planned"
+  | "no_plan"
   | "not_party"
   | "player_connected"
   | "player_offline"
