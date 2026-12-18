@@ -1,5 +1,5 @@
 import { manilaContent as C, TIP_IDS, TUTORIAL_CHAPTER_STEPS, TUTORIAL_DEFAULT, type ClientMessage, type GameEvent, type TutorialState } from "@mte/engine";
-import { act, fireEvent, render, renderHook, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, renderHook, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { captionSpot, lineSelectors, nextStep, TutorialBoard } from "../src/board/Tutorial";
 import { sceneFor } from "../src/tutorial/demo";
@@ -560,6 +560,18 @@ describe("first-time tips (3.4)", () => {
 });
 
 describe("phones (4.1, 4.2)", () => {
+  it("says a press made while the phone reconnects is sent when it's back", () => {
+    const send = vi.fn<(m: ClientMessage) => void>();
+    const { rerender } = render(<TutorialBox t={playing({ chapter: 2 })} send={send} />);
+    expect(screen.queryByText(/connecting again/)).toBeNull();
+    rerender(<TutorialBox t={playing({ chapter: 2 })} send={send} offline />);
+    expect(screen.getByText("Your phone is connecting again. What you press now is sent when it's back.")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Next chapter" }));
+    expect(send).toHaveBeenLastCalledWith({ t: "tutorial", cmd: "next" });
+    cleanup();
+  });
+
+
   it("the host sees the controls and taps send the right messages", () => {
     const send = vi.fn<(m: ClientMessage) => void>();
     const { rerender } = render(<TutorialBox t={TUTORIAL_DEFAULT} send={send} />);

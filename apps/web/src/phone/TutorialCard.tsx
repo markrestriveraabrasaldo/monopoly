@@ -27,7 +27,7 @@ function LitTabs({ t }: { t: TutorialState }) {
  * The host's tutorial box, right above Start game: an offer for new players, then the language, then the
  * remote while it plays. The language is asked first, so nobody starts the tour in one they did not pick.
  */
-export function TutorialBox({ t, send }: { t: TutorialState; send: Send }) {
+export function TutorialBox({ t, send, offline = false }: { t: TutorialState; send: Send; /** The phone is reconnecting: presses wait until it is back. */ offline?: boolean }) {
   const [picking, setPicking] = useState(false);
   const start = (lang: TutorialLang) => {
     send({ t: "tutorialLang", lang });
@@ -42,6 +42,11 @@ export function TutorialBox({ t, send }: { t: TutorialState; send: Send }) {
           {nowPlaying(t)}
         </p>
         <LitTabs t={t} />
+        {offline && (
+          <p className="setting-hint" role="status">
+            Your phone is connecting again. What you press now is sent when it's back.
+          </p>
+        )}
         <div className="tutorial-controls">
           <button type="button" onClick={() => cmd("prev")} aria-label="Previous chapter">
             Previous

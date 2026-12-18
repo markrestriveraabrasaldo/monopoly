@@ -133,6 +133,22 @@ export class RoomConnection {
     if (this.ws && this.ws.readyState === OPEN) this.ws.send(JSON.stringify(msg));
   }
 
+  /** Presses that have no answer of their own (the tutorial's buttons), kept while the phone is offline. */
+  private later: ClientMessage[] = [];
+
+  /**
+   * Sends now, or keeps it until the phone is connected again, so a press is never lost. Of each kind only the
+   * latest is kept: the room should do what was pressed last, not replay every press. Says whether it went now.
+   */
+  sendWhenBack(msg: ClientMessage): boolean {
+    if (this.authenticated && this.ws?.readyState === OPEN) {
+      this.send(msg);
+      return true;
+    }
+    this.later = [...this.later.filter((m) => m.t !== msg.t), msg];
+    return false;
+  }
+
   act(action: Action, id = newActionId()): Promise<Ack> {
     return new Promise((resolve) => {
       const msg: ClientMessage = { t: "act", id, action };
@@ -298,6 +314,9 @@ export class RoomConnection {
             this.send(p.msg);
             this.expectAnswer(id);
           }
+          const later = this.later;
+          this.later = [];
+          for (const m of later) this.send(m);
         }
         return;
       case "state":

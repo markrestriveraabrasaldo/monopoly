@@ -200,12 +200,14 @@ export function PhoneApp({ roomId, joinSecret, moveCode }: { roomId: string; joi
 
   if (pub.phase === "lobby") {
     const tut = room.tutorial;
-    const send = (m: ClientMessage) => room.conn!.send(m);
+    // The tutorial's buttons have no answer, so a press made while the phone is offline waits until it is back.
+    const send = (m: ClientMessage) => void room.conn!.sendWhenBack(m);
+    const offline = room.status !== "open";
     return (
       <ConfirmProvider>
         <main className="phone">
           <ConnectionBar status={room.status} />
-          <Lobby pub={pub} seat={priv.seat} act={act} music={hostMusic} invited={room.invited} touring={!!tut?.playing} tutorial={tut && <TutorialBox t={tut} send={send} />} />
+          <Lobby pub={pub} seat={priv.seat} act={act} music={hostMusic} invited={room.invited} touring={!!tut?.playing} tutorial={tut && <TutorialBox t={tut} send={send} offline={offline} />} />
           {tut && <TutorialCard t={tut} isHost={pub.host === priv.seat} send={send} />}
         </main>
       </ConfirmProvider>
