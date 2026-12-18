@@ -52,3 +52,24 @@ test("the normal game has no sandbox: its address shows the start page", async (
   await expect(page.getByRole("heading", { name: "Manila Tycoon Exposed" })).toBeVisible();
   await expect(page.locator(".sb")).toHaveCount(0);
 });
+
+test("on a small TV the Presinto card shows all of its words, even with a very long name", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(SANDBOX);
+  const pick = (option: string) => page.locator(".sb-bar select", { has: page.locator("option", { hasText: option }) });
+  await pick("Small TV").selectOption({ index: 0 });
+  await pick("Very long").selectOption("Very long");
+  await page.getByLabel("Step by step").check();
+  await page.getByRole("button", { name: "Third try: must pay", exact: true }).click();
+  await expect(page.locator(".sb-now [role=status]")).toContainText("Step 1 of", { timeout: 30_000 });
+  await page.getByRole("button", { name: "Do this step" }).click();
+  const card = page.frameLocator("iframe[title=TV]").locator(".cell-sign");
+  await expect(card).toContainText("and moves", { timeout: 15_000 });
+  const room = await card.evaluate((el: HTMLElement) => {
+    const why = el.querySelector<HTMLElement>(".cell-why")!;
+    return { width: window.innerWidth, cut: el.scrollHeight - el.clientHeight, end: why.offsetTop + why.offsetHeight, inside: el.clientHeight };
+  });
+  expect(room.width).toBe(960);
+  expect(room.cut).toBe(0);
+  expect(room.end).toBeLessThanOrEqual(room.inside);
+});

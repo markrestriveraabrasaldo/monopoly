@@ -67,6 +67,33 @@ describe("connection layer (11.1)", () => {
     conn.close();
   });
 
+  it("a tutorial press made while offline is sent once the phone is back, only the latest of each kind", async () => {
+    const conn = new RoomConnection("room", { seat: "secret" }, factory, "ws://x");
+    const first = FakeSocket.all[0]!;
+    first.open();
+    first.receive({ t: "welcome", role: "seat", seat: "s1", roomId: "room" });
+    expect(conn.sendWhenBack({ t: "tutorial", cmd: "pause" })).toBe(true);
+    expect(first.sent.at(-1)).toEqual({ t: "tutorial", cmd: "pause" });
+    first.drop();
+    expect(conn.sendWhenBack({ t: "tutorial", cmd: "next" })).toBe(false);
+    expect(conn.sendWhenBack({ t: "tutorial", cmd: "resume" })).toBe(false);
+    expect(conn.sendWhenBack({ t: "tutorialTips", on: true })).toBe(false);
+    await vi.advanceTimersByTimeAsync(600);
+    const second = FakeSocket.all[1]!;
+    second.open();
+    expect(second.sent).toEqual([{ t: "hello", seat: "secret", v: PROTOCOL_VERSION }]);
+    second.receive({ t: "welcome", role: "seat", seat: "s1", roomId: "room" });
+    expect(second.sent.slice(1)).toEqual([{ t: "tutorial", cmd: "resume" }, { t: "tutorialTips", on: true }]);
+    // Sent once: another reconnect does not send it again.
+    second.drop();
+    await vi.advanceTimersByTimeAsync(600);
+    const third = FakeSocket.all[2]!;
+    third.open();
+    third.receive({ t: "welcome", role: "seat", seat: "s1", roomId: "room" });
+    expect(third.sent.filter((m) => (m as { t: string }).t.startsWith("tutorial"))).toEqual([]);
+    conn.close();
+  });
+
   it("resends an unacknowledged action with the same id after reconnecting", async () => {
     const conn = new RoomConnection("room", { seat: "secret" }, factory, "ws://x");
     const first = FakeSocket.all[0]!;
