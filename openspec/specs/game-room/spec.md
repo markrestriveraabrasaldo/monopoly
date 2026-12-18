@@ -22,7 +22,7 @@ The system SHALL create a new room when the board page is opened without an exis
 - **THEN** further attempts from that client are delayed or refused for a cooling-off period
 
 ### Requirement: Joining the lobby
-The system SHALL let a phone that opens a valid join link take a seat while the room is in the lobby by giving a nickname and choosing a token. The first player to take a seat SHALL become the host.
+The system SHALL let a phone that opens a valid join link take a seat while the room is in the lobby by giving a nickname and choosing a token. The first player to take a seat SHALL become the host. A room SHALL take at most 6 players.
 
 #### Scenario: Player joins
 - **WHEN** a phone submits a valid nickname and a free token for a room in the lobby
@@ -33,8 +33,16 @@ The system SHALL let a phone that opens a valid join link take a seat while the 
 - **THEN** that player is marked as host on the board and sees the host controls on their phone
 
 #### Scenario: Ninth player refused
-- **WHEN** a phone tries to join a lobby that already has 8 players
-- **THEN** the join is refused with a "room is full" message and the player list is unchanged
+- **WHEN** a phone tries to join a lobby that is already full with 6 players
+- **THEN** the join is refused, the phone says "This game is full. Six players is the most.", and the player list is unchanged
+
+#### Scenario: The QR page when full
+- **WHEN** the sixth player joins
+- **THEN** the QR page shows "Players (6/6)", no free seats, and says the game is full
+
+#### Scenario: A saved game with more players
+- **WHEN** a game that started with 8 players before this change is loaded
+- **THEN** it plays on with all 8
 
 ### Requirement: Nickname and token rules
 The system SHALL accept a nickname only if, after trimming surrounding whitespace, it is 1 to 16 characters long and is not already used in the room, compared case-insensitively. The system SHALL accept a token only if no other player in the room holds it.
