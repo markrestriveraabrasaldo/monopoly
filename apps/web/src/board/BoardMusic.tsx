@@ -7,6 +7,7 @@ import { loudness } from "../sound/volume";
 import { leaveVideo } from "../lib/remote";
 import { sharedMusic, type Music } from "../sound/music";
 import { DUCK_SHARE, isDucked, onDuck } from "../sound/duck";
+import { EARLY_END, logSkip, whyStopped } from "./songLog";
 
 /** The parts of YouTube's IFrame API player this screen uses. */
 interface YtPlayer {
@@ -23,6 +24,7 @@ interface YtPlayer {
   getPlaylist?(): string[] | null;
   getPlaylistIndex?(): number;
   getCurrentTime?(): number;
+  getDuration?(): number;
   loadPlaylist?(ids: string[], index: number, seconds: number): void;
   cuePlaylist?(ids: string[], index: number, seconds: number): void;
   destroy(): void;
@@ -90,6 +92,8 @@ const volumeAt = (level: number): number => Math.min(100, Math.round(PLAYLIST_VO
 
 /** Songs in a row that may refuse to play on the board before the playlist gives way to the game's own tune. */
 export const MAX_SKIPS = 5;
+/** A song that ends this many seconds or more before its length was cut short. */
+const EARLY_SECONDS = 10;
 
 /** The mini player's title. */
 export const PLAYLIST_TITLE = "Marikina Medley";
@@ -255,7 +259,10 @@ function YouTubeCard({
     }
     setAwayFor(null);
   };
+  // A song someone moved on from by hand is not listed as stopped early.
+  const byHand = useRef(false);
   const skip = (step: 1 | -1) => {
+    byHand.current = true;
     if (away) return bringBack(step);
     if (step > 0) playerRef.current?.nextVideo();
     else playerRef.current?.previousVideo();
@@ -274,6 +281,9 @@ function YouTubeCard({
     let live = true;
     let misses = 0;
     let started = false;
+    // The song that already had its one more try, by its place in the list.
+    let retried = -1;
+    let playingAt = -1;
     const from = place?.link === link ? place : null;
     wanted.current = from?.play ?? true;
     muted.current = tried.current = false;
@@ -320,7 +330,19 @@ function YouTubeCard({
               setPaused(e.data === 2 || (e.data === 5 && from?.play === false));
               if (e.data === 5) readSong(e.target);
               if (e.data === 2) quietSince.current = Date.now();
+              // 0 ended: a song that ended well before its end was cut short.
+              if (e.data === 0) {
+                const at = e.target.getCurrentTime?.() ?? 0;
+                const length = e.target.getDuration?.() ?? 0;
+                if (!byHand.current && length > 0 && at < length - EARLY_SECONDS) logSkip({ title: e.target.getVideoData?.()?.title ?? "A song", at: Math.floor(at), why: EARLY_END });
+              }
               if (e.data === 1) {
+                const index = e.target.getPlaylistIndex?.() ?? -1;
+                if (index !== playingAt) {
+                  playingAt = index;
+                  byHand.current = false;
+                  retried = -1;
+                }
                 misses = 0;
                 started = true;
                 wanted.current = true;
@@ -336,6 +358,17 @@ function YouTubeCard({
             // YouTube. One such song is skipped; if several in a row fail, the game's own tune comes back.
             onError: (e) => {
               if (!live) return;
+              const p = playerRef.current;
+              const at = Math.floor(p?.getCurrentTime?.() ?? 0);
+              const index = p?.getPlaylistIndex?.() ?? -1;
+              const ids = p?.getPlaylist?.();
+              // A song that broke while it played gets one more try, from the second it stopped.
+              if (e.data === 5 && started && p?.loadPlaylist && ids?.length && index >= 0 && retried !== index) {
+                retried = index;
+                p.loadPlaylist(ids, index, at);
+                return;
+              }
+              logSkip({ title: p?.getVideoData?.()?.title || "A song", at, why: whyStopped(e.data) });
               misses += 1;
               if (startWith && !started && !from) setSkipped(true);
               if (misses >= MAX_SKIPS || e.data === 2 || !playerRef.current) fail.current();

@@ -26,7 +26,7 @@ const cut = (board: Page) =>
 test("a birthday and a crowded train: every screen size shows all of it, and the money is right", async ({ browser }) => {
   const { board, joinLink, roomId } = await openBoard(browser);
   const phones: Page[] = [];
-  for (let i = 0; i < 8; i++) phones.push(await join(browser, joinLink, NAMES[i]!, TOKENS[i]!));
+  for (let i = 0; i < 6; i++) phones.push(await join(browser, joinLink, NAMES[i]!, TOKENS[i]!));
   await startGame(phones[0]!, ...phones.slice(1));
   const order = (await playOrder(board)).map((n) => NAMES.indexOf(n));
   const ana = phones[order[0]!]!;
@@ -44,7 +44,7 @@ test("a birthday and a crowded train: every screen size shows all of it, and the
   await expect(card).toContainText(`${benName} still owes you ₱500`);
   expect(await card.locator(".drawn-text").evaluate((el) => el.scrollHeight - el.clientHeight)).toBeLessThanOrEqual(1);
   expect(await card.evaluate((el) => el.scrollHeight - el.clientHeight)).toBeLessThanOrEqual(1);
-  await expect(board.locator("[data-payment]")).toContainText(`${anaName} gets ₱500 each from 6 players`);
+  await expect(board.locator("[data-payment]")).toContainText(`${anaName} gets ₱500 each from 4 players`);
   // Ben raises it while it is still Ana's turn.
   await expect(ben.getByText(new RegExp(`You owe ₱500 to ${anaName}`)).first()).toBeVisible();
   await tab(ben, /Properties/).click();

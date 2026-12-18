@@ -1,5 +1,5 @@
 import type { Smoothness } from "../anim/motion";
-import { median, SLOW_FRAME_MS } from "../anim/motion";
+import { median, SLOW_FRAME_MS, TRIM_FRAME_MS } from "../anim/motion";
 import type { MotionLevel } from "../anim/plan";
 import type { MotionReason } from "../board/useAnimatedBoard";
 
@@ -54,7 +54,7 @@ export const fps = (ms: number): number => Math.round(1000 / ms);
 
 export type Verdict = "smooth" | "a little slow" | "too slow";
 /** 40 frames a second or more looks smooth; below 25 the board starts reducing its motion. */
-export const verdict = (typicalMs: number): Verdict => (typicalMs <= 25 ? "smooth" : typicalMs <= SLOW_FRAME_MS ? "a little slow" : "too slow");
+export const verdict = (typicalMs: number): Verdict => (typicalMs <= TRIM_FRAME_MS ? "smooth" : typicalMs <= SLOW_FRAME_MS ? "a little slow" : "too slow");
 
 export function smoothnessText(s: Smoothness | null): string {
   if (!s) return "Nothing measured yet. Press Run test.";

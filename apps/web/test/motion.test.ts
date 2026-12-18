@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { FrameMonitor, initialMotion, saveMotion, SLOW_WINDOW_MS, SLOW_WINDOWS, supportsAnimation } from "../src/anim/motion";
+import { FrameMonitor, initialMotion, saveMotion, SLOW_FRAME_MS, SLOW_WINDOW_MS, SLOW_WINDOWS, supportsAnimation, TRIM_FRAME_MS } from "../src/anim/motion";
 import { KEYFRAMES, LOOPS } from "../src/anim/stage";
 
 function reduce(on: boolean) {
@@ -95,6 +95,20 @@ describe("slow screen detection", () => {
     expect(slow).not.toHaveBeenCalled();
   });
 
+  it("a little slow is enough to trim, but Simple needs clearly slow (toshiba-feedback)", () => {
+    let trimmed = false;
+    const slow = vi.fn(() => void (trimmed = true));
+    const m = new FrameMonitor(slow, () => (trimmed ? SLOW_FRAME_MS : TRIM_FRAME_MS));
+    feed(m, 17, SLOW_WINDOWS);
+    expect(slow).not.toHaveBeenCalled();
+    feed(m, 30, SLOW_WINDOWS);
+    expect(slow).toHaveBeenCalledTimes(1);
+    feed(m, 30, SLOW_WINDOWS * 2);
+    expect(slow).toHaveBeenCalledTimes(1);
+    feed(m, 45, SLOW_WINDOWS);
+    expect(slow).toHaveBeenCalledTimes(2);
+  });
+
   it("a sleeping or hidden screen is not a slow one", () => {
     const slow = vi.fn();
     const m = new FrameMonitor(slow);
@@ -164,5 +178,13 @@ describe("nothing flashes (game-animation)", () => {
       // The dice shake on the phone is a wobble, not a flash: no colour or brightness changes.
       if (!/dice-shake/.test(m[0])) expect(ms, m[0]).toBeGreaterThanOrEqual(334);
     }
+  });
+});
+
+describe("a trimmed board stills what moves while nobody acts (toshiba-feedback)", () => {
+  const css = readFileSync(join(__dirname, "../src/styles.css"), "utf8");
+  it.each([".turn-ring", ".token.current", ".top-flags svg", ".idle-puff"])("%s", (sel) => {
+    const rule = css.split("\n").find((l) => l.startsWith(".trimmed") && l.includes(sel) && /animation: none/.test(l));
+    expect(rule, sel).toBeTruthy();
   });
 });

@@ -276,7 +276,7 @@ describe("the sign on the board", () => {
     const { f, before } = happened();
     const moment = planTimeline(f.events, fromPublic(before)).steps[0] as Extract<Step, { kind: "moves" }>;
     const { container } = render(<MomentLayer shown={{ ...fromPublic(before), moment }} level="full" />);
-    expect(container.querySelector(".deal-plate")!.textContent).toBe("Between turnsMAY GALAW!");
+    expect(container.querySelector(".deal-plate")!.textContent).toBe("Between turnsMGA NAGANAP!");
     expect([...container.querySelectorAll("li > span")].map((x) => x.textContent)).toEqual(["Ben mortgaged LRT-2 Recto and built 3 houses in Sky", "Carla mortgaged Paco"]);
     expect(container.textContent).not.toContain("₱");
   });
@@ -317,7 +317,7 @@ describe("the sign on the board", () => {
         <Hand {...props(f, "s3")} goTo={() => {}} moving={{ player: "s2", dice: null, trades: true, moves: true }} />
       </ConfirmProvider>,
     );
-    expect(screen.getByText("MAY GALAW!")).toBeTruthy();
+    expect(screen.getByText("MGA NAGANAP!")).toBeTruthy();
     expect(screen.getByText("Players built, sold or mortgaged while they waited.")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Roll dice" })).toBeNull();
   });

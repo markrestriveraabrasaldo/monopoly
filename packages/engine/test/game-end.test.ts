@@ -98,7 +98,7 @@ describe("debt settlement", () => {
     g.give("p1", place("Binondo"), place("Intramuros"), place("Ermita"));
     g.prop(place("Ermita")).level = 1;
     g.p("p1").cash = 5000;
-    if (by === "timer") g.tick(90_000);
+    if (by === "timer") g.tick(150_000);
     else {
       g.do(null, { type: "disconnect", seat: "p1" });
       g.do(g.state.host, { type: "skipTurn" });
@@ -118,7 +118,7 @@ describe("debt settlement", () => {
     const g = inDebtToP2();
     g.give("p1", place("Binondo"), place("Intramuros"), place("Ermita"));
     g.prop(place("Ermita")).level = 1; // sells for 500
-    g.tick(90_000);
+    g.tick(150_000);
     // sold 1 building (+500) and mortgaged 12, 13, 15 (+700 +700 +800): 1000 + 2700 = 3700 < 4340
     expect(g.p("p1").inGame).toBe(false);
     expect(g.prop(place("Binondo")).owner).toBe("p2");
@@ -126,7 +126,7 @@ describe("debt settlement", () => {
 
     const h = inDebtToP2(3000);
     h.give("p1", place("Binondo"), place("Intramuros"));
-    h.tick(90_000);
+    h.tick(150_000);
     // 3000 + 700 + 700 = 4400 covers 4340
     expect(h.p("p1").inGame).toBe(true);
     expect(h.p("p1").cash).toBe(60);

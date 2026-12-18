@@ -1,4 +1,4 @@
-import { apply, createGame, manilaContent as C, squareIndex, type Action, type GameEvent, type GameState, type Player } from "@mte/engine";
+import { apply, createGame, manilaContent as C, MAX_PLAYERS, squareIndex, type Action, type GameEvent, type GameState, type Player } from "@mte/engine";
 
 /** A seat of the test room. The sandbox makes these up itself, so the same phones stay in every scenario. */
 export interface TestSeat {
@@ -9,7 +9,7 @@ export interface TestSeat {
 export const NAMES: readonly string[] = ["Ana", "Ben", "Carla", "Dodong", "Ella", "Fe", "Gabo", "Hana"];
 /** As long and as wide as the game allows. */
 const LONG_NAMES = ["Maximiliano Wow", "Wilhelmina Gomez", "MMMMMMMMMMMMMMMM", "Jo", "Bartolome Santos", "Ana Marie Reyes", "Kuya Dodong Wong", "Ate Wwwwwwwwwwww"];
-export const MAX_SEATS = C.tokens.length;
+export const MAX_SEATS = MAX_PLAYERS;
 
 /** Every roll ties and every deck keeps its order, so a scenario is the same each time. */
 export const keepOrder = () => 0.9999;

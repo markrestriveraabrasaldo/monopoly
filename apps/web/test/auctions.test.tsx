@@ -169,7 +169,7 @@ describe("the board in an auction", () => {
 
   it("takes the middle of the board, also for a board opened in the middle of it", () => {
     const f = running();
-    render(<CenterPanel pub={f.pub()} auctionMs={9000} />);
+    render(<CenterPanel pub={f.pub()} auctionClock={{ ms: 9000, at: Date.now(), running: false, hold: 0 }} />);
     expect(screen.getByRole("region", { name: "Auction: Pasay" })).toBeTruthy();
     expect(document.querySelector("[data-turn-banner]")).toBeNull();
   });

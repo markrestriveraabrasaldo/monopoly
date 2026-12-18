@@ -1,4 +1,4 @@
-import { apply, createGame, privateView, publicView, squareIndex as place, type Action, type GameEvent, type GameState, type PrivateView, type PublicView } from "@mte/engine";
+import { apply, createGame, MAX_PLAYERS, privateView, publicView, squareIndex as place, type Action, type GameEvent, type GameState, type PrivateView, type PublicView } from "@mte/engine";
 import { vi } from "vitest";
 import type { Ack } from "../src/lib/net";
 
@@ -56,7 +56,9 @@ export function lobby(n = 3): Fixture {
   const f = new Fixture();
   const names = ["Ana", "Ben", "Carla", "Dodong", "Ella", "Fe", "Gabo", "Hana"];
   const tokens = ["jeepney", "tricycle", "bangka", "kalesa", "pedicab", "bus", "taxi", "habal"];
-  for (let i = 0; i < n; i++) f.do(null, { type: "join", seat: `s${i + 1}`, nickname: names[i]!, token: tokens[i]! });
+  for (let i = 0; i < Math.min(n, MAX_PLAYERS); i++) f.do(null, { type: "join", seat: `s${i + 1}`, nickname: names[i]!, token: tokens[i]! });
+  // More than six: a room saved before the limit was six. The board still has to draw it.
+  for (let i = MAX_PLAYERS; i < n; i++) f.state.players.push({ ...structuredClone(f.state.players[1]!), id: `s${i + 1}`, nickname: names[i]!, token: tokens[i]!, joinOrder: i });
   return f;
 }
 

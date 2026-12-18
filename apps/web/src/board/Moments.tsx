@@ -95,7 +95,7 @@ function MoveList({ m, pub }: { m: Extract<MomentStep, { kind: "moves" }>; pub: 
     <div className="deal" role="status" data-moment="moves">
       <div className="deal-plate">
         <div className="deal-route">Between turns</div>
-        <div className="deal-title">MAY GALAW!</div>
+        <div className="deal-title">MGA NAGANAP!</div>
       </div>
       <ul className={`deal-list move-list${m.by.length > 4 ? " many" : ""}`}>
         {m.by.map((x) => (

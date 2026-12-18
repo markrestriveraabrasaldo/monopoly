@@ -1,4 +1,8 @@
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, renderHook, screen } from "@testing-library/react";
+import { BoardControls } from "../src/board/BoardApp";
+import { clearSkips, EARLY_END, useSkippedSongs } from "../src/board/songLog";
+
+const skipped = () => renderHook(() => useSkippedSongs()).result.current;
 import { describe, expect, it, vi } from "vitest";
 import { PUT_AWAY_MS, AUTOPLAY_WAIT_MS, SOUND_CHECK_MS, BoardMusic, forgetPlace, onLocalNetwork, referrerFor, MAX_SKIPS, PLAYLIST_TITLE, SKIPPED, PLAYLIST_VOLUME } from "../src/board/BoardMusic";
 import { setDucked } from "../src/sound/duck";
@@ -285,6 +289,66 @@ describe("board music (add-cheerful-music)", () => {
     expect(yt.player.nextVideo).toHaveBeenCalledTimes(1);
     expect(yt.player.destroy).not.toHaveBeenCalled();
     expect(screen.getByRole("region", { name: "Now playing" })).toBeTruthy();
+  });
+
+  describe("a song that breaks while it plays (toshiba-feedback)", () => {
+    const playing = async (at = 48.4) => {
+      clearSkips();
+      forgetPlace();
+      const yt = fakeYouTube();
+      const p = Object.assign(yt.player, { getPlaylist: () => ["a", "b", "c"], getPlaylistIndex: () => 1, getCurrentTime: () => at, getDuration: () => 240, loadPlaylist: vi.fn(), cuePlaylist: vi.fn() });
+      render(<BoardMusic on playlist={PL} music={fakeMusic()} load={yt.load} />);
+      await act(async () => {});
+      act(() => yt.ready());
+      act(() => void yt.state(1));
+      return { yt, p };
+    };
+
+    it("plays it again from the second it stopped, once", async () => {
+      const { yt, p } = await playing();
+      act(() => void yt.error(5));
+      expect(p.loadPlaylist).toHaveBeenCalledWith(["a", "b", "c"], 1, 48);
+      expect(p.nextVideo).not.toHaveBeenCalled();
+      act(() => void yt.state(1));
+      act(() => void yt.error(5));
+      expect(p.loadPlaylist).toHaveBeenCalledTimes(1);
+      expect(p.nextVideo).toHaveBeenCalledTimes(1);
+    });
+
+    it("skips at once a song whose owner blocks it, as before", async () => {
+      const { yt, p } = await playing();
+      act(() => void yt.error(150));
+      expect(p.loadPlaylist).not.toHaveBeenCalled();
+      expect(p.nextVideo).toHaveBeenCalledTimes(1);
+    });
+
+    it("lists the skip in Settings, with the second and why", async () => {
+      const { yt } = await playing();
+      act(() => void yt.error(5));
+      act(() => void yt.state(1));
+      act(() => void yt.error(5));
+      cleanup();
+      render(<BoardControls sound={2} onSound={vi.fn()} level="full" onLevel={vi.fn()} soundBlocked={false} onUnlock={vi.fn()} music={2} onMusic={vi.fn()} />);
+      fireEvent.click(screen.getByRole("button", { name: "Settings" }));
+      expect(screen.getByText("Tadhana").parentElement!.textContent).toBe("Tadhana stopped at 0:48. YouTube could not keep playing it on this TV.");
+    });
+
+    it("lists a song that ended well before its end, but not one skipped by hand", async () => {
+      const { yt } = await playing(52);
+      act(() => void yt.state(0));
+      expect(skipped()).toEqual([{ title: "Tadhana", at: 52, why: EARLY_END }]);
+      clearSkips();
+      fireEvent.click(screen.getByRole("button", { name: "Next song" }));
+      act(() => void yt.state(0));
+      expect(skipped()).toEqual([]);
+    });
+
+    it("says when nothing was skipped", () => {
+      clearSkips();
+      render(<BoardControls sound={2} onSound={vi.fn()} level="full" onLevel={vi.fn()} soundBlocked={false} onUnlock={vi.fn()} music={2} onMusic={vi.fn()} />);
+      fireEvent.click(screen.getByRole("button", { name: "Settings" }));
+      expect(screen.getByText("No songs were skipped")).toBeTruthy();
+    });
   });
 
   it("gives way to the game's music, and hides the mini player, when several songs in a row can't play", async () => {

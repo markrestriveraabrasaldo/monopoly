@@ -37,6 +37,8 @@ export function saveMotion(level: MotionLevel): void {
 
 /** A typical frame above this, in each of `SLOW_WINDOWS` checks in a row, means the screen cannot keep up. */
 export const SLOW_FRAME_MS = 40;
+/** A typical frame above this means a screen that is a little slow: Full leaves out its small extras. */
+export const TRIM_FRAME_MS = 25;
 /** One check covers this much motion. */
 export const SLOW_WINDOW_MS = 2000;
 export const SLOW_WINDOWS = 3;
@@ -68,7 +70,11 @@ export class FrameMonitor {
   private window: number[] = [];
   private total = 0;
   private slowInARow = 0;
-  constructor(private onSlow: (seen: Smoothness) => void) {}
+  /** `limit` is the typical frame that counts as slow now: lower before the extras are trimmed. */
+  constructor(
+    private onSlow: (seen: Smoothness) => void,
+    private limit: () => number = () => SLOW_FRAME_MS,
+  ) {}
 
   /** Feed the time since the previous frame, only while animating. */
   frame(deltaMs: number): void {
@@ -80,7 +86,7 @@ export class FrameMonitor {
     const seen = { typicalMs: median(this.window), slowestMs: Math.max(...this.window) };
     this.latest = seen;
     this.skip();
-    this.slowInARow = seen.typicalMs > SLOW_FRAME_MS ? this.slowInARow + 1 : 0;
+    this.slowInARow = seen.typicalMs > this.limit() ? this.slowInARow + 1 : 0;
     if (this.slowInARow < SLOW_WINDOWS) return;
     this.slowInARow = 0;
     this.onSlow(seen);

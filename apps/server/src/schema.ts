@@ -41,6 +41,7 @@ const action = z.discriminatedUnion("type", [
   z.object({ type: z.literal("counterOffer"), offer: offerId, give: bundle, get: bundle }),
   z.object({ type: z.literal("withdrawOffer"), offer: offerId }),
   z.object({ type: z.literal("payDebt") }),
+  z.object({ type: z.literal("raiseForMe") }),
   z.object({ type: z.literal("declareBankruptcy"), confirmed }),
   z.object({ type: z.literal("leave"), confirmed }),
   z.object({ type: z.literal("pause") }),

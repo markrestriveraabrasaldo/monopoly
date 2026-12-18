@@ -168,6 +168,74 @@ describe("Rent to pay (phone-presentation)", () => {
   });
 });
 
+describe("short of cash (toshiba-feedback)", () => {
+  /** Ana owes Ben 1,200 with the turn timer on and this much of her turn left. */
+  const timed = (ms: number, extra = true) => {
+    const f = owing(500);
+    f.state.settings.turnSeconds = 90;
+    f.state.clocks.turnRemainingMs = ms;
+    f.state.clocks.holdMs = 0;
+    f.state.turn!.extraGiven = extra;
+    return f;
+  };
+  const clock = () => document.querySelector(".rent-clock");
+
+  it("Raise it for me shows the game's plan first, and Do it asks the game to do it", async () => {
+    const act = fakeAct();
+    render(hand(owing(500), "s1", { act }));
+    fireEvent.click(screen.getByRole("button", { name: "Raise it for me" }));
+    const dialog = screen.getByRole("dialog");
+    expect(within(dialog).getAllByRole("listitem").map((l) => l.textContent)).toEqual(["Mortgage Cubao+₱1,000"]);
+    expect(dialog.textContent).toContain("You'll have₱1,500");
+    expect(dialog.textContent).toContain("Pay Ben−₱1,200");
+    expect(dialog.textContent).toContain("Left over₱300");
+    expect(act).not.toHaveBeenCalled();
+    await settle(async () => void fireEvent.click(within(dialog).getByRole("button", { name: "Do it" })));
+    expect(act).toHaveBeenCalledWith({ type: "raiseForMe" });
+  });
+
+  it("Back changes nothing", async () => {
+    const act = fakeAct();
+    render(hand(owing(500), "s1", { act }));
+    fireEvent.click(screen.getByRole("button", { name: "Raise it for me" }));
+    await settle(async () => void fireEvent.click(screen.getByRole("button", { name: "Back" })));
+    expect(act).not.toHaveBeenCalled();
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("is not offered when selling everything would not cover it, or when the cash is already there", () => {
+    const { unmount } = render(hand(own(owing(100), "s1", [place("Cubao")], 0, true)));
+    expect(screen.queryByRole("button", { name: "Raise it for me" })).toBeNull();
+    unmount();
+    render(hand(owing(5000)));
+    expect(screen.queryByRole("button", { name: "Raise it for me" })).toBeNull();
+  });
+
+  it("shows the time left, and why there is more of it", () => {
+    render(hand(timed(52_000)));
+    expect(clock()!.textContent).toBe("0:52Extra time to raise it, because you're short of cash.");
+    expect(clock()!.classList.contains("soon")).toBe(false);
+    expect(screen.queryByText(/If your turn runs out of time/)).toBeNull();
+  });
+
+  it("turns red in the last seconds and says what the game will do", () => {
+    render(hand(timed(9_000)));
+    expect(clock()!.classList.contains("soon")).toBe(true);
+    expect(clock()!.textContent).toBe("0:09Then the game mortgages Cubao for you and pays Ben.");
+  });
+
+  it("says the player goes out when nothing would cover it", () => {
+    render(hand(own(timed(9_000), "s1", [place("Cubao")], 0, true)));
+    expect(clock()!.textContent).toContain("Then the game sells what it can, and you are out of the game.");
+  });
+
+  it("the TV says how long the player has", () => {
+    const pub = timed(52_000).pub();
+    render(<CenterPanel pub={pub} turnClock={{ ms: 52_000, at: Date.now(), running: true, hold: 0 }} />);
+    expect(screen.getByText("Ana has 0:52 to raise ₱1,200 for Ben")).toBeTruthy();
+  });
+});
+
 const card = (f: Fixture, index: number, seat = "s1", point = vi.fn(async (): Promise<Ack> => ({ ok: true })), onClose = vi.fn()) => {
   render(<PropertyCard index={index} pub={f.pub()} priv={f.priv(seat)} point={point} onClose={onClose} />);
   return { point, onClose, dialog: screen.getByRole("dialog") };

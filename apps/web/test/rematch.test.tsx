@@ -135,7 +135,7 @@ describe("an invited phone", () => {
 
   it("says when the room is full, and when the game has started", () => {
     const { again } = show({}, { reason: "room_full", taken: { nicknames: [], tokens: [] }, n: 1 });
-    expect(screen.getByRole("alert").textContent).toBe("This room is full.");
+    expect(screen.getByRole("alert").textContent).toBe("This game is full. Six players is the most.");
     again({ started: true });
     expect(screen.getByText("The rematch has started")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Yes, I'm in!" })).toBeNull();
@@ -187,21 +187,21 @@ describe("the rematch's lobby on the board", () => {
   it("shows each answer, who still has to answer, and that only new players scan", () => {
     const { seats, line } = show(2, invitedOf(["Dodong", "kalesa", "no"], ["Carla", "bangka", "deciding"]));
     expect(seats.slice(0, 5)).toEqual(["Anahost", "BenIn", "CarlaDeciding", "DodongNot this time", "Free seat"]);
-    expect(seats).toHaveLength(8);
+    expect(seats).toHaveLength(6);
     expect(line).toBe("Carla, answer on your phone. Ana can start now, or wait.");
     expect(screen.getByRole("heading", { name: "New player? Scan" })).toBeTruthy();
     expect(screen.getByRole("heading", { name: "Rematch! 2 are in" })).toBeTruthy();
   });
 
-  it("never shows more than eight seats, and a full room leaves nobody asked", () => {
+  it("never shows more than six seats, and a full room leaves nobody asked", () => {
     const seven = invitedOf(...(["Ben", "Carla", "Dodong", "Ella", "Fe", "Gabo", "Hana"] as const).map((x, i): [string, string, "deciding"] => [x, ["tricycle", "bangka", "kalesa", "pedicab", "bus", "taxi", "habal"][i]!, "deciding"]));
     const one = show(1, seven);
-    expect(one.seats).toHaveLength(8);
+    expect(one.seats).toHaveLength(6);
     expect(one.line).toBe("Everyone still deciding, answer on your phone. One more player and Ana can start.");
     one.unmount();
-    const full = show(8, invitedOf(["Ina", "jeepney", "deciding"]));
+    const full = show(6, invitedOf(["Ina", "jeepney", "deciding"]));
     expect(full.seats.join()).not.toContain("Ina");
-    expect(full.line).toBe("All seats are taken. Ana starts the game on their phone.");
+    expect(full.line).toBe("The game is full: six players is the most. Ana starts the game on their phone.");
   });
 });
 

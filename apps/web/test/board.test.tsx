@@ -30,7 +30,7 @@ describe("board page and lobby (12.1)", () => {
   it("tells newcomers how to play on the start page", () => {
     render(<Home />);
     expect(screen.getByRole("heading", { name: "Manila Tycoon Exposed" })).toBeTruthy();
-    expect(screen.getByText(/2 to 8 players/)).toBeTruthy();
+    expect(screen.getByText(/2 to 6 players/)).toBeTruthy();
     expect(within(screen.getByRole("list", { name: "How to play" })).getAllByRole("listitem").map((li) => li.querySelector("b")!.textContent)).toEqual([
       "1. Open it on a TV",
       "2. Scan to join",
@@ -68,10 +68,13 @@ describe("board page and lobby (12.1)", () => {
       unmount();
       return out;
     };
-    expect(say(0)).toEqual([8, "The first player to join is the host."]);
-    expect(say(1)).toEqual([7, "Ana is the host. One more player and you can start."]);
-    expect(say(3)).toEqual([5, "Ready when you are! Ana starts the game on their phone."]);
-    expect(say(8)).toEqual([0, "All seats are taken. Ana starts the game on their phone."]);
+    expect(say(0)).toEqual([6, "The first player to join is the host."]);
+    expect(say(1)).toEqual([5, "Ana is the host. One more player and you can start."]);
+    expect(say(3)).toEqual([3, "Ready when you are! Ana starts the game on their phone."]);
+    expect(say(6)).toEqual([0, "The game is full: six players is the most. Ana starts the game on their phone."]);
+    expect(screen.queryByText(/Players \(/)).toBeNull();
+    render(<LobbyBoard pub={lobby(6).pub()} link="https://game.test/#/join/r/s" />);
+    expect(screen.getByText("Players (6/6)")).toBeTruthy();
   });
 
   it("reminds the room to stop the TV from going idle", () => {

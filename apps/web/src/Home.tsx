@@ -140,7 +140,7 @@ export function Home() {
             </span>
           </p>
         ) : (
-          <p className="home-hello">A property-trading game around Manila, for 2 to 8 players in one room</p>
+          <p className="home-hello">A property-trading game around Manila, for 2 to 6 players in one room</p>
         )}
         <div className="home-menu">
           <button type="button" className="primary big" disabled={busy} onClick={create}>

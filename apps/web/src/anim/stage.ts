@@ -1,5 +1,5 @@
 import { tokenSpot, TRACK } from "../board/geometry";
-import { FrameMonitor, SETTLE_MS, type Smoothness } from "./motion";
+import { FrameMonitor, SETTLE_MS, SLOW_FRAME_MS, TRIM_FRAME_MS, type Smoothness } from "./motion";
 import type { PublicView } from "@mte/engine";
 import { bankruptEffect, celebrateEffect, coinsEffect, movesEffect, tradeEffect, tradeListEffect, type MomentCtx } from "./moments";
 import { BOARD_SIZE, type Step } from "./plan";
@@ -84,7 +84,8 @@ export class DomStage implements Stage {
       ignoreFrames?: () => boolean;
     },
   ) {
-    this.monitor = new FrameMonitor(opts.onSlow);
+    // A little slow is enough to trim the extras; Simple needs the screen to be clearly slow.
+    this.monitor = new FrameMonitor(opts.onSlow, () => (opts.trimmed?.() ? SLOW_FRAME_MS : TRIM_FRAME_MS));
   }
 
   /** True while a step's motion is playing. */

@@ -55,7 +55,8 @@ test("a player short on rent raises it, sees the gap shrink, pays when ready and
   await p.getByRole("button", { name: "Mortgage (+₱300)" }).click();
   await p.getByRole("dialog").getByRole("button", { name: "Mortgage" }).click();
   await expect(due).toContainText("You have enough. After paying you keep ₱70");
-  await expect(board.getByText(`${payer} must raise ₱980 for ${owner}`)).toBeVisible();
+  // The turn timer is on, so the board says how long the player has.
+  await expect(board.getByText(new RegExp(`^${payer} has \\d:\\d\\d to raise ₱980 for ${owner}$`))).toBeVisible();
   await expect(board.locator("body")).not.toContainText("enough");
   await due.getByRole("button", { name: "Pay rent ₱980" }).click();
   await expect(due).toHaveCount(0);

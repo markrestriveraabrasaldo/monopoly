@@ -45,6 +45,8 @@ export interface PublicView {
     doubles: number;
     lastDice: [number, number] | null;
     pendingBuy: number | null;
+    /** The extra time for being short of cash was given this turn. */
+    extraGiven?: boolean;
     debt: { creditor: Creditor; amount: number; for: DebtFor; square?: number } | null;
   } | null;
   /** The auction that is on, with what is left of its time. */
@@ -124,6 +126,7 @@ export function publicView(s: GameState): PublicView {
           doubles: s.turn.doubles,
           lastDice: s.turn.lastDice ? [...s.turn.lastDice] : null,
           pendingBuy: s.turn.pendingBuy,
+          ...(s.turn.extraGiven ? { extraGiven: true } : {}),
           debt: debtOfCurrent(s),
         }
       : null,

@@ -67,7 +67,7 @@ test("the roll button stays in view on a small phone while a release card is hel
   expect(roll!.y + roll!.height).toBeLessThanOrEqual(nav!.y);
 });
 
-for (const n of [3, 4, 8])
+for (const n of [3, 4, 6])
   test(`the badge fits on the TV with ${n} players`, async ({ browser }) => {
     test.setTimeout(150_000);
     const names = ["Ana", "Ben", "Carla", "Dodong", "Ella", "Fe", "Gabo", "Hana"].slice(0, n);

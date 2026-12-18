@@ -66,11 +66,11 @@ test("in full screen the longer button name does not cover the music button", as
 test("a closed board comes back from the start page; a room that is gone leads back to the start page", async ({ browser }) => {
   const { board, joinLink } = await openBoard(browser);
   await join(browser, joinLink, "Ana", /Jeepney/);
-  await expect(board.getByText("Players (1/8)")).toBeVisible();
+  await expect(board.getByText("Players (1/6)")).toBeVisible();
   await board.goto("/");
   await board.reload();
   await board.getByRole("button", { name: /Continue last game/ }).click();
-  await expect(board.getByText("Players (1/8)")).toBeVisible();
+  await expect(board.getByText("Players (1/6)")).toBeVisible();
   await expect(board.getByLabel("Join QR code")).toHaveAttribute("data-qr-text", joinLink);
 
   await board.goto(`/#/board/${"z".repeat(24)}/${"x".repeat(43)}/${"y".repeat(43)}`);

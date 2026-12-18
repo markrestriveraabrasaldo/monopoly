@@ -159,12 +159,18 @@ function play(seed: number): { ended: boolean; done: Set<string> } {
     return true;
   };
   try {
+    // Up to 8 asked for: the room takes six, and the rest are refused.
     const n = 2 + Math.floor(rnd() * 7);
     for (let i = 0; i < n; i++) act(null, { type: "join", seat: `s${i}`, nickname: `P${i}`, token: C.tokens[i]!.id });
     act("s0", { type: "setSettings", turnSeconds: pick([0, 30, 90]), timeLimitMinutes: pick(TIME_LIMIT_OPTIONS), auctions: rnd() < 0.8 });
     act("s0", { type: "start" });
     // Half of the games start poor, so there are debts and bankruptcies too.
     if (seed % 2) for (const p of s.players) p.cash = 100 * Math.floor(rnd() * 15);
+    // Some games hand the first player a whole colour, so building happens too with only six seats.
+    if (seed % 3 === 0 && s.phase === "playing") {
+      const set = C.squares.find((q) => q.kind === "district")!;
+      for (const q of C.squares) if (q.kind === "district" && q.set === (set as { set: string }).set) s.properties[q.index]!.owner = s.players[0]!.id;
+    }
     for (let i = 0; i < STEPS && s.phase === "playing"; i++) {
       now += rnd() < 0.02 ? 120_000 * rnd() : 4000 * rnd();
       const squares = C.squares.filter((q) => isOwnable(q)).map((q) => q.index);
@@ -191,7 +197,7 @@ function play(seed: number): { ended: boolean; done: Set<string> } {
         // Often the one who owes raises the money, or some of the debts would never be paid.
         const p = s.players.find((x) => x.debt)!;
         const places = owned(p.id);
-        act(p.id, p.cash >= p.debt!.amount || !places.length ? { type: "payDebt" } : { type: rnd() < 0.5 ? "sellBuilding" : "mortgage", square: pick(places), confirmed: true });
+        act(p.id, p.cash >= p.debt!.amount || !places.length ? { type: "payDebt" } : rnd() < 0.35 ? { type: "raiseForMe" } : { type: rnd() < 0.5 ? "sellBuilding" : "mortgage", square: pick(places), confirmed: true });
       } else if (roll < 0.55) act(actor, { type: pick(["roll", "roll", "buy", "buy", "decline", "endTurn", "endTurn", "payRelease", "useReleaseCard", "payDebt"] as const), confirmed } as Action);
       else if (roll < 0.63) {
         const who = rnd() < 0.95 ? pick(ids) : on;
@@ -256,6 +262,6 @@ describe("stress", () => {
     }
     expect(problems.join("\n\n")).toBe("");
     expect(ended).toBeGreaterThan(0);
-    for (const must of ["auctionWon", "auctionUnsold", "traded", "built", "mortgaged", "unmortgaged", "out", "detained", "released", "autoPlayed", "hostChanged", "debtPaid", "agreed", "traded after the turn", "planned", "missed", "action takeBackPlan"]) expect(done, must).toContain(must);
+    for (const must of ["auctionWon", "auctionUnsold", "traded", "built", "mortgaged", "unmortgaged", "out", "detained", "released", "autoPlayed", "hostChanged", "debtPaid", "agreed", "traded after the turn", "planned", "missed", "action takeBackPlan", "action raiseForMe"]) expect(done, must).toContain(must);
   });
 });
