@@ -288,7 +288,7 @@ export function Sandbox() {
         <div className="sb-bar">
           <Pick label="TV" value={sizeName(tv)} options={TV_SIZES.map(sizeName)} onPick={(i) => setTv(TV_SIZES[i]!)} />
           <Pick label="Phone" value={sizeName(phone)} options={PHONE_SIZES.map(sizeName)} onPick={(i) => setPhone(PHONE_SIZES[i]!)} />
-          <Pick label="Players" value={String(count)} options={["2", "3", "4", "5", "6", "7", "8"]} onPick={(i) => setCount(i + 2)} />
+          <Pick label="Players" value={String(count)} options={["2", "3", "4", "5", "6"]} onPick={(i) => setCount(i + 2)} />
           <Pick label="Names" value={longNames ? "Very long" : "Normal"} options={["Normal", "Very long"]} onPick={(i) => setLongNames(i === 1)} />
           <Pick label="Motion" value={{ full: "Full", simple: "Simple", off: "Off" }[motion]} options={["Full", "Simple", "Off"]} onPick={(i) => setMotion((["full", "simple", "off"] as const)[i]!)} />
           <Pick label="Show" value={{ both: "TV and phones", tv: "Only the TV", phones: "Only phones" }[show]} options={["TV and phones", "Only the TV", "Only phones"]} onPick={(i) => setShow((["both", "tv", "phones"] as const)[i]!)} />

@@ -34,7 +34,7 @@ function movingLine({ player, dice, trades }: Moving, seat: string, name: (id: s
 }
 
 /** Own cash, properties, held cards and the turn actions. */
-export function Hand({ pub, priv, act, point, openCard, goTo, moving = null, news = [], card = null, onCloseCard }: PhoneProps & { news?: NewsItem[]; /** A card this player has just drawn. */ card?: DrawnCard | null; onCloseCard?: () => void }) {
+export function Hand({ pub, priv, act, point, openCard, goTo, turnMs, moving = null, news = [], card = null, onCloseCard }: PhoneProps & { news?: NewsItem[]; /** A card this player has just drawn. */ card?: DrawnCard | null; onCloseCard?: () => void }) {
   const confirm = useConfirm();
   const { run, busy, error, setError } = useAction(act);
   const reduce = useReducedMotion();
@@ -142,7 +142,7 @@ export function Hand({ pub, priv, act, point, openCard, goTo, moving = null, new
     <section className={`panel hand${inCell ? " in-cell" : ""}`} aria-label="Your hand">
       <CashCounter value={priv.cash} />
       <p className={`turn-line${myTurn && !moving?.trades ? " mine" : ""}`}>{moving?.trades ? "Between turns" : pub.auction && !moving ? "" : myTurn ? "It's your turn." : turn ? `${name(turn.player)}'s turn` : ""}</p>
-      <RentDue pub={pub} priv={priv} act={act} goTo={goTo} />
+      <RentDue pub={pub} priv={priv} act={act} goTo={goTo} turnMs={turnMs} />
       <HeldReleaseCard count={priv.releaseCards.length} />
       {stage}
       {!rentDue && !(pub.auction && !moving) && (

@@ -22,6 +22,8 @@ export {
   squareIndex,
   openingWaiting,
   promisedCash,
+  raisePlan,
+  type RaiseStep,
   transferFee,
   upgradeState,
   validNickname,

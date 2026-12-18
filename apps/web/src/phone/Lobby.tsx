@@ -7,6 +7,7 @@ import type { Ack } from "../lib/net";
 import { TokenArt } from "../art";
 import { GameSettings } from "./GameSettings";
 import { RematchAnswers } from "./Rematch";
+import { PassHost } from "./PassHost";
 
 interface Props {
   pub: PublicView;
@@ -76,6 +77,24 @@ export function Lobby({ pub, seat, act, music, invited = null, touring = false, 
       )}
     </>
   );
+  // The host can hand the host buttons to someone else before the game starts.
+  const [passing, setPassing] = useState(false);
+  const passHost = isHost && pub.players.length > 1 && (
+    <PassHost
+      lobby
+      pub={pub}
+      seat={seat}
+      busy={passing}
+      pass={async (to) => {
+        setPassing(true);
+        try {
+          return (await act({ type: "handHost", seat: to })).ok;
+        } finally {
+          setPassing(false);
+        }
+      }}
+    />
+  );
   const settings = <GameSettings pub={pub} isHost={isHost} act={(a) => void act(a)} />;
   if (invited)
     return (
@@ -92,6 +111,7 @@ export function Lobby({ pub, seat, act, music, invited = null, touring = false, 
             </details>
           )}
           {isHost && music && <HostMusic {...music} />}
+          {passHost}
         </div>
       </>
     );
@@ -110,6 +130,7 @@ export function Lobby({ pub, seat, act, music, invited = null, touring = false, 
       )}
       {isHost && pub.players.length < 2 && <p className="start-over-hint">At least 2 players are needed.</p>}
       {isHost && music && <HostMusic {...music} />}
+      {passHost}
     </div>
   );
 }

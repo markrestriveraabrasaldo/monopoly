@@ -39,10 +39,10 @@ describe("joining the lobby", () => {
     g.refuse(null, { type: "join", seat: "c", nickname: "Carla", token: "spaceship" }, "token_invalid");
   });
 
-  it("refuses a ninth player", () => {
-    const g = lobby(8);
-    g.refuse(null, { type: "join", seat: "p9", nickname: "Ivan", token: "jeepney" }, "room_full");
-    expect(g.state.players).toHaveLength(8);
+  it("refuses a seventh player", () => {
+    const g = lobby(6);
+    g.refuse(null, { type: "join", seat: "p7", nickname: "Gabo", token: "taxi" }, "room_full");
+    expect(g.state.players).toHaveLength(6);
   });
 });
 

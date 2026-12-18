@@ -56,11 +56,12 @@ describe("join screen (11.2)", () => {
     expect(onJoin).toHaveBeenCalledWith("Bea", "taxi");
   });
 
-  it("says the room is full at 8 players", () => {
+  it("says the game is full at 6 players", () => {
     const f = lobby(4);
-    for (const [i, t] of ["pedicab", "bus", "taxi", "habal"].entries()) f.do(null, { type: "join", seat: `x${i}`, nickname: `P${i}`, token: t });
+    for (const [i, t] of ["pedicab", "bus"].entries()) f.do(null, { type: "join", seat: `x${i}`, nickname: `P${i}`, token: t });
     render(<JoinScreen pub={f.pub()} serverError={null} onJoin={vi.fn()} />);
-    expect(screen.getByText("This room is full.")).toBeTruthy();
+    expect(screen.getByText("This game is full. Six players is the most.")).toBeTruthy();
+    expect(screen.getByText(/Ask the host to start a new game/)).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Join game" })).toBeNull();
   });
 });
@@ -160,5 +161,39 @@ describe("lobby (11.2)", () => {
     const at = ["Dodong", "Turn timer", "tutorial box", "Start game (4 players)", "Music on the board"].map((w) => text.indexOf(w));
     expect(at.every((x) => x >= 0)).toBe(true);
     expect([...at].sort((a, b) => a - b)).toEqual(at);
+  });
+});
+
+describe("passing the host in the lobby", () => {
+  const page = (seat: string, n = 3, act = fakeAct()) =>
+    render(
+      <ConfirmProvider>
+        <Lobby pub={lobby(n).pub()} seat={seat} act={act} />
+      </ConfirmProvider>,
+    );
+
+  it("the host picks a player, is asked first, then the game hands it over", async () => {
+    const act = fakeAct();
+    page("s1", 3, act);
+    expect(screen.getByRole("region", { name: "Pass the host" }).textContent).toContain("Ana, you're the host. The host changes the game settings and starts the game.");
+    fireEvent.click(screen.getByRole("button", { name: "Choose" }));
+    fireEvent.click(screen.getByRole("button", { name: "Ben" }));
+    expect(screen.getByRole("dialog").textContent).toContain("Make Ben the host?");
+    expect(act).not.toHaveBeenCalled();
+    await settle(async () => void fireEvent.click(screen.getByRole("button", { name: "Make Ben host" })));
+    expect(act).toHaveBeenCalledWith({ type: "handHost", seat: "s2" });
+  });
+
+  it("is only for the host, and only with someone to pass it to", () => {
+    const { unmount } = page("s2");
+    expect(screen.queryByRole("region", { name: "Pass the host" })).toBeNull();
+    unmount();
+    page("s1", 1);
+    expect(screen.queryByRole("region", { name: "Pass the host" })).toBeNull();
+  });
+
+  it("the game lets the host pass it before the start", () => {
+    const f = lobby(3).do("s1", { type: "handHost", seat: "s2" });
+    expect(f.pub().host).toBe("s2");
   });
 });

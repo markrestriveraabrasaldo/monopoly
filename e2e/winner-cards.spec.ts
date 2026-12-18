@@ -1,9 +1,9 @@
 import { expect, test } from "./test";
 import { advance, join, openBoard, setDice, startGame } from "./helpers";
 
-test("with eight players and long names, everyone's card fits on the winner screen", async ({ browser }) => {
+test("with six players and long names, everyone's card fits on the winner screen", async ({ browser }) => {
   const { board, joinLink, roomId } = await openBoard(browser);
-  const people: [string, RegExp][] = [["Mark", /Jeepney/], ["Wilhelmina Grace", /Tricycle/], ["Maria Magdalena", /Bangka/], ["Juan Dela Cruz", /Kalesa/], ["Christopherjames", /Pedicab/], ["MMMMMMMMMMMMMMMM", /Bus/], ["Bo", /Taxi/], ["Maximilian Cruz", /Habal/]];
+  const people: [string, RegExp][] = [["Mark", /Jeepney/], ["Wilhelmina Grace", /Tricycle/], ["Maria Magdalena", /Bangka/], ["Juan Dela Cruz", /Kalesa/], ["Christopherjames", /Pedicab/], ["MMMMMMMMMMMMMMMM", /Bus/]];
   const phones = [];
   for (const [name, token] of people) phones.push(await join(browser, joinLink, name, token));
   await phones[0]!.getByLabel("Turn timer").selectOption("0");
@@ -26,7 +26,7 @@ test("with eight players and long names, everyone's card fits on the winner scre
     const wrong = () => board.evaluate(() => {
       const out: string[] = [];
       const cards = [...document.querySelectorAll<HTMLElement>(".stand-card")];
-      if (cards.length !== 8) out.push(`${cards.length} cards`);
+      if (cards.length !== 6) out.push(`${cards.length} cards`);
       for (const c of cards) {
         const r = c.getBoundingClientRect();
         if (r.left < 0 || r.right > innerWidth || r.bottom > innerHeight) out.push(`${c.querySelector(".stand-name")?.textContent} is cut off: ${[r.left, r.right, r.bottom].map(Math.round)}`);

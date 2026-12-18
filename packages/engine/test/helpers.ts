@@ -1,6 +1,6 @@
 import { expect } from "vitest";
 import { apply, createGame } from "../src/engine";
-import type { Action, GameEvent, GameState, Reason, SeatId } from "../src/types";
+import { MAX_PLAYERS, type Action, type GameEvent, type GameState, type Reason, type SeatId } from "../src/types";
 
 /** The square number of a named place, so tests do not depend on where it is on the board. */
 export { squareIndex as place } from "../src/engine";
@@ -89,7 +89,12 @@ export const NAMES = ["Ana", "Ben", "Carla", "Dodong", "Ella", "Fe", "Gabo", "Ha
 
 export function lobby(n: number): Game {
   const g = new Game();
-  for (let i = 0; i < n; i++) g.do(null, { type: "join", seat: `p${i + 1}`, nickname: NAMES[i]!, token: TOKENS[i % TOKENS.length]! });
+  for (let i = 0; i < Math.min(n, MAX_PLAYERS); i++) g.do(null, { type: "join", seat: `p${i + 1}`, nickname: NAMES[i]!, token: TOKENS[i % TOKENS.length]! });
+  // More than six: a room saved before the limit was six, so its players are put in as they were then.
+  for (let i = MAX_PLAYERS; i < n; i++) {
+    const like = g.state.players[1]!;
+    g.state.players.push({ ...JSON.parse(JSON.stringify(like)), id: `p${i + 1}`, nickname: NAMES[i]!, token: TOKENS[i % TOKENS.length]!, joinOrder: i });
+  }
   return g;
 }
 

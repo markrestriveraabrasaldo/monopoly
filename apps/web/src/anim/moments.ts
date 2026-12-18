@@ -104,7 +104,6 @@ const place = (el: HTMLElement, x: number, y: number) => {
 };
 
 const glow = (c: string, u: number) => `0 0 0 ${5 * u}px ${c}, 0 0 ${24 * u}px ${6 * u}px ${c}`;
-const NO_GLOW = "0 0 0 0 transparent";
 
 /** Lights a square up: the glow is drawn once as a layer of its own and fades in and out, so the square is not repainted. */
 function glowSquare(square: HTMLElement | null, shadow: string, fade: Keyframe[], o: KeyframeAnimationOptions): Promise<void> {
@@ -426,8 +425,9 @@ export function coinsEffect(root: HTMLElement, step: Extract<Step, { kind: "coin
   if (step.from !== "bank") {
     if (!ctx.simple) {
       void play(pc, [{ translate: "0 0" }, { translate: `${-8 * u}px 0` }, { translate: `${6 * u}px 0` }, { translate: `${-3 * u}px 0` }, { translate: "0 0" }], { duration: t(400), delay: t(250), fill: "none" });
-      const bg = getComputedStyle(pc).backgroundColor || "#fbf6e6";
-      void play(pc, [{ backgroundColor: bg }, { backgroundColor: "#f6d6d0", offset: 0.3 }, { backgroundColor: bg }], { duration: t(1200), delay: t(250), fill: "none" });
+      // The card blushes: a tint laid over it fades in and out, so the card itself is not repainted every frame.
+      const blush = make(pc, "card-blush");
+      void play(blush, [{ opacity: 0 }, { opacity: 1, offset: 0.3 }, { opacity: 0 }], { duration: t(1200), delay: t(250), fill: "none" }).done.then(() => blush.remove());
     }
     const minus = pill("minus", `−${money(step.amount)}`, pr);
     parts.push(play(minus, [{ opacity: 0, translate: "0 0" }, { opacity: 1, offset: 0.2 }, { opacity: 1, offset: 0.7 }, { opacity: 0, translate: `0 ${22 * u}px` }], { duration: t(1500), delay: t(250) }).done);
@@ -471,7 +471,12 @@ export function coinsEffect(root: HTMLElement, step: Extract<Step, { kind: "coin
             const ang = Math.random() * Math.PI * 2;
             void play(sp, [{ transform: "rotate(45deg) scale(1)", opacity: 1 }, { transform: `translate(${Math.cos(ang) * 50 * u}px,${Math.sin(ang) * 50 * u}px) rotate(45deg) scale(.2)`, opacity: 0 }], { duration: 500 }).done.then(() => sp.remove());
           }
-          if (landed === n && !ctx.simple) void play(oc, [{ boxShadow: NO_GLOW }, { boxShadow: `0 0 0 ${6 * u}px #f2c230, 0 0 ${30 * u}px ${10 * u}px rgba(242,194,48,.7)`, offset: 0.3 }, { boxShadow: NO_GLOW }], { duration: 900, fill: "none" });
+          if (landed === n && !ctx.simple) {
+            // The owner's card glows gold: the glow is drawn once beside the card and only fades.
+            const halo = make(fx, "card-halo");
+            Object.assign(halo.style, { left: `${or.left}px`, top: `${or.top}px`, width: `${or.width}px`, height: `${or.height}px`, boxShadow: `0 0 0 ${6 * u}px #f2c230, 0 0 ${30 * u}px ${10 * u}px rgba(242,194,48,.7)` });
+            parts.push(play(halo, [{ opacity: 0 }, { opacity: 1, offset: 0.3 }, { opacity: 0 }], { duration: 900 }).done.then(() => halo.remove()));
+          }
         }),
       );
     }

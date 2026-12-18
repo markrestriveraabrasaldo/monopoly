@@ -7,7 +7,8 @@ import { SettingRow } from "../components/SettingRow";
 import { listNames, tokenOf } from "../lib/format";
 
 /** The host's "Pass the host" card in Options: what the host can do, who can take over, and a question before it happens. */
-export function PassHost({ pub, seat, busy, pass }: { pub: PublicView; seat: SeatId; busy: boolean; pass: (to: SeatId) => Promise<boolean> }) {
+/** In the lobby the host's buttons are the settings and Start game, so the card says that instead. */
+export function PassHost({ pub, seat, busy, pass, lobby = false }: { pub: PublicView; seat: SeatId; busy: boolean; pass: (to: SeatId) => Promise<boolean>; lobby?: boolean }) {
   const confirm = useConfirm();
   const [open, setOpen] = useState(false);
   const others = pub.players.filter((p) => p.inGame && p.id !== seat);
@@ -26,7 +27,9 @@ export function PassHost({ pub, seat, busy, pass }: { pub: PublicView; seat: Sea
         hint={
           nobody
             ? "There is nobody to pass it to. Nobody else is connected right now."
-            : `${me}, you're the host. The host can pause, skip an offline player, change the board's sound and start a new game.`
+            : lobby
+              ? `${me}, you're the host. The host changes the game settings and starts the game.`
+              : `${me}, you're the host. The host can pause, skip an offline player, change the board's sound and start a new game.`
         }
       >
         {!nobody && (

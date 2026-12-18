@@ -1,6 +1,6 @@
 import { manilaContent as C, squareIndex as at, type Action, type Bundle, type Card, type ClientMessage, type GameState, type TipId } from "@mte/engine";
 import { CHAPTERS } from "../tutorial/script";
-import { colour, type Game } from "./game";
+import { colour, MAX_SEATS, type Game } from "./game";
 
 /** One thing that happens in a scenario, after the board has finished showing the one before it. */
 export type Step =
@@ -80,7 +80,7 @@ const moving: Draft[] = [
   { id: "rest", title: "Luneta Rest Stop", look: "Nothing happens here, and the board says so.", phones: [0, 1], build: landing("Luneta Rest Stop"), steps: () => [roll(0, 3, 4), endTurn(0)] },
   { id: "visit", title: "Just visiting Presinto", look: "The vehicle stands on the visiting side, not inside.", phones: [0, 1], build: landing("Presinto"), steps: () => [roll(0, 3, 4), endTurn(0)] },
   { id: "tax", title: "Pay a tax", look: "Coins go to the bank.", phones: [0, 1], build: landing("Traffic Fine"), steps: () => [roll(0, 3, 4)] },
-  { id: "all-one-place", title: "Everyone on one place", look: "All the vehicles stay on their card, and each one can be told apart.", phones: [0, 1], exactly: 8, build: (g) => { g.start().underWay(); for (let i = 1; i < 8; i++) g.on(i, "Sampaloc"); g.before(0, "Sampaloc", 7); }, steps: () => [roll(0, 3, 4), buy(0)] },
+  { id: "all-one-place", title: "Everyone on one place", look: "All the vehicles stay on their card, and each one can be told apart.", phones: [0, 1], exactly: 6, build: (g) => { g.start().underWay(); for (let i = 1; i < 6; i++) g.on(i, "Sampaloc"); g.before(0, "Sampaloc", 7); }, steps: () => [roll(0, 3, 4), buy(0)] },
   { id: "round", title: "A whole round", look: "Every player rolls, buys or pays, and ends the turn. Good for watching the rhythm.", phones: [0, 1], build: (g) => g.start().underWay(), steps: (g) => Array.from({ length: g.count }, (_, i): Step[] => [roll(i, 1, [4, 6, 5, 4, 5, 4, 2, 2][i]!), { who: i, do: answer }, { who: i, do: (s) => (s.turn?.player === g.id(i) && s.turn.rolled && !s.players.find((p) => p.id === g.id(i))!.debt ? { type: "endTurn" } : null) }]).flat() },
 ];
 
@@ -141,7 +141,7 @@ const building: Draft[] = [
 ];
 
 const planning: Draft[] = [
-  { id: "plans", title: "Plans happen between turns", look: "Ben planned a mortgage and houses. When the turn ends the TV shows MAY GALAW!, then Ben can roll.", phones: [1, 0], build: (g) => g.start().underWay().ownColour(1, "sky").own(1, ["LRT-2 Recto"]).rolled(), steps: () => [plan(1, "mortgage", "LRT-2 Recto"), plan(1, "build", "Quiapo"), plan(1, "build", "Santa Mesa"), endTurn(0)] },
+  { id: "plans", title: "Plans happen between turns", look: "Ben planned a mortgage and houses. When the turn ends the TV shows MGA NAGANAP!, then Ben can roll.", phones: [1, 0], build: (g) => g.start().underWay().ownColour(1, "sky").own(1, ["LRT-2 Recto"]).rolled(), steps: () => [plan(1, "mortgage", "LRT-2 Recto"), plan(1, "build", "Quiapo"), plan(1, "build", "Santa Mesa"), endTurn(0)] },
   { id: "plans-missed", title: "A plan that can't happen", look: "Ben has no cash left when the turn ends. The phone says which house was not built and why.", phones: [1, 0], build: (g) => { g.start().underWay().ownColour(1, "sky").cash(1, 900).rolled(); g.act(1, { type: "plan", kind: "build", square: at("Quiapo"), confirmed: true }); g.cash(1, 400); }, steps: () => [endTurn(0)] },
   { id: "plans-everyone", title: "Every waiting player planned something", look: "One line for each player on the TV, and all of them fit.", phones: [1, 0], build: (g) => g.start().underWay().rolled(), steps: (g) => [...Array.from({ length: g.count - 1 }, (_, i): Step => ({ who: i + 1, do: (s) => ({ type: "plan", kind: "mortgage", square: Number(Object.keys(s.properties).find((k) => s.properties[Number(k)]!.owner === g.id(i + 1))), confirmed: true }) })), endTurn(0)] },
 ];
@@ -153,7 +153,7 @@ const trading: Draft[] = [
   { id: "trade-back", title: "An offer is taken back", look: "It disappears from the other phone.", phones: [1, 0], build: (g) => g.start().underWay().rolled(), steps: (g) => [offer(0, g.id(1), bundle(["Malate"]), bundle(["Binondo"])), { who: 0, do: (s) => ({ type: "withdrawOffer", offer: lastOffer(s) }) }] },
   { id: "trade-mortgaged", title: "Trade a mortgaged place and a card", look: "The new owner pays a fee, and the phone explained it first.", phones: [1, 0], build: (g) => g.start().underWay().own(0, ["Malate"], 0, true).releaseCard(0, "t6").rolled(), steps: (g) => [offer(0, g.id(1), bundle(["Malate"], 0, ["t6"]), bundle(["Binondo"])), accept(1)] },
   { id: "trade-waiting", title: "Two waiting players trade", look: "It waits for the turn to end. Then the TV shows KASUNDUAN.", phones: [1, 2], players: 3, build: (g) => g.start().underWay().rolled(), steps: (g) => [offer(1, g.id(2), bundle(["Binondo"], 700), bundle(["Paco"])), accept(2), endTurn(0)] },
-  { id: "trade-many", title: "Many trades after one turn", look: "The first two get a scene each and the rest share one list.", phones: [1, 2], exactly: 8, build: (g) => g.start().underWay().rolled(), steps: (g) => [...([[1, 2], [3, 4], [5, 6], [7, 2]] as const).flatMap(([a, b], i) => [offer(a, g.id(b), bundle([], 300 + i), bundle(i === 3 ? ["Greenhills"] : [["Paco"], ["Pandacan"], ["Ermita"]][i])), accept(b)]), endTurn(0)] },
+  { id: "trade-many", title: "Many trades after one turn", look: "The first two get a scene each and the rest share one list.", phones: [1, 2], exactly: 6, build: (g) => g.start().underWay().rolled(), steps: (g) => [...([[1, 2], [3, 4], [5, 3], [4, 2]] as const).flatMap(([a, b], i) => [offer(a, g.id(b), bundle([], 300 + i), bundle(i === 3 ? ["Greenhills"] : [["Paco"], ["Pandacan"], ["Rockwell"]][i])), accept(b)]), endTurn(0)] },
   { id: "offers-many", title: "Offers from everyone", look: "The phone shows how many wait, and on your own turn only the number on Trade.", phones: [0, 1], players: 4, build: (g) => g.start().underWay(), steps: (g) => Array.from({ length: g.count - 1 }, (_, i) => offer(i + 1, g.id(0), bundle([], 1000 + i * 111), bundle(["Cubao"]))) },
 ];
 
@@ -169,6 +169,8 @@ const others = (g: Game, but: number[]) => Array.from({ length: g.count }, (_, i
 
 const trouble: Draft[] = [
   { id: "short", title: "Short of cash: raise it and pay", look: "The phone says how much is missing and leads to selling and mortgaging.", phones: [0, 1], build: landing("Quiapo", (g) => g.ownColour(1, "sky", 2).cash(0, 300)), steps: () => [roll(0, 3, 4), { who: 0, do: { type: "mortgage", square: at("Malate"), confirmed: true } }, pay(0)] },
+  { id: "raise-for-me", title: "Short of cash: Raise it for me", look: "With 5 seconds of the turn left, a minute more is given. The phone shows what the game will sell or mortgage, then does it and pays.", phones: [0, 1], build: landing("Quiapo", (g) => { g.ownColour(1, "sky", 2).cash(0, 300); g.state.settings.turnSeconds = 90; g.state.clocks.turnRemainingMs = 5_000; }), steps: () => [roll(0, 3, 4), { who: 0, do: { type: "raiseForMe" } }] },
+  { id: "short-clock", title: "Short of cash: the time runs out", look: "The extra minute was used already: the clock turns red, says what will happen, then the game does it.", phones: [0, 1], build: landing("Quiapo", (g) => { g.ownColour(1, "sky", 2).cash(0, 300); g.state.settings.turnSeconds = 90; g.state.clocks.turnRemainingMs = 12_000; g.state.turn!.extraGiven = true; }), steps: () => [roll(0, 3, 4), { pass: 13_000 }] },
   { id: "bankrupt-player", title: "Bankrupt to a player", look: "The tow truck, then every place goes to the one who was owed.", phones: [0, 1], players: 3, build: landing("Forbes Park", (g) => g.ownColour(1, "navy", 5).cash(0, 300)), steps: () => [roll(0, 3, 4), bankrupt(0)] },
   { id: "bankrupt-bank", title: "Bankrupt to the bank, no auctions", look: "The places go back to the bank.", phones: [0, 1], players: 3, build: landing("Traffic Fine", (g) => { g.cash(0, 100); g.state.settings.auctions = false; }), steps: () => [roll(0, 3, 4), bankrupt(0)] },
   { id: "debt-off", title: "The one you owe leaves", look: "The debt is called off, and the phone says so.", phones: [0, 1], players: 3, build: landing("Quiapo", (g) => g.ownColour(1, "sky", 3).cash(0, 300)), steps: () => [roll(0, 3, 4), { who: 1, do: { type: "leave", confirmed: true } }] },
@@ -232,4 +234,4 @@ export const PLACES = C.squares.filter((s) => "price" in s).map((s) => s.name);
 export const COLOURS = C.sets.map((s) => ({ id: s.id, name: s.name, places: colour(s.id) }));
 
 /** How many players a scenario has when the tester chose this many. */
-export const countFor = (s: Pick<Scenario, "players" | "exactly">, chosen: number): number => s.exactly || Math.min(8, Math.max(2, s.players ?? 2, chosen));
+export const countFor = (s: Pick<Scenario, "players" | "exactly">, chosen: number): number => s.exactly || Math.min(MAX_SEATS, Math.max(2, s.players ?? 2, chosen));

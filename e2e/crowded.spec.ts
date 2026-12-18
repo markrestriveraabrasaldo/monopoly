@@ -4,7 +4,7 @@ import { join, openBoard, playOrder, setDice, startGame } from "./helpers";
 const TOKENS = [/Jeepney/, /Tricycle/, /Bangka/, /Kalesa/, /Pedicab/, /Bus/, /Taxi/, /Habal/];
 const NAMES = ["Ana", "Ben", "Maximiliano", "Dodong", "Ella", "Wee", "Gabo", "Hana"];
 
-for (const n of [4, 8])
+for (const n of [4, 6])
   test(`${n} players: every placard's text stays inside it, also beside a song`, async ({ browser }) => {
     test.setTimeout(120_000);
     const { board, joinLink, roomId } = await openBoard(browser);
@@ -50,9 +50,9 @@ for (const n of [4, 8])
     expect(await spills(), "beside a song").toEqual([]);
   });
 
-test("the longest property name stays large enough to read, with 3 and with 8 players", async ({ browser }) => {
+test("the longest property name stays large enough to read, with 3 and with 6 players", async ({ browser }) => {
   test.setTimeout(120_000);
-  for (const n of [3, 8]) {
+  for (const n of [3, 6]) {
     const { board, joinLink, roomId } = await openBoard(browser);
     await board.setViewportSize({ width: 1920, height: 1080 });
     const phones = [];
@@ -101,7 +101,7 @@ const YOUTUBE = `window.YT = { Player: function (el, o) {
   return me; } };
 window.onYouTubeIframeAPIReady();`;
 
-for (const n of [2, 3, 8])
+for (const n of [2, 3, 6])
   test(`${n} players and a song: nothing beside the board is cut off or covered, also on a TV that counts 1280 by 720`, async ({ browser }) => {
     test.setTimeout(120_000);
     const { board, joinLink } = await openBoard(browser);

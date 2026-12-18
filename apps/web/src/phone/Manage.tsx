@@ -24,7 +24,7 @@ export const CARD_MOMENT_MS = 900;
  * The player's own places, by colour. Tapping one opens what can be done with it, and every button that can't
  * be used says why. `start` opens one straight away (the tutorial's example).
  */
-export function Manage({ pub, priv, act, openCard, start = null }: PhoneProps & { start?: number | null }) {
+export function Manage({ pub, priv, act, openCard, turnMs, start = null }: PhoneProps & { start?: number | null }) {
   const [open, setOpen] = useState<number | null>(start);
   const groups = groupsOf(pub, priv.seat);
   const debt = pub.players.find((p) => p.id === priv.seat)?.debt;
@@ -32,7 +32,7 @@ export function Manage({ pub, priv, act, openCard, start = null }: PhoneProps & 
 
   return (
     <section className="panel manage-page" aria-label="Manage properties">
-      <RentDue pub={pub} priv={priv} act={act} />
+      <RentDue pub={pub} priv={priv} act={act} turnMs={turnMs} />
       <div className="title-help">
         <h2>Your properties</h2>
         <HelpLink topic="colour" />

@@ -4,12 +4,12 @@ import { join, openBoard } from "./helpers";
 test("the join screen fits a full room on any TV, with every name whole", async ({ browser }) => {
   test.setTimeout(120_000);
   const { board, joinLink } = await openBoard(browser);
-  const tokens = [/Jeepney/, /Tricycle/, /Bangka/, /Kalesa/, /Pedicab/, /Bus/, /Taxi/, /Habal/];
-  const names = ["Ana", "Ben", "Maria Clarissa S", "WWWWWWWWWWWWWWWW", "Dodong", "Fe", "Gabo", "Hana"];
-  await expect(board.getByText("Free seat")).toHaveCount(8);
+  const tokens = [/Jeepney/, /Tricycle/, /Bangka/, /Kalesa/, /Pedicab/, /Bus/];
+  const names = ["Ana", "Ben", "Maria Clarissa S", "WWWWWWWWWWWWWWWW", "Dodong", "Fe"];
+  await expect(board.getByText("Free seat")).toHaveCount(6);
   for (const [i, n] of names.entries()) await join(browser, joinLink, n, tokens[i]!);
   await expect(board.getByText("Free seat")).toHaveCount(0);
-  await expect(board.getByRole("status")).toContainText("All seats are taken. Ana starts the game");
+  await expect(board.getByRole("status")).toContainText("The game is full: six players is the most. Ana starts the game");
   for (const [width, height] of [[1920, 1080], [1280, 720]] as const) {
     await board.setViewportSize({ width, height });
     await board.waitForTimeout(300);

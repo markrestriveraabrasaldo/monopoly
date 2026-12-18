@@ -6,10 +6,11 @@ import { fromLevel, shownLevel, Volume } from "../components/Volume";
 import { setEffectsLevel, setOverYouTube } from "../sound/volume";
 import { NewGameButton } from "../components/NewGameButton";
 import { BoardMusic, forgetPlace } from "./BoardMusic";
+import { useSkippedSongs } from "./songLog";
 import { TitleSign } from "./TitleSign";
 import { startNewGame } from "../lib/newGame";
 import { beforeFirstRoll, boardHint, noteText, oneAway, openingOrder, ordinal } from "../lib/explain";
-import { manilaContent as C, NORMAL_LEVEL, type InvitedPlayer, type PublicView } from "@mte/engine";
+import { manilaContent as C, MAX_PLAYERS, NORMAL_LEVEL, type InvitedPlayer, type PublicView } from "@mte/engine";
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { Drawn, SquareArt, TokenArt } from "../art";
 import { sleepyTv } from "../art/moments";
@@ -84,15 +85,11 @@ export function BoardApp({ roomId, boardSecret, joinSecret, origin = location.or
   }, [room.music]);
   useKeepAwake(!!latestPub && !room.fatal, youtube ? (videoPlays ? "playing" : "waiting") : "none", room.snap?.events.length ? room.snap : room.tutorial);
   const receivedAt = room.snap?.receivedAt ?? Date.now();
-  const turnMs = useCountdown(latestPub?.clocks.turnRemainingMs ?? null, receivedAt, latestPub ? turnTimerRunning(latestPub) : false, latestPub?.clocks.holdMs);
-  const gameMs = useCountdown(latestPub?.clocks.gameRemainingMs ?? null, receivedAt, latestPub ? gameClockRunning(latestPub) : false);
-  const auctionMs = useCountdown(latestPub?.auction?.endsInMs ?? null, receivedAt, !!latestPub?.auction && !latestPub.paused);
-  const soon = !!latestPub && turnTimerRunning(latestPub) && turnMs !== null && turnMs > 0 && turnMs <= SOON_MS;
-  const tick = soon ? Math.ceil(turnMs / 1000) : 0;
+  // The clocks count down inside their own small parts, so a passing second redraws only their numbers.
+  const turnClock: LiveClock = { ms: latestPub?.clocks.turnRemainingMs ?? null, at: receivedAt, running: latestPub ? turnTimerRunning(latestPub) : false, hold: latestPub?.clocks.holdMs ?? 0 };
+  const gameClock: LiveClock = { ms: latestPub?.clocks.gameRemainingMs ?? null, at: receivedAt, running: latestPub ? gameClockRunning(latestPub) : false, hold: 0 };
+  const [soon, setSoon] = useState(false);
   const { tick: playTick } = anim;
-  useEffect(() => {
-    if (tick) playTick();
-  }, [tick, playTick]);
   // The host closed this game from their phone: this screen opens the new game and shows its QR code.
   const hostClosed = latestPub?.endReason === "newGame" && latestPub.closedBy !== "board";
   // The host called everyone to a rematch: this screen opens its lobby.
@@ -226,10 +223,17 @@ export function BoardApp({ roomId, boardSecret, joinSecret, origin = location.or
             </>
           }
         >
-          <CenterPanel soon={soon && !shown.pub.auction} pub={{ ...(told?.public ?? latestPub), paused: latestPub.paused }} shown={shown} latest={lines[0]?.text ?? null} auctionMs={latestPub.auction?.square === shown.pub.auction?.square ? auctionMs : 0} />
+          <CenterPanel
+            soon={soon && !shown.pub.auction}
+            pub={{ ...(told?.public ?? latestPub), paused: latestPub.paused }}
+            shown={shown}
+            latest={lines[0]?.text ?? null}
+            auctionClock={latestPub.auction && latestPub.auction.square === shown.pub.auction?.square ? { ms: latestPub.auction.endsInMs, at: receivedAt, running: !latestPub.paused, hold: 0 } : { ms: 0, at: receivedAt, running: false, hold: 0 }}
+            turnClock={turnClock}
+          />
         </Board>
         <aside className="sidebar">
-          <SideHeader turnMs={turnMs} gameMs={gameMs} soon={soon} />
+          <LiveSideHeader turn={turnClock} game={gameClock} onSoon={setSoon} onTick={playTick} />
           <PlayerList pub={pub} latest={told?.public ?? latestPub} moving={rolledSince(told?.public.turn, latestPub.turn)} />
           <div className="side-row">
             <History lines={lines} pub={latestPub} />
@@ -261,6 +265,9 @@ export function BoardApp({ roomId, boardSecret, joinSecret, origin = location.or
 
 /** The last stretch of a turn, when the clock turns red and ticks. */
 export const SOON_MS = 10_000;
+
+/** The QR page once every seat is taken. */
+const FULL_LINE = (host?: string) => `The game is full: six players is the most. ${host} starts the game on their phone.`;
 
 /** Letters in the longest word, which can't wrap. */
 const longestWord = (s: string): number => Math.max(...s.split(/\s+/).map((w) => w.length));
@@ -329,6 +336,12 @@ export function BoardControls(props: {
                 <Volume label="Music volume" level={props.music ?? 0} onChange={props.onMusic} />
               </>
             )}
+            {props.onMusic && (
+              <>
+                <span className="settings-label">Songs skipped</span>
+                <SkippedSongs />
+              </>
+            )}
             <span className="settings-label">Motion</span>
             <span className="segmented" role="radiogroup" aria-label="Motion">
               {(["full", "simple", "off"] as const).map((l) => (
@@ -362,6 +375,21 @@ export function BoardControls(props: {
         </div>
       )}
     </div>
+  );
+}
+
+/** Songs YouTube skipped or cut short on this board, so a slow TV can be told apart from the playlist. */
+function SkippedSongs() {
+  const songs = useSkippedSongs();
+  if (!songs.length) return <span className="settings-why">No songs were skipped</span>;
+  return (
+    <ul className="skipped-songs">
+      {songs.map((s, i) => (
+        <li key={i}>
+          <b>{s.title}</b> stopped at {formatClock(s.at * 1000)}. {s.why}.
+        </li>
+      ))}
+    </ul>
   );
 }
 
@@ -472,7 +500,7 @@ export function LobbyBoard({ pub, link, invited = null, online = true, onCancel,
                 <span className="rematch-word">Rematch!</span> {n} {n === 1 ? "is" : "are"} in
               </>
             ) : (
-              `Players (${n}/8)`
+              `Players (${n}/${MAX_PLAYERS})`
             )}
           </h2>
           <p>
@@ -483,7 +511,7 @@ export function LobbyBoard({ pub, link, invited = null, online = true, onCancel,
         <SeatList pub={pub} invited={invited} />
         {children}
         <p className="lobby-next" role="status">
-          {invited ? rematchLine(n, host, invited) : n === 0 ? "The first player to join is the host." : n === 1 ? `${host} is the host. One more player and you can start.` : n === 8 ? `All seats are taken. ${host} starts the game on their phone.` : `Ready when you are! ${host} starts the game on their phone.`}
+          {invited ? rematchLine(n, host, invited) : n === 0 ? "The first player to join is the host." : n === 1 ? `${host} is the host. One more player and you can start.` : n >= MAX_PLAYERS ? FULL_LINE(host) : `Ready when you are! ${host} starts the game on their phone.`}
         </p>
       </section>
       <aside className="tv-reminder" aria-label="Keep the TV on">
@@ -504,8 +532,8 @@ function rematchLine(n: number, host: string | undefined, invited: InvitedPlayer
   const deciding = invited.filter((i) => i.answer === "deciding").map((i) => i.nickname);
   // Long lists would not fit on one line on the TV; the seats above name everyone.
   const who = deciding.length > 3 ? "Everyone still deciding" : listNames(deciding);
-  const ask = deciding.length && n < 8 ? `${who}, answer on your phone. ` : "";
-  if (n === 8) return `All seats are taken. ${host} starts the game on their phone.`;
+  const ask = deciding.length && n < MAX_PLAYERS ? `${who}, answer on your phone. ` : "";
+  if (n >= MAX_PLAYERS) return FULL_LINE(host);
   if (n < 2) return `${ask}One more player and ${host} can start.`;
   return ask ? `${ask}${host} can start now, or wait.` : `Ready when you are! ${host} starts the game on their phone.`;
 }
@@ -513,7 +541,7 @@ function rematchLine(n: number, host: string | undefined, invited: InvitedPlayer
 
 function SeatList({ pub, invited }: { pub: PublicView; invited: InvitedPlayer[] | null }) {
   // Invited players show on the free seats until those run out; an undecided one before one who said no.
-  const waiting = [...(invited ?? [])].sort((a, b) => Number(a.answer === "no") - Number(b.answer === "no")).slice(0, Math.max(0, 8 - pub.players.length));
+  const waiting = [...(invited ?? [])].sort((a, b) => Number(a.answer === "no") - Number(b.answer === "no")).slice(0, Math.max(0, MAX_PLAYERS - pub.players.length));
   return (
     <ul className="seats" aria-label="Players">
       {pub.players.map((p) => {
@@ -541,7 +569,7 @@ function SeatList({ pub, invited }: { pub: PublicView; invited: InvitedPlayer[] 
           </span>
         </li>
       ))}
-      {Array.from({ length: Math.max(0, 8 - pub.players.length - waiting.length) }, (_, i) => (
+      {Array.from({ length: Math.max(0, MAX_PLAYERS - pub.players.length - waiting.length) }, (_, i) => (
         <li key={`free-${i}`} className="seat free">
           Free seat
         </li>
@@ -562,6 +590,30 @@ function ClockTime({ text }: { text: string }) {
       ))}
     </span>
   );
+}
+
+/** A clock as the server last sent it: what was left at `at`, and whether it is counting. */
+export interface LiveClock {
+  ms: number | null;
+  at: number;
+  running: boolean;
+  /** It stands still this long first. */
+  hold: number;
+}
+
+const useLive = (c: LiveClock | undefined): number | null => useCountdown(c?.ms ?? null, c?.at ?? 0, c?.running ?? false, c?.hold ?? 0);
+
+/** The clocks at the top of the side, counting on their own. Says when the turn's last seconds start, and ticks. */
+export function LiveSideHeader({ turn, game, onSoon, onTick }: { turn: LiveClock; game: LiveClock; onSoon: (soon: boolean) => void; onTick: () => void }) {
+  const turnMs = useLive(turn);
+  const gameMs = useLive(game);
+  const soon = turn.running && turnMs !== null && turnMs > 0 && turnMs <= SOON_MS;
+  const tick = soon ? Math.ceil(turnMs / 1000) : 0;
+  useEffect(() => onSoon(soon), [soon, onSoon]);
+  useEffect(() => {
+    if (tick) onTick();
+  }, [tick, onTick]);
+  return <SideHeader turnMs={turnMs} gameMs={gameMs} soon={soon} />;
 }
 
 export function SideHeader({ turnMs, gameMs, soon = false }: { turnMs: number | null; gameMs: number | null; soon?: boolean }) {
@@ -588,10 +640,9 @@ export function SideHeader({ turnMs, gameMs, soon = false }: { turnMs: number | 
  * The middle of the board: whose turn it is, the dice, the square just landed on, a drawn card and
  * the latest public payment. Built from the public view only.
  */
-export function CenterPanel({ pub, shown, latest = null, auctionMs = null, soon = false }: { /** The last seconds of the turn. */ soon?: boolean; pub: PublicView; shown?: Shown; latest?: string | null; /** What is left of the auction's time. */ auctionMs?: number | null }) {
+export function CenterPanel({ pub, shown, latest = null, auctionClock, turnClock, soon = false }: { /** The last seconds of the turn. */ soon?: boolean; pub: PublicView; shown?: Shown; latest?: string | null; /** What is left of the auction's time. */ auctionClock?: LiveClock; /** The turn clock, for the time left to raise cash. */ turnClock?: LiveClock }) {
   const view = shown ?? fromPublic(pub);
   const stagePub = view.pub;
-  const name = nameOf(pub);
   const current = stagePub.players.find((p) => p.id === stagePub.turn?.player);
   // The celebration, then the results, are drawn over the whole screen (see Celebration).
   if (view.pub.phase === "ended")
@@ -607,7 +658,7 @@ export function CenterPanel({ pub, shown, latest = null, auctionMs = null, soon 
         <TitleSign />
         {pub.paused && <p className="banner">Paused by the host</p>}
         {pub.finalTurn && <FinalTurn />}
-        {stagePub.auction ? <AuctionStage pub={stagePub} ms={auctionMs ?? stagePub.auction.endsInMs} /> : <SoldStage pub={stagePub} sold={view.sold!} />}
+        {stagePub.auction ? <LiveAuction pub={stagePub} clock={auctionClock} /> : <SoldStage pub={stagePub} sold={view.sold!} />}
       </div>
     );
   const dice = stagePub.turn?.lastDice ?? null;
@@ -678,10 +729,25 @@ export function CenterPanel({ pub, shown, latest = null, auctionMs = null, soon 
       {view.card && view.landed !== null && <CardFace card={view.card} />}
       {view.payment && <PaymentRibbon payment={view.payment} pub={stagePub} />}
       {latest && !view.payment && <p className="latest-event">{latest}</p>}
-      {pub.turn?.debt && <p className="notice">{name(pub.turn.player)} must raise {money(pub.turn.debt.amount)} for {owedTo(pub.turn.debt, name)}</p>}
+      {pub.turn?.debt && <RaiseNotice pub={pub} clock={turnClock} />}
       {trading && <p className="trading-line">{trading}</p>}
     </div>
   );
+}
+
+/** The auction's own countdown, so the rest of the board is not redrawn every half second. */
+function LiveAuction({ pub, clock }: { pub: PublicView; clock?: LiveClock }) {
+  const ms = useLive(clock);
+  return <AuctionStage pub={pub} ms={clock ? (ms ?? 0) : pub.auction!.endsInMs} />;
+}
+
+/** Who must raise how much for whom, and with the turn timer on, how long they have. */
+function RaiseNotice({ pub, clock }: { pub: PublicView; clock?: LiveClock }) {
+  const name = nameOf(pub);
+  const ms = useLive(clock);
+  const debt = pub.turn!.debt!;
+  const who = name(pub.turn!.player);
+  return <p className="notice">{clock?.running && ms !== null ? `${who} has ${formatClock(ms)} to raise ${money(debt.amount)} for ${owedTo(debt, name)}` : `${who} must raise ${money(debt.amount)} for ${owedTo(debt, name)}`}</p>;
 }
 
 function CardFace({ card }: { card: NonNullable<Shown["card"]> }) {

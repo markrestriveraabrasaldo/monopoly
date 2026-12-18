@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { manilaContent as C, NICKNAME_MAX, type PublicView } from "@mte/engine";
+import { manilaContent as C, MAX_PLAYERS, NICKNAME_MAX, type PublicView } from "@mte/engine";
 import { TokenArt } from "../art";
 import { reasonText } from "../lib/format";
 
@@ -42,7 +42,7 @@ export function JoinScreen({
   const taken = new Set([...holder.keys(), ...alsoTaken]);
   // Someone else can take it while this player is still typing.
   const lost = token !== null && token !== initialToken && taken.has(token);
-  const full = (pub?.players.length ?? 0) >= 8;
+  const full = (pub?.players.length ?? 0) >= MAX_PLAYERS;
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -55,7 +55,10 @@ export function JoinScreen({
     <form className="panel join" onSubmit={submit}>
       <h1>{title}</h1>
       {full ? (
-        <p className="error">{reasonText("room_full")}</p>
+        <>
+          <p className="error">{reasonText("room_full")}</p>
+          <p>Ask the host to start a new game if more of you want to play.</p>
+        </>
       ) : (
         <>
           <label>

@@ -1,4 +1,4 @@
-import { manilaContent as C, MAX_DETENTION_ATTEMPTS, transferFee, type DebtFor, type GameEvent, type PublicView, type RentQuote, type SeatId } from "@mte/engine";
+import { manilaContent as C, MAX_DETENTION_ATTEMPTS, transferFee, type DebtFor, type GameEvent, type PublicView, type RaiseStep, type RentQuote, type SeatId } from "@mte/engine";
 
 export const money = (n: number): string => `${C.currency}${n.toLocaleString("en-PH")}`;
 
@@ -533,7 +533,7 @@ export const REASON_TEXT: Record<string, string> = {
   not_your_turn: "It's not your turn.",
   paused: "The game is paused.",
   needs_confirmation: "Please confirm first.",
-  room_full: "This room is full.",
+  room_full: "This game is full. Six players is the most.",
   nickname_invalid: "Use a name of 1 to 16 characters.",
   nickname_taken: "That name is already taken.",
   token_taken: "Someone just picked that ride. Choose another.",
@@ -542,6 +542,7 @@ export const REASON_TEXT: Record<string, string> = {
   not_enough_cash: "You don't have enough cash.",
   in_debt: "Pay what you owe first.",
   not_in_debt: "You don't owe anything now.",
+  not_enough_to_raise: "Selling everything would not cover this.",
   can_pay: "You have enough to pay the rent, so you can't declare bankruptcy.",
   not_property: "Only properties can be shown on the board.",
   too_fast: "Wait a moment before you ping again.",
@@ -586,3 +587,28 @@ export const reasonText = (r: string | undefined): string => (r && REASON_TEXT[r
 
 /** How wide a name is in capitals, so a long one can be written smaller and stay on one line. */
 export const nameLength = (name: string) => [...name.toUpperCase()].reduce((t, c) => t + (/[IJ1.,' ]/.test(c) ? 0.5 : /[A-Z0-9]/.test(c) && !/[MW]/.test(c) ? 0.8 : 1), 0);
+
+/** The game's plan to raise cash, as lines for the preview: one line per place, with what it brings in. */
+export function raiseLines(steps: readonly RaiseStep[]): { text: string; gain: number }[] {
+  const lines: { key: string; text: string; gain: number; n: number; kind: RaiseStep["kind"]; square: number }[] = [];
+  for (const s of steps) {
+    const key = `${s.kind}${s.square}`;
+    const had = lines.find((l) => l.key === key);
+    if (had) {
+      had.n += 1;
+      had.gain += s.gain;
+    } else lines.push({ key, text: "", gain: s.gain, n: 1, kind: s.kind, square: s.square });
+  }
+  return lines.map((l) => ({ text: l.kind === "mortgage" ? `Mortgage ${squareName(l.square)}` : `Sell ${l.n === 1 ? "a building" : `${l.n} buildings`} on ${squareName(l.square)}`, gain: l.gain }));
+}
+
+/** What the game will do for a player who runs out of time while short, in a few words. */
+export function raiseSentence(steps: readonly RaiseStep[], to: string): string {
+  const sells = steps.filter((s) => s.kind === "sell").length;
+  const places = [...new Set(steps.filter((s) => s.kind === "mortgage").map((s) => s.square))];
+  const parts = [
+    ...(sells ? [`sells ${sells === 1 ? "a building" : `${sells} buildings`}`] : []),
+    ...(places.length === 1 ? [`mortgages ${squareName(places[0]!)}`] : places.length ? [`mortgages ${places.length} places`] : []),
+  ];
+  return `Then the game ${parts.join(" and ")} for you and pays ${to}.`;
+}

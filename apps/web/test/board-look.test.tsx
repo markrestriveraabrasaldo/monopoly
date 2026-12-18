@@ -1,4 +1,4 @@
-import { manilaContent as C } from "@mte/engine";
+import { manilaContent as C, MAX_PLAYERS } from "@mte/engine";
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -17,7 +17,12 @@ const sq = (i: number) => document.querySelector(`[data-square="${i}"]`) as HTML
 /** Eight players with the longest allowed nicknames. */
 function eight(): Fixture {
   const f = new Fixture();
-  C.tokens.forEach((t, i) => f.do(null, { type: "join", seat: `s${i + 1}`, nickname: `Barkada Racer ${String(i + 1).padStart(2, "0")}`, token: t.id }));
+  // Eight players: a room saved before the limit was six still has to be drawn.
+  C.tokens.forEach((t, i) => {
+    const nickname = `Barkada Racer ${String(i + 1).padStart(2, "0")}`;
+    if (i < MAX_PLAYERS) f.do(null, { type: "join", seat: `s${i + 1}`, nickname, token: t.id });
+    else f.state.players.push({ ...structuredClone(f.state.players[1]!), id: `s${i + 1}`, nickname, token: t.id, joinOrder: i });
+  });
   return f.do("s1", { type: "start" });
 }
 

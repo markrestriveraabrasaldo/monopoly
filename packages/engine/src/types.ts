@@ -4,7 +4,9 @@ export type SeatId = string;
 export type Creditor = SeatId | "bank";
 
 export const MIN_PLAYERS = 2;
-export const MAX_PLAYERS = 8;
+export const MAX_PLAYERS = 6;
+/** Added once per turn when the player on turn first falls short of cash, if the turn timer is on. */
+export const DEBT_EXTRA_MS = 60 * 1000;
 export const NICKNAME_MAX = 16;
 export const TURN_SECONDS_DEFAULT = 90;
 export const TIME_LIMIT_OPTIONS = [0, 30, 60, 90, 120] as const;
@@ -120,6 +122,8 @@ export interface TurnState {
   doubles: number;
   lastDice: [number, number] | null;
   pendingBuy: number | null;
+  /** The extra time for being short of cash was given this turn. */
+  extraGiven?: boolean;
 }
 
 /** A place going to the highest bidder. All of it is public, and it never holds anyone's cash. */
@@ -288,6 +292,7 @@ export type Action =
   // end
   /** Pays rent the player could not afford on landing, once they have raised enough. */
   | { type: "payDebt" }
+  | { type: "raiseForMe" }
   | { type: "declareBankruptcy"; confirmed?: boolean }
   // session / host
   | { type: "leave"; confirmed?: boolean }
@@ -395,6 +400,7 @@ export type Reason =
   | "not_enough_cash"
   | "in_debt"
   | "not_in_debt"
+  | "not_enough_to_raise"
   | "can_pay"
   | "not_detained"
   | "no_release_card"

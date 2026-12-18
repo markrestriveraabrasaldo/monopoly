@@ -15,6 +15,8 @@ export interface PhoneProps {
   moving?: Moving | null;
   /** Switches to another section of the phone. */
   goTo?: (tab: Tab) => void;
+  /** What is left of the turn, counting down, when the turn timer runs. */
+  turnMs?: number | null;
 }
 
 export type Tab = "hand" | "manage" | "trade" | "options";

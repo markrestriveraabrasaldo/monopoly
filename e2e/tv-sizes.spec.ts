@@ -30,7 +30,7 @@ const addSong = (board: Page) =>
     document.querySelector(".side-row")!.after(box);
   });
 
-for (const n of [3, 8])
+for (const n of [3, 6])
   test(`${n} players and a song: the log can be read and nothing is cut off, on every screen size`, async ({ browser }) => {
     const { board, joinLink, roomId } = await openBoard(browser);
     const phones = [];
@@ -69,7 +69,7 @@ for (const n of [3, 8])
 test("the sign for the first rolls leaves the lines around it free on small screens", async ({ browser }) => {
   const { board, joinLink } = await openBoard(browser);
   const phones = [];
-  for (let i = 0; i < 8; i++) phones.push(await join(browser, joinLink, NAMES[i]!, TOKENS[i]!));
+  for (let i = 0; i < 6; i++) phones.push(await join(browser, joinLink, NAMES[i]!, TOKENS[i]!));
   await phones[0]!.getByRole("button", { name: /Start game/ }).click();
   await board.locator(".opening").waitFor();
   // Some have rolled, so there is a line below the sign too.

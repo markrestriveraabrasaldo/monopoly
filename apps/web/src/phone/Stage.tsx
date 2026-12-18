@@ -116,7 +116,7 @@ export function TradesStage({ moves = false }: { moves?: boolean }) {
       <div className="stage stage-trades">
         <div className="deal-hd">
           <div className="deal-hd-small">Between turns</div>
-          <div className="deal-hd-big">MAY GALAW!</div>
+          <div className="deal-hd-big">MGA NAGANAP!</div>
         </div>
         <p>Players built, sold or mortgaged while they waited.</p>
       </div>

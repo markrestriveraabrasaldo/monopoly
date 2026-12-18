@@ -12,6 +12,7 @@ import {
   KICK_AFTER_AUTO_TURNS,
   MAX_BUILDING_LEVEL,
   MAX_PLAYERS,
+  DEBT_EXTRA_MS,
   MIN_PLAYERS,
   NICKNAME_MAX,
   OUTAGE_GAP_MS,
@@ -611,14 +612,14 @@ export function applyCardEffect(s: GameState, p: Player, effect: CardEffect, eve
         paid.push(o.id);
       }
       if (paid.length) events.push({ type: "fromEach", player: p.id, others: paid, amount: effect.amount });
-      for (const o of short) owe(o, { creditor: p.id, amount: effect.amount, for: "card" }, events);
+      for (const o of short) owe(s, o, { creditor: p.id, amount: effect.amount, for: "card" }, events);
       return;
     }
     case "toEach": {
       const others = othersInGame(s, p).map((o) => o.id);
       const amount = effect.amount * others.length;
       if (p.debt || p.cash < amount) {
-        owe(p, { creditor: "bank", amount, for: "card", shares: others }, events);
+        owe(s, p, { creditor: "bank", amount, for: "card", shares: others }, events);
         return;
       }
       p.cash -= amount;
@@ -650,9 +651,15 @@ export function applyCardEffect(s: GameState, p: Player, effect: CardEffect, eve
 const othersInGame = (s: GameState, p: Player): Player[] => inGamePlayers(s).filter((o) => o.id !== p.id);
 
 /** Puts a debt on a player. One they already have comes first, and this one waits in line. */
-function owe(p: Player, debt: Debt, events: GameEvent[]): void {
+function owe(s: GameState, p: Player, debt: Debt, events: GameEvent[]): void {
   if (p.debt) (p.alsoOwes ??= []).push(debt);
   else p.debt = debt;
+  // New players need time to decide: the player on turn gets more time once per turn when they first fall short.
+  const t = s.turn;
+  if (t && t.player === p.id && !t.extraGiven && s.clocks.turnRemainingMs !== null) {
+    t.extraGiven = true;
+    s.clocks.turnRemainingMs += DEBT_EXTRA_MS;
+  }
   const { thenMoveBy: _then, ...shown } = debt;
   events.push({ type: "inDebt", player: p.id, ...shown });
 }
@@ -709,7 +716,7 @@ function charge(
   }
   const why: { for: DebtFor; square?: number } =
     paidEvent.type === "rentPaid" ? { for: "rent", square: paidEvent.square } : paidEvent.type === "taxPaid" ? { for: "tax", square: paidEvent.square } : { for: paidEvent.type === "paidBank" ? paidEvent.reason : "card" };
-  owe(p, { creditor, amount, ...why, ...(thenMoveBy !== undefined ? { thenMoveBy } : {}) }, events);
+  owe(s, p, { creditor, amount, ...why, ...(thenMoveBy !== undefined ? { thenMoveBy } : {}) }, events);
   return false;
 }
 
@@ -744,22 +751,46 @@ function payDebtNow(s: GameState, p: Player, events: GameEvent[], random: () => 
   else if (onTurn && !p.debt && p.detention !== null && !s.turn!.rollOwed) finishTurn(s, events);
 }
 
-/** Fixed-order liquidation used when the timer runs out during debt settlement. */
-function liquidate(s: GameState, p: Player, events: GameEvent[]): void {
-  const debt = p.debt!;
-  const owned = () =>
-    Object.entries(s.properties)
-      .map(([k, v]) => ({ i: Number(k), ...v }))
-      .filter((x) => x.owner === p.id);
-  while (p.cash < debt.amount) {
-    const built = owned().filter((x) => x.level > 0).sort((a, b) => b.level - a.level || b.i - a.i)[0];
+/** One thing the game sells or mortgages to raise cash, and what it brings in. */
+export interface RaiseStep {
+  kind: "sell" | "mortgage";
+  square: number;
+  gain: number;
+}
+
+/**
+ * What the game would sell and mortgage to raise `amount`, in its fixed order: the highest building first, then the
+ * lowest place. The timer and "Raise it for me" both follow it, so the preview on the phone is what happens.
+ */
+export function raisePlan(properties: GameState["properties"], owner: SeatId, cash: number, amount: number): { steps: RaiseStep[]; cashAfter: number; covers: boolean } {
+  const own = Object.entries(properties)
+    .filter(([, v]) => v.owner === owner)
+    .map(([k, v]) => ({ i: Number(k), level: v.level, mortgaged: v.mortgaged }));
+  const steps: RaiseStep[] = [];
+  while (cash < amount) {
+    const built = own.filter((x) => x.level > 0).sort((a, b) => b.level - a.level || b.i - a.i)[0];
     if (!built) break;
-    sellOneLevel(s, p, built.i, events);
+    built.level -= 1;
+    const gain = buildingCost(built.i) / 2;
+    cash += gain;
+    steps.push({ kind: "sell", square: built.i, gain });
   }
-  while (p.cash < debt.amount) {
-    const m = owned().filter((x) => !x.mortgaged).sort((a, b) => a.i - b.i)[0];
+  while (cash < amount) {
+    const m = own.filter((x) => !x.mortgaged).sort((a, b) => a.i - b.i)[0];
     if (!m) break;
-    doMortgage(s, p, m.i, events);
+    m.mortgaged = true;
+    const gain = ownable(m.i).mortgageValue;
+    cash += gain;
+    steps.push({ kind: "mortgage", square: m.i, gain });
+  }
+  return { steps, cashAfter: cash, covers: cash >= amount };
+}
+
+/** Raises cash in the fixed order of `raisePlan`. Used when the timer runs out and for "Raise it for me". */
+function liquidate(s: GameState, p: Player, events: GameEvent[]): void {
+  for (const step of raisePlan(s.properties, p.id, p.cash, p.debt!.amount).steps) {
+    if (step.kind === "sell") sellOneLevel(s, p, step.square, events);
+    else doMortgage(s, p, step.square, events);
   }
 }
 
@@ -1467,7 +1498,7 @@ const HANDLERS: Handlers = {
     requireHost(s, ctx);
     if (s.phase !== "lobby") refuse("wrong_phase");
     if (s.players.length < MIN_PLAYERS) refuse("not_enough_players");
-    if (s.players.length > MAX_PLAYERS) refuse("room_full");
+    // Joining keeps a room to six. A lobby saved before the limit was six may still start with more.
     // Join order until the opening roll settles who goes first.
     const order = [...s.players].sort((a, b) => a.joinOrder - b.joinOrder).map((p) => p.id);
     s.order = order;
@@ -1669,6 +1700,14 @@ const HANDLERS: Handlers = {
     const p = requireTurnOrDebt(s, ctx);
     if (!p.debt) refuse("not_in_debt");
     if (p.cash < p.debt.amount) refuse("not_enough_cash");
+    payDebtNow(s, p, events, ctx.random);
+  },
+  raiseForMe(s, _a, ctx, events) {
+    const p = requireTurnOrDebt(s, ctx);
+    if (!p.debt) refuse("not_in_debt");
+    // Never a surprise bankruptcy: only when selling and mortgaging covers what is owed.
+    if (!raisePlan(s.properties, p.id, p.cash, p.debt.amount).covers) refuse("not_enough_to_raise");
+    liquidate(s, p, events);
     payDebtNow(s, p, events, ctx.random);
   },
   declareBankruptcy(s, a, ctx, events) {

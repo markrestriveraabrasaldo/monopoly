@@ -214,7 +214,7 @@ export function PhoneApp({ roomId, joinSecret, moveCode }: { roomId: string; joi
 
   const me = pub.players.find((p) => p.id === priv.seat);
   const waiting = priv.offers.filter((o) => o.to === priv.seat).length;
-  const props = { pub, priv, act, point: room.conn.point.bind(room.conn), openCard: setCard, goTo: setTab };
+  const props = { pub, priv, act, point: room.conn.point.bind(room.conn), openCard: setCard, goTo: setTab, turnMs };
   // The result and going-out screens fill the phone, with nothing above them.
   const isHost = pub.host === priv.seat;
   const fullScreen = (pub.phase === "ended" && (pub.endReason !== "newGame" || invitedHere)) || (pub.phase === "playing" && !!me && !me.inGame);

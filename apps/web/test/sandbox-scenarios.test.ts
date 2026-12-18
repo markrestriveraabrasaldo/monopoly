@@ -35,9 +35,9 @@ describe("the sandbox's scenarios", () => {
     for (const s of SCENARIOS) expect([s.title, s.look, s.group].every((x) => x.length > 2), s.id).toBe(true);
   });
 
-  for (const n of [2, 4, 8])
+  for (const n of [2, 4, 6])
     it(`all play with ${n} players chosen, and no step is refused`, () => {
-      expect(SCENARIOS.flatMap((s) => play(s, n, n === 8).refused.map((r) => `${s.id}: ${r}`))).toEqual([]);
+      expect(SCENARIOS.flatMap((s) => play(s, n, n === 6).refused.map((r) => `${s.id}: ${r}`))).toEqual([]);
     });
 
   it("show every kind of event", () => {
