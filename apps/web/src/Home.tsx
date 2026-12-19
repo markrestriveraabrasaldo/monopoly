@@ -11,6 +11,7 @@ import { boardHash, go } from "./lib/routes";
 import { isTv } from "./lib/screenInfo";
 import { boardStore } from "./lib/storage";
 import { startNewGame } from "./lib/newGame";
+import { Opening } from "./components/Opening";
 import { sharedAudio } from "./sound/audio";
 import { sharedMusic } from "./sound/music";
 
@@ -115,6 +116,8 @@ export function Home() {
     const keys = last && boardStore.get(last.roomId);
     if (keys) go(boardHash(last.roomId, keys.boardSecret, keys.joinSecret));
   };
+  // From the press until the board takes over, the screen says what it is doing.
+  if (busy) return <Opening step={0} />;
   if (tour === "en" || tour === "tl") return (
     <Suspense fallback={null}>
       <HomeTour lang={tour} onClose={closeTour} />

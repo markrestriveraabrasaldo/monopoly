@@ -39,6 +39,7 @@ import { forgetGame, rememberGame } from "../lib/lastGame";
 import { boardStore } from "../lib/storage";
 import { boardHash, go, goInstead } from "../lib/routes";
 import { Icon } from "../components/Icon";
+import { Opening } from "../components/Opening";
 import { listNames } from "../phone/Rematch";
 
 export function BoardApp({ roomId, boardSecret, joinSecret, origin = location.origin }: { roomId: string; boardSecret: string; joinSecret: string | null; origin?: string }) {
@@ -123,7 +124,8 @@ export function BoardApp({ roomId, boardSecret, joinSecret, origin = location.or
         </div>
       </main>
     );
-  if (!latestPub) return <main className="board-page"><p className="panel center">Connecting…</p></main>;
+  // Until the room's state arrives: the opening screen, past "connecting" once this screen is let in.
+  if (!latestPub) return <Opening step={room.status === "open" ? 2 : 1} trying={room.conn?.attempts ?? 0} />;
 
   if (latestPub.endReason === "newGame")
     return (
