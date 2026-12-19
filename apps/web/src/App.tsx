@@ -1,6 +1,7 @@
 import { lazy, Suspense, useEffect, useState } from "react";
 import { ConfirmProvider } from "./components/ConfirmDialog";
 import { Home } from "./Home";
+import { Opening } from "./components/Opening";
 import { parseRoute } from "./lib/routes";
 import { boardStore } from "./lib/storage";
 import { useKeysLost, useRemote } from "./lib/remote";
@@ -42,7 +43,9 @@ function Screen() {
       return (
         <ConfirmProvider tv key={route.roomId}>
           <Remote board />
-          <BoardApp roomId={route.roomId} boardSecret={route.boardSecret} joinSecret={route.joinSecret ?? boardStore.get(route.roomId)?.joinSecret ?? null} />
+          <Suspense fallback={<Opening step={1} />}>
+            <BoardApp roomId={route.roomId} boardSecret={route.boardSecret} joinSecret={route.joinSecret ?? boardStore.get(route.roomId)?.joinSecret ?? null} />
+          </Suspense>
         </ConfirmProvider>
       );
     case "join":
