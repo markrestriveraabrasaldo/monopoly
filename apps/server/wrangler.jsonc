@@ -17,6 +17,9 @@
   },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["RoomObject", "LimiterObject"] }],
   "observability": { "enabled": true },
+  // The live game also answers at mte.retrohud.com (Mark's domain on the same Cloudflare account). Preview keeps only its workers.dev address.
+  "routes": [{ "pattern": "mte.retrohud.com", "custom_domain": true }],
+  "workers_dev": true,
   "env": {
     "preview": {
       "name": "manila-tycoon-exposed-preview",
