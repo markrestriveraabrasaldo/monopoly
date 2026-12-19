@@ -11,6 +11,12 @@ import { DUCK_SHARE, isDucked, onDuck } from "./duck";
 const BPM = 112;
 const EIGHTH = 60 / BPM / 2;
 const LOOK_AHEAD_S = 0.35;
+/**
+ * In a background tab the browser runs the scheduler's timer at most once a second, so the notes are queued this far
+ * ahead instead, and the tune plays on without gaps. Turning the music off still fades at once (the notes go through the fading bus).
+ */
+const HIDDEN_LOOK_AHEAD_S = 2.5;
+const hidden = () => globalThis.document?.visibilityState === "hidden";
 const TICK_MS = 100;
 /** Music level, well under the effects (which peak around 0.1 to 0.3). */
 export const MUSIC_LEVEL = 0.32;
@@ -99,6 +105,7 @@ export class Music {
       this.step = 0;
       this.nextAt = 0;
       if (!this.timer) this.timer = this.clock.set(() => this.schedule(), TICK_MS);
+      globalThis.document?.addEventListener("visibilitychange", this.onVisible);
       this.schedule();
     } else {
       if (this.bus) this.fade(a, 0.0001, 0.6);
@@ -106,8 +113,12 @@ export class Music {
         this.clock.clear(this.timer);
         this.timer = null;
       }
+      globalThis.document?.removeEventListener("visibilitychange", this.onVisible);
     }
   }
+
+  /** The moment the tab goes into the background, queue the longer stretch of notes. */
+  private onVisible = () => this.schedule();
 
   private ducked = isDucked();
   private offDuck = onDuck((on) => this.duck(on));
@@ -145,7 +156,8 @@ export class Music {
     const a = this.audio();
     if (!a || !this.bus || !this.wanted || a.state !== "running") return;
     if (this.nextAt < a.currentTime) this.nextAt = a.currentTime + 0.05;
-    while (this.nextAt < a.currentTime + LOOK_AHEAD_S) {
+    const ahead = hidden() ? HIDDEN_LOOK_AHEAD_S : LOOK_AHEAD_S;
+    while (this.nextAt < a.currentTime + ahead) {
       try {
         this.play(a, this.step, this.nextAt);
       } catch {

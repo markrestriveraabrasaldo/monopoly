@@ -149,6 +149,29 @@ describe("built-in music (add-cheerful-music)", () => {
     expect(a.createOscillator).toHaveBeenCalled();
   });
 
+  it("queues notes further ahead in a background tab, so a slowed timer leaves no gaps", () => {
+    const a = fakeAudio();
+    const { c } = clock();
+    const m = new Music(() => a, c);
+    const seen = vi.spyOn(document, "visibilityState", "get").mockReturnValue("visible");
+    m.set(true);
+    const shown = a.createOscillator.mock.calls.length;
+    m.set(false);
+    const b = fakeAudio();
+    const m2 = new Music(() => b, c);
+    seen.mockReturnValue("hidden");
+    m2.set(true);
+    // A second of timer silence is covered: well over twice the notes are already queued.
+    expect(b.createOscillator.mock.calls.length).toBeGreaterThan(shown * 4);
+    // Coming back, and going away again, queues at once rather than waiting for the timer.
+    const before = b.createOscillator.mock.calls.length;
+    (b as { currentTime: number }).currentTime = 2;
+    document.dispatchEvent(new Event("visibilitychange"));
+    expect(b.createOscillator.mock.calls.length).toBeGreaterThan(before);
+    m2.set(false);
+    seen.mockRestore();
+  });
+
   it("a browser without audio stays silent", () => {
     const m = new Music(() => null, clock().c);
     m.set(true);
