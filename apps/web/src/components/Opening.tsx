@@ -36,10 +36,10 @@ function Check() {
 /** The steps as a list: done ones ticked, the current one busy with a line on why, later ones waiting. */
 function StepList({ step }: { step: OpeningStep }) {
   return (
-    <ol className="opening-steps">
+    <ol className="boot-steps">
       {STEPS.map((s, i) => (
         <li key={s.title} className={i < step ? "done" : i === step ? "now" : "later"} aria-current={i === step ? "step" : undefined}>
-          <span className="opening-mark">{i < step ? <Check /> : <b>{i + 1}</b>}</span>
+          <span className="boot-mark">{i < step ? <Check /> : <b>{i + 1}</b>}</span>
           <span>
             <b>{s.title}</b>
             {i === step && <small>{s.why}</small>}
@@ -59,7 +59,7 @@ function Drive({ step }: { step: OpeningStep }) {
   const [jokes] = useState(() => [...SIGN_LINES].sort(() => Math.random() - 0.5).slice(0, 3));
   const jeep = C.tokens.find((t) => t.id === "jeepney") ?? { id: "jeepney", color: "#c81e1e" };
   return (
-    <div className={`opening-drive s${step}`} aria-hidden="true">
+    <div className={`boot-drive s${step}`} aria-hidden="true">
       <i className="sky dawn" />
       <i className="sky day" />
       <i className="sun" />
@@ -97,14 +97,14 @@ export function Opening({ step, trying = 0 }: { step: OpeningStep; trying?: numb
     return () => clearTimeout(t);
   }, [step]);
   return (
-    <main className="opening" aria-busy="true">
+    <main className="boot" aria-busy="true">
       <LobbyFlags />
-      <section className="opening-card" role="status" aria-live="polite">
-        <h1 className="opening-title">Opening your game</h1>
+      <section className="boot-card" role="status" aria-live="polite">
+        <h1 className="boot-title">Opening your game</h1>
         <Drive step={step} />
         <StepList step={step} />
         {(slow || trying > 1) && (
-          <p className="opening-slow">
+          <p className="boot-slow">
             {trying > 1 ? `Still trying to connect (try ${trying}). ` : "This is taking longer than usual. "}
             Check that this screen is on the internet. It keeps trying by itself.
           </p>

@@ -1,10 +1,19 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, onTestFinished } from "vitest";
+import { RULE_SWITCHES } from "../src/types";
 import { applyCardEffect } from "../src/engine";
 import { manilaContent as C } from "../src/content/manila";
 import { validateContent } from "../src/content/validate";
 import type { CardEffect, GameContent } from "../src/content/types";
 import type { Action, GameEvent } from "../src/types";
 import { keepOrder, place, started } from "./helpers";
+
+/** This test checks the timer while raising money, which RULE_SWITCHES turns off in play. */
+function oldDebtTimer(): void {
+  RULE_SWITCHES.debtStopsTurnTimer = false;
+  onTestFinished(() => {
+    RULE_SWITCHES.debtStopsTurnTimer = true;
+  });
+}
 
 const allCards = Object.values(C.decks).flatMap((d) => d.cards);
 
@@ -246,6 +255,7 @@ describe("debts in line", () => {
   });
 
   it("lets the turn timer settle every debt in line", () => {
+    oldDebtTimer();
     const g = two();
     g.do("p3", { type: "endTurn" });
     g.state.turn!.player = "p2";

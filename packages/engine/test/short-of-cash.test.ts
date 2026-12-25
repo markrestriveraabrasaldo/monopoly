@@ -1,5 +1,5 @@
-import { describe, expect, it } from "vitest";
-import { DEBT_EXTRA_MS, MAX_PLAYERS } from "../src/types";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { DEBT_EXTRA_MS, MAX_PLAYERS, RULE_SWITCHES } from "../src/types";
 import { raisePlan } from "../src/engine";
 import { place, started } from "./helpers";
 
@@ -20,6 +20,13 @@ function shortOnQuiapo(cash = 300, timer = true) {
 }
 
 describe("extra time when short of cash", () => {
+  beforeEach(() => {
+    RULE_SWITCHES.debtStopsTurnTimer = false;
+  });
+  afterEach(() => {
+    RULE_SWITCHES.debtStopsTurnTimer = true;
+  });
+
   it("adds a minute once, when the player on turn first falls short", () => {
     const g = shortOnQuiapo();
     expect(g.p("p1").debt).not.toBeNull();
@@ -105,5 +112,28 @@ describe("raise it for me", () => {
 describe("six players at most", () => {
   it("refuses the seventh player", () => {
     expect(MAX_PLAYERS).toBe(6);
+  });
+});
+
+describe("no turn timer while raising money", () => {
+  it("stops the turn clock while the player who owes is here, so nothing is sold for them", () => {
+    const g = shortOnQuiapo();
+    const left = g.state.clocks.turnRemainingMs;
+    expect(g.p("p1").debt).not.toBeNull();
+    expect(g.state.turn!.extraGiven).toBeFalsy();
+    g.tick(10 * 60_000);
+    expect(g.state.clocks.turnRemainingMs).toBe(left);
+    expect(g.p("p1").debt).not.toBeNull();
+    expect(g.state.properties[place("Malate")]!.owner).toBe("p1");
+    expect(g.state.turn!.player).toBe("p1");
+  });
+
+  it("starts the clock again once the money is paid", () => {
+    const g = shortOnQuiapo();
+    g.do("p1", { type: "raiseForMe" });
+    expect(g.p("p1").debt).toBeNull();
+    const left = g.state.clocks.turnRemainingMs!;
+    g.tick(10_000);
+    expect(g.state.clocks.turnRemainingMs).toBeLessThan(left);
   });
 });

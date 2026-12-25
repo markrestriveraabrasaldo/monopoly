@@ -1,5 +1,5 @@
 import { act as settle, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
-import { manilaContent as C } from "@mte/engine";
+import { manilaContent as C, RULE_SWITCHES } from "@mte/engine";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Board } from "../src/board/Board";
 import { CenterPanel } from "../src/board/BoardApp";
@@ -161,7 +161,7 @@ describe("Rent to pay (phone-presentation)", () => {
       unmount();
       return all;
     };
-    expect(words(500)).toContain("Ana must raise ₱1,200 for Ben");
+    expect(words(500)).toContain("Ana must raise ₱1,200 for Ben. The turn clock waits until it's done.");
     expect(words(5000)).toBe(words(500));
     expect(words(5000)).not.toMatch(/enough/i);
     expect(nextStep(owing(500).pub(), "s1")).toContain("When you have enough, press Pay rent.");
@@ -179,6 +179,21 @@ describe("short of cash (toshiba-feedback)", () => {
     return f;
   };
   const clock = () => document.querySelector(".rent-clock");
+  // These check the timer while raising money, which RULE_SWITCHES turns off in play; the last test checks play.
+  beforeEach(() => {
+    RULE_SWITCHES.debtStopsTurnTimer = false;
+  });
+  afterEach(() => {
+    RULE_SWITCHES.debtStopsTurnTimer = true;
+  });
+
+  it("in play, shows no clock while raising money and says the turn clock waits", () => {
+    RULE_SWITCHES.debtStopsTurnTimer = true;
+    render(hand(timed(9_000)));
+    expect(clock()).toBeNull();
+    expect(screen.getByText("No rush: the turn clock waits while you raise the money.")).toBeTruthy();
+    expect(screen.queryByText(/If your turn runs out of time/)).toBeNull();
+  });
 
   it("Raise it for me shows the game's plan first, and Do it asks the game to do it", async () => {
     const act = fakeAct();
