@@ -232,6 +232,8 @@ function play(seed: number): { ended: boolean; done: Set<string> } {
         act(s.host, { type: "resume" });
       }
       for (const p of s.players) act(null, { type: "connect", seat: p.id });
+      // The turn clock waits for someone who is here and raising money; one who does nothing walks away instead.
+      for (const p of s.players) if (p.debt) act(null, { type: "disconnect", seat: p.id });
       const was = JSON.stringify([s.turn?.player, s.opening, s.auction?.square, s.players.map((p) => p.autoPlayedTurns)]);
       for (let i = 0; i < 60; i++) {
         now += 10_000;

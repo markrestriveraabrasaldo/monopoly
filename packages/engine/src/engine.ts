@@ -13,6 +13,7 @@ import {
   MAX_BUILDING_LEVEL,
   MAX_PLAYERS,
   DEBT_EXTRA_MS,
+  RULE_SWITCHES,
   MIN_PLAYERS,
   NICKNAME_MAX,
   OUTAGE_GAP_MS,
@@ -232,6 +233,7 @@ function current(s: GameState): Player {
 
 function turnTimerRunning(s: GameState): boolean {
   if (s.phase !== "playing" || s.paused || !s.turn || s.auction || s.clocks.turnRemainingMs === null) return false;
+  if (RULE_SWITCHES.debtStopsTurnTimer && inGamePlayers(s).some((p) => p.debt && p.connected)) return false;
   return findPlayer(s, s.turn.player)?.connected === true;
 }
 
@@ -656,7 +658,7 @@ function owe(s: GameState, p: Player, debt: Debt, events: GameEvent[]): void {
   else p.debt = debt;
   // New players need time to decide: the player on turn gets more time once per turn when they first fall short.
   const t = s.turn;
-  if (t && t.player === p.id && !t.extraGiven && s.clocks.turnRemainingMs !== null) {
+  if (!RULE_SWITCHES.debtStopsTurnTimer && t && t.player === p.id && !t.extraGiven && s.clocks.turnRemainingMs !== null) {
     t.extraGiven = true;
     s.clocks.turnRemainingMs += DEBT_EXTRA_MS;
   }

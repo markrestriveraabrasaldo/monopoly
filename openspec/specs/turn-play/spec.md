@@ -421,20 +421,24 @@ A card MAY send a player to the nearest station for double rent, or to the neare
 - **WHEN** the double rent is more than Ana's cash
 - **THEN** she owes Ben the double rent and settles it like any rent
 
-### Requirement: Extra time when short of cash
-When the turn timer is on and the player on turn first owes more than they have, the server SHALL add 60 seconds to their turn, once per turn.
+### Requirement: No turn timer while raising money
+While any player who is still connected owes more than they have and is raising it, the server SHALL stop the turn timer, so nothing is sold or finished for them by time. The phone of the player who owes SHALL say "No rush: the turn clock waits while you raise the money.", and the board SHALL say the turn clock waits until it is done. The earlier rule (60 seconds more, once per turn, then the game sells for them) SHALL stay in the code behind a switch (`RULE_SWITCHES.debtStopsTurnTimer`), turned off only by its tests.
 
 #### Scenario: Short of rent
 - **WHEN** Ana lands on Quiapo with 20 seconds left and owes ₱1,120 with ₱300
-- **THEN** her turn has 80 seconds left, and her phone and the board show it
+- **THEN** her turn clock stays at 20 seconds however long she takes, nothing is sold for her, and her phone and the board say the clock waits
 
-#### Scenario: Short twice in one turn
-- **WHEN** Ana pays, rolls doubles and is short again in the same turn
-- **THEN** no more time is added
+#### Scenario: Paid
+- **WHEN** Ana raises the money and pays
+- **THEN** the turn clock counts down again from where it stopped
+
+#### Scenario: The player who owes leaves
+- **WHEN** the player who owes disconnects
+- **THEN** the clocks run as they do for anyone who leaves, so the game cannot get stuck
 
 #### Scenario: Timer off
 - **WHEN** the turn timer is off
-- **THEN** no time is added and nothing is finished by time
+- **THEN** nothing changes and nothing is finished by time
 
 #### Scenario: A client asks for more
 - **WHEN** a phone sends a request for extra time

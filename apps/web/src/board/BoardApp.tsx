@@ -18,7 +18,7 @@ import { textOn } from "../art/palette";
 import { fromPublic, type MotionLevel, type Note, type Shown } from "../anim/plan";
 import { formatClock, useCountdown } from "../components/Countdown";
 import { Qr } from "../components/Qr";
-import { gameClockRunning, turnTimerRunning } from "../lib/clocks";
+import { debtHoldsTurnTimer, gameClockRunning, turnTimerRunning } from "../lib/clocks";
 import { money, nameOf, owedTo, PRESINTO, reasonText, setColor, tokenOf, tradingLine, nameLength } from "../lib/format";
 import { joinLink } from "../lib/routes";
 import { useRoom } from "../lib/useRoom";
@@ -749,7 +749,7 @@ function RaiseNotice({ pub, clock }: { pub: PublicView; clock?: LiveClock }) {
   const ms = useLive(clock);
   const debt = pub.turn!.debt!;
   const who = name(pub.turn!.player);
-  return <p className="notice">{clock?.running && ms !== null ? `${who} has ${formatClock(ms)} to raise ${money(debt.amount)} for ${owedTo(debt, name)}` : `${who} must raise ${money(debt.amount)} for ${owedTo(debt, name)}`}</p>;
+  return <p className="notice">{clock?.running && ms !== null ? `${who} has ${formatClock(ms)} to raise ${money(debt.amount)} for ${owedTo(debt, name)}` : `${who} must raise ${money(debt.amount)} for ${owedTo(debt, name)}${debtHoldsTurnTimer(pub) ? ". The turn clock waits until it's done." : ""}`}</p>;
 }
 
 function CardFace({ card }: { card: NonNullable<Shown["card"]> }) {

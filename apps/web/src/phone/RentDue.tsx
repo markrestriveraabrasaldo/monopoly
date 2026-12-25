@@ -2,7 +2,7 @@ import { useMemo } from "react";
 import { raisePlan } from "@mte/engine";
 import { formatClock, useCountdown } from "../components/Countdown";
 import { useConfirm } from "../components/ConfirmDialog";
-import { turnTimerRunning } from "../lib/clocks";
+import { debtHoldsTurnTimer, turnTimerRunning } from "../lib/clocks";
 import { money, nameOf, raiseLines, raiseSentence, squareName } from "../lib/format";
 import type { PhoneProps } from "./types";
 import { HelpLink } from "../help/HelpDesk";
@@ -130,7 +130,11 @@ export function RentDue({ pub, priv, act, goTo, turnMs }: PhoneProps) {
           Raise it for me
         </button>
       )}
-      {pub.settings.turnSeconds && clockMs === null && !enough ? <p className="muted rent-timer">If your turn runs out of time, the game sells what it must and pays for you.</p> : null}
+      {!enough && debtHoldsTurnTimer(pub) ? (
+        <p className="muted rent-timer">No rush: the turn clock waits while you raise the money.</p>
+      ) : pub.settings.turnSeconds && clockMs === null && !enough ? (
+        <p className="muted rent-timer">If your turn runs out of time, the game sells what it must and pays for you.</p>
+      ) : null}
       <HelpLink topic="short" />
       {error && (
         <p className="error" role="alert">

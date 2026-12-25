@@ -1,8 +1,17 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, onTestFinished } from "vitest";
+import { RULE_SWITCHES } from "../src/types";
 import { manilaContent as C } from "../src/content/manila";
 import { netWorth, upgradeState } from "../src/engine";
 import { publicView } from "../src/views";
 import { diceSeq, place, started, types } from "./helpers";
+
+/** This test checks the timer while raising money, which RULE_SWITCHES turns off in play. */
+function oldDebtTimer(): void {
+  RULE_SWITCHES.debtStopsTurnTimer = false;
+  onTestFinished(() => {
+    RULE_SWITCHES.debtStopsTurnTimer = true;
+  });
+}
 
 const START = C.startingCash;
 
@@ -94,6 +103,7 @@ describe("debt settlement", () => {
   });
 
   it.each(["timer", "host"] as const)("the %s pays rent already raised and sells nothing more", (by) => {
+    oldDebtTimer();
     const g = inDebtToP2();
     g.give("p1", place("Binondo"), place("Intramuros"), place("Ermita"));
     g.prop(place("Ermita")).level = 1;
@@ -115,6 +125,7 @@ describe("debt settlement", () => {
   });
 
   it("liquidates in a fixed order when the timer runs out, then declares bankruptcy if still short", () => {
+    oldDebtTimer();
     const g = inDebtToP2();
     g.give("p1", place("Binondo"), place("Intramuros"), place("Ermita"));
     g.prop(place("Ermita")).level = 1; // sells for 500
@@ -347,6 +358,7 @@ describe("inherited mortgages (classic rule)", () => {
   });
 
   it("lets the turn timer settle the fee, or make the creditor bankrupt to the bank", () => {
+    oldDebtTimer();
     const g = started(4, { turnSeconds: 60 });
     g.give("p3", place("Sampaloc"), place("Santa Mesa"), place("Quiapo"));
     for (const i of [place("Sampaloc"), place("Santa Mesa"), place("Quiapo")]) g.prop(i).level = 5;

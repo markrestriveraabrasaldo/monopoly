@@ -7,6 +7,15 @@ export const MIN_PLAYERS = 2;
 export const MAX_PLAYERS = 6;
 /** Added once per turn when the player on turn first falls short of cash, if the turn timer is on. */
 export const DEBT_EXTRA_MS = 60 * 1000;
+/**
+ * While a player who is still here is short of cash and raising it, the turn timer stops, so nobody is rushed into
+ * selling. Set RULE_SWITCHES.debtStopsTurnTimer to false to bring back the timer while raising money (with DEBT_EXTRA_MS as the extra time).
+ * If the player who owes leaves, the timer goes on as it does for anyone who leaves, so the game cannot get stuck.
+ */
+export const RULE_SWITCHES = {
+  /** See above. Tests of the timer while raising money turn this off to keep that code checked. */
+  debtStopsTurnTimer: true,
+};
 export const NICKNAME_MAX = 16;
 export const TURN_SECONDS_DEFAULT = 90;
 export const TIME_LIMIT_OPTIONS = [0, 30, 60, 90, 120] as const;
